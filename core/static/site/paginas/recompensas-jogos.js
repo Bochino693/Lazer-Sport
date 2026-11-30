@@ -416,7 +416,7 @@
     // o servidor ignora pulso em cima de pulso (menos de 20 s): nem manda
     if (Date.now() - ultimoPulso < 25000) { agendar(25000 - (Date.now() - ultimoPulso)); return; }
     ultimoPulso = Date.now();
-    postar(C.urls.tempo).then(function (r) {
+    postar(C.urls.tempo, C.jogo ? { jogo: C.jogo } : {}).then(function (r) {
       var d = r.dados;
       if (d.intervalo) INTERVALO = Math.max(30, Math.min(300, Number(d.intervalo) || 60)) * 1000;
       if (r.status === 200 && d.ok) chegou(d);
@@ -474,11 +474,13 @@
   document.addEventListener("ls-presentes", function (e) { pintarFaixa(e.detail); });
   pintarFaixa(null);
 
-  if (marcos.length) {
+  /* pulsar logo (a ficha acabou de ser usada: o primeiro pulso segura os pontos, seção 161) */
+  api.pulsarJa = function () { if (C.logado) agendar(Math.max(1500, 25000 - (Date.now() - ultimoPulso))); };
+  if (marcos.length || C.ficha) {
     if (C.logado) {
       agendar(2500);
       document.addEventListener("visibilitychange", function () { if (!document.hidden) { mexeu(); agendar(1500); } });
-    } else {
+    } else if (marcos.length) {
       setInterval(contarAqui, 15000);
       contarAqui();
     }

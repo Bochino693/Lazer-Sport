@@ -294,6 +294,11 @@ class PasseDoJogoView(View):
         from .views_jogos import _jogo_no_emulador, config_do_emulador
 
         jogo = _jogo_no_emulador(slug, equipe=request.user.is_staff)
+        from . import fichas
+
+        if fichas.da(slug) and not fichas.conta_tem_passe(request.user, slug):
+            # jogo por ficha (seção 161): a lista de onde baixar só com o passe da conta
+            return self._erro("Use uma ficha para jogar este jogo.", 402)
         if marcado(request):
             return self._erro("Acesso aos jogos suspenso por algumas horas.", 403)
         if not _mesma_origem(request):

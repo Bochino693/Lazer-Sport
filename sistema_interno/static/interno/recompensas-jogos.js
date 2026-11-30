@@ -14,6 +14,7 @@
   [
     ["formPresentes", "rjPresentesErro"],
     ["formAnuncios", "rjAnunciosErro"],
+    ["formFichas", "rjFichasErro"],
     ["formGoogle", "rjGoogleErro"],
     ["formVideo", "rjVideoErro"]
   ].forEach(function (par) {

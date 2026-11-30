@@ -818,3 +818,8 @@ a.pg-pulso-item:focus-visible { outline: 2px solid var(--pg-ciano); outline-offs
 
 /* a armadilha dos robôs (core/escudo_jogos.py): fora da tela, fora do teclado, fora do leitor de tela */
 .pg-armadilha { position: absolute !important; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; pointer-events: none; }
+
+/* o selo da ficha (seção 161): o preço do jogo por ficha, com a ficha da casa */
+.bj-marca--ficha { display: inline-flex; align-items: center; gap: 4px; color: #2a1600; background: linear-gradient(180deg, #ffe27a, #ffd23f); font-weight: 900; }
+.bj-marca--ficha .ls-ico-pontos { width: 1em; height: 1em; color: #8a5200; }
+@media (max-width: 599px) { .bj-ficha-min { display: none; } }

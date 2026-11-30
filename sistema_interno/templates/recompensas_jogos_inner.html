@@ -229,6 +229,37 @@
   </form>
 </section>
 
+<section class="ls-rj-bloco" aria-labelledby="rjFichasTitulo">
+  <form class="ls-rj-cartao" id="formFichas" method="post" action="{% url 'recompensas_jogos' %}" autocomplete="off" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="salvar_fichas">
+    <div class="visually-hidden" id="rjFichasErro" role="alert"></div>
+    <header class="ls-rj-cabeca">
+      <h2 id="rjFichasTitulo"><i class="bi bi-coin" aria-hidden="true"></i> Jogos por ficha</h2>
+    </header>
+    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> Custo para jogar, em pontos: <b>0 é grátis</b> (o padrão). Cada ficha vale os minutos de <b>tempo de jogo</b> (só conta com a página do jogo à vista e a pessoa jogando). Sem nenhum pulso nos 2 primeiros minutos, os pontos voltam sozinhos. Números dos últimos {{ dias_de_numeros }} dias.</p>
+    <div class="ls-rj-tabela-caixa">
+      <table class="ls-rj-tabela ls-rj-fichas">
+        <caption class="visually-hidden">Preço da ficha e números de cada jogo</caption>
+        <thead><tr><th scope="col">Jogo</th><th scope="col">Custo (pontos)</th><th scope="col">Minutos por ficha</th><th scope="col">Fichas</th><th scope="col">Pontos gastos</th><th scope="col">Devolvidas</th><th scope="col">Minutos jogados</th></tr></thead>
+        <tbody>
+          {% for j in fichas_jogos %}
+          <tr{% if j.custo %} class="ls-rj-ficha-paga"{% endif %}>
+            <th scope="row">{{ j.nome }}<small class="ls-rj-sub">{{ j.tipo }}{% if j.custo %} · por ficha{% else %} · grátis{% endif %}</small><input type="hidden" name="ficha_slug" value="{{ j.slug }}"></th>
+            <td><input class="form-control ls-rj-numero" type="number" min="0" max="100000" step="1" inputmode="numeric" name="custo_{{ j.slug }}" value="{{ j.custo }}" aria-label="Custo de {{ j.nome }} em pontos" data-rotulo="Custo de {{ j.nome }}"></td>
+            <td><input class="form-control ls-rj-numero" type="number" min="1" max="600" step="1" inputmode="numeric" name="minutos_{{ j.slug }}" value="{{ j.minutos }}" aria-label="Minutos por ficha de {{ j.nome }}" data-rotulo="Minutos por ficha de {{ j.nome }}"></td>
+            <td>{{ j.numeros.fichas|default:0 }}</td><td>{{ j.numeros.pontos|default:0 }}</td><td>{{ j.numeros.devolvidas|default:0 }}</td><td>{{ j.numeros.minutos|default:0 }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="ls-rj-acoes">
+      <button type="submit" class="btn btn-success btn-lg"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Salvar fichas</button>
+    </div>
+  </form>
+</section>
+
 <section class="ls-rj-bloco" aria-labelledby="rjGoogleTitulo">
   <form class="ls-rj-cartao" id="formGoogle" method="post" action="{% url 'recompensas_jogos' %}" autocomplete="off" novalidate>
     {% csrf_token %}

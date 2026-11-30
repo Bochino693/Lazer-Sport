@@ -38,6 +38,9 @@
     {% if jogo.particular %}
     <p class="jc-particular" role="note"><i class="fa-solid fa-lock" aria-hidden="true"></i> Jogo particular: só a equipe vê esta página. Ele não aparece no portal, na busca nem no Google.</p>
     {% endif %}
+    {# o relógio da recompensa e da ficha (seção 161): acima do jogo, nunca por cima #}
+    <div class="rj-relogio-lugar" data-rj-relogio hidden></div>
+
     <div class="jc-palco jc-palco--{{ jogo.proporcao }}" data-jogo
          data-jogo-src="{{ jogo.jogar }}" data-jogo-titulo="{{ jogo.titulo }}" data-jogo-cor="{{ jogo.cor }}" data-jogo-arte="{{ jogo.poster|default:jogo.capa }}"{% if jogo.emulador %} data-jogo-emulador="1"{% endif %}{% if jogo.tela_propria %} data-jogo-tela-propria="1"{% endif %}
          data-jogo-slug="{{ jogo.slug }}" data-jogo-abriu="{{ abriu_url }}">

@@ -143,7 +143,9 @@
     const quadro = document.createElement("iframe");
     quadroDoJogo = quadro;
     quadro.className = "jc-quadro";
-    quadro.src = src;
+    // o jogo por ficha (seção 161): o endereço com o passe chega depois de usar a ficha (relogio-jogos.js)
+    const srcAgora = palco.dataset.jogoSrc || src;
+    quadro.src = srcAgora;
     quadro.title = palco.dataset.jogoTitulo || "Jogo";
     // o quadro roda o jogo, mas fica preso nele: sem acesso ao site.
     // "allow-same-origin" só para jogo de OUTRO endereço (Cloudinary, itch.io...):
@@ -152,7 +154,7 @@
     let deFora = false;
     let doEmulador = false;
     try {
-      const alvo = new URL(src, location.href);
+      const alvo = new URL(srcAgora, location.href);
       deFora = alvo.origin !== location.origin;
       // o quadro do emulador é uma página do próprio site, só com o código
       // do emulador (nenhum .html enviado roda nela): pode ter a mesma

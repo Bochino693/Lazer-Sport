@@ -189,3 +189,24 @@ class IconeDosPontosTests(TestCase):
         css = (ESTATICO / "ls-pontos.css").read_text(encoding="utf-8")
         self.assertIn("prefers-reduced-motion: reduce", css)
         self.assertIn("height: 44px", css)
+
+
+class TopoDoCelularTests(TestCase):
+    """O selo não pode empurrar o WhatsApp para fora da tela (medido com ferramentas/medicoes/topo-celular.js).
+
+    A medição de verdade precisa de navegador (o script acima, que falha se algum
+    botão passa da borda em 360-430 px); aqui fica a guarda das regras que fazem
+    caber: sem elas, o Chromium mediu o WhatsApp saindo 12-18 px pela direita.
+    """
+
+    def test_as_regras_que_fazem_caber_continuam_la(self):
+        css = (ESTATICO / "ls-pontos.css").read_text(encoding="utf-8")
+        bloco_480 = css.split("@media (max-width: 480px)")[1].split("}\n}")[0]
+        for regra in (".ls-marca-lema { display: none; }", ".ls-topo-acoes { gap: 5px; }", ".ls-marca-nome { width: min-content;",
+                      ".ls-topo-linha { gap: 6px; }"):
+            self.assertIn(regra, bloco_480)
+        bloco_380 = css.split("@media (max-width: 380px)")[1].split("}\n}")[0]
+        self.assertIn(".ls-marca-logo { height: 38px;", bloco_380)
+        self.assertIn("width: 40px; height: 40px;", bloco_380)
+        ferramenta = Path(settings.BASE_DIR) / "ferramentas" / "medicoes" / "topo-celular.js"
+        self.assertIn("[360, 375, 390, 414, 430]", ferramenta.read_text(encoding="utf-8"))

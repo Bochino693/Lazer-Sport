@@ -37,6 +37,8 @@ VISUAL_DA_ORIGEM = {
     PontoGanho.Origem.META_CURTIDA: ("meta", "fa-trophy"),
     PontoGanho.Origem.RESGATE: ("resgate", "fa-ticket"),
     PontoGanho.Origem.AJUSTE: ("ajuste", "fa-pen"),
+    PontoGanho.Origem.FICHA: ("ficha", "pontos"),
+    PontoGanho.Origem.FICHA_DEVOLVIDA: ("ficha", "fa-rotate-right"),
 }
 
 
@@ -50,6 +52,9 @@ def saldo_json(request):
     """O saldo de quem está logado, sem cache. Sem conta: {"logado": false}."""
     if not request.user.is_authenticated:
         return _sem_cache(JsonResponse({"logado": False}))
+    from . import fichas
+
+    fichas.devolver_se_preciso(request.user)  # a ficha sem pulso volta sozinha (seção 161); sem compra recente, nem vai ao banco
     saldo = CarteiraPontos.objects.filter(usuario=request.user).values_list("saldo", flat=True).first()
     return _sem_cache(JsonResponse({"logado": True, "saldo": int(saldo or 0), "url": reverse("meus_pontos")}))
 
@@ -141,6 +146,9 @@ def meus_pontos(request):
     contexto["anuncios_por_dia"] = cfg.anuncios_por_dia if cfg.anuncios_ligados else 0
     contexto["presentes"] = resumo_dos_presentes(None, contexto["marcos"])
     if logado:
+        from . import fichas
+
+        fichas.devolver_se_preciso(request.user)
         carteira = CarteiraPontos.objects.filter(usuario=request.user).first()
         saldo = carteira.saldo if carteira else 0
         linhas = list(PontoGanho.objects.filter(usuario=request.user).order_by("-criacao", "-id")[:60])

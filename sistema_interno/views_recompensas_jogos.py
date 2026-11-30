@@ -164,7 +164,23 @@ class RecompensasJogosView(RespostaJSONMixin, InternoRequiredMixin, View):
             "video_maximo_mb": VIDEO_MAXIMO // (1024 * 1024),
             "google_ativo": regras.google_ativo(cfg),
             "situacao_adsense": situacao_adsense(cfg),
+            "fichas_jogos": self._fichas(),
         })
+
+    @staticmethod
+    def _fichas():
+        """Os jogos do portal com o preço da ficha e os números (seção 161)."""
+        from core import fichas
+        from core.models import FichaJogo
+
+        precos = {f.slug: f for f in FichaJogo.objects.all()}
+        numeros = fichas.numeros(DIAS_DE_NUMEROS)
+        lista = []
+        for jogo in fichas.todos_os_jogos():
+            preco = precos.get(jogo["slug"])
+            lista.append({**jogo, "custo": preco.custo if preco else 0, "minutos": preco.minutos if preco else fichas.MINUTOS_PADRAO,
+                          "numeros": numeros.get(jogo["slug"])})
+        return lista
 
     @staticmethod
     def _cartao(video, hoje):
@@ -232,6 +248,32 @@ class RecompensasJogosView(RespostaJSONMixin, InternoRequiredMixin, View):
         cfg.atualizado_por = request.user
         cfg.save()
         return self.sucesso(request, "Presentes salvos. Valem a partir do próximo pulso de quem está jogando.")
+
+    # ------------------------------------------------------------ as fichas dos jogos (seção 161)
+    def acao_salvar_fichas(self, request):
+        from core import fichas
+        from core.models import FichaJogo
+
+        validos = {j["slug"]: j["nome"] for j in fichas.todos_os_jogos()}
+        mudou = 0
+        for slug in request.POST.getlist("ficha_slug"):
+            if slug not in validos:
+                continue
+            custo = _inteiro(request, f"custo_{slug}", f"o custo de {validos[slug]}", 0, 100000, padrao=0)
+            minutos = _inteiro(request, f"minutos_{slug}", f"os minutos por ficha de {validos[slug]}", 1, 600,
+                               padrao=fichas.MINUTOS_PADRAO)
+            linha = FichaJogo.objects.filter(slug=slug).first()
+            if linha is None and not custo and minutos == fichas.MINUTOS_PADRAO:
+                continue
+            if linha is None:
+                linha = FichaJogo(slug=slug)
+            if (linha.custo, linha.minutos) != (custo, minutos) or linha.pk is None:
+                linha.custo, linha.minutos = custo, minutos
+                linha.save()
+                mudou += 1
+        fichas.limpar_config()
+        return self.sucesso(request, f"Fichas salvas ({mudou} jogo{'s' if mudou != 1 else ''} mudado{'s' if mudou != 1 else ''}). "
+                                     "Custo 0 é grátis.")
 
     # ------------------------------------------------------------ os anúncios
     def acao_salvar_anuncios(self, request):

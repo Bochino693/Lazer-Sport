@@ -30,7 +30,16 @@ def recompensas_jogos(context):
     anuncio = bool(cfg.anuncios_ligados and (google or anuncios_jogos.ha_video_no_ar()))
     # o script do Google também vem só para os anúncios automáticos (seção 154)
     google_script = regras.google_na_pagina(cfg)
-    if not lista and not anuncio and not google_script:
+    # o jogo desta página e o preço da ficha dele (seção 161): o relógio e a ficha vêm mesmo com o resto desligado
+    from core import fichas
+
+    presenca = context.get("presenca_jogos") or {}
+    jogo = presenca.get("jogo") if isinstance(presenca, dict) else ""
+    if jogo == "auto":  # a página dos jogos da casa: o jogo em foco
+        atual = context.get("atual") or {}
+        jogo = atual.get("slug", "") if isinstance(atual, dict) else ""
+    preco = fichas.da(jogo) if jogo else None
+    if not lista and not anuncio and not google_script and not preco:
         return None
     logado = bool(request.user.is_authenticated)
     volta = request.get_full_path()
@@ -51,7 +60,10 @@ def recompensas_jogos(context):
             "script": regras.GOOGLE_SCRIPT,
             "automaticos": bool(cfg.google_automaticos),
         } if google_script else None,
+        "jogo": jogo or "",
+        "ficha": {"custo": preco[0], "minutos": preco[1], "url": reverse("jogo_ficha", args=[jogo])} if preco else None,
         "urls": {
+            "pontos": reverse("meus_pontos"),
             "tempo": reverse("jogos_tempo"),
             "abrir": reverse("jogos_presente_abrir"),
             "comecar": reverse("jogos_anuncio_comecar"),
@@ -60,3 +72,12 @@ def recompensas_jogos(context):
             "criar": reverse("registrar") + "?next=" + volta + "#register-box",
         },
     }
+
+
+@register.simple_tag
+def ficha_do_jogo(slug):
+    """O preço da ficha do jogo (seção 161): {"custo", "minutos"} ou None (grátis). Do cache, sem consulta."""
+    from core import fichas
+
+    preco = fichas.da(slug)
+    return {"custo": preco[0], "minutos": preco[1]} if preco else None

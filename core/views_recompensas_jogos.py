@@ -51,8 +51,13 @@ class TempoDeJogoView(View):
             return recusa
         if not regras.pode_pulsar(request.user):
             return _json({"ok": False, "erro": "devagar", "intervalo": regras.INTERVALO}, 429)
+        from . import fichas
+
         try:
             dados = regras.pulsar(request.user)
+            # a página de um jogo por ficha manda qual é: o mesmo tempo anda a ficha (seção 161)
+            jogo = str(_corpo(request).get("jogo") or "")[:80]
+            dados["ficha"] = fichas.creditar(request.user, jogo, dados.pop("credito", 0)) if jogo else None
         except DatabaseError:
             log.warning("Tempo de jogo: não deu para somar o pulso")
             return _json({"ok": False, "erro": "tente de novo", "intervalo": regras.INTERVALO}, 503)
@@ -170,3 +175,79 @@ def ads_txt(request):
     resposta = HttpResponse(linha, content_type="text/plain; charset=utf-8")
     resposta["Cache-Control"] = "public, max-age=3600"
     return resposta
+
+
+# ------------------------------------------------------------------ as fichas dos jogos (seção 161)
+
+def _dados_da_ficha(request, slug, passe=None):
+    """O preço, o saldo, o passe valendo e, no jogo web, o endereço com o passe."""
+    from . import fichas
+    from .models import CarteiraPontos
+
+    custo, minutos = fichas.da(slug) or (0, 0)
+    dados = {"ok": True, "slug": slug, "custo": custo, "minutos": minutos, "logado": request.user.is_authenticated}
+    if request.user.is_authenticated:
+        dados["saldo"] = CarteiraPontos.objects.filter(usuario=request.user).values_list("saldo", flat=True).first() or 0
+        if passe is None:
+            passe = fichas.passe_ativo(request.user, slug)
+        dados["passe"] = fichas.situacao_do_passe(passe)
+        if passe is not None and passe.estado == passe.Estado.ATIVO:
+            dados["src"] = _endereco_com_passe(slug, passe.token)
+    return dados
+
+
+def _endereco_com_passe(slug, token):
+    """O jogo web (HTML5, APK web): a chave do endereço carrega o passe. Outros: None (o passe vai pela sessão)."""
+    from . import jogos_web
+    from .models import JogoCadastrado
+
+    jogo = JogoCadastrado.objects.filter(slug=slug, ativo=True).only("slug", "web_versao", "web_entrada").first()
+    if jogo is None or not jogo.web_versao:
+        return None
+    return jogos_web.url_assinada(slug, jogo.web_versao, jogo.web_entrada or "index.html", passe=token)
+
+
+class FichaDoJogoView(View):
+    """GET: o preço e o passe valendo. POST {mais}: usa uma ficha (core/fichas.comprar)."""
+
+    http_method_names = ["get", "post"]
+
+    def get(self, request, slug):
+        from . import fichas
+
+        if request.user.is_authenticated:
+            fichas.devolver_se_preciso(request.user)
+        return _json(_dados_da_ficha(request, slug))
+
+    def post(self, request, slug):
+        from . import fichas
+
+        recusa = _barrado(request)
+        if recusa:
+            return recusa
+        try:
+            r = fichas.comprar(request.user, slug, mais=bool(_corpo(request).get("mais")))
+        except fichas.ErroFicha as erro:
+            status = {"entrar": 403, "gratis": 404, "saldo": 402, "valendo": 409}.get(erro.codigo, 400)
+            corpo = {"ok": False, "erro": erro.texto, "codigo": erro.codigo, **erro.extra}
+            if erro.codigo == "saldo":
+                corpo["jeitos"] = _jeitos_de_ganhar()
+            return _json(corpo, status)
+        except DatabaseError:
+            log.warning("Ficha: não deu para usar agora")
+            return _json({"ok": False, "erro": "Não deu para usar a ficha agora. Tente de novo."}, 503)
+        dados = _dados_da_ficha(request, slug, passe=r["passe"])
+        dados.update({"saldo": r["saldo"], "cobrou": r["cobrou"], "nome": r["nome"]})
+        return _json(dados)
+
+
+def _jeitos_de_ganhar():
+    cfg = regras.config()
+    jeitos = []
+    lista = regras.marcos(cfg) if cfg.presentes_ligados else []
+    if lista:
+        jeitos.append({"tipo": "presente", "texto": "Presentes pelo tempo de jogo: " + ", ".join(f"{p} pontos" for _, p in lista)})
+    if cfg.anuncios_ligados:
+        jeitos.append({"tipo": "anuncio", "texto": f"Assista a um anúncio até o fim: {cfg.pontos_por_anuncio} pontos"})
+    jeitos.append({"tipo": "jogos", "texto": "Jogue os jogos grátis para juntar tempo e abrir presentes"})
+    return jeitos

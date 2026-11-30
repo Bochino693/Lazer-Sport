@@ -12767,3 +12767,151 @@ rótulo "Meus pontos: 205 pontos" para o leitor de tela. NÃO conferido:
 Safari de verdade e a página de pagamento (precisa de um carrinho pago).
 O erro de JavaScript do carrinho vazio (seção 154) continua -- não é deste
 pedido.
+
+
+==========================================================================
+161. O RELÓGIO DA RECOMPENSA E OS JOGOS POR FICHA
+==========================================================================
+
+O PEDIDO DO DONO
+"Crie também a visualização do tempo de recompensa; vamos ter jogos que
+somente com pontos pode iniciar, cada um com uma quantidade para jogar,
+como uma ficha... assim ciclando os pontos."
+
+O RELÓGIO (core/static/site/paginas/relogio-jogos.js e .css)
+  * Onde: na faixa "Ganhe pontos jogando" do portal e ACIMA do jogo, na
+    página de cada jogo (cadastrado e da casa) -- nunca por cima do jogo
+    nem dos controles. Um botão de 56 px: o anel de progresso com o baú da
+    seção 159, "Próximo presente em 12:30", "2 de 3 presentes hoje" /
+    "Presentes completos — volta amanhã", e o saldo com a ficha (seção 160).
+  * O número é o do SERVIDOR: o pulso (seção 153.1) traz o tempo do dia e
+    quanto falta; entre um pulso e outro o relógio anda na tela (só com a
+    pessoa jogando: a mesma regra do pulso) e o pulso seguinte corrige. Aba
+    escondida ou pessoa parada: "pausado" (o servidor também não conta).
+  * Sem conta: "Entre para juntar tempo e ganhar presentes jogando".
+  * Tocar abre a FOLHA (sobe de baixo no celular): os marcos do dia (aberto,
+    pronto, próximo com o "Faltam 12:30", depois) e o que cada um dá, a
+    ficha do jogo, "Assistir e ganhar N pontos" quando há anúncio, "Abrir o
+    presente" quando há um pronto e "Meus pontos".
+
+AS FICHAS (core/fichas.py)
+  * NO PAINEL: Gestão > Anúncios e presentes > "Jogos por ficha": todos os
+    jogos do portal (os da casa, os HTML5/APK web, os de console) com
+    "Custo (pontos)" -- 0 é grátis, o PADRÃO -- e "Minutos por ficha"
+    (padrão 15), e os números dos últimos 14 dias por jogo: fichas, pontos
+    gastos, devolvidas e minutos jogados. Modelo FichaJogo (por slug: vale
+    para os jogos da casa, que moram no código). Custo fora de 0-100000 ou
+    minutos fora de 1-600: recusado com o campo aceso.
+  * NO PORTAL: o selo da ficha na capa ("<ficha> 30 · 15 min"; no celular,
+    só o preço), também nas capas montadas pelo JavaScript.
+  * JOGAR: o Jogar do jogo por ficha pergunta antes --
+      sem conta: "Entre para jogar" (Criar conta / Já tenho conta);
+      com saldo: "Usar 30 pontos para jogar 15 minutos? Saldo depois: 70";
+      sem saldo: "Faltam 20 pontos" com os jeitos de ganhar (presentes,
+      anúncio, jogos grátis) e "Assistir e ganhar".
+    Usou: o saldo do topo conta para baixo, o jogo abre e o relógio vira
+    "Ficha: 14:59". A 2 minutos do fim o relógio fica vermelho com "Usar
+    outra ficha" (e o leitor de tela avisa); acabou, o jogo para atrás da
+    folha "Ficha acabou" (o quadro do jogo fica escondido e inerte) com
+    "Usar outra ficha · 30 pontos" e "Sair do jogo". Usar outra logo depois
+    de acabar (até 15 min) continua o MESMO passe: o jogo aberto segue e o
+    endereço dos arquivos não muda.
+  * O SERVIDOR (POST /jogos/<jogo>/ficha/):
+      - COMPRA ATÔMICA: numa transação, com a carteira TRAVADA
+        (select_for_update). Saldo menor que o custo: 402 com quanto falta;
+        o saldo nunca fica negativo. Duas abas pedindo juntas: a segunda
+        encontra o passe valendo e o recebe de volta SEM cobrar. Outra ficha
+        com o passe valendo: só pedindo ("mais") e só nos últimos 2 minutos
+        (ela soma os minutos ao mesmo passe).
+      - O PASSE CONTA TEMPO DE JOGO PELOS PULSOS (a escolha, e por quê): o
+        pulso da página do jogo leva o nome do jogo, e o MESMO crédito do
+        tempo dos presentes (o tempo real desde o pulso anterior, com teto
+        de 75 s; aba escondida não soma) anda a ficha. Pelo relógio de
+        parede, a criança que deixa a aba de lado perderia a ficha sem
+        jogar; pelos pulsos, a ficha só gasta jogando. O relógio de parede
+        é só o teto (4 vezes os minutos, no mínimo 2 h), para o passe não
+        ficar guardado para sempre.
+      - DEVOLUÇÃO AUTOMÁTICA: sem nenhum pulso nos 2 primeiros minutos (o
+        jogo não abriu, a internet caiu, fechou a aba), os pontos voltam
+        sozinhos, no próximo contato da conta com o site (o selo do saldo
+        -- sem banco se a conta não comprou ficha há pouco --, o pulso,
+        "Meus pontos", outra compra) ou pelo comando para o agendador:
+            python manage.py devolver_fichas
+        Pulso que chega depois dos 2 minutos não segura a ficha.
+      - Extrato: "Ficha: <jogo>" (-30) e "Ficha devolvida: <jogo>" (+30);
+        origens novas `ficha` e `ficha_devolvida` (migração 0230, só
+        esquema). Pontos não viram dinheiro; preço fixo, sem sorteio.
+  * A PÁGINA E OS ARQUIVOS EXIGEM O PASSE:
+      - jogo web (HTML5 e APK web, seção 156): o endereço público (a versão)
+        e a assinatura sem passe não abrem mais nada (404); a compra devolve
+        o endereço com a chave assinada que carrega o passe, e cada arquivo
+        confere o passe (pelo cache; uma consulta só quando não está lá).
+        Acabou ou devolvido: o mesmo endereço deixa de abrir.
+      - console (emulador): o passe anti-robô (/jogos/<jogo>/passe/), que
+        entrega a lista de onde baixar, e o índice do disco só com o passe
+        da conta (402/404). As partes do arquivo continuam nos endereços de
+        sempre (o mesmo nível de proteção da seção do escudo: quem já tem o
+        endereço baixa).
+      - jogos da casa: o código do jogo é arquivo público do site (não dá
+        para trancar); a página pergunta pela ficha no Jogar e o RECORDE só
+        vale com o passe (402 sem ele).
+    LIMITE: num quadro de outro endereço (jogo isolado) não dá para pausar
+    o jogo por dentro: no fim da ficha, ele é escondido e fica inerte atrás
+    da folha (o som de alguns jogos pode continuar até sair da página).
+
+ARQUIVOS: core/models.py (FichaJogo, PasseFicha, as origens novas),
+core/migrations/0230_fichas_dos_jogos.py, core/fichas.py (novo),
+core/views_recompensas_jogos.py (o pulso anda a ficha; FichaDoJogoView),
+core/recompensas_jogos.py (o crédito do pulso), core/urls.py,
+core/jogos_web.py (a chave com o passe), core/escudo_jogos.py e
+core/views_jogos.py (emulador, recorde, os dados da biblioteca),
+core/views_pontos_site.py (devolução e o extrato), core/management/
+commands/devolver_fichas.py, core/templatetags/recompensas_jogos.py
+(o jogo da página e a ficha; ficha_do_jogo), core/templates/partials/
+recompensas_jogos.html e cartao_jogo.html, jogos_portal.html, jogos.html,
+jogo_cadastrado.html, core/static/site/paginas/relogio-jogos.js e .css
+(novos), recompensas-jogos.js (pulso com o jogo e também com ficha),
+jogo-cadastrado.js (o endereço com o passe), portal-jogos.js e .css,
+sistema_interno/views_recompensas_jogos.py (salvar_fichas, os números),
+templates/recompensas_jogos_inner.html, static/interno/recompensas-jogos.js
+e .css.
+TESTES: core/tests_fichas.py -- a compra tira os pontos e dá o passe (e a
+linha "Ficha: Gol Flash Arena"); saldo insuficiente nunca negativo; duas
+abas não cobram duas vezes; outra ficha só no fim; jogo grátis não vende;
+o tempo da ficha pelos pulsos e PAUSANDO com a aba escondida; o passe
+expirado fecha e não abre mais nada; o relógio de parede é só o teto;
+outra ficha logo depois de acabar continua o mesmo passe; a devolução
+automática (e não devolve duas vezes; com pulso não devolve; pulso tarde
+não segura), pelo selo do saldo e pelo comando; os endereços (sem conta,
+usar, 402 com os jeitos de ganhar, o pulso da página anda a ficha); o
+recorde do jogo da casa só com o passe; o ARQUIVO SEM PASSE RECUSADO (o
+público, o assinado sem passe e o passe acabado) e servido com o passe; o
+grátis continua pelo endereço público; a compra devolve o endereço com o
+passe; o selo nas capas e o relógio na página; o painel (salvar, cache
+limpo, sem select, custo negativo recusado).
+CONFERIDO NO CHROMIUM (servidor local, SQLite, dados sintéticos; Hextris
+com 30 pontos/15 min, Astray com 500, Gol Flash Arena com 30), 390 e 1366:
+o relógio na faixa do portal e o selo "30" nas capas; a folha "Usar 30
+pontos para jogar 15 minutos? Saldo depois: 155"; o jogo abrindo com o
+endereço do passe (200) e o relógio "Ficha: 14:55" com o saldo do topo em
+155; "pausado — a ficha não gasta" com a aba escondida; o aviso dos 2
+minutos ("Usar outra ficha", vermelho); "Ficha acabou" com o jogo parado;
+"Faltam 345 pontos" com os jeitos de ganhar; o visitante com "Entre para
+jogar" e nenhum quadro aberto; o Jogar do jogo da casa pedindo a ficha e a
+folha do relógio com os 3 marcos. Prints jg3-ficha-*. NÃO conferido: o
+emulador com um jogo de console de verdade (não há ROM no banco local),
+Safari de verdade e um aparelho de verdade.
+
+O TOPO DO CELULAR COM O SELO (complemento da seção 160)
+  Conferido de novo a pedido: com o selo de pontos, nenhum botão do topo
+  passa da tela em 360, 375, 390, 414 e 430 px (marca, pontos, conta,
+  carrinho e WhatsApp, sem sobrepor; o WhatsApp termina em 348/363/378/
+  402/418 px). O que faz caber (ls-pontos.css, só para quem está logado):
+  até 480 px o lema sai, o nome da fábrica vai em duas linhas e os botões
+  chegam mais perto; até 380 px, o símbolo encolhe um pouco e os botões
+  ficam com 40 px. A MEDIÇÃO ficou no repositório:
+      SITE=http://127.0.0.1:8000 SESSAO=<sessionid> node ferramentas/medicoes/topo-celular.js
+  (sai com erro se algum botão passar da borda ou sobrepor; sem as regras
+  acima, ela FALHA nas 5 larguras -- conferido). Guarda no teste:
+  core/tests_pontos_site.py (TopoDoCelularTests). Print novo:
+  jg3-pontos-depois-360/390/iphone-logado.

@@ -28,6 +28,9 @@
   var POR_ESTANTE = bib.porEstante || 12;
   var CONTROLES = bib.controles || {};
   var DICAS = bib.dicas || {};
+  var FICHAS = bib.fichas || {};
+  /* o ícone dos pontos da casa (o mesmo de partials/icone_pontos.html; seção 160) */
+  var GLIFO_PONTOS = "M366.0 42.7A240 240 0 0 1 469.3 146.0L445.2 156.0A214 214 0 0 1 460.5 192.9L484.6 183.0A240 240 0 0 1 484.6 329.0L460.5 319.1A214 214 0 0 1 445.2 356.0L469.3 366.0A240 240 0 0 1 366.0 469.3L356.0 445.2A214 214 0 0 1 319.1 460.5L329.0 484.6A240 240 0 0 1 183.0 484.6L192.9 460.5A214 214 0 0 1 156.0 445.2L146.0 469.3A240 240 0 0 1 42.7 366.0L66.8 356.0A214 214 0 0 1 51.5 319.1L27.4 329.0A240 240 0 0 1 27.4 183.0L51.5 192.9A214 214 0 0 1 66.8 156.0L42.7 146.0A240 240 0 0 1 146.0 42.7L156.0 66.8A214 214 0 0 1 192.9 51.5L183.0 27.4A240 240 0 0 1 329.0 27.4L319.1 51.5A214 214 0 0 1 356.0 66.8L366.0 42.7ZM56 256a200 200 0 1 0 400 0a200 200 0 1 0-400 0ZM78 256a178 178 0 1 0 356 0a178 178 0 1 0-356 0ZM256 132c12 74 50 112 124 124-74 12-112 50-124 124-12-74-50-112-124-124 74-12 112-50 124-124Z";
   var temaDe = {};
   (bib.temas || ESTANTES).forEach(function (e) { temaDe[e.chave] = e; });
   var porSlug = {};
@@ -186,6 +189,15 @@
         r.appendChild(el("span", "bj-oculto", "Com ranking"));
       }
       marcas.appendChild(r);
+    }
+    if (FICHAS[jogo.slug]) {
+      // jogo por ficha (seção 161): o preço e os minutos no canto da capa
+      var f = FICHAS[jogo.slug], ficha = el("span", "bj-marca bj-marca--ficha");
+      ficha.title = "Jogo por ficha: " + f[0] + " pontos para " + f[1] + " minutos de jogo";
+      ficha.innerHTML = '<svg class="ls-ico-pontos" viewBox="0 0 512 512" width="1em" height="1em" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="' + GLIFO_PONTOS + '"/></svg>';
+      ficha.appendChild(document.createTextNode(" " + f[0]));
+      ficha.appendChild(el("span", "bj-ficha-min", " · " + f[1] + " min"));
+      marcas.appendChild(ficha);
     }
     if (noAparelho.indexOf(jogo.slug) >= 0) {
       var g = el("span", "bj-marca bj-marca--aparelho");

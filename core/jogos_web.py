@@ -265,21 +265,33 @@ def _apagar(linha):
         pass
 
 
-def chave_assinada(slug: str, versao: str) -> str:
-    return signing.dumps({"s": slug, "v": versao}, salt=SAL)
+def chave_assinada(slug: str, versao: str, passe: str | None = None) -> str:
+    dados = {"s": slug, "v": versao}
+    if passe:
+        dados["p"] = passe  # o jogo por ficha (seção 161): a chave só vale com o passe valendo
+    return signing.dumps(dados, salt=SAL)
 
 
 def chave_vale(jogo, chave: str) -> bool:
-    """Pública: a versão. Particular: a assinatura (12 h) de quem abriu a página."""
+    """Pública: a versão. Particular: a assinatura (12 h) de quem abriu a página.
+
+    Jogo por ficha (core/fichas.py, seção 161): nem a versão nem a assinatura
+    sozinhas -- só a assinatura que carrega um passe VALENDO deste jogo.
+    """
+    from . import fichas
+
     if not jogo.web_versao:
         return False
-    if not jogo.particular and chave == jogo.web_versao:
+    por_ficha = bool(fichas.da(jogo.slug))
+    if not jogo.particular and not por_ficha and chave == jogo.web_versao:
         return True
     try:
         dados = signing.loads(chave, salt=SAL, max_age=VALIDADE_DA_CHAVE)
     except signing.BadSignature:
         return False
-    return dados.get("s") == jogo.slug and dados.get("v") == jogo.web_versao
+    if dados.get("s") != jogo.slug or dados.get("v") != jogo.web_versao:
+        return False
+    return fichas.token_vale(jogo.slug, dados.get("p")) if por_ficha else True
 
 
 def url_publica(jogo) -> str:
@@ -288,10 +300,10 @@ def url_publica(jogo) -> str:
     return reverse("jogo_web", args=[jogo.slug, jogo.web_versao, jogo.web_entrada or "index.html"])
 
 
-def url_assinada(slug: str, versao: str, entrada: str = "index.html") -> str:
+def url_assinada(slug: str, versao: str, entrada: str = "index.html", passe: str | None = None) -> str:
     from django.urls import reverse
 
-    return reverse("jogo_web", args=[slug, chave_assinada(slug, versao), entrada])
+    return reverse("jogo_web", args=[slug, chave_assinada(slug, versao, passe), entrada])
 
 
 def tipo_do_arquivo(caminho: str) -> str:

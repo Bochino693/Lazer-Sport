@@ -1,4 +1,4 @@
-{% load humanize %}{% comment %}
+{% load humanize recompensas_jogos %}{% comment %}
   Um cartão da biblioteca (core/portal_jogos.py), como nas lojas de jogos: a capa quadrada em cima e o
   nome embaixo. Os selos têm lugar fixo: o console no canto de cima à esquerda; Novo, ranking (com o
   recorde, quando já tem) e "já no aparelho" no canto da direita. O cartão inteiro leva à ficha do jogo;
@@ -22,6 +22,7 @@
             <span class="bj-sigla">{{ jogo.sigla }}</span>
             <span class="bj-marcas">
                 {% if jogo.novidade %}<span class="bj-marca bj-marca--nova">Novo</span>{% endif %}
+                {% ficha_do_jogo jogo.slug as ficha %}{% if ficha %}<span class="bj-marca bj-marca--ficha" title="Jogo por ficha: {{ ficha.custo }} pontos para {{ ficha.minutos }} minutos de jogo">{% include "partials/icone_pontos.html" %} {{ ficha.custo }}<span class="bj-ficha-min"> · {{ ficha.minutos }} min</span></span>{% endif %}
                 {% if jogo.ranking %}<span class="bj-marca bj-marca--ranking" title="Com ranking{% if jogo.campeao %} · recorde de {{ jogo.campeao.nome }}: {{ jogo.campeao.pontos|intcomma }} pts{% endif %}"><i class="fa-solid fa-trophy" aria-hidden="true"></i>{% if jogo.campeao %}<span class="bj-oculto">Recorde:</span> {{ jogo.campeao.pontos|intcomma }}{% else %}<span class="bj-oculto">Com ranking</span>{% endif %}</span>{% endif %}
             </span>
         </span>

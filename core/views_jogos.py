@@ -30,6 +30,7 @@ from django.views.generic import View
 
 from sistema_interno.templatetags.interno_extras import estatico
 
+from .fichas import config as fichas_config
 from . import arena, paginas_tema, ranking
 from .home_cache import get_cached_catalog_page
 from .jogos_emulador import (DICAS_DE_CONTROLE, SISTEMAS, controles_do_emulador, controles_do_sistema, gamepad_na_tela, opcoes_no_computador,
@@ -330,6 +331,12 @@ class PartidaJogoView(View):
             dados = json.loads(request.body or b"{}")
         except ValueError:
             return JsonResponse({"erro": "corpo inválido"}, status=400)
+        from . import fichas
+
+        slug = str(dados.get("jogo") or "")[:80]
+        if fichas.da(slug) and not fichas.conta_tem_passe(request.user, slug):
+            # jogo da casa por ficha (seção 161): o código do jogo é público, o recorde só vale com o passe
+            return JsonResponse({"erro": "Use uma ficha para jogar este jogo.", "ficha": True}, status=402)
         try:
             resposta = ranking.registrar_partida(request, dados.get("jogo"), dados.get("pontos"))
         except ranking.PartidaInvalida as erro:
@@ -501,6 +508,10 @@ class ArquivoDoEmuladorView(View):
 
     def get(self, request, slug, nome):
         jogo = _jogo_no_emulador(slug, equipe=request.user.is_staff)
+        from . import fichas
+
+        if fichas.da(slug) and not fichas.conta_tem_passe(request.user, slug):
+            raise Http404("Use uma ficha para jogar este jogo.")
         arquivo = next((a for a in jogo.arquivos_emulador.all() if a.nome == nome and a.e_indice), None)
         if arquivo is None:
             raise Http404("Arquivo não encontrado.")
@@ -596,6 +607,8 @@ class PortalJogosView(View):
             # o como jogar de cada console que está na biblioteca: tecla por tecla e botão por botão
             "controles": {codigo: controles_do_sistema(codigo) for codigo in sorted({c["sistema"] for c in contexto["todos"] if c["sistema"]})},
             "dicas": DICAS_DE_CONTROLE,
+            # os jogos por ficha (seção 161): {slug: [custo, minutos]}, para o selo das capas montadas aqui
+            "fichas": {slug: list(preco) for slug, preco in fichas_config().items()},
         }
         site = str(getattr(settings, "SITE_URL", "") or "https://www.lazersport.com.br").rstrip("/")
         contexto["dados_estruturados"] = json.dumps({

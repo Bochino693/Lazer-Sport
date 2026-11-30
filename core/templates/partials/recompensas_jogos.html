@@ -5,5 +5,8 @@
   {{ rj|json_script:"ls-recompensas-jogos" }}
   <link rel="stylesheet" href="{% estatico 'site/paginas/recompensas-jogos.css' %}">
   <script src="{% estatico 'site/paginas/recompensas-jogos.js' %}" defer></script>
+  {# o relógio da recompensa e as fichas (seção 161) #}
+  <link rel="stylesheet" href="{% estatico 'site/paginas/relogio-jogos.css' %}">
+  <script src="{% estatico 'site/paginas/relogio-jogos.js' %}" defer></script>
   {% if rj.anuncio or rj.google %}<script src="{% estatico 'site/paginas/anuncios-jogos.js' %}" defer></script>{% endif %}
 {% endif %}

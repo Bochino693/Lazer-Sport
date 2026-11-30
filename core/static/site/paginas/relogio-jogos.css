@@ -1,0 +1,101 @@
+/* ======================================================================
+   O RELÓGIO DA RECOMPENSA E AS FICHAS (relogio-jogos.js, LEIA-ME-V10 seção 161).
+   O neon do portal; o relógio fica ACIMA do jogo (nunca por cima dele nem
+   dos controles), num botão de 48 px de altura que abre a folha.
+   ====================================================================== */
+.rj-relogio-lugar { margin: 0 0 12px; }
+.rj-relogio-lugar[hidden] { display: none; }
+.rj-faixa .rj-relogio-lugar { flex: 1 1 260px; min-width: 0; margin: 0; }
+.rj-faixa--relogio .rj-faixa-icone, .rj-faixa--relogio .rj-faixa-texto { display: none; }
+
+.rj-relogio {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 10px 6px 6px; box-sizing: border-box;
+  border: 1px solid rgba(255, 210, 63, .3); border-radius: 18px; color: #eaf2ff; text-align: left; cursor: pointer;
+  background: linear-gradient(100deg, rgba(255, 210, 63, .1), rgba(63, 208, 255, .07) 60%, rgba(255, 255, 255, .03));
+  font: 600 .9rem/1.2 "Poppins", system-ui, sans-serif; -webkit-tap-highlight-color: transparent;
+}
+.rj-relogio:hover { border-color: rgba(255, 210, 63, .55); }
+.rj-relogio:focus-visible { outline: 3px solid #3fd0ff; outline-offset: 2px; }
+.rj-relogio-anel { position: relative; flex: none; width: 44px; height: 44px; }
+.rj-relogio-anel svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.rj-relogio-anel circle { fill: none; stroke-width: 4; }
+.rj-anel-fundo { stroke: rgba(255, 255, 255, .12); }
+.rj-anel-valor { stroke: #ffd23f; stroke-linecap: round; transition: stroke-dasharray .9s linear; }
+.rj-relogio-ico { position: absolute; inset: 0; display: grid; place-items: center; color: #ffd23f; }
+.rj-relogio-ico svg { width: 20px; height: 20px; transform: none; }
+.rj-relogio-texto { display: grid; flex: 1 1 auto; min-width: 0; }
+.rj-relogio-linha1 { overflow: hidden; color: #fff; font-weight: 800; font-size: .98rem; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.rj-relogio-linha2 { overflow: hidden; color: #a9bcd9; font-size: .78rem; text-overflow: ellipsis; white-space: nowrap; }
+.rj-relogio-saldo {
+  display: inline-flex; flex: none; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border-radius: 999px;
+  background: rgba(255, 210, 63, .14); color: #ffd23f; font-weight: 900; font-variant-numeric: tabular-nums;
+}
+.rj-relogio-saldo[hidden], .rj-relogio-mais[hidden] { display: none; }
+.rj-relogio-mais-botao {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 12px;
+  background: linear-gradient(180deg, #ffe27a, #ffd23f); color: #1a0f00; font-weight: 900; font-size: .8rem; white-space: nowrap;
+}
+.rj-relogio--parado .rj-anel-valor { stroke: #a9bcd9; }
+.rj-relogio--parado .rj-relogio-linha2 { color: #ffd23f; }
+.rj-relogio--ficha { border-color: rgba(180, 140, 255, .45); }
+.rj-relogio--ficha .rj-anel-valor { stroke: #b48cff; }
+.rj-relogio--fim { border-color: rgba(255, 71, 87, .6); }
+.rj-relogio--fim .rj-anel-valor { stroke: #ff4757; }
+.rj-relogio--pronto { border-color: rgba(255, 210, 63, .8); box-shadow: 0 0 0 3px rgba(255, 210, 63, .15); }
+.rj-relogio--visitante .rj-anel-valor { stroke: transparent; }
+.rj-so-leitor { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 420px) {
+  .rj-relogio { gap: 8px; }
+  .rj-relogio-saldo { padding: 0 8px; }
+}
+
+/* ---------------------------------------------------------------- a folha (no celular, sobe de baixo) */
+.rj-cartao--folha { text-align: left; }
+.rj-cartao--folha .rj-kicker { margin-left: 0; }
+.rj-marcos { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.rj-marco { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 10px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 14px; background: rgba(255, 255, 255, .04); }
+.rj-marco-bola { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .2); font-weight: 900; font-size: .85rem; }
+.rj-marco-texto { display: grid; min-width: 0; }
+.rj-marco-texto b { color: #fff; font-size: .9rem; }
+.rj-marco-texto small { color: #a9bcd9; font-size: .76rem; font-variant-numeric: tabular-nums; }
+.rj-marco-pontos { display: inline-flex; align-items: center; gap: 4px; color: #ffd23f; font-weight: 900; }
+.rj-marco-pontos svg { width: 1em; height: 1em; }
+.rj-marco--aberto .rj-marco-bola { border-color: transparent; background: #2ee59d; color: #032414; }
+.rj-marco--pronto { border-color: rgba(255, 210, 63, .6); }
+.rj-marco--pronto .rj-marco-bola { border-color: transparent; background: #ffd23f; color: #1a0f00; }
+.rj-marco--proximo .rj-marco-bola { border-color: #3fd0ff; color: #3fd0ff; }
+.rj-folha-ficha { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border-radius: 14px; background: rgba(180, 140, 255, .12); color: #e5dbff; font-weight: 700; font-size: .88rem; }
+.rj-folha-ficha svg { width: 1.2em; height: 1.2em; color: #ffd23f; flex: none; }
+.rj-folha-nota { margin: 10px 0 0; color: #a9bcd9; font-size: .78rem; text-align: center; }
+.rj-ficha-selo { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0 10px; color: #ffd23f; }
+.rj-ficha-selo .rj-ficha-ico { width: 40px; height: 40px; }
+.rj-ficha-selo b { font: 900 2rem/1 "Montserrat", "Poppins", sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+.rj-ficha-selo small { color: #a9bcd9; font-weight: 800; }
+.rj-cartao--ficha { text-align: center; }
+.rj-jeitos { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; text-align: left; }
+.rj-jeitos li { padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .05); color: #d5e4fb; font-size: .86rem; }
+@media (max-width: 600px) {
+  .rj-fundo--folha { place-items: end center; padding-bottom: 0; }
+  .rj-fundo--folha .rj-cartao--folha { width: 100%; border-radius: 26px 26px 0 0; padding-bottom: max(18px, env(safe-area-inset-bottom)); animation: rj-folha-sobe .28s cubic-bezier(.2, .9, .3, 1) both; }
+}
+@keyframes rj-folha-sobe { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------------------------------------------------------------- "Ficha acabou": o jogo para atrás */
+.rj-ficha-fim {
+  position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 12px; overflow: auto;
+  background: rgba(2, 5, 15, .82); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+.rj-ficha-fim-cartao { width: min(360px, 100%); padding: 20px; border: 1px solid rgba(255, 210, 63, .35); border-radius: 22px; background: #0c1634; color: #eaf2ff; text-align: center; }
+.rj-ficha-fim-ico svg { width: 44px; height: 44px; color: #ffd23f; }
+.rj-ficha-fim h2 { margin: 6px 0 4px; color: #fff; font-size: 1.3rem; font-weight: 900; }
+.rj-ficha-fim p { margin: 0; color: #a9bcd9; font-size: .9rem; }
+@media (max-width: 600px) {
+  .rj-ficha-fim-cartao { padding: 14px; }
+  .rj-ficha-fim-ico svg { width: 30px; height: 30px; }
+  .rj-ficha-fim h2 { font-size: 1.1rem; }
+  .rj-ficha-fim .rj-acoes { margin-top: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rj-anel-valor { transition: none; }
+  .rj-fundo--folha .rj-cartao--folha { animation: none; }
+}

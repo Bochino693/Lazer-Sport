@@ -3500,6 +3500,9 @@ class PontoGanho(Prime):
         # os jogos (LEIA-ME-V10, seção 153): fatos definitivos, como o resgate
         PRESENTE_JOGO = "presente_jogo", "Presente do tempo de jogo"
         ANUNCIO = "anuncio", "Anúncio assistido"
+        # as fichas dos jogos (seção 161): o gasto para jogar e a devolução automática
+        FICHA = "ficha", "Ficha de jogo"
+        FICHA_DEVOLVIDA = "ficha_devolvida", "Ficha devolvida"
 
     #: Origens recalculadas a partir dos favoritos. As demais são
     #: definitivas -- resgate não se refaz sozinho.
@@ -3965,6 +3968,62 @@ class ExibicaoAnuncioJogos(models.Model):
 
     def __str__(self):
         return f"{self.get_fonte_display()} · {self.inicio:%d/%m %H:%M}"
+
+
+class FichaJogo(models.Model):
+    """Quanto custa jogar um jogo, em pontos (LEIA-ME-V10, seção 161). Sem linha ou 0: grátis.
+
+    Vale para qualquer jogo do portal -- os da casa (que moram no código) e os
+    cadastrados --, por isso a chave é o endereço (slug), e não o cadastro.
+    """
+
+    slug = models.SlugField(max_length=80, unique=True)
+    custo = models.PositiveIntegerField("Custo para jogar (pontos)", default=0)
+    minutos = models.PositiveSmallIntegerField("Minutos por ficha", default=15)
+    atualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Ficha de jogo"
+        verbose_name_plural = "Fichas dos jogos"
+
+    def __str__(self):
+        return f"{self.slug}: {self.custo} pontos / {self.minutos} min"
+
+
+class PasseFicha(models.Model):
+    """Uma ficha usada: o passe para jogar por `segundos_limite` de TEMPO DE JOGO (os pulsos).
+
+    O tempo só anda com a página do jogo à vista e a pessoa jogando (o mesmo
+    pulso dos presentes, seção 153.1); o relógio de parede só serve de teto
+    (`fim_relogio`), para o passe não ficar guardado para sempre.
+    """
+
+    class Estado(models.TextChoices):
+        ATIVO = "ativo", "Valendo"
+        ACABOU = "acabou", "Acabou"
+        DEVOLVIDO = "devolvido", "Devolvido"
+
+    usuario = models.ForeignKey(User, on_delete=models.CASCADE, related_name="passes_ficha")
+    slug = models.SlugField(max_length=80, db_index=True)
+    nome = models.CharField(max_length=120, blank=True)
+    token = models.CharField(max_length=48, unique=True)
+    custo = models.PositiveIntegerField(help_text="Pontos pagos, somando as fichas a mais.")
+    compras = models.PositiveSmallIntegerField(default=1)
+    segundos_limite = models.PositiveIntegerField()
+    segundos = models.PositiveIntegerField(default=0)
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.ATIVO, db_index=True)
+    comprado_em = models.DateTimeField()
+    primeiro_pulso_em = models.DateTimeField(null=True, blank=True)
+    ultimo_pulso_em = models.DateTimeField(null=True, blank=True)
+    fim_relogio = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "Ficha usada"
+        verbose_name_plural = "Fichas usadas"
+        indexes = [models.Index(fields=["usuario", "slug", "estado"], name="passe_ficha_conta_jogo")]
+
+    def __str__(self):
+        return f"{self.usuario} · {self.slug} · {self.estado}"
 
 
 class RecordeJogo(models.Model):

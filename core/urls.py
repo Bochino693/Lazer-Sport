@@ -14,7 +14,7 @@ from .views_app_avisos import service_worker_do_site
 from .escudo_jogos import ArmadilhaView, PasseDoJogoView
 from .views_app_jogos import manifesto_dos_jogos, service_worker_dos_jogos
 from .views_jogos_web import ArquivoJogoWebView
-from .views_recompensas_jogos import (AbrirPresenteView, CliqueAnuncioView, ComecarAnuncioView, TempoDeJogoView,
+from .views_recompensas_jogos import (AbrirPresenteView, FichaDoJogoView, CliqueAnuncioView, ComecarAnuncioView, TempoDeJogoView,
                                      TerminarAnuncioView, ads_txt)
 from sistema_interno.views_avisos_app import InscricaoDoAplicativoView
 from .views_arena import ArenaView
@@ -334,6 +334,8 @@ urlpatterns = [
     path("jogos/<slug:slug>/web/<str:chave>/<path:caminho>", ArquivoJogoWebView.as_view(), name="jogo_web"),
     # o passe: a prova de trabalho que libera de onde baixar o jogo (core/escudo_jogos.py)
     path("jogos/<slug:slug>/passe/", PasseDoJogoView.as_view(), name="jogo_passe"),
+    # as fichas (seção 161): o preço, o passe valendo e usar uma ficha
+    path("jogos/<slug:slug>/ficha/", FichaDoJogoView.as_view(), name="jogo_ficha"),
     path("jogos/<slug:slug>/emulador/<path:nome>", ArquivoDoEmuladorView.as_view(), name="jogo_emulador_arquivo"),
 
     path("eventos/", EventosView.as_view(), name="eventos"),

@@ -202,7 +202,8 @@ def pulsar(usuario, agora=None) -> dict:
         linha.ultimo_pulso = agora
         linha.pulsos += 1
         linha.save(update_fields=["segundos", "ultimo_pulso", "pulsos"])
-    return situacao(linha)
+    # o crédito deste pulso também anda a ficha do jogo aberto (core/fichas.py, seção 161)
+    return {**situacao(linha), "credito": credito}
 
 
 def situacao_de(usuario) -> dict:
