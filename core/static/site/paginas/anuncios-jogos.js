@@ -26,6 +26,86 @@
   var C = R.config, U = R.util, el = U.el, numero = U.numero;
   var ocupado = false;
 
+  /* ---------------------------------------------------------------- o Google (seção 153.3)
+     O caminho oficial dos anúncios em jogos na web: AdSense "H5 Games Ads",
+     Ad Placement API (adBreak com type "reward"). O script só é carregado
+     com o Google ligado no painel, na área de jogos, DEPOIS de a página
+     abrir (não atrasa o jogo). Marcado para crianças quando o painel manda
+     (data-tag-for-child-directed-treatment="1"). Sem anúncio do Google na
+     hora (o Google diz no adBreakDone, ou o script nem chegou), o caminho
+     segue para o vídeo do parceiro. Os pontos só no adViewed. */
+  var G = C.google;
+  if (G && G.cliente) {
+    var carregou = false, falhou = false;
+    window.adsbygoogle = window.adsbygoogle || [];
+    var adBreak = window.adBreak = window.adBreak || function (o) { window.adsbygoogle.push(o); };
+    var adConfig = window.adConfig = window.adConfig || function (o) { window.adsbygoogle.push(o); };
+    var carregar = function () {
+      var s = document.createElement("script");
+      s.async = true;
+      s.src = G.script + "?client=" + encodeURIComponent(G.cliente);
+      s.crossOrigin = "anonymous";
+      s.setAttribute("data-ad-client", G.cliente);
+      if (G.infantil) s.setAttribute("data-tag-for-child-directed-treatment", "1");
+      if (G.teste) s.setAttribute("data-adbreak-test", "on");
+      s.onload = function () { carregou = true; };
+      s.onerror = function () { falhou = true; };
+      document.head.appendChild(s);
+      adConfig({ preloadAdBreaks: "on", sound: "on" });
+    };
+    var depoisDeAbrir = function () {
+      if (window.requestIdleCallback) window.requestIdleCallback(carregar, { timeout: 4000 }); else setTimeout(carregar, 1500);
+    };
+    if (document.readyState === "complete") depoisDeAbrir(); else window.addEventListener("load", depoisDeAbrir, { once: true });
+
+    R.google = {
+      pronto: function () { return !falhou; },
+      /* Promessa: true se o Google cuidou (mostrou, ou a pessoa fechou), false para cair no vídeo. */
+      mostrar: function () {
+        return new Promise(function (resolver) {
+          var resolvido = false, chamou = false, token = "";
+          var fim = function (valor) { if (!resolvido) { resolvido = true; resolver(valor); } };
+          // o script não chegou (bloqueado, sem rede): o vídeo do parceiro
+          var espera = setTimeout(function () { if (!chamou) fim(false); }, carregou ? 4000 : 2500);
+          adBreak({
+            type: "reward",
+            name: "recompensa-jogos",
+            beforeAd: function () { document.dispatchEvent(new CustomEvent("ls-anuncio", { detail: { tocando: true } })); },
+            afterAd: function () { document.dispatchEvent(new CustomEvent("ls-anuncio", { detail: { tocando: false } })); },
+            beforeReward: function (showAdFn) {
+              chamou = true;
+              clearTimeout(espera);
+              R.comecarAnuncio("google").then(function (d) {
+                if (!d) { fim(true); return; }  // limite ou intervalo: o recado já saiu
+                token = d.token;
+                showAdFn();
+              }).catch(function () { fim(false); });
+            },
+            adDismissed: function () {
+              U.avisar("info", "Anúncio fechado", "Você saiu antes do fim: desta vez sem pontos.");
+              fim(true);
+            },
+            adViewed: function () {
+              R.terminarAnuncio(token).then(function (d) {
+                var p = R.janela({ tipo: "anuncio", classe: "rj-cartao--video", kicker: "Anúncio", titulo: "", sub: "" });
+                if (d.ok) R.resultadoDoAnuncio(p, d);
+                else { p.titulo.textContent = "Anúncio"; p.sub.textContent = d.erro || "Não deu para contar agora."; p.cartao.appendChild(R.botoes([{ rotulo: "Fechar", forte: true, aoClicar: R.fechar }])); }
+              }).catch(function () {
+                U.avisar("erro", "Sem conexão", "Não deu para contar o anúncio. Confira a internet.");
+              }).then(function () { fim(true); });
+            },
+            adBreakDone: function (info) {
+              clearTimeout(espera);
+              // sem anúncio do Google agora (notReady, frequencyCapped, other...): o vídeo do parceiro
+              if (!chamou) fim(false);
+              R.google.ultimo = info && info.breakStatus;
+            }
+          });
+        });
+      }
+    };
+  }
+
   /* ---------------------------------------------------------------- os botões */
   function rotulo() { return "Assistir e ganhar " + numero(C.anuncio.pontos) + " pontos"; }
   function ligarBotoes() {
@@ -45,7 +125,13 @@
     if (ocupado) return;
     ocupado = true;
     var google = R.google && R.google.pronto && R.google.pronto();
-    var caminho = google ? R.google.mostrar().then(function (mostrou) { if (!mostrou) return video(); }) : video();
+    var caminho = google
+      ? R.google.mostrar().then(function (mostrou) {
+          if (mostrou) return;
+          if (C.anuncio.video) return video();
+          U.avisar("info", "Sem anúncio agora", "Volte daqui a pouco!");
+        })
+      : video();
     Promise.resolve(caminho).catch(function () {
       U.avisar("erro", "Sem conexão", "Não deu para carregar o anúncio agora. Confira a internet e tente de novo.");
     }).then(function () { ocupado = false; });

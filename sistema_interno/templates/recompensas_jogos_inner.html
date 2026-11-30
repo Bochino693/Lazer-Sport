@@ -191,6 +191,36 @@
   </form>
 </section>
 
+<section class="ls-rj-bloco" aria-labelledby="rjGoogleTitulo">
+  <form class="ls-rj-cartao" id="formGoogle" method="post" action="{% url 'recompensas_jogos' %}" autocomplete="off" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="salvar_google">
+    <div class="visually-hidden" id="rjGoogleErro" role="alert"></div>
+    <header class="ls-rj-cabeca">
+      <h2 id="rjGoogleTitulo"><i class="bi bi-google" aria-hidden="true"></i> Google: anúncios premiados nos jogos</h2>
+      <span class="ls-rj-selo ls-rj-selo--{% if google_ativo %}{% if cfg.google_teste %}agendado{% else %}no-ar{% endif %}{% else %}off{% endif %}">
+        {% if google_ativo %}{% if cfg.google_teste %}Ligado · modo de teste{% else %}Ligado{% endif %}{% else %}Desligado{% endif %}
+      </span>
+    </header>
+    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> Quando a conta do AdSense for aprovada para jogos (H5 Games Ads), ponha aqui o código de editor e ligue. O anúncio premiado do Google entra primeiro; sem anúncio dele na hora (ou desligado), entra o vídeo do parceiro. O script do Google só carrega na área de jogos e só com isto ligado.</p>
+    <div class="ls-rj-grade">
+      <label class="ls-rj-campo">
+        <span>Código de editor <small>(AdSense › Conta › Informações da conta)</small></span>
+        <input class="form-control" type="text" name="google_cliente" maxlength="30" spellcheck="false" autocapitalize="off" placeholder="ca-pub- e 16 números" value="{{ cfg.google_cliente }}" data-rotulo="Código de editor">
+        <em class="ls-rj-ajuda">Com o código, o site também publica o /ads.txt que o AdSense pede.</em>
+      </label>
+    </div>
+    <div class="ls-rj-chaves">
+      <label class="form-check form-switch"><input class="form-check-input" type="checkbox" name="google_ligado" value="1"{% if cfg.google_ligado %} checked{% endif %}><span class="form-check-label">Ligar os anúncios do Google</span></label>
+      <label class="form-check form-switch"><input class="form-check-input" type="checkbox" name="google_infantil" value="1"{% if cfg.google_infantil %} checked{% endif %}><span class="form-check-label">Tratar como conteúdo para crianças <small>(o portal tem jogos Kids: o Google limita a anúncios adequados)</small></span></label>
+      <label class="form-check form-switch"><input class="form-check-input" type="checkbox" name="google_teste" value="1"{% if cfg.google_teste %} checked{% endif %}><span class="form-check-label">Modo de teste <small>(anúncios simulados do Google, para conferir antes de valer; não rende)</small></span></label>
+    </div>
+    <div class="ls-rj-acoes">
+      <button type="submit" class="btn btn-success btn-lg"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Salvar Google</button>
+    </div>
+  </form>
+</section>
+
 <section class="ls-rj-bloco" aria-labelledby="rjVideosTitulo">
   <header class="ls-rj-cabeca">
     <h2 id="rjVideosTitulo"><i class="bi bi-film" aria-hidden="true"></i> Vídeos dos parceiros</h2>

@@ -3740,6 +3740,15 @@ class ConfigRecompensasJogos(models.Model):
     anuncios_por_dia = models.PositiveSmallIntegerField("Anúncios com pontos por dia", default=5)
     #: Minutos entre um anúncio com pontos e o próximo, da mesma conta.
     intervalo_anuncios = models.PositiveSmallIntegerField("Intervalo entre anúncios (min)", default=3)
+    # ---- o Google: anúncios premiados para jogos na web (Ad Placement API; seção 153.3)
+    google_ligado = models.BooleanField("Anúncios do Google ligados", default=False)
+    #: O código de editor do AdSense ("ca-pub-" e 16 dígitos). Não é segredo (vai na página), mas
+    #: mora aqui e não no código: o dono põe quando a conta for aprovada.
+    google_cliente = models.CharField("Código de editor (ca-pub-…)", max_length=30, blank=True, default="")
+    #: Marca os pedidos de anúncio como direcionados a crianças (o portal tem jogos Kids).
+    google_infantil = models.BooleanField("Tratar como conteúdo para crianças", default=True)
+    #: data-adbreak-test="on": o Google mostra anúncios simulados (para conferir antes de valer).
+    google_teste = models.BooleanField("Modo de teste do Google", default=False)
     atualizado = models.DateTimeField(auto_now=True)
     atualizado_por = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 

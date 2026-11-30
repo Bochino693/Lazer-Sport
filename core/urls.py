@@ -14,7 +14,7 @@ from .views_app_avisos import service_worker_do_site
 from .escudo_jogos import ArmadilhaView, PasseDoJogoView
 from .views_app_jogos import manifesto_dos_jogos, service_worker_dos_jogos
 from .views_recompensas_jogos import (AbrirPresenteView, CliqueAnuncioView, ComecarAnuncioView, TempoDeJogoView,
-                                     TerminarAnuncioView)
+                                     TerminarAnuncioView, ads_txt)
 from sistema_interno.views_avisos_app import InscricaoDoAplicativoView
 from .views_arena import ArenaView
 from .views_projeto3d import PedirProjeto3DView, monte_seu_projeto
@@ -159,6 +159,8 @@ urlpatterns = [
     # Ver `core.views.pronto`.
     path("pronto/", pronto, name="pronto"),
     path("robots.txt", robots_txt, name="robots_txt"),
+    # o ads.txt do AdSense, quando o Google dos jogos tem código de editor (seção 153.3)
+    path("ads.txt", ads_txt, name="ads_txt"),
     path("privacidade/", PrivacidadeView.as_view(), name="privacidade"),
     path("sitemap.xml", sitemap, {"sitemaps": sitemaps}, name="sitemap"),
     # A chave do IndexNow (core/indexnow.py): /<chave>.txt, só a configurada.

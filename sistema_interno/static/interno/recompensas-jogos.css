@@ -101,3 +101,6 @@
 }
 .ls-rj-aviso i{color:var(--yellow-texto)}
 .ls-rj-grade--folha{max-width:none}
+.ls-rj-chaves{display:grid;gap:10px;margin:0 0 16px}
+.ls-rj-chaves .form-check{margin:0;color:var(--text-2);font-weight:700}
+.ls-rj-chaves small{font-weight:600;color:var(--muted)}

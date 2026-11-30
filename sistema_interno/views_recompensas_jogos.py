@@ -92,6 +92,7 @@ class RecompensasJogosView(RespostaJSONMixin, InternoRequiredMixin, View):
             "videos": videos,
             "videos_dados": {str(c["dados"]["id"]): c["dados"] for c in videos},
             "video_maximo_mb": VIDEO_MAXIMO // (1024 * 1024),
+            "google_ativo": regras.google_ativo(cfg),
         })
 
     @staticmethod
@@ -225,3 +226,28 @@ class RecompensasJogosView(RespostaJSONMixin, InternoRequiredMixin, View):
         video.ativo = not video.ativo
         video.save(update_fields=["ativo", "atualizado"])
         return self.sucesso(request, f"Vídeo “{video.titulo}” {'ativado' if video.ativo else 'desativado'}.")
+
+    # ------------------------------------------------------------ o Google (seção 153.3)
+    def acao_salvar_google(self, request):
+        cfg = ConfigRecompensasJogos.objects.select_for_update().filter(pk=1).first() or ConfigRecompensasJogos(pk=1)
+        cliente = "".join((request.POST.get("google_cliente") or "").split()).lower()
+        if cliente.startswith("pub-"):
+            cliente = "ca-" + cliente
+        if cliente and not regras.FORMATO_CLIENTE.match(cliente):
+            raise ErroDeFormulario(
+                "O código de editor é “ca-pub-” e 16 números, como aparece no AdSense (Conta > Informações da conta).",
+                campo="google_cliente", titulo="Confira o código")
+        ligado = request.POST.get("google_ligado") in ("1", "on", "true")
+        if ligado and not cliente:
+            raise ErroDeFormulario("Para ligar, informe o código de editor do AdSense (ca-pub-…).",
+                                   campo="google_cliente", titulo="Falta o código")
+        cfg.google_cliente = cliente
+        cfg.google_ligado = ligado
+        cfg.google_infantil = request.POST.get("google_infantil") in ("1", "on", "true")
+        cfg.google_teste = request.POST.get("google_teste") in ("1", "on", "true")
+        cfg.atualizado_por = request.user
+        cfg.save()
+        if not ligado:
+            return self.sucesso(request, "Google salvo (desligado). Os anúncios seguem com os vídeos dos parceiros.")
+        return self.sucesso(request, "Google ligado" + (" em modo de teste" if cfg.google_teste else "")
+                            + ". Sem anúncio do Google na hora, entra o vídeo do parceiro.")

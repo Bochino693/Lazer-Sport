@@ -278,3 +278,96 @@ class PainelDosAnunciosTests(TestCase):
             video = VideoAnuncioJogos.objects.get()
             self.assertTrue(video.video.name.startswith("anuncios_jogos/videos/anuncio"))
             self.assertTrue(os.path.exists(video.video.path))
+
+
+CODIGO = "ca-pub-1234567890123456"  # inventado, só para o teste
+
+
+class GoogleTests(BaseAnuncios):
+    def ligar(self, **campos):
+        cfg = regras.config()
+        cfg.google_ligado, cfg.google_cliente = True, CODIGO
+        for nome, valor in campos.items():
+            setattr(cfg, nome, valor)
+        cfg.save()
+
+    def config_da_pagina(self):
+        html = self.client.get(reverse("jogos")).content.decode()
+        bruto = html.split('id="ls-recompensas-jogos" type="application/json">')[1].split("</script>")[0]
+        return html, json.loads(bruto)
+
+    def test_desligado_o_script_do_google_nao_vem(self):
+        html, dados = self.config_da_pagina()
+        self.assertIsNone(dados["google"])
+        self.assertNotIn("googlesyndication", html)
+
+    def test_sem_codigo_valido_nao_liga(self):
+        self.ligar(google_cliente="ca-pub-123")
+        self.assertFalse(regras.google_ativo())
+        self.assertIsNone(self.config_da_pagina()[1]["google"])
+
+    def test_ligado_com_o_publico_infantil_marcado(self):
+        self.ligar()
+        html, dados = self.config_da_pagina()
+        self.assertEqual(dados["google"]["cliente"], CODIGO)
+        self.assertTrue(dados["google"]["infantil"])
+        self.assertFalse(dados["google"]["teste"])
+        self.assertEqual(dados["google"]["script"], "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js")
+        # o script não vai direto no HTML: o anuncios-jogos.js carrega depois de a página abrir
+        self.assertNotIn('src="https://pagead2', html)
+        self.assertIn("anuncios-jogos.js", html)
+
+    def test_ligado_sem_video_ainda_mostra_o_botao(self):
+        VideoAnuncioJogos.objects.all().delete()
+        anuncios_jogos.esquecer_no_ar()
+        self.ligar()
+        dados = self.config_da_pagina()[1]
+        self.assertFalse(dados["anuncio"]["video"])
+
+    def test_pontos_so_no_visto_e_nao_na_hora(self):
+        self.ligar()
+        self.client.force_login(self.user)
+        dados = self.postar("jogos_anuncio_comecar", {"fonte": "google"}).json()
+        self.assertTrue(dados["ok"])
+        self.assertEqual((dados["fonte"], dados["minimo"]), ("google", regras.GOOGLE_MINIMO))
+        self.assertNotIn("video", dados)
+        self.assertEqual(self.terminar(dados["token"]).json()["motivo"], "cedo")
+        self.voltar_no_tempo(dados["token"], regras.GOOGLE_MINIMO + 1)
+        fim = self.terminar(dados["token"]).json()
+        self.assertEqual(fim["pontos"], 10)
+        self.assertEqual(anuncios_jogos.numeros()["por_anuncio"][0]["titulo"], "Google")
+
+    def test_ads_txt(self):
+        self.assertEqual(self.client.get("/ads.txt").status_code, 404)
+        self.ligar(google_ligado=False)
+        resposta = self.client.get("/ads.txt")
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(resposta.content.decode(), "google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n")
+
+
+class PainelDoGoogleTests(PainelDosAnunciosTests):
+    def google(self, **campos):
+        dados = {"action": "salvar_google", "google_cliente": CODIGO, "google_ligado": "1", "google_infantil": "1"}
+        dados.update(campos)
+        return self.postar(dados)
+
+    def test_salvar_e_ligar(self):
+        resposta = self.google(google_cliente=" pub-1234567890123456 ", google_teste="1")
+        self.assertEqual(resposta.json()["status"], "sucesso", resposta.content)
+        cfg = ConfigRecompensasJogos.objects.get(pk=1)
+        self.assertEqual((cfg.google_cliente, cfg.google_ligado, cfg.google_infantil, cfg.google_teste),
+                         (CODIGO, True, True, True))
+        self.assertContains(self.client.get("/site/recompensas-jogos/", **INTERNO), "Ligado · modo de teste")
+
+    def test_codigo_errado_e_recusado(self):
+        resposta = self.google(google_cliente="ca-pub-12")
+        self.assertEqual(resposta.status_code, 400)
+        self.assertEqual(resposta.json()["campo"], "google_cliente")
+
+    def test_ligar_sem_codigo_e_recusado(self):
+        self.assertEqual(self.google(google_cliente="").status_code, 400)
+        self.assertEqual(self.google(google_cliente="", google_ligado="").json()["status"], "sucesso")
+
+    def test_publico_infantil_pode_ser_desmarcado(self):
+        self.google(google_infantil="")
+        self.assertFalse(ConfigRecompensasJogos.objects.get(pk=1).google_infantil)

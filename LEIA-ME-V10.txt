@@ -12045,3 +12045,106 @@ TESTES
   assistir 4 anúncios com pontos hoje", a janela no centro, o botão no fim
   da partida de um jogo da casa e os números do painel (exibições, até o
   fim, por anúncio). Sem rolagem lateral e sem erro de JavaScript.
+
+153.3 O GOOGLE (AD PLACEMENT API) ATRÁS DA CONFIGURAÇÃO, COM O PÚBLICO INFANTIL
+-------------------------------------------------------------------------------
+O CAMINHO OFICIAL
+  Anúncios em jogos na web, do Google: AdSense "H5 Games Ads", pela Ad
+  Placement API -- adBreak({type: "reward", beforeReward(showAdFn),
+  adViewed, adDismissed, adBreakDone}). Documentação usada:
+    https://developers.google.com/ad-placement/apis  (adBreak, reward)
+    https://developers.google.com/ad-placement/docs/test  (modo de teste)
+    https://support.google.com/adsense/answer/9955214  (o código da página
+      de jogo e os atributos, entre eles o do público infantil)
+  (Lidas pela busca: o acesso direto a developers.google.com e a
+  support.google.com estava bloqueado nesta máquina. Conferir na página
+  oficial antes de ligar de verdade.)
+
+COMO ENTRA NA PÁGINA (core/static/site/paginas/anuncios-jogos.js)
+  * Só com o Google LIGADO no painel e com um código de editor no formato
+    certo ("ca-pub-" e 16 números) -- e só na área de jogos. Desligado, o
+    HTML nem cita o Google (há teste).
+  * O script oficial (https://pagead2.googlesyndication.com/pagead/js/
+    adsbygoogle.js?client=<código>, async, crossorigin="anonymous",
+    data-ad-client) é inserido DEPOIS de a página abrir (no "load", em
+    tempo ocioso): a página do jogo não fica mais lenta. Com ele:
+    adConfig({preloadAdBreaks: "on", sound: "on"}).
+  * PÚBLICO INFANTIL: com "Tratar como conteúdo para crianças" (ligado por
+    padrão), o script leva data-tag-for-child-directed-treatment="1" -- o
+    atributo da página de jogo do AdSense para marcar os pedidos como
+    direcionados a crianças (o Google limita a anúncios adequados).
+    ATENÇÃO: o Google Ad Manager passou a preferir o "Tag for age
+    treatment" no lugar do TFCD; para o código de jogos do AdSense o
+    atributo documentado continua sendo o TFCD. Conferir na aprovação.
+  * Modo de teste (data-adbreak-test="on"): anúncios simulados do Google,
+    para conferir antes de valer. Não rende.
+  * Ao tocar em "Assistir e ganhar N pontos": adBreak reward. No
+    beforeReward o site começa a exibição (fonte "google", com o mesmo
+    limite e intervalo) e só então chama showAdFn(); os pontos só no
+    adViewed (terminar com o token; o servidor exige 5 s desde o começo,
+    para não dar para chamar a URL na hora). adDismissed: "desta vez sem
+    pontos". O Google NÃO tem confirmação servidor a servidor para jogos na
+    web (o AdMob tem; o H5 não): o "visto" é o do script do Google na
+    página.
+  * SEM ANÚNCIO DO GOOGLE NA HORA (adBreakDone sem beforeReward: notReady,
+    frequencyCapped, other...), script bloqueado (bloqueador de anúncio) ou
+    sem resposta em 2,5-4 s: cai para o vídeo do parceiro; sem vídeo, "Sem
+    anúncio agora".
+  * /ads.txt: com o código de editor salvo, o site publica a linha do
+    Google ("google.com, pub-…, DIRECT, f08c47fec0942fa0"); sem código, 404.
+
+O QUE O DONO FAZ PARA LIGAR
+  1. Conta do AdSense com o site lazersport.com.br aprovado e o pedido de
+     acesso aos anúncios para jogos (H5 Games Ads / Ad Placement API) --
+     é por solicitação e aprovação do Google.
+  2. Painel > Gestão > Anúncios e presentes > "Google: anúncios premiados
+     nos jogos": o código de editor (AdSense > Conta > Informações da conta,
+     "ca-pub-…"), ligar, "Modo de teste" ligado para conferir; depois de
+     conferido, desligar o modo de teste.
+  3. Deixar "Tratar como conteúdo para crianças" ligado (o portal tem jogos
+     Kids).
+  NUNCA se inventa código de editor: o campo começa vazio.
+
+PRIVACIDADE E CSP
+  O site não manda dado pessoal ao Google: só o script oficial dele, que
+  carrega com o recurso ligado e só na área de jogos, coleta o que o
+  Google coleta. O site não tem Content-Security-Policy nas páginas (só nos
+  downloads de arquivo, com "sandbox"), então nada foi liberado. Se um dia
+  houver CSP, liberar: script-src pagead2.googlesyndication.com e
+  tpc.googlesyndication.com; frame-src googleads.g.doubleclick.net,
+  tpc.googlesyndication.com e www.google.com; connect-src
+  pagead2.googlesyndication.com (conferir a lista atual do Google). A
+  página do emulador, que tem COEP require-corp, não carrega o Google (o
+  script fica na página do jogo, por fora do quadro).
+
+ARQUIVOS
+  core/models.py (google_ligado, google_cliente, google_infantil,
+  google_teste), core/migrations/0225_anuncios_do_google_nos_jogos.py (só
+  esquema), core/recompensas_jogos.py (google_ativo, o formato do código,
+  o endereço do script, ads.txt), core/anuncios_jogos.py (fonte google),
+  core/views_recompensas_jogos.py (ads_txt), core/urls.py,
+  core/templatetags/recompensas_jogos.py, core/static/site/paginas/
+  anuncios-jogos.js e recompensas-jogos.js (o pulso não repete em menos de
+  25 s), sistema_interno/views_recompensas_jogos.py (salvar_google),
+  templates/recompensas_jogos_inner.html, static/interno/
+  recompensas-jogos.css.
+
+TESTES
+  core/tests_anuncios_jogos.py (GoogleTests, PainelDoGoogleTests):
+  desligado o Google não vem; código inválido não liga; ligado com o
+  público infantil marcado e o script fora do HTML (carregado depois);
+  ligado sem vídeo ainda mostra o botão; pontos só depois do mínimo; o
+  ads.txt; o painel (salvar e ligar, "pub-…" vira "ca-pub-…", código
+  errado recusado, ligar sem código recusado, público infantil
+  desmarcável).
+  CONFERIDO NO CHROMIUM COM O SCRIPT DO GOOGLE SIMULADO (o endereço do
+  Google respondido pelo teste com um script que faz o que a documentação
+  descreve; nenhum pedido saiu para o Google): a tag inserida depois de a
+  página abrir, com data-ad-client, data-tag-for-child-directed-treatment
+  ="1" e data-adbreak-test="on"; o anúncio premiado de ponta a ponta
+  (beforeReward -> showAdFn -> adViewed -> "+10 pontos" e o saldo); o
+  "sem anúncio" (notReady) e o script bloqueado caindo para o vídeo do
+  parceiro; a seção do Google no painel com a janela de erro do código.
+  NÃO CONFERIDO (sem conta aprovada aqui): o script de verdade do Google,
+  anúncio real, a aprovação, a receita, o efeito real do atributo
+  infantil e o ads.txt lido pelo AdSense.

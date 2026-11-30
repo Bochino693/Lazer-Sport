@@ -60,8 +60,14 @@ CHAVE_CONFIG = "ls:config-recompensas-jogos"
 CONFIG_SEGUNDOS = 300
 #: No máximo tantos marcos na configuração.
 MARCOS_MAXIMO = 6
-#: O anúncio do Google: o mínimo de segundos entre começar e o "visto" (seção 153.3).
+#: O anúncio do Google: o mínimo de segundos entre começar e o "visto" (seção 153.3). O Google
+#: não tem confirmação servidor a servidor para anúncios de jogos na web: o "visto" é o
+#: `adViewed` da página; este mínimo só impede chamar a URL de terminar na hora.
 GOOGLE_MINIMO = 5
+#: O script oficial do AdSense (Ad Placement API); o código de editor vai em ?client=.
+GOOGLE_SCRIPT = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"
+#: A linha do ads.txt do Google (o "f08c47fec0942fa0" é o identificador fixo do Google).
+ADS_TXT = "google.com, {pub}, DIRECT, f08c47fec0942fa0\n"
 
 
 class ErroPresente(Exception):

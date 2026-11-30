@@ -376,8 +376,12 @@
     clearTimeout(relogio);
     relogio = setTimeout(pulsar, ms == null ? INTERVALO : ms);
   }
+  var ultimoPulso = 0;
   function pulsar() {
     if (!ativo()) { agendar(); return; }
+    // o servidor ignora pulso em cima de pulso (menos de 20 s): nem manda
+    if (Date.now() - ultimoPulso < 25000) { agendar(25000 - (Date.now() - ultimoPulso)); return; }
+    ultimoPulso = Date.now();
     postar(C.urls.tempo).then(function (r) {
       var d = r.dados;
       if (d.intervalo) INTERVALO = Math.max(30, Math.min(300, Number(d.intervalo) || 60)) * 1000;

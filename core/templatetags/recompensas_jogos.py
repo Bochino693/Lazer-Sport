@@ -38,6 +38,13 @@ def recompensas_jogos(context):
             "marcos": [{"minutos": m, "pontos": p, "cupom": regras._tem_cupom(cfg, i + 1)} for i, (m, p) in enumerate(lista)],
         },
         "anuncio": {"pontos": cfg.pontos_por_anuncio, "video": not google or anuncios_jogos.ha_video_no_ar()} if anuncio else None,
+        # o Google (seção 153.3): o anuncios-jogos.js carrega o script dele só com isto, depois de a página abrir
+        "google": {
+            "cliente": cfg.google_cliente,
+            "infantil": bool(cfg.google_infantil),
+            "teste": bool(cfg.google_teste),
+            "script": regras.GOOGLE_SCRIPT,
+        } if anuncio and google else None,
         "urls": {
             "tempo": reverse("jogos_tempo"),
             "abrir": reverse("jogos_presente_abrir"),
