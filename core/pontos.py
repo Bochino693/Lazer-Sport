@@ -310,26 +310,7 @@ def resgatar(usuario, recompensa_id) -> ResgateCupom:
                 f"resgatar {recompensa.nome}."
             )
 
-        expira_em = timezone.now() + timedelta(days=recompensa.validade_dias)
-
-        cupom = Cupom.objects.create(
-            codigo=_codigo_de_cupom(),
-            desconto_percentual=recompensa.desconto_percentual,
-            quantidade_uso=1,
-            todos_usuarios=False,   # exclusivo de quem resgatou
-            exibir_na_vitrine=False,
-            reutilizavel=False,
-            data_expiracao=expira_em,
-        )
-        cupom.cliente.add(perfil)
-
-        resgate = ResgateCupom.objects.create(
-            usuario=usuario,
-            recompensa=recompensa,
-            cupom=cupom,
-            pontos_gastos=recompensa.custo_pontos,
-            expira_em=expira_em,
-        )
+        resgate = emitir_cupom(usuario, perfil, recompensa, recompensa.custo_pontos)
 
         PontoGanho.objects.create(
             usuario=usuario,
@@ -339,13 +320,45 @@ def resgatar(usuario, recompensa_id) -> ResgateCupom:
             descricao=f"Resgate: {recompensa.nome}",
         )
 
-        if recompensa.estoque is not None:
-            recompensa.estoque -= 1
-            recompensa.save(update_fields=["estoque", "atualizado"])
-
         _recalcular_carteira(usuario)
 
         return resgate
+
+
+def emitir_cupom(usuario, perfil, recompensa, pontos_gastos) -> ResgateCupom:
+    """Gera o cupom exclusivo da recompensa e baixa o estoque dela.
+
+    Quem chama já está numa transação, com a recompensa travada
+    (`select_for_update`) e o estoque conferido: o resgate da loja e o
+    presente do tempo de jogo (core/recompensas_jogos.py, que passa 0
+    pontos gastos) usam o mesmo caminho.
+    """
+    expira_em = timezone.now() + timedelta(days=recompensa.validade_dias)
+
+    cupom = Cupom.objects.create(
+        codigo=_codigo_de_cupom(),
+        desconto_percentual=recompensa.desconto_percentual,
+        quantidade_uso=1,
+        todos_usuarios=False,   # exclusivo de quem resgatou
+        exibir_na_vitrine=False,
+        reutilizavel=False,
+        data_expiracao=expira_em,
+    )
+    cupom.cliente.add(perfil)
+
+    resgate = ResgateCupom.objects.create(
+        usuario=usuario,
+        recompensa=recompensa,
+        cupom=cupom,
+        pontos_gastos=pontos_gastos,
+        expira_em=expira_em,
+    )
+
+    if recompensa.estoque is not None:
+        recompensa.estoque -= 1
+        recompensa.save(update_fields=["estoque", "atualizado"])
+
+    return resgate
 
 
 def meus_cupons(usuario):

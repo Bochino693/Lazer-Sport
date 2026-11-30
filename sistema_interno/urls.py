@@ -106,6 +106,7 @@ from .views_importacao import (
 )
 from .views_jogos import JogoGerarApkView, JogoGerarExeView, JogosInnerView
 from .views_jogos_vivo import JogosAoVivoView
+from .views_recompensas_jogos import RecompensasJogosView
 from .views_objetos_3d import Objetos3DInnerView
 from .views_montar_3d import MontarTresDView
 from .views_pedidos_projeto3d import PedidoProjeto3DView, PedidosProjeto3DView
@@ -205,6 +206,8 @@ urlpatterns = [
     # já exige; a rota não passa por por_funcoes de propósito).
     path('site/jogos/', JogosInnerView.as_view(), name='jogos_inner'),
     path('site/jogos/ao-vivo/', JogosAoVivoView.as_view(), name='jogos_ao_vivo'),
+    # anúncios e presentes dos jogos (LEIA-ME-V10, seção 153): a Gestão e o dono (a view cobra a função)
+    path('site/recompensas-jogos/', RecompensasJogosView.as_view(), name='recompensas_jogos'),
     path('site/jogos/<int:pk>/apk/', JogoGerarApkView.as_view(), name='jogo_gerar_apk'),
     path('site/jogos/<int:pk>/exe/', JogoGerarExeView.as_view(), name='jogo_gerar_exe'),
     path('site/objetos-3d/', Objetos3DInnerView.as_view(), name='objetos_3d_inner'),

@@ -1562,6 +1562,7 @@ window.addEventListener("pageshow", function (event) {
 {% if presenca_jogos %}
   {# o "estou aqui" dos jogos (core/presenca_jogos.py): só no portal e nas páginas de jogo, que pedem pela view #}
   <script src="{% estatico 'site/paginas/presenca-jogos.js' %}" data-presenca-url="{% url 'jogos_presenca' %}" data-jogo="{{ presenca_jogos.jogo }}" defer></script>
+  {% include "partials/recompensas_jogos.html" %}
 {% endif %}
 </body>
 </html>

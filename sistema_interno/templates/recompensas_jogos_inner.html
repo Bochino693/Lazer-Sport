@@ -1,0 +1,128 @@
+{% extends "base_inner.html" %}
+{% load interno_extras %}
+{% block title %}Anúncios e presentes dos jogos | Lazer &amp; Sport{% endblock %}
+{% block top_title %}Anúncios e presentes dos jogos{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" data-ls-tela="recompensas-jogos" href="{% estatico 'interno/recompensas-jogos.css' %}">
+{% endblock %}
+
+{% block content %}
+{% comment %}
+  ANÚNCIOS E PRESENTES DOS JOGOS (views_recompensas_jogos.py; LEIA-ME-V10, seção 153).
+  Os números primeiro (o que se mostra a quem anuncia), depois a configuração.
+  Sem select: as escolhas são chips. Salvar passa pelo Painel.ligar.
+{% endcomment %}
+<section class="ls-page-hero">
+  <div class="ls-page-hero-copy">
+    <span class="ls-page-kicker">Lazer &amp; Sport Games · pontos na área de jogos</span>
+    <h1>Anúncios e presentes dos jogos</h1>
+    <p>Quem joga com a conta aberta ganha pontos: um presente a cada marco de tempo de jogo no dia (sem sorteio, o prêmio é fixo){% block hero_anuncios %}{% endblock %}. Os pontos caem na carteira do cliente e viram cupom na loja de pontos.</p>
+  </div>
+  <div class="ls-page-hero-actions">
+    <a class="btn btn-outline-secondary" href="/jogos/" target="_blank" rel="noopener" data-no-soft-nav="true">
+      <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i> Abrir o portal
+    </a>
+  </div>
+</section>
+
+<section class="ls-rj-bloco" aria-labelledby="rjNumerosTitulo">
+  <header class="ls-rj-cabeca">
+    <h2 id="rjNumerosTitulo"><i class="bi bi-bar-chart-fill" aria-hidden="true"></i> Os números dos últimos {{ dias_de_numeros }} dias</h2>
+  </header>
+  <div class="ls-metrics ls-rj-metricas">
+    <article class="ls-metric-card green">
+      <div class="ls-metric-head"><span class="ls-metric-label">Presentes abertos</span><span class="ls-metric-icon"><i class="bi bi-gift-fill"></i></span></div>
+      <strong class="ls-metric-value" data-rj-n="presentes">{{ presentes.abertos }}</strong>
+      <span class="ls-metric-note">{{ presentes.cupons }} com cupom</span>
+    </article>
+    <article class="ls-metric-card blue">
+      <div class="ls-metric-head"><span class="ls-metric-label">Pontos dos presentes</span><span class="ls-metric-icon"><i class="bi bi-coin"></i></span></div>
+      <strong class="ls-metric-value">{{ presentes.pontos }}</strong>
+      <span class="ls-metric-note">dados aos clientes</span>
+    </article>
+    {% block metricas_anuncios %}{% endblock %}
+  </div>
+
+  <div class="ls-rj-tabela-caixa">
+    <table class="ls-rj-tabela">
+      <caption class="visually-hidden">Por dia</caption>
+      <thead><tr><th scope="col">Dia</th><th scope="col">Presentes</th><th scope="col">Pontos</th>{% block colunas_anuncios %}{% endblock %}</tr></thead>
+      <tbody>
+        {% for d in presentes.dias %}
+        <tr>
+          <th scope="row">{{ d.dia|date:"D d/m" }}</th>
+          <td data-rotulo="Presentes">{{ d.abertos }}</td>
+          <td data-rotulo="Pontos">{{ d.pontos }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="ls-rj-bloco" aria-labelledby="rjPresentesTitulo">
+  <form class="ls-rj-cartao" id="formPresentes" method="post" action="{% url 'recompensas_jogos' %}" autocomplete="off" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="salvar_presentes">
+    <div class="visually-hidden" id="rjPresentesErro" role="alert"></div>
+    <header class="ls-rj-cabeca">
+      <h2 id="rjPresentesTitulo"><i class="bi bi-gift-fill" aria-hidden="true"></i> Presentes pelo tempo de jogo</h2>
+      <label class="form-check form-switch ls-rj-chave">
+        <input class="form-check-input" type="checkbox" name="presentes_ligados" value="1"{% if cfg.presentes_ligados %} checked{% endif %}>
+        <span class="form-check-label">Ligados</span>
+      </label>
+    </header>
+    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> O tempo é somado pelo servidor, só com a aba do jogo à vista e a pessoa mexendo. Cada presente abre uma vez por dia, na ordem. Sem conta, a pessoa vê o presente e é convidada a entrar — não ganha.</p>
+
+    <div class="ls-rj-marcos" role="group" aria-label="Marcos e pontos">
+      <div class="ls-rj-marco ls-rj-marco--titulo" aria-hidden="true"><span>Nº</span><span>Minutos de jogo no dia</span><span>Pontos</span></div>
+      {% for l in linhas_marco %}
+      <div class="ls-rj-marco">
+        <span class="ls-rj-marco-n">{{ l.numero }}º</span>
+        <label><span class="visually-hidden">Minutos do {{ l.numero }}º presente</span>
+          <input class="form-control" type="number" min="1" max="1440" step="1" inputmode="numeric" name="marco_{{ l.numero }}" value="{{ l.minutos }}" placeholder="{% if forloop.first %}30{% elif forloop.counter == 2 %}120{% elif forloop.counter == 3 %}240{% else %}—{% endif %}" data-rotulo="Minutos do {{ l.numero }}º presente"></label>
+        <label><span class="visually-hidden">Pontos do {{ l.numero }}º presente</span>
+          <input class="form-control" type="number" min="0" max="5000" step="1" inputmode="numeric" name="pontos_{{ l.numero }}" value="{{ l.pontos }}" placeholder="—" data-rotulo="Pontos do {{ l.numero }}º presente"></label>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="ls-rj-grade">
+      <label class="ls-rj-campo">
+        <span>Presentes por dia <small>(no máximo)</small></span>
+        <input class="form-control" type="number" min="0" max="{{ linhas_marco|length }}" step="1" inputmode="numeric" name="presentes_por_dia" value="{{ cfg.presentes_por_dia }}" required data-rotulo="Presentes por dia">
+      </label>
+    </div>
+
+    <fieldset class="ls-rj-escolha">
+      <legend>Um cupom no lugar dos pontos <small>(opcional)</small></legend>
+      <div class="ls-rj-chips" role="radiogroup" aria-label="Qual presente dá o cupom">
+        <label class="ls-rj-chip"><input type="radio" name="presente_cupom_numero" value="0"{% if not cfg.presente_cupom_numero %} checked{% endif %}><span>Nenhum</span></label>
+        {% for l in linhas_marco %}{% if l.minutos %}
+        <label class="ls-rj-chip"><input type="radio" name="presente_cupom_numero" value="{{ l.numero }}"{% if cfg.presente_cupom_numero == l.numero %} checked{% endif %}><span>{{ l.numero }}º presente</span></label>
+        {% endif %}{% endfor %}
+      </div>
+      {% if recompensas %}
+      <div class="ls-rj-chips" role="radiogroup" aria-label="Qual cupom">
+        {% for r in recompensas %}
+        <label class="ls-rj-chip"><input type="radio" name="presente_recompensa" value="{{ r.pk }}"{% if cfg.presente_recompensa_id == r.pk %} checked{% endif %}><span>{{ r.nome }} · {{ r.desconto_percentual|floatformat:0 }}%</span></label>
+        {% endfor %}
+      </div>
+      <p class="ls-rj-nota">O cupom é um da loja de pontos (o mesmo do resgate, sem gastar pontos). Sem estoque ou desativado, aquele presente dá os pontos dele.</p>
+      {% else %}
+      <p class="ls-rj-nota">Ainda não há recompensa ativa na loja de pontos para usar aqui.</p>
+      {% endif %}
+    </fieldset>
+
+    <div class="ls-rj-acoes">
+      <button type="submit" class="btn btn-success btn-lg"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Salvar presentes</button>
+    </div>
+  </form>
+</section>
+{% block secoes_anuncios %}{% endblock %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% estatico 'interno/recompensas-jogos.js' %}"></script>
+{% endblock %}

@@ -66,6 +66,8 @@ BLOCOS = {
         Item("Visão geral", "home_inner", "bi-grid-fill", "gestao"),
         Item("Indicadores", "dashboard_estoque", "bi-activity", "gestao"),
         Item("Segurança das contas", "seguranca_contas", "bi-shield-check", "gestao"),
+        Item("Anúncios e presentes dos jogos", "recompensas_jogos", "bi-gift-fill", "recompensas_jogos",
+             rotulo="Anúncios e presentes"),
     ),
     "Estoque": (
         Item("Estoque", "stock", "bi-box-seam-fill", "estoque", ativo=("estoque_inner",)),
@@ -133,6 +135,8 @@ BLOCOS = {
     "Lazer & Sport Games": (
         Item("Jogos do portal", "jogos_inner", "bi-controller", "usuarios", rotulo="Jogos · APK · Windows"),
         Item("Ao vivo no portal", "jogos_ao_vivo", "bi-broadcast", "usuarios"),
+        Item("Anúncios e presentes dos jogos", "recompensas_jogos", "bi-gift-fill", "usuarios",
+             rotulo="Anúncios e presentes"),
     ),
     "Estúdio 3D": (
         Item("Objetos 3D", "objetos_3d_inner", "bi-box", "usuarios"),

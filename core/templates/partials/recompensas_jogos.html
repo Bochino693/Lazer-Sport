@@ -1,0 +1,8 @@
+{% load interno_extras recompensas_jogos %}
+{# Os presentes pelo tempo de jogo e os anúncios com recompensa (core/recompensas_jogos.py, LEIA-ME-V10 seção 153): só na área de jogos, só quando ligados #}
+{% recompensas_jogos as rj %}
+{% if rj %}
+  {{ rj|json_script:"ls-recompensas-jogos" }}
+  <link rel="stylesheet" href="{% estatico 'site/paginas/recompensas-jogos.css' %}">
+  <script src="{% estatico 'site/paginas/recompensas-jogos.js' %}" defer></script>
+{% endif %}

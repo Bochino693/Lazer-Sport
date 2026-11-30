@@ -1296,7 +1296,7 @@ class JogoCadastrado(Prime):
             raise ValidationError({"slug": "Este endereço já é de um jogo do simulador. Escolha outro."})
         # /jogos/partida/, /jogos/ranking/, /jogos/presenca/... vêm antes de /jogos/<jogo>/ (core/urls.py):
         # um jogo com um desses nomes nunca abriria
-        if self.slug in ("partida", "ranking", "presenca", "abriu", "anuncio"):
+        if self.slug in ("partida", "ranking", "presenca", "abriu", "anuncio", "tempo", "presente"):
             raise ValidationError({"slug": "Este endereço é de uma página do portal de jogos. Escolha outro."})
         if not (self.endereco or self.arquivo_html or self.versao_pc or self.versao_pc_link or self.sistema):
             raise ValidationError(
@@ -3443,6 +3443,9 @@ class PontoGanho(Prime):
         META_CURTIDA = "meta_curtida", "Meta de curtidas"
         RESGATE = "resgate", "Resgate de cupom"
         AJUSTE = "ajuste", "Ajuste manual"
+        # os jogos (LEIA-ME-V10, seção 153): fatos definitivos, como o resgate
+        PRESENTE_JOGO = "presente_jogo", "Presente do tempo de jogo"
+        ANUNCIO = "anuncio", "Anúncio assistido"
 
     #: Origens recalculadas a partir dos favoritos. As demais são
     #: definitivas -- resgate não se refaz sozinho.
@@ -3699,6 +3702,105 @@ class AnuncioJogos(Prime):
             return self.imagem.url if self.imagem else ""
         except Exception:
             return ""
+
+
+# ======================================================================
+# PRESENTES PELO TEMPO DE JOGO E ANÚNCIOS COM RECOMPENSA (LEIA-ME-V10, seção 153)
+#
+# A regra mora em core/recompensas_jogos.py. Aqui, só o que vai para o banco:
+# a configuração (uma linha só, editada no painel), o tempo de jogo de cada
+# conta em cada dia (somado pelo servidor, pulso a pulso) e cada presente
+# aberto. Nada é sorteio: o presente de cada marco tem prêmio fixo.
+# ======================================================================
+
+class ConfigRecompensasJogos(models.Model):
+    """A configuração dos presentes e dos anúncios dos jogos (uma linha só, pk=1).
+
+    Editada no painel (Gestão > Anúncios e presentes dos jogos). Lida a cada
+    pulso, por isso fica no cache (core/recompensas_jogos.config) e o cache
+    é limpo ao salvar.
+    """
+
+    presentes_ligados = models.BooleanField("Presentes ligados", default=True)
+    #: Minutos de jogo no dia em que cada presente fica pronto, separados por vírgula.
+    presentes_marcos = models.CharField("Marcos (minutos)", max_length=60, default="30,120,240")
+    #: Pontos de cada presente, na mesma ordem dos marcos.
+    presentes_pontos = models.CharField("Pontos de cada presente", max_length=60, default="20,30,50")
+    presentes_por_dia = models.PositiveSmallIntegerField("Presentes por dia", default=3)
+    #: Qual presente (1, 2, 3...) dá o cupom no lugar dos pontos. 0 = nenhum.
+    presente_cupom_numero = models.PositiveSmallIntegerField("Presente que dá cupom", default=0)
+    presente_recompensa = models.ForeignKey(
+        "RecompensaCupom", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+        verbose_name="Cupom do presente",
+        help_text="Uma recompensa da loja de pontos. Sem estoque ou desativada, o presente dá os pontos dele.",
+    )
+    atualizado = models.DateTimeField(auto_now=True)
+    atualizado_por = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        verbose_name = "Configuração dos presentes e anúncios dos jogos"
+        verbose_name_plural = "Configuração dos presentes e anúncios dos jogos"
+
+    def __str__(self):
+        return "Presentes e anúncios dos jogos"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+        from django.core.cache import cache
+
+        cache.delete("ls:config-recompensas-jogos")
+
+
+class TempoDeJogoDia(models.Model):
+    """Quanto tempo a conta passou na área de jogos num dia (contado pelo servidor).
+
+    Cada pulso da página (a aba à vista, com a pessoa mexendo) soma o tempo
+    desde o pulso anterior DESTA conta, com teto: muitos pulsos não aceleram
+    nada, duas abas não contam em dobro e um intervalo longo (aba escondida,
+    parada) não conta. Ver core/recompensas_jogos.pulsar.
+    """
+
+    usuario = models.ForeignKey(User, on_delete=models.CASCADE, related_name="tempos_de_jogo")
+    dia = models.DateField()
+    segundos = models.PositiveIntegerField(default=0)
+    ultimo_pulso = models.DateTimeField(null=True, blank=True)
+    pulsos = models.PositiveIntegerField(default=0)
+    #: Quantos presentes do dia já foram abertos (o próximo é o de número presentes + 1).
+    presentes = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Tempo de jogo no dia"
+        verbose_name_plural = "Tempo de jogo por dia"
+        constraints = [models.UniqueConstraint(fields=("usuario", "dia"), name="tempo_jogo_um_por_dia")]
+        indexes = [models.Index(fields=("dia",), name="tempo_jogo_dia")]
+
+    def __str__(self):
+        return f"{self.usuario} · {self.dia:%d/%m} · {self.segundos // 60} min"
+
+
+class PresenteTempoJogo(models.Model):
+    """Um presente aberto: qual (o número do marco no dia), quando e o que deu."""
+
+    usuario = models.ForeignKey(User, on_delete=models.CASCADE, related_name="presentes_de_jogo")
+    dia = models.DateField()
+    numero = models.PositiveSmallIntegerField()
+    marco_minutos = models.PositiveSmallIntegerField()
+    pontos = models.IntegerField(default=0)
+    resgate = models.ForeignKey("ResgateCupom", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    aberto_em = models.DateTimeField(default=django_timezone.now)
+
+    class Meta:
+        verbose_name = "Presente do tempo de jogo"
+        verbose_name_plural = "Presentes do tempo de jogo"
+        ordering = ("-aberto_em",)
+        constraints = [
+            models.UniqueConstraint(fields=("usuario", "dia", "numero"), name="presente_jogo_um_por_marco"),
+        ]
+        indexes = [models.Index(fields=("dia",), name="presente_jogo_dia")]
+
+    def __str__(self):
+        return f"{self.usuario} · {self.dia:%d/%m} · presente {self.numero}"
 
 
 class RecordeJogo(models.Model):

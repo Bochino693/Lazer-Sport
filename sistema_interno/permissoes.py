@@ -362,6 +362,9 @@ def capacidades(user) -> dict[str, bool]:
         # toda a equipe: "Minha área" do menu (o próprio ponto, as tarefas,
         # a conta e abrir a loja -- seção 114)
         "equipe": bool(nomes_das_funcoes(user)),
+        # ANÚNCIOS E PRESENTES DOS JOGOS (seção 153): a Gestão configura e
+        # vê os números (o superusuário tem todas as funções)
+        "recompensas_jogos": gestao,
         "usuarios": superusuario,
         "avaliar_blocos_orcamento": superusuario,
         "avaliar_setores": superusuario,

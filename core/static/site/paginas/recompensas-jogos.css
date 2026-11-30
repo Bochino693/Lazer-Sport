@@ -1,0 +1,120 @@
+/* ======================================================================
+   PRESENTES E ANÚNCIOS DOS JOGOS (recompensas-jogos.js, LEIA-ME-V10 seção 153).
+   O neon do portal: noite azul, vermelho, ciano e o amarelo da marca. A
+   janela fica SEMPRE no meio da tela (no celular e no PC), com o número da
+   pontuação grande e enquadrado.
+   ====================================================================== */
+.rj-fundo, .rj-flutuante {
+  --rj-fundo: #050b1f; --rj-cartao: #0c1634; --rj-borda: rgba(255, 255, 255, .12); --rj-texto: #eaf2ff;
+  --rj-suave: #a9bcd9; --rj-ciano: #3fd0ff; --rj-vermelho: #ff4757; --rj-amarelo: #ffd23f;
+}
+.rj-fundo {
+  position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: rgba(2, 5, 15, .78); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  animation: rj-entra .22s ease-out both; font-family: "Poppins", "Montserrat", system-ui, sans-serif;
+}
+.rj-fundo.rj-saindo { animation: rj-sai .2s ease-in both; }
+@keyframes rj-entra { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rj-sai { to { opacity: 0; } }
+
+.rj-cartao {
+  position: relative; box-sizing: border-box; width: min(400px, 100%); max-height: calc(100dvh - 32px); overflow: auto;
+  padding: 26px 22px 20px; border: 1px solid var(--rj-borda); border-radius: 26px; text-align: center; color: var(--rj-texto);
+  background: radial-gradient(120% 70% at 50% 0%, rgba(63, 208, 255, .16), transparent 60%), linear-gradient(180deg, #111e44, var(--rj-cartao));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .6), 0 0 0 1px rgba(63, 208, 255, .08) inset;
+  animation: rj-sobe .32s cubic-bezier(.2, .9, .3, 1.2) both;
+}
+@keyframes rj-sobe { from { transform: translateY(24px) scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+.rj-cartao--video { width: min(560px, 100%); }
+
+.rj-fechar {
+  position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; display: grid; place-items: center;
+  border: 0; border-radius: 50%; color: var(--rj-suave); background: rgba(255, 255, 255, .07); cursor: pointer;
+}
+.rj-fechar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.rj-fechar:hover, .rj-fechar:focus-visible { color: var(--rj-texto); background: rgba(255, 255, 255, .14); }
+
+.rj-kicker { margin: 0 34px 6px; color: var(--rj-ciano); font-size: .74rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.rj-titulo { margin: 0 0 6px; font-size: clamp(1.3rem, 5vw, 1.6rem); font-weight: 900; line-height: 1.15; color: #fff; }
+.rj-sub { margin: 0 0 6px; color: var(--rj-suave); font-size: .95rem; line-height: 1.45; }
+.rj-sub:empty { display: none; }
+
+/* ---------------------------------------------------------------- a caixa */
+.rj-caixa {
+  position: relative; display: block; width: min(190px, 56vw); aspect-ratio: 1; margin: 8px auto 4px; padding: 0;
+  border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.rj-caixa svg { position: relative; z-index: 1; width: 100%; height: 100%; overflow: visible; }
+.rj-caixa .rj-sombra { fill: rgba(0, 0, 0, .45); }
+.rj-caixa:not(.rj-caixa--aberta):not(.rj-caixa--parada) svg { animation: rj-balanca 1.6s ease-in-out infinite; transform-origin: 50% 90%; }
+.rj-caixa:focus { outline: none; }
+.rj-caixa:focus-visible svg { filter: drop-shadow(0 0 10px rgba(63, 208, 255, .9)); }
+@keyframes rj-balanca {
+  0%, 60%, 100% { transform: rotate(0); }
+  66% { transform: rotate(-7deg); } 74% { transform: rotate(6deg); } 82% { transform: rotate(-4deg); } 90% { transform: rotate(2deg); }
+}
+.rj-brilho {
+  position: absolute; inset: 8%; border-radius: 50%; z-index: 0;
+  background: radial-gradient(closest-side, rgba(255, 210, 63, .45), rgba(255, 210, 63, 0));
+  animation: rj-pulsa 1.6s ease-in-out infinite;
+}
+@keyframes rj-pulsa { 50% { transform: scale(1.15); opacity: .6; } }
+.rj-caixa-tampa, .rj-caixa-corpo { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .5s cubic-bezier(.3, 1.4, .5, 1), opacity .4s; }
+.rj-caixa--abrindo svg { animation: rj-treme .12s linear infinite !important; }
+@keyframes rj-treme { 25% { transform: translateX(-3px) rotate(-2deg); } 75% { transform: translateX(3px) rotate(2deg); } }
+.rj-caixa--aberta { width: min(120px, 36vw); cursor: default; }
+.rj-caixa--aberta .rj-caixa-tampa { transform: translate(-18px, -30px) rotate(-24deg); }
+.rj-caixa--aberta .rj-brilho { animation: rj-explode .7s ease-out both; }
+@keyframes rj-explode { from { transform: scale(.4); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
+
+/* ---------------------------------------------------------------- o prêmio e a pontuação */
+.rj-resultado { display: grid; gap: 12px; justify-items: center; margin-top: 2px; animation: rj-sobe .35s .1s both; }
+.rj-resultado[hidden] { display: none; }
+.rj-premio { margin: 0; color: var(--rj-amarelo); font-weight: 900; line-height: 1; }
+.rj-premio b { font-size: clamp(2.6rem, 12vw, 3.4rem); text-shadow: 0 0 26px rgba(255, 210, 63, .55); }
+.rj-premio small { font-size: 1.05rem; font-weight: 800; }
+.rj-premio--cupom { display: grid; gap: 6px; justify-items: center; color: var(--rj-texto); font-weight: 700; }
+.rj-premio-rotulo { color: var(--rj-amarelo); font-size: 1.05rem; font-weight: 900; }
+.rj-premio-nota { color: var(--rj-suave); font-size: .82rem; font-weight: 600; }
+.rj-cupom {
+  padding: 10px 18px; border: 2px dashed var(--rj-amarelo); border-radius: 14px; color: #fff; background: rgba(255, 210, 63, .1);
+  font: 900 1.4rem/1 "Montserrat", "Poppins", monospace; letter-spacing: .12em; cursor: pointer;
+}
+.rj-saldo {
+  box-sizing: border-box; display: grid; justify-items: center; gap: 2px; width: min(280px, 100%); padding: 14px 18px;
+  border: 1px solid rgba(63, 208, 255, .45); border-radius: 18px; background: rgba(63, 208, 255, .08);
+  box-shadow: 0 0 0 4px rgba(63, 208, 255, .06), 0 10px 30px rgba(0, 0, 0, .35) inset;
+}
+.rj-saldo-rotulo { color: var(--rj-suave); font-size: .76rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.rj-saldo-numero { font: 900 clamp(2.2rem, 10vw, 2.8rem)/1.05 "Montserrat", "Poppins", sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+.rj-saldo-unidade { color: var(--rj-ciano); font-size: .9rem; font-weight: 800; }
+.rj-proximo { margin: 0; color: var(--rj-suave); font-size: .88rem; }
+
+/* ---------------------------------------------------------------- os botões */
+.rj-acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 16px; }
+.rj-botao {
+  flex: 1 1 140px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 18px;
+  border: 1px solid var(--rj-borda); border-radius: 14px; color: var(--rj-texto); background: rgba(255, 255, 255, .07);
+  font: 800 .95rem/1.2 "Poppins", system-ui, sans-serif; text-decoration: none; cursor: pointer;
+}
+.rj-botao:hover, .rj-botao:focus-visible { color: #fff; background: rgba(255, 255, 255, .13); }
+.rj-botao--forte { border-color: transparent; color: #1a0f00; background: linear-gradient(180deg, #ffe27a, var(--rj-amarelo)); box-shadow: 0 8px 22px rgba(255, 210, 63, .3); }
+.rj-botao--forte:hover, .rj-botao--forte:focus-visible { color: #1a0f00; background: #ffe27a; }
+.rj-botao:disabled { opacity: .55; cursor: progress; }
+
+/* ---------------------------------------------------------------- o botão do canto (presente fechado) */
+.rj-flutuante {
+  position: fixed; z-index: 8990; top: calc(76px + env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+  display: inline-flex; align-items: center; gap: 6px; height: 52px; padding: 0 14px 0 6px; border: 1px solid rgba(255, 210, 63, .55);
+  border-radius: 999px; color: #fff; background: rgba(12, 22, 52, .92); box-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 0 18px rgba(255, 210, 63, .35);
+  font: 800 .9rem/1 "Poppins", system-ui, sans-serif; cursor: pointer; animation: rj-sobe .3s both;
+}
+.rj-flutuante[hidden] { display: none; }
+.rj-flutuante svg { width: 42px; height: 42px; animation: rj-balanca 1.6s ease-in-out infinite; transform-origin: 50% 90%; }
+.rj-flutuante .rj-sombra { fill: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rj-fundo, .rj-cartao, .rj-resultado, .rj-flutuante { animation: none; }
+  .rj-caixa svg, .rj-flutuante svg, .rj-brilho { animation: none !important; }
+}

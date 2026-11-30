@@ -1,0 +1,75 @@
+/* ======================================================================
+   ANÚNCIOS E PRESENTES DOS JOGOS (LEIA-ME-V10, seção 153;
+   views_recompensas_jogos.py).
+
+   SÓ PAPÉIS DE COR DO TEMA (nenhuma cor escrita à mão): o mesmo cartão no
+   Sol, na Lua e no Eclipse. Os números em cima; a configuração embaixo; as
+   escolhas são chips (o painel não usa select).
+   ====================================================================== */
+.ls-rj-bloco{margin:0 0 20px}
+.ls-rj-cabeca{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin:0 0 12px}
+.ls-rj-cabeca h2{display:flex;align-items:center;gap:8px;margin:0;font-size:1.08rem;font-weight:800;color:var(--text)}
+.ls-rj-cabeca h2 i{color:var(--acento)}
+.ls-rj-metricas{margin-bottom:14px}
+
+.ls-rj-cartao{
+  min-width:0;padding:22px;border:1px solid var(--line);border-radius:var(--radius-xl);
+  background:var(--panel);box-shadow:var(--shadow-soft);
+}
+.ls-rj-nota{display:flex;gap:6px;align-items:flex-start;margin:0 0 14px;color:var(--muted);font-size:.84rem;line-height:1.45}
+.ls-rj-nota i{margin-top:2px}
+.ls-rj-chave{margin:0;font-weight:800;color:var(--text-2)}
+
+/* a tabela por dia: rola sozinha no celular, a página não */
+.ls-rj-tabela-caixa{
+  max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius-lg);
+  background:var(--panel);box-shadow:var(--shadow-soft);
+}
+.ls-rj-tabela{width:100%;border-collapse:collapse;font-size:.88rem;color:var(--text-2)}
+.ls-rj-tabela th,.ls-rj-tabela td{padding:9px 12px;border-bottom:1px solid var(--line-soft);text-align:right;white-space:nowrap}
+.ls-rj-tabela thead th{position:sticky;top:0;background:var(--panel-soft);color:var(--muted);font-size:.74rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.ls-rj-tabela th[scope=row],.ls-rj-tabela thead th:first-child{text-align:left;color:var(--text);font-weight:800}
+.ls-rj-tabela tbody tr:last-child th,.ls-rj-tabela tbody tr:last-child td{border-bottom:0}
+.ls-rj-tabela .ls-rj-zero{color:var(--muted-2)}
+
+/* os marcos: presente · minutos · pontos */
+.ls-rj-marcos{display:grid;gap:8px;max-width:640px;margin:0 0 16px}
+.ls-rj-marco{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center}
+.ls-rj-marco--titulo span{font-size:.74rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.ls-rj-marco-n{
+  display:grid;place-items:center;height:44px;border-radius:14px;font-weight:900;color:var(--acento-tinta);background:var(--acento);
+}
+.ls-rj-marco label{margin:0}
+.ls-rj-marco .form-control,.ls-rj-campo .form-control{min-height:46px;border-radius:14px}
+
+.ls-rj-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 14px;max-width:900px;margin:0 0 16px}
+.ls-rj-campo{display:flex;flex-direction:column;gap:5px;min-width:0;margin:0}
+.ls-rj-campo.largo{grid-column:1 / -1}
+.ls-rj-campo > span{font-size:.8rem;font-weight:800;color:var(--text-2)}
+.ls-rj-campo > span small,.ls-rj-escolha legend small{font-weight:600;color:var(--muted)}
+.ls-rj-ajuda{font-size:.78rem;font-style:normal;color:var(--muted);line-height:1.4}
+
+.ls-rj-escolha{margin:0 0 16px;padding:0;border:0;min-width:0}
+.ls-rj-escolha legend{float:none;width:auto;margin:0 0 8px;padding:0;font-size:.95rem;font-weight:800;color:var(--text)}
+
+/* chips no lugar do select (rádio escondido, rótulo à vista) */
+.ls-rj-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.ls-rj-chip{position:relative;margin:0;cursor:pointer}
+.ls-rj-chip input{position:absolute;opacity:0;pointer-events:none}
+.ls-rj-chip span{
+  display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;
+  color:var(--text-2);background:rgba(var(--verniz-rgb),.035);font-size:.82rem;font-weight:800;line-height:1.2;transition:.15s ease;
+}
+.ls-rj-chip:hover span{border-color:var(--line-forte);color:var(--text)}
+.ls-rj-chip input:checked + span{border-color:var(--acento);color:var(--acento-tinta);background:var(--acento)}
+.ls-rj-chip input:focus-visible + span{outline:3px solid rgba(var(--acento-rgb),.45);outline-offset:2px}
+
+.ls-rj-acoes{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.ls-rj-acoes .btn-lg{min-height:54px;border-radius:16px;font-weight:800}
+
+@media (max-width:620px){
+  .ls-rj-cartao{padding:16px}
+  .ls-rj-marco{grid-template-columns:48px minmax(0,1fr) minmax(0,1fr);gap:8px}
+  .ls-rj-marco--titulo span:nth-child(2){font-size:.68rem}
+  .ls-rj-acoes .btn-lg{width:100%}
+}

@@ -11827,3 +11827,127 @@ prévia, cancelar, salvar; o contrato, a O.S. e o contrato do pedido do site
 assinados (a cópia do cliente e a via do painel); o documento que espera
 (sem a imagem); a impressão emulada do contrato, da O.S. e da cópia do
 cliente. Os prints ficaram fora do repositório.
+
+
+==========================================================================
+153. PRESENTES PELO TEMPO DE JOGO E ANÚNCIOS COM RECOMPENSA NA ÁREA DE JOGOS
+==========================================================================
+
+O PEDIDO DO DONO
+"na área de jogos devemos pôr anúncios para o usuário assistir e nós
+ganharmos dinheiro, e premiações de pop-up de um presente, que o usuário
+clica e abre e pode ganhar pontos, cupons entre outros..." E, sobre o
+presente: "a cada 30 min na área de jogo, abre um presente, depois de 2h e
+assim sucessivamente, 3 por dia; apresente a pontuação agora, se houver,
+bem enquadrado e certinho." Depois: "termine tudo sem dúvidas, complete
+logo". Entregue em três partes (cada uma num commit inteiro, com a suíte
+passando): 153.1 os presentes; 153.2 os anúncios em vídeo próprios e os
+números; 153.3 o Google (Ad Placement API) atrás da configuração.
+
+DECISÕES DO DONO (e as escolhas feitas onde ele deixou em aberto)
+  * Só ganha quem está logado; o prêmio vai para a carteira de pontos que
+    já existe (`CarteiraPontos`/`PontoGanho`, core/pontos.py). Quem não
+    entrou vê o presente e o anúncio e é convidado a entrar ou criar conta.
+  * SEM SORTE: cada presente tem prêmio FIXO (pontos, ou um cupom da loja
+    de pontos num dos presentes, se a Gestão quiser). Prêmio ao acaso é
+    "vale-brinde", que pede autorização (Lei 5.768/71). Não há sorteio,
+    chance nem aleatoriedade de prêmio em lugar nenhum.
+  * "Assim sucessivamente" foi lido como 30 min, 2 h e 4 h. Os marcos, os
+    pontos e o limite por dia mudam no painel.
+
+153.1 OS PRESENTES PELO TEMPO DE JOGO
+--------------------------------------
+COMO FUNCIONA PARA O CLIENTE
+  Em toda a área de jogos (o portal /jogos/, a página de cada jogo da casa
+  e de cada jogo cadastrado -- as páginas que já pedem a "presença"), o
+  tempo de jogo do DIA vai somando. Ao chegar a um marco aparece o pop-up
+  do presente, no meio da tela (no celular e no PC): a caixa balança; ao
+  tocar ela abre e mostra o prêmio ("+20 pontos" ou o cupom, com o código
+  para copiar) e, num quadro, A PONTUAÇÃO DE AGORA (o saldo da carteira),
+  mais quando vem o próximo presente. Fechado sem abrir, o presente fica
+  num botão no canto ("Presente!") até ser aberto. O extrato ganha a linha
+  "Presente do tempo de jogo" (origem `presente_jogo`).
+  Sem conta: o tempo é contado só no aparelho (localStorage) e o presente
+  aparece igual; ao tocar, "Seu presente está esperando" com Criar conta /
+  Já tenho conta. Não ganha nada sem conta.
+
+COMO O TEMPO É CONTADO (NO SERVIDOR, SEM CONFIAR NO NAVEGADOR)
+  A presença que já existia (core/presenca_jogos.py) é anônima e fica só na
+  memória: não serve para dar prêmio. Por isso há um pulso próprio, só de
+  quem está logado: POST /jogos/tempo/ a cada 60 s, mandado pela página
+  SÓ com a aba à vista e a pessoa mexendo (toque, tecla, mouse, roda,
+  controle; também dentro do quadro do jogo quando ele é do próprio site;
+  quadro de outro endereço com o foco nele vale até 8 min). Parada há 3
+  min, a página para de pulsar. O servidor (core/recompensas_jogos.pulsar):
+    * soma o tempo REAL desde o pulso anterior DESTA CONTA, com teto de
+      75 s por pulso: mandar pulsos em rajada não acelera nada (mil pulsos
+      em 60 s somam 60 s), e duas abas não contam em dobro;
+    * pulso que chega mais de 100 s depois do anterior não soma nada (a aba
+      esteve escondida, parada ou fechada);
+    * trava a linha do dia (`select_for_update`): pulsos simultâneos não se
+      atropelam;
+    * pulso a menos de 20 s do anterior nem vai ao banco (429, pelo cache);
+    * recusa quem não está logado (403), quem vem de outro site e robôs.
+  O dia é o do fuso do site; à meia-noite começa do zero.
+
+UMA VEZ POR MARCO
+  POST /jogos/presente/abrir/ (core/recompensas_jogos.abrir) trava a linha
+  do dia, confere o tempo e a ordem, e grava o presente com chave única
+  (conta, dia, número) e a linha do extrato com chave única
+  ("presente:<dia>:<n>"). Dois toques ou duas abas: o segundo recebe "já
+  aberto" (409) e nada é pago duas vezes. O cupom do presente sai pelo
+  mesmo caminho do resgate da loja (`pontos.emitir_cupom`, extraído do
+  `resgatar`), com 0 pontos gastos; sem estoque, desativado ou sem perfil,
+  aquele presente dá os pontos dele.
+
+OS VALORES PADRÃO (o dono confirma ou muda no painel)
+  Marcos: 30 min, 2 h, 4 h de jogo no dia. Pontos: 20, 30 e 50 (100 por
+  dia, no máximo). Presentes por dia: 3. Cupom: nenhum. (Comparação: uma
+  curtida no app vale 5 pontos; a meta de 5 itens na lista, 30.)
+
+O PAINEL
+  Painel > Gestão > Painel > "Anúncios e presentes" (e Administração >
+  Lazer & Sport Games), /site/recompensas-jogos/. Só a Gestão e o dono
+  (capacidade `recompensas_jogos`; a view cobra a função GESTAO). Mostra
+  os números dos últimos 14 dias (presentes abertos, com cupom, pontos
+  dados, por dia) e a configuração dos presentes: liga/desliga, até 6
+  marcos (minutos e pontos, sempre crescendo -- fora de ordem é recusado
+  com o campo aceso), o limite por dia e, em chips, qual presente dá cupom
+  e qual cupom. A configuração mora no cache por 5 min e é limpa ao salvar.
+
+ARQUIVOS
+  core/models.py (ConfigRecompensasJogos, TempoDeJogoDia,
+  PresenteTempoJogo; PontoGanho.Origem ganha PRESENTE_JOGO e ANUNCIO;
+  "tempo" e "presente" viram endereços reservados do portal),
+  core/migrations/0223_presentes_do_tempo_de_jogo.py (só esquema),
+  core/recompensas_jogos.py, core/views_recompensas_jogos.py, core/urls.py,
+  core/pontos.py (emitir_cupom), core/templatetags/recompensas_jogos.py,
+  core/templates/partials/recompensas_jogos.html, core/templates/base.html
+  (o include, ao lado da presença), core/static/site/paginas/
+  recompensas-jogos.js e .css, presenca-jogos.js (os nomes reservados),
+  sistema_interno/views_recompensas_jogos.py, urls.py, menu.py,
+  permissoes.py, templates/recompensas_jogos_inner.html, static/interno/
+  recompensas-jogos.css e .js.
+  A página do jogo não ganha consulta ao banco: a configuração vem do
+  cache e o tempo do dia chega no primeiro pulso, depois de a página abrir.
+
+TESTES
+  core/tests_recompensas_jogos.py: soma o tempo real; pulsos acelerados não
+  aceleram; teto por pulso; aba escondida/parada não conta; duas abas não
+  contam em dobro; a virada do dia; marcos padrão; presente só no marco;
+  pontos fixos e saldo; uma vez por marco (também com a linha do dia
+  "velha", a trava do banco segura); limite de 3 por dia; sem sorte (o
+  mesmo prêmio sempre); configuração desligada; marcos configuráveis;
+  cupom no lugar dos pontos (e os pontos quando o estoque acaba); só
+  logado; o pulso pela página (429 no pulso em cima do pulso); poucas
+  consultas por pulso; de outro site; o script só na área de jogos e só
+  ligado; o painel (Gestão abre e salva, marcos fora de ordem recusados,
+  quem não é Gestão não entra, sem select). tests_auditoria_funcoes: a
+  rota nova na matriz (só a Gestão).
+  CONFERIDO NO CHROMIUM (Playwright, servidor local, SQLite com dados
+  SINTÉTICOS), 390 e 1366: o pop-up no centro exato da tela (no PC, o
+  cartão de 400 px com o centro em 683 x 384 numa tela de 1366 x 768), a
+  caixa abrindo, "+20 pontos" e o quadro "Sua pontuação agora" com o saldo
+  certo (155 = 135 de antes + 20), o convite de quem não entrou (Criar
+  conta / Já tenho conta, voltando para /jogos/), a tela do painel. Sem
+  rolagem lateral e sem erro de JavaScript.

@@ -25,7 +25,7 @@
   if (navigator.webdriver) return;
 
   var JOGO = eu.getAttribute("data-jogo") || "";
-  var NAO_SAO_JOGOS = ["partida", "ranking", "presenca", "abriu", "anuncio", "_acervo"];
+  var NAO_SAO_JOGOS = ["partida", "ranking", "presenca", "abriu", "anuncio", "_acervo", "tempo", "presente"];
   var CHAVE = "ls-presenca-aparelho";
 
   function sortear(bytes) {
