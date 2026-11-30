@@ -12915,3 +12915,98 @@ O TOPO DO CELULAR COM O SELO (complemento da seção 160)
   acima, ela FALHA nas 5 larguras -- conferido). Guarda no teste:
   core/tests_pontos_site.py (TopoDoCelularTests). Print novo:
   jg3-pontos-depois-360/390/iphone-logado.
+
+
+==========================================================================
+162. APK NATIVO PELO ANDROID NA NUVEM (TAMBÉM NO IPHONE)
+==========================================================================
+
+O PEDIDO DO DONO
+O mecanismo deve servir para qualquer APK (ele promete publicar só jogos
+livres) e "mesmo um iPhone deve rodar". APK nativo não roda no navegador:
+roda num Android de verdade numa máquina à parte, com a tela transmitida.
+
+A ESCOLHA (as opções e as licenças, conferidas)
+  redroid (Android em contêiner, Apache-2.0) -- não precisa de KVM, precisa
+  do módulo binder do kernel; o scrcpy-server (Apache-2.0) captura a tela, o
+  som e recebe o controle; uma "ponte" nossa (Python: aiohttp Apache-2.0,
+  aiortc BSD-3, PyAV BSD-3 com FFmpeg LGPL) entrega a imagem por WebRTC no
+  padrão WHEP -- o Safari do iPhone toca WebRTC; o Caddy (Apache-2.0) faz o
+  https. Sem Google Play Services (é fechado): jogo que exige o Google pode
+  não abrir. Tudo em ferramentas/android-nuvem/ (README.md em português:
+  requisitos, custo em faixas e onde conferir, instalação, firewall,
+  segurança, limites e o que NÃO foi testado).
+
+QUEM FALA COM QUEM
+  * Só o SITE fala com a API do serviço: endereço no painel (https
+    obrigatório), token na variável de ambiente ANDROID_NUVEM_TOKEN do Render
+    (o mesmo do .env da máquina; nunca no banco, no painel, no HTML nem no
+    repositório -- há teste). A ponte ainda pode aceitar só os IPs do site.
+  * O NAVEGADOR só pega a imagem com a CHAVE CURTA que o site assina para
+    aquela sessão (HMAC-SHA256 com um segredo derivado do token, 2 minutos
+    para conectar): sem o site, a ponte recusa (403). A conta vai ao serviço
+    como um número (hash), sem nome.
+
+NO PAINEL: Gestão > Anúncios e presentes > "Serviço Android": ligado, o
+endereço da API, sessões ao mesmo tempo (padrão 2; depois, fila), minutos por
+sessão (padrão 30), se o token está configurado (só sim/não), quantos jogam e
+quantos esperam agora, e "Testar conexão com o serviço".
+
+O ENVIO DO APK (seção 156): HTML5 continua pelo caminho web. APK nativo com o
+serviço LIGADO: é enviado ao serviço, que instala em todos os Android e diz o
+pacote; o jogo fica com `android_pacote` (migração 0231, só esquema) e abre
+pelo Android na nuvem. Com o serviço desligado: a recusa de sempre.
+
+NO PORTAL: o jogo Android abre na página própria /jogos/<jogo>/android/ (tela
+cheia do app): a barra com voltar, o relógio da recompensa e da ficha (seção
+161, fora da imagem), som, tela cheia e sair; a tela do Android do tamanho
+que couber.
+  * Jogar: sem conta, vai entrar; jogo por ficha, a folha da ficha primeiro
+    (o site recusa a sessão sem o passe); sem vaga: "Você é o 3º na fila"
+    (pergunta a cada 4 s; quem fecha a página sai da fila em 45 s).
+  * Toque com vários dedos (pointer events com o número de cada dedo), mouse
+    vira toque, teclado vira teclas do Android (setas, Enter, Esc, letras,
+    números), controle de Xbox (Gamepad API, mapeamento "standard") vira os
+    botões de controle do Android (A=BUTTON_A, B, X, Y, LB/RB, LT/RT, Back,
+    Start, os direcionais e o analógico esquerdo).
+  * Som só depois de um toque (regra do iPhone): o botão de som. Tela cheia
+    pela API; no iPhone (sem a API para página), "tela inteira" por CSS.
+  * Sessão presa à conta (uma por conta), com tempo máximo; o pulso, os
+    presentes e as fichas valem; sair (ou fechar a página: sendBeacon) fecha
+    o jogo no serviço e LIMPA o app para o próximo jogador.
+  * Particular por padrão; público só com a declaração (seção 155).
+
+ARQUIVOS: core/models.py (ConfigAndroidNuvem, SessaoAndroid, android_pacote),
+core/migrations/0231_android_na_nuvem.py, core/android_nuvem.py e
+core/views_android_nuvem.py (novos), core/urls.py, core/views_jogos.py
+(tela própria, "android"), core/templates/jogo_android.html, core/static/
+site/paginas/android-nuvem.js e .css (novos), sistema_interno/views_jogos.py
+(o envio do APK nativo), sistema_interno/views_recompensas_jogos.py,
+templates/recompensas_jogos_inner.html, static/interno/recompensas-jogos.js,
+ferramentas/android-nuvem/ (docker-compose.yml, Caddyfile, .env.exemplo,
+.gitignore, ponte/app.py, ponte/Dockerfile, ponte/requirements.txt, README.md).
+TESTES (core/tests_android_nuvem.py, com o SERVIÇO SIMULADO): a vaga, a fila
+e a vez da próxima quando alguém sai (o app limpo no serviço); uma sessão por
+conta; o tempo máximo encerra e libera; quem some sai da fila; sem conta,
+desligado e a sessão de outra pessoa; jogo por ficha só com o passe; a chave
+curta (vale 2 min, só para a sessão; vencida, de outra sessão, adulterada:
+não vale); o token nunca na página, na resposta nem no banco; o painel
+(salvar, testar, https obrigatório, ligar sem token recusado); o APK nativo
+instalado com o serviço ligado.
+CONFERIDO NO CHROMIUM COM O SERVIÇO SIMULADO (uma API falsa em Node que exige
+o token, e uma "ponte" WHEP falsa cuja imagem é um vídeo de teste -- barras
+de cor com um contador -- desenhado num canvas de outra página, com som de
+um oscilador; ela confere a chave curta com uma implementação INDEPENDENTE do
+HMAC): no PC, a imagem chegando (WebRTC), os dois dedos, as setas e o Enter,
+e o controle de Xbox simulado (A, direcional, analógico) chegando ao
+"Android" com os códigos certos; no perfil de iPhone 13, "Você é o próximo"
+na fila, a vez dele quando o primeiro saiu, o som ligado e a tela inteira por
+CSS; a chave vencida recusada pela ponte (403); a API vendo abrir, encerrar
+e abrir de novo. `docker compose config` valida o arquivo (e recusa subir
+sem o token). Prints jg3-android-*.
+NÃO TESTADO (com todas as letras): um Android de verdade (redroid), o
+scrcpy-server, a ponte Python rodando (nada dela foi executado aqui: sem
+binder, sem Docker rodando contêiner, sem GPU), a latência real, o Safari
+de verdade num iPhone, um controle físico, o som de verdade, a instalação de
+um APK real. A ponte foi escrita para o scrcpy-server 3.x e precisa ser
+conferida numa máquina antes de ligar no painel.

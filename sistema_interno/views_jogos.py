@@ -397,11 +397,18 @@ class JogosInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
         form = JogoForm(dados, arquivos, instance=jogo)
         if web is not None:
             form.instance._web_pendente = True
+        if getattr(request, "_android_pacote", ""):
+            form.instance.android_pacote = request._android_pacote  # o APK nativo já instalado no Android na nuvem
         if not form.is_valid():
             raise ErroDeFormulario(form.primeiro_erro())
         aviso_visibilidade = _visibilidade(form.instance, jogo, request)
         try:
             salvo = form.save()
+            pacote = getattr(request, "_android_pacote", "")
+            if pacote:
+                salvo.android_pacote = pacote
+                salvo.apk_motor = "android"
+                salvo.save(update_fields=["android_pacote", "apk_motor"])
             if web is not None:
                 from core import jogos_web
 
@@ -469,6 +476,18 @@ class JogosInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
         try:
             _pasta, arquivos = jogos_web.html5_do_apk(apk)
         except jogos_web.ApkNativo as nativo:
+            from core import android_nuvem
+
+            if android_nuvem.ativo():
+                # o Serviço Android ligado (seção 162): o APK nativo vai para o Android na nuvem
+                apk.seek(0)
+                try:
+                    request._android_pacote = android_nuvem.cliente().instalar(apk.name, apk.read())
+                except android_nuvem.ErroAndroid as erro:
+                    raise ErroDeFormulario(erro.texto, campo="apk", titulo="Serviço Android") from erro
+                apk.seek(0)
+                log.info("APK nativo (%s) instalado no Android na nuvem por %s", nativo.motor, request.user.username)
+                return None
             log.info("APK nativo recusado (%s) por %s", nativo.motor, request.user.username)
             raise ErroDeFormulario(str(nativo), campo="apk", titulo="APK nativo") from nativo
         except jogos_web.PacoteInvalido as erro:

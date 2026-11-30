@@ -48,6 +48,7 @@ from .sitemaps import (
 )
 from . import indexnow
 from . import views_pontos_site
+from . import views_android_nuvem
 from .paginas_tema import TEMAS
 from .views_tema import pagina_tema
 from .views import (
@@ -334,6 +335,11 @@ urlpatterns = [
     path("jogos/<slug:slug>/web/<str:chave>/<path:caminho>", ArquivoJogoWebView.as_view(), name="jogo_web"),
     # o passe: a prova de trabalho que libera de onde baixar o jogo (core/escudo_jogos.py)
     path("jogos/<slug:slug>/passe/", PasseDoJogoView.as_view(), name="jogo_passe"),
+    # o Android na nuvem (seção 162): o reprodutor, pedir a sessão, a fila e sair
+    path("jogos/android/sessao/<str:token>/", views_android_nuvem.SessaoView.as_view(), name="android_sessao"),
+    path("jogos/android/sessao/<str:token>/encerrar/", views_android_nuvem.SessaoView.as_view(), name="android_encerrar"),
+    path("jogos/<slug:slug>/android/", views_android_nuvem.JogoAndroidView.as_view(), name="jogo_android"),
+    path("jogos/<slug:slug>/android/sessao/", views_android_nuvem.PedirSessaoView.as_view(), name="jogo_android_sessao"),
     # as fichas (seção 161): o preço, o passe valendo e usar uma ficha
     path("jogos/<slug:slug>/ficha/", FichaDoJogoView.as_view(), name="jogo_ficha"),
     path("jogos/<slug:slug>/emulador/<path:nome>", ArquivoDoEmuladorView.as_view(), name="jogo_emulador_arquivo"),

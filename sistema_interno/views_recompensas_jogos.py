@@ -165,7 +165,21 @@ class RecompensasJogosView(RespostaJSONMixin, InternoRequiredMixin, View):
             "google_ativo": regras.google_ativo(cfg),
             "situacao_adsense": situacao_adsense(cfg),
             "fichas_jogos": self._fichas(),
+            "android": self._android(),
         })
+
+    @staticmethod
+    def _android():
+        """O Serviço Android na nuvem (seção 162): a configuração, o token (só se existe) e as sessões agora."""
+        from django.db.models import Count
+
+        from core import android_nuvem
+        from core.models import SessaoAndroid
+
+        cfg = android_nuvem.config()
+        agora = {l["estado"]: l["n"] for l in SessaoAndroid.objects.filter(estado__in=["fila", "ativa"]).values("estado").annotate(n=Count("id"))}
+        return {"cfg": cfg, "tem_token": bool(android_nuvem.token_da_api()), "ativo": android_nuvem.ativo(cfg),
+                "ativas": agora.get("ativa", 0), "fila": agora.get("fila", 0)}
 
     @staticmethod
     def _fichas():
@@ -274,6 +288,40 @@ class RecompensasJogosView(RespostaJSONMixin, InternoRequiredMixin, View):
         fichas.limpar_config()
         return self.sucesso(request, f"Fichas salvas ({mudou} jogo{'s' if mudou != 1 else ''} mudado{'s' if mudou != 1 else ''}). "
                                      "Custo 0 é grátis.")
+
+    # ------------------------------------------------------------ o Serviço Android (seção 162)
+    def acao_salvar_android(self, request):
+        from core import android_nuvem
+        from core.models import ConfigAndroidNuvem
+
+        cfg = ConfigAndroidNuvem.objects.select_for_update().filter(pk=1).first() or ConfigAndroidNuvem(pk=1)
+        cfg.ligado = request.POST.get("android_ligado") in ("1", "on", "true")
+        endereco = (request.POST.get("android_endereco") or "").strip().rstrip("/")
+        if endereco and not endereco.startswith("https://"):
+            raise ErroDeFormulario("O endereço da API precisa começar com https:// (a conversa com o serviço vai cifrada).",
+                                   campo="android_endereco", titulo="Confira o endereço")
+        if cfg.ligado and not endereco:
+            raise ErroDeFormulario("Informe o endereço da API do serviço ou desligue.", campo="android_endereco", titulo="Falta o endereço")
+        if cfg.ligado and not android_nuvem.token_da_api():
+            raise ErroDeFormulario("Falta o token: crie a variável de ambiente ANDROID_NUVEM_TOKEN no Render (o mesmo do serviço) "
+                                   "e reinicie. O token não é guardado no painel.", campo="android_ligado", titulo="Falta o token")
+        cfg.endereco = endereco
+        cfg.sessoes_max = _inteiro(request, "android_sessoes", "as sessões ao mesmo tempo", 0, 200)
+        cfg.minutos_max = _inteiro(request, "android_minutos", "os minutos por sessão", 5, 240)
+        cfg.save()
+        android_nuvem.limpar_config()
+        return self.sucesso(request, "Serviço Android salvo.")
+
+    def acao_testar_android(self, request):
+        from core import android_nuvem
+
+        android_nuvem.limpar_config()
+        try:
+            saude = android_nuvem.cliente().saude()
+        except android_nuvem.ErroAndroid as erro:
+            raise ErroDeFormulario(erro.texto, campo="android_endereco", titulo="O serviço não respondeu") from erro
+        return self.sucesso(request, f"Serviço Android respondeu: {saude.get('android', 'ok')} · "
+                                     f"{saude.get('livres', '?')} Android livre(s) de {saude.get('total', '?')}.")
 
     # ------------------------------------------------------------ os anúncios
     def acao_salvar_anuncios(self, request):

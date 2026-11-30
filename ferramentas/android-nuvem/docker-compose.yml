@@ -1,0 +1,60 @@
+# O ANDROID NA NUVEM DA LAZER & SPORT (LEIA-ME-V10, seção 162; leia o README.md).
+# Uma máquina À PARTE do site (Linux x86_64 com KVM e os módulos binder/ashmem).
+# Nenhum segredo aqui: o token vem do arquivo .env (copie .env.exemplo), que NÃO vai para o repositório.
+#
+#   docker compose up -d --build
+#
+# Para mais Android ao mesmo tempo: copie o bloco android-2 (android-3, porta 5557...) e
+# acrescente em DISPOSITIVOS. Cada um gasta ~2 vCPU e ~3 GB de RAM jogando.
+
+x-android: &android
+  # redroid (Apache-2.0): Android em contêiner. Fixe a versão que você testou.
+  image: redroid/redroid:13.0.0_64only-latest
+  privileged: true
+  restart: unless-stopped
+  command:
+    - androidboot.redroid_width=1280
+    - androidboot.redroid_height=720
+    - androidboot.redroid_fps=30
+    - androidboot.redroid_gpu_mode=guest   # sem placa de vídeo: desenho por software (troque para "host" com GPU)
+
+services:
+  android-1:
+    <<: *android
+    ports: ["127.0.0.1:5555:5555"]          # o adb só na própria máquina
+    volumes: ["android-1:/data"]
+
+  android-2:
+    <<: *android
+    ports: ["127.0.0.1:5556:5555"]
+    volumes: ["android-2:/data"]
+
+  # A PONTE: a API pequena (só o site fala com ela) e a imagem por WebRTC (WHEP) com a chave curta do site.
+  ponte:
+    build: ./ponte
+    restart: unless-stopped
+    network_mode: host                      # o WebRTC usa portas UDP; na rede da máquina o ICE fica simples
+    environment:
+      ANDROID_NUVEM_TOKEN: ${ANDROID_NUVEM_TOKEN:?defina ANDROID_NUVEM_TOKEN no arquivo .env}
+      PUBLICO: ${PUBLICO:?defina PUBLICO (https://android.seudominio.com.br) no arquivo .env}
+      SITE_IPS: ${SITE_IPS:-}               # os IPs de saída do site (Render); vazio = só o token
+      DISPOSITIVOS: 127.0.0.1:5555,127.0.0.1:5556
+      PORTA: "8080"
+      STUN: ${STUN:-stun:stun.l.google.com:19302}
+      TURN: ${TURN:-}                       # turn:usuario:senha@host:3478 (redes que barram UDP)
+    depends_on: [android-1, android-2]
+
+  # O TLS (https) na frente da ponte: Caddy (Apache-2.0) pega o certificado sozinho.
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      DOMINIO: ${DOMINIO:?defina DOMINIO (android.seudominio.com.br) no arquivo .env}
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    depends_on: [ponte]
+
+volumes:
+  android-1:
+  android-2:
+  caddy:

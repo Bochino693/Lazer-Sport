@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% load interno_extras %}
+{% block title %}{{ jogo.nome }} · Android na nuvem | Lazer & Sport Games{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block body_class %}ls-modo-app ja-pagina{% endblock %}
+{% block content %}
+{% comment %}
+  O ANDROID NA NUVEM (LEIA-ME-V10, seção 162): a tela de um Android de verdade,
+  numa máquina à parte, chega por WebRTC (WHEP) -- o Safari do iPhone toca.
+  Toques (vários dedos), mouse, teclado e o controle (Gamepad API) voltam pelo
+  canal de dados. O som só depois de um toque (regra do iPhone). O relógio da
+  recompensa e da ficha fica na barra, nunca por cima do jogo.
+{% endcomment %}
+<link rel="stylesheet" href="{% estatico 'site/paginas/android-nuvem.css' %}">
+<div class="ja" data-android data-pedir="{{ urls.pedir }}" data-voltar="{{ urls.voltar }}" data-ligado="{{ ligado|yesno:'1,0' }}"
+     data-logado="{{ user.is_authenticated|yesno:'1,0' }}" data-entrar="{% url 'login' %}?next={{ request.path|urlencode }}#login-box">
+  <div class="ja-barra">
+    <a class="ja-botao" href="{{ urls.voltar }}" aria-label="Voltar"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
+    <strong class="ja-titulo">{{ jogo.nome }}</strong>
+    <div class="ja-relogio rj-relogio-lugar" data-rj-relogio hidden></div>
+    <button type="button" class="ja-botao" data-android-som aria-pressed="false" aria-label="Ligar o som" hidden><i class="fa-solid fa-volume-xmark" aria-hidden="true"></i></button>
+    <button type="button" class="ja-botao" data-android-cheia aria-label="Tela cheia"><i class="fa-solid fa-expand" aria-hidden="true"></i></button>
+    <button type="button" class="ja-botao ja-botao--sair" data-android-sair aria-label="Sair do jogo" hidden><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+  </div>
+  <div class="ja-tela" data-android-tela data-jogo>
+    <video class="ja-video" data-android-video playsinline autoplay muted disablepictureinpicture></video>
+    <div class="ja-capa" data-android-capa>
+      {% if jogo.capa_url %}<img class="ja-capa-fundo" src="{{ jogo.capa_url }}" alt="" decoding="async">{% endif %}
+      <div class="ja-capa-texto">
+        <p class="ja-selo"><i class="fa-brands fa-android" aria-hidden="true"></i> Android na nuvem</p>
+        <h1>{{ jogo.nome }}</h1>
+        <p class="ja-estado" data-android-estado role="status">{% if not ligado %}O Android na nuvem está desligado agora.{% else %}Roda num Android de verdade: toque, teclado e controle funcionam.{% endif %}</p>
+        {% if ligado %}<button type="button" class="ls-botao ja-jogar" data-jogo-jogar data-android-jogar><i class="fa-solid fa-play" aria-hidden="true"></i> Jogar</button>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+<script src="{% estatico 'site/paginas/android-nuvem.js' %}" defer></script>
+{% endblock %}

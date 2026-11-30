@@ -1240,6 +1240,9 @@ class JogoCadastrado(Prime):
 
         return reverse("jogo", args=[self.slug])
 
+    # o APK NATIVO que roda no Android na nuvem (seção 162): o nome do pacote instalado no serviço
+    android_pacote = models.CharField("Pacote Android (nuvem)", max_length=150, blank=True, default="")
+
     @property
     def url_para_jogar(self):
         """Onde o jogo mora: o endereço hospedado, o .html enviado ou o emulador; "" se nenhum."""
@@ -1258,6 +1261,10 @@ class JogoCadastrado(Prime):
             from django.urls import reverse
 
             return reverse("jogo_emulador", args=[self.slug])
+        if self.android_pacote:
+            from django.urls import reverse
+
+            return reverse("jogo_android", args=[self.slug])
         return ""
 
     @property
@@ -1326,10 +1333,10 @@ class JogoCadastrado(Prime):
             raise ValidationError({"slug": "Este endereço já é de um jogo do simulador. Escolha outro."})
         # /jogos/partida/, /jogos/ranking/, /jogos/presenca/... vêm antes de /jogos/<jogo>/ (core/urls.py):
         # um jogo com um desses nomes nunca abriria
-        if self.slug in ("partida", "ranking", "presenca", "abriu", "anuncio", "tempo", "presente"):
+        if self.slug in ("partida", "ranking", "presenca", "abriu", "anuncio", "tempo", "presente", "android"):
             raise ValidationError({"slug": "Este endereço é de uma página do portal de jogos. Escolha outro."})
         if not (self.endereco or self.arquivo_html or self.versao_pc or self.versao_pc_link or self.sistema
-                or self.web_versao or getattr(self, "_web_pendente", False)):
+                or self.web_versao or self.android_pacote or getattr(self, "_web_pendente", False)):
             raise ValidationError(
                 "Informe o endereço do jogo hospedado, envie o arquivo .html, escolha o sistema "
                 "(jogo de console, pelo emulador) ou guarde a versão para computador (o arquivo ou o link)."
@@ -3968,6 +3975,51 @@ class ExibicaoAnuncioJogos(models.Model):
 
     def __str__(self):
         return f"{self.get_fonte_display()} · {self.inicio:%d/%m %H:%M}"
+
+
+class ConfigAndroidNuvem(models.Model):
+    """O SERVIÇO ANDROID NA NUVEM (LEIA-ME-V10, seção 162): o endereço da API e os limites.
+
+    O token da API NUNCA fica aqui: é a variável de ambiente ANDROID_NUVEM_TOKEN
+    (no Render), como as outras chaves do site.
+    """
+
+    ligado = models.BooleanField(default=False)
+    endereco = models.URLField("Endereço da API do serviço", blank=True, default="")
+    sessoes_max = models.PositiveSmallIntegerField("Sessões ao mesmo tempo", default=2)
+    minutos_max = models.PositiveSmallIntegerField("Minutos por sessão", default=30)
+    atualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Serviço Android"
+        verbose_name_plural = "Serviço Android"
+
+
+class SessaoAndroid(models.Model):
+    """Uma sessão de jogo no Android na nuvem: na fila, jogando ou encerrada. Presa à conta."""
+
+    class Estado(models.TextChoices):
+        FILA = "fila", "Na fila"
+        ATIVA = "ativa", "Jogando"
+        ENCERRADA = "encerrada", "Encerrada"
+
+    usuario = models.ForeignKey(User, on_delete=models.CASCADE, related_name="sessoes_android")
+    jogo = models.ForeignKey("JogoCadastrado", on_delete=models.CASCADE, related_name="sessoes_android")
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.FILA, db_index=True)
+    token = models.CharField(max_length=48, unique=True)
+    remoto = models.CharField(max_length=80, blank=True, default="", help_text="O número da sessão no serviço.")
+    whep = models.URLField(max_length=300, blank=True, default="", help_text="Onde o navegador pega a imagem (WebRTC/WHEP), com a chave do site.")
+    criada = models.DateTimeField(auto_now_add=True)
+    visto = models.DateTimeField(null=True, blank=True, help_text="A última vez que a página perguntou (quem sumiu sai da fila).")
+    ativada = models.DateTimeField(null=True, blank=True)
+    expira = models.DateTimeField(null=True, blank=True)
+    encerrada = models.DateTimeField(null=True, blank=True)
+    motivo = models.CharField(max_length=40, blank=True, default="")
+
+    class Meta:
+        verbose_name = "Sessão Android"
+        verbose_name_plural = "Sessões Android"
+        ordering = ("criada", "id")
 
 
 class FichaJogo(models.Model):

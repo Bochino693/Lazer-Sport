@@ -1,0 +1,29 @@
+/* O REPRODUTOR DO ANDROID NA NUVEM (android-nuvem.js, LEIA-ME-V10 seção 162).
+   A barra em cima (voltar, nome, relógio, som, tela cheia, sair) e a tela do
+   Android do tamanho que couber, sem cortar. No iPhone, a "tela inteira" por CSS. */
+.ja-pagina .ls-topo, .ja-pagina .search-section, .ja-pagina .ls-barra-app, .ja-pagina .ls-rodape-app, .ja-pagina footer { display: none !important; }
+.ja-pagina .content-section { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+.ja { display: flex; flex-direction: column; height: 100dvh; min-height: 100vh; background: #02050f; color: #eaf2ff; }
+.ja-barra { display: flex; align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left));
+  background: #050b1f; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.ja-titulo { flex: 0 1 auto; min-width: 0; overflow: hidden; font: 800 1rem "Poppins", system-ui, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.ja-relogio { flex: 1 1 220px; min-width: 0; margin: 0; }
+.ja-relogio .rj-relogio { min-height: 44px; padding: 3px 8px 3px 3px; }
+.ja-relogio .rj-relogio-anel { width: 36px; height: 36px; }
+.ja-botao { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 14px;
+  background: rgba(255, 255, 255, .06); color: #fff; text-decoration: none; cursor: pointer; }
+.ja-botao[hidden] { display: none; }
+.ja-botao--sair { border-color: rgba(255, 71, 87, .5); color: #ff8a96; }
+.ja-tela { position: relative; flex: 1 1 auto; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.ja-video { width: 100%; height: 100%; object-fit: contain; background: #000; outline: none; touch-action: none; -webkit-user-select: none; user-select: none; }
+.ja-capa { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: radial-gradient(70% 60% at 50% 40%, rgba(46, 229, 157, .16), transparent 70%), #050b1f; }
+.ja-capa[hidden] { display: none; }
+.ja-capa-fundo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .25; filter: blur(6px); }
+.ja-capa-texto { position: relative; display: grid; gap: 10px; justify-items: center; max-width: 420px; text-align: center; }
+.ja-capa h1 { margin: 0; font: 900 clamp(1.5rem, 6vw, 2.2rem)/1.1 "Poppins", sans-serif; color: #fff; }
+.ja-selo { margin: 0; color: #2ee59d; font-weight: 800; font-size: .85rem; letter-spacing: .06em; text-transform: uppercase; }
+.ja-estado { margin: 0; color: #a9bcd9; font-size: .95rem; line-height: 1.45; min-height: 1.4em; }
+.ja-jogar { min-height: 52px; padding: 0 28px; font-size: 1.05rem; }
+.ja--inteira { position: fixed; inset: 0; z-index: 9500; height: 100dvh; }
+@media (max-width: 600px) { .ja-titulo { display: none; } }
+@media (orientation: landscape) and (max-height: 500px) { .ja-barra { padding-top: 4px; padding-bottom: 4px; } .ja-relogio .rj-relogio-linha2 { display: none; } }

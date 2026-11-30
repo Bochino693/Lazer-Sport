@@ -260,6 +260,46 @@
   </form>
 </section>
 
+<section class="ls-rj-bloco" aria-labelledby="rjAndroidTitulo">
+  <form class="ls-rj-cartao" id="formAndroid" method="post" action="{% url 'recompensas_jogos' %}" autocomplete="off" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="salvar_android">
+    <div class="visually-hidden" id="rjAndroidErro" role="alert"></div>
+    <header class="ls-rj-cabeca">
+      <h2 id="rjAndroidTitulo"><i class="bi bi-android2" aria-hidden="true"></i> Serviço Android (APK nativo na nuvem)</h2>
+      <label class="form-check form-switch ls-rj-chave">
+        <input class="form-check-input" type="checkbox" name="android_ligado" value="1"{% if android.cfg.ligado %} checked{% endif %}>
+        <span class="form-check-label">Ligado</span>
+      </label>
+    </header>
+    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> O APK nativo roda num Android de verdade numa máquina à parte (ferramentas/android-nuvem/ no repositório) e a tela vem por WebRTC — também no iPhone. Só o site fala com a API do serviço; o navegador só recebe a imagem com a chave curta que o site assina. Agora: <b>{{ android.ativas }}</b> jogando, <b>{{ android.fila }}</b> na fila.</p>
+    <p class="ls-rj-nota"><i class="bi bi-key" aria-hidden="true"></i> Token da API: {% if android.tem_token %}<b>configurado</b> (variável de ambiente ANDROID_NUVEM_TOKEN){% else %}<b>falta</b> — crie a variável de ambiente ANDROID_NUVEM_TOKEN no Render, com o mesmo valor do serviço. Ele não fica no painel nem no banco.{% endif %}</p>
+    <div class="ls-rj-grade">
+      <label class="ls-rj-campo">
+        <span>Endereço da API do serviço <small>(https://…)</small></span>
+        <input class="form-control" type="url" inputmode="url" name="android_endereco" value="{{ android.cfg.endereco }}" placeholder="https://android.seudominio.com.br" data-rotulo="Endereço da API">
+      </label>
+      <label class="ls-rj-campo">
+        <span>Sessões ao mesmo tempo <small>(depois, fila)</small></span>
+        <input class="form-control" type="number" min="0" max="200" step="1" inputmode="numeric" name="android_sessoes" value="{{ android.cfg.sessoes_max }}" data-rotulo="Sessões ao mesmo tempo">
+      </label>
+      <label class="ls-rj-campo">
+        <span>Minutos por sessão</span>
+        <input class="form-control" type="number" min="5" max="240" step="1" inputmode="numeric" name="android_minutos" value="{{ android.cfg.minutos_max }}" data-rotulo="Minutos por sessão">
+      </label>
+    </div>
+    <div class="ls-rj-acoes">
+      <button type="submit" class="btn btn-success btn-lg"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Salvar serviço</button>
+    </div>
+  </form>
+  <form class="ls-rj-acoes" id="formAndroidTeste" method="post" action="{% url 'recompensas_jogos' %}" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="testar_android">
+    <div class="visually-hidden" id="rjAndroidTesteErro" role="alert"></div>
+    <button type="submit" class="btn btn-outline-secondary btn-lg"><i class="bi bi-activity me-1" aria-hidden="true"></i> Testar conexão com o serviço</button>
+  </form>
+</section>
+
 <section class="ls-rj-bloco" aria-labelledby="rjGoogleTitulo">
   <form class="ls-rj-cartao" id="formGoogle" method="post" action="{% url 'recompensas_jogos' %}" autocomplete="off" novalidate>
     {% csrf_token %}

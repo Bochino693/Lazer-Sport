@@ -64,7 +64,8 @@ def jogos_cadastrados(particulares=False, slug=None):
     for jogo in lista:
         if not jogo.url_para_jogar:
             continue
-        emulador = not (jogo.endereco or jogo.arquivo_html or jogo.web_versao)
+        android = bool(getattr(jogo, "android_pacote", ""))  # o APK nativo no Android na nuvem (seção 162)
+        emulador = not (jogo.endereco or jogo.arquivo_html or jogo.web_versao or android)
         jogos.append({
             "slug": jogo.slug,
             "titulo": jogo.nome,
@@ -88,7 +89,8 @@ def jogos_cadastrados(particulares=False, slug=None):
             # só libera isso numa página isolada -- o jogo abre na tela inteira, fora do quadro
             # todo jogo de console abre no REPRODUTOR (a página do emulador, em tela inteira): sem a página
             # por trás ele roda mais leve, deita no celular com os controles por cima e (PSP, DOS) usa threads
-            "tela_propria": bool(emulador),
+            "tela_propria": bool(emulador or android),
+            "android": android,
             "particular": jogo.particular,
             # o crédito do jogo livre (seção 157): autor, licença e fonte oficial
             "credito": {"autor": jogo.autor, "licenca": jogo.licenca, "fonte": jogo.fonte_url} if jogo.licenca else None,

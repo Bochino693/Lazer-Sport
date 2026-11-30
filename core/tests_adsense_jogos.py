@@ -88,7 +88,8 @@ class ScriptSoNaAreaDeJogosTests(TestCase):
         for arquivo in (Path(settings.BASE_DIR) / "core").glob("views*.py"):
             if re.search(r'\[?"presenca_jogos"\]?\s*[:=]', arquivo.read_text(encoding="utf-8")):
                 donos.add(arquivo.name)
-        self.assertEqual(donos, {"views_jogos.py"})
+        # o reprodutor do Android na nuvem (seção 162) também é página de jogo
+        self.assertEqual(donos, {"views_jogos.py", "views_android_nuvem.py"})
         self.assertNotIn("recompensas_jogos", (Path(settings.BASE_DIR) / "sistema_interno/templates/base_inner.html").read_text(encoding="utf-8"))
 
 
