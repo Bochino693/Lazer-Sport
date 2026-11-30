@@ -920,10 +920,18 @@
 
     <div class="ls-footer-bottom">
         <span>&copy; {% now "Y" %} Lazer &amp; Sport Brinquedos. Todos os direitos reservados.</span>
-        <span><a href="{% url 'privacidade' %}">Política de privacidade</a> · Qualidade e diversão.</span>
+        <span><a href="{% url 'privacidade' %}">Política de privacidade</a> · <a href="{% url 'privacidade' %}#anuncios">Anúncios e cookies</a> · Qualidade e diversão.</span>
     </div>
 
 </footer>
+{# no modo app (o portal de jogos, o ?app=1) o rodapé grande some: este fica, com a política de privacidade (seção 154) #}
+<nav class="ls-rodape-app" aria-label="Rodapé">
+    <a href="{% url 'privacidade' %}">Política de privacidade</a>
+    <span aria-hidden="true">·</span>
+    <a href="{% url 'privacidade' %}#anuncios">Anúncios e cookies</a>
+    <span aria-hidden="true">·</span>
+    <span>&copy; {% now "Y" %} Lazer &amp; Sport</span>
+</nav>
 <!-- ======= FIM DO BLOCO ADICIONADO ======= -->
 
 

@@ -113,3 +113,12 @@
     .ls-privacidade-topo { padding: 20px 18px; border-radius: 18px; }
     .ls-privacidade-secao { padding: 16px; }
 }
+
+/* os anúncios da área de jogos (seção 154) */
+.ls-privacidade-secao h3 {
+    margin: 18px 0 8px;
+    color: #fff;
+    font-size: 1.02rem;
+    font-weight: 850;
+}
+.ls-privacidade-secao a { overflow-wrap: anywhere; }

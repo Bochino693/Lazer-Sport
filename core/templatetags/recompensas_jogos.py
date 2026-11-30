@@ -27,7 +27,9 @@ def recompensas_jogos(context):
     lista = regras.marcos(cfg) if cfg.presentes_ligados else []
     google = regras.google_ativo(cfg)
     anuncio = bool(cfg.anuncios_ligados and (google or anuncios_jogos.ha_video_no_ar()))
-    if not lista and not anuncio:
+    # o script do Google também vem só para os anúncios automáticos (seção 154)
+    google_script = regras.google_na_pagina(cfg)
+    if not lista and not anuncio and not google_script:
         return None
     logado = bool(request.user.is_authenticated)
     volta = request.get_full_path()
@@ -44,7 +46,8 @@ def recompensas_jogos(context):
             "infantil": bool(cfg.google_infantil),
             "teste": bool(cfg.google_teste),
             "script": regras.GOOGLE_SCRIPT,
-        } if anuncio and google else None,
+            "automaticos": bool(cfg.google_automaticos),
+        } if google_script else None,
         "urls": {
             "tempo": reverse("jogos_tempo"),
             "abrir": reverse("jogos_presente_abrir"),

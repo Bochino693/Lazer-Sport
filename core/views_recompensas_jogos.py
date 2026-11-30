@@ -164,10 +164,9 @@ def ads_txt(request):
     """/ads.txt: a linha do Google, só quando há código de editor válido (seção 153.3)."""
     from django.http import Http404, HttpResponse
 
-    cfg = regras.config()
-    cliente = cfg.google_cliente or ""
-    if not regras.FORMATO_CLIENTE.match(cliente):
+    linha = regras.linha_ads_txt()
+    if not linha:
         raise Http404
-    resposta = HttpResponse(regras.ADS_TXT.format(pub=cliente[3:]), content_type="text/plain; charset=utf-8")
+    resposta = HttpResponse(linha, content_type="text/plain; charset=utf-8")
     resposta["Cache-Control"] = "public, max-age=3600"
     return resposta

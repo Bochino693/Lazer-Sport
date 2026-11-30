@@ -56,6 +56,76 @@ def _inteiro(request, campo, rotulo, minimo, maximo, padrao=None):
     return int(bruto)
 
 
+#: Onde o script do Google pode entrar (a área de jogos) e onde nunca entra.
+PAGINAS_COM_GOOGLE = "/jogos/ e as páginas de cada jogo"
+PAGINAS_SEM_GOOGLE = "loja, carrinho, finalização da compra, Meus pedidos, assinatura de contrato e o painel"
+
+
+def situacao_adsense(cfg) -> list[dict]:
+    """As conferências que o próprio servidor faz, sem chamar ninguém de fora (seção 154).
+
+    Cada item: {"nivel": "ok" | "aviso" | "erro", "titulo", "detalhe"}.
+    """
+    from django.template.loader import get_template
+
+    itens = []
+
+    def item(nivel, titulo, detalhe):
+        itens.append({"nivel": nivel, "titulo": titulo, "detalhe": detalhe})
+
+    cliente = cfg.google_cliente or ""
+    if regras.FORMATO_CLIENTE.match(cliente):
+        item("ok", "Código de editor válido", cliente)
+    elif cliente:
+        item("erro", "Código de editor fora do formato", "É “ca-pub-” e 16 números.")
+    else:
+        item("erro", "Sem código de editor", "Cole o código do AdSense (Conta › Informações da conta).")
+
+    item("ok" if cfg.google_ligado else "erro", "Google ligado" if cfg.google_ligado else "Google desligado",
+         "Os anúncios do Google aparecem na área de jogos." if cfg.google_ligado
+         else "Nenhum anúncio do Google aparece até ligar.")
+
+    if cfg.google_teste:
+        item("erro", "Modo de teste LIGADO",
+             "Os anúncios premiados do Google saem simulados e não rendem. Desligue para começar a ganhar.")
+    else:
+        item("ok", "Modo de teste desligado", "Os anúncios são de verdade (depois da aprovação do AdSense).")
+
+    linha = regras.linha_ads_txt(cfg).strip()
+    if linha:
+        item("ok", "/ads.txt com a linha certa", linha)
+    else:
+        item("erro", "/ads.txt sem a linha do Google", "Ele sai sozinho quando o código de editor estiver salvo.")
+
+    if regras.google_na_pagina(cfg):
+        item("ok", "Script do Google só na área de jogos",
+             f"Carrega em {PAGINAS_COM_GOOGLE}, depois de a página abrir. Nunca na {PAGINAS_SEM_GOOGLE}.")
+    else:
+        item("aviso", "Script do Google não carrega", "Ligue o Google (e os anúncios automáticos ou os premiados).")
+
+    if regras.google_ativo(cfg) and cfg.google_automaticos:
+        item("aviso", "Anúncios automáticos: ligados aqui",
+             "Confira que estão ligados também no AdSense (Anúncios › Por site › lazersport.com.br › Anúncios automáticos).")
+    elif not cfg.google_automaticos:
+        item("aviso", "Anúncios automáticos: desligados aqui",
+             "Só os anúncios premiados. Se o AdSense estiver com Anúncios automáticos ligado, exclua /jogos/ lá.")
+
+    item("ok" if cfg.google_infantil else "aviso",
+         "Público infantil marcado" if cfg.google_infantil else "Público infantil DESMARCADO",
+         "Os pedidos saem com o sinal de criança (TFAT e TFCD)." if cfg.google_infantil
+         else "O portal tem jogos Kids: recomendamos marcar.")
+
+    try:
+        politica = get_template("privacidade.html").template.source
+    except Exception:  # noqa: BLE001
+        politica = ""
+    if "adssettings.google.com" in politica and "usam cookies" in politica:
+        item("ok", "Política de privacidade com os anúncios", "Cookies do Google, como desativar e o público infantil (/privacidade/).")
+    else:
+        item("erro", "Política de privacidade sem os anúncios", "O AdSense exige o aviso de cookies de publicidade.")
+    return itens
+
+
 class RecompensasJogosView(RespostaJSONMixin, InternoRequiredMixin, View):
     template_name = "recompensas_jogos_inner.html"
     rota_padrao = "recompensas_jogos"
@@ -93,6 +163,7 @@ class RecompensasJogosView(RespostaJSONMixin, InternoRequiredMixin, View):
             "videos_dados": {str(c["dados"]["id"]): c["dados"] for c in videos},
             "video_maximo_mb": VIDEO_MAXIMO // (1024 * 1024),
             "google_ativo": regras.google_ativo(cfg),
+            "situacao_adsense": situacao_adsense(cfg),
         })
 
     @staticmethod
@@ -245,6 +316,7 @@ class RecompensasJogosView(RespostaJSONMixin, InternoRequiredMixin, View):
         cfg.google_ligado = ligado
         cfg.google_infantil = request.POST.get("google_infantil") in ("1", "on", "true")
         cfg.google_teste = request.POST.get("google_teste") in ("1", "on", "true")
+        cfg.google_automaticos = request.POST.get("google_automaticos") in ("1", "on", "true")
         cfg.atualizado_por = request.user
         cfg.save()
         if not ligado:

@@ -12148,3 +12148,157 @@ TESTES
   NÃO CONFERIDO (sem conta aprovada aqui): o script de verdade do Google,
   anúncio real, a aprovação, a receita, o efeito real do atributo
   infantil e o ads.txt lido pelo AdSense.
+
+
+==========================================================================
+154. ADSENSE: PRONTO PARA RENDER SOZINHO NA APROVAÇÃO
+==========================================================================
+
+O PEDIDO DO DONO
+Ele criou a conta do AdSense, conectou lazersport.com.br (verificado pelo
+/ads.txt da seção 153.3), salvou no painel o código de editor com o Google
+ligado, o público infantil e o modo de teste ligados, e pediu a revisão:
+"já fiz tudo então, deixe o site redondo para assim que aprovar já iniciar
+automaticamente e a gente ganhando dinheiro."
+
+1) A POLÍTICA DE PRIVACIDADE (/privacidade/; a revisão do AdSense olha)
+  Fontes oficiais (lidas pela busca; o acesso direto a support.google.com
+  estava bloqueado nesta máquina):
+    Conteúdo obrigatório da política (AdSense):
+      https://support.google.com/adsense/answer/1348695
+    Políticas do programa AdSense:
+      https://support.google.com/adsense/answer/48182
+    Sinal de idade (TFAT) e os antigos TFCD/TFUA:
+      https://support.google.com/adsense/answer/3248194
+      https://support.google.com/adsense/answer/9007197
+      https://support.google.com/adsense/answer/17042704
+  O que entrou:
+    * a frase exigida: "Fornecedores terceiros, incluindo o Google, usam
+      cookies para veicular anúncios com base em visitas anteriores de um
+      usuário a este site ou a outros sites";
+    * os cookies de publicidade do Google e dos parceiros, com os links de
+      como o Google usa os dados dos sites parceiros e os cookies de
+      publicidade (policies.google.com/technologies/partner-sites e /ads);
+    * como desativar: Configurações de anúncios do Google
+      (adssettings.google.com), www.aboutads.info/choices e
+      www.youronlinechoices.com, e o navegador;
+    * os anúncios só na área de jogos (nunca na loja, carrinho, checkout,
+      Meus pedidos, assinatura), o tratamento infantil, o que o site NÃO
+      manda ao Google, e os anúncios premiados e os presentes (pontos só
+      com conta, prêmio fixo, sem sorteio);
+    * os pontos da área de jogos no "O que guardamos" e no "Por quanto
+      tempo"; a base legal da LGPD (contrato, obrigação legal, legítimo
+      interesse, consentimento; art. 14 para crianças) e os direitos do
+      art. 18, com a ANPD.
+    * Saiu a frase "Não usamos cookies de publicidade", que deixou de ser
+      verdade na área de jogos.
+  Sem promessa que o site não cumpre: não há banner de consentimento, e a
+  página não diz que há.
+  O LINK EM TODO RODAPÉ: o rodapé grande já tinha o link; ganhou "Anúncios
+  e cookies" (/privacidade/#anuncios). No MODO APP (o portal de jogos e o
+  ?app=1), o rodapé grande some -- agora há um rodapé curto
+  (.ls-rodape-app, base.html + ls-tema.css) com os dois links, acima da
+  barra de baixo do celular.
+
+2) PRONTO PARA RENDER SOZINHO
+  * MODO DE TESTE: com ele ligado (data-adbreak-test="on") os anúncios
+    premiados do Google saem simulados e não rendem. A tela agora abre com
+    um aviso vermelho: "Modo de teste ligado: os anúncios do Google não
+    rendem. Desligue para começar a ganhar." O padrão de fábrica já é
+    desligado (desde a seção 153.3). A configuração salva do dono NÃO foi
+    mexida por migração: ele desliga no painel.
+  * "SITUAÇÃO DO ADSENSE" (no alto da tela Anúncios e presentes): o que o
+    servidor confere sozinho, sem chamar o Google -- código de editor
+    válido; Google ligado; modo de teste; o /ads.txt com a linha certa
+    (gerada pela MESMA função do endereço, regras.linha_ads_txt); o script
+    só na área de jogos; os anúncios automáticos; o público infantil; a
+    política de privacidade com os anúncios. Verde, azul (aviso) ou
+    vermelho. A aprovação e a receita só aparecem no AdSense.
+
+3) ANÚNCIOS AUTOMÁTICOS (AUTO ADS) NO PORTAL DE JOGOS
+  DECISÃO: feito. Não achei na documentação proibição de usar os anúncios
+  automáticos junto com os anúncios para jogos (H5 Games Ads): os dois usam
+  o MESMO código (adsbygoogle.js?client=ca-pub-…); a página de jogos do
+  AdSense diz que a Ad Placement API vem dentro do código do AdSense.
+  (Não achei, também, uma página que diga com todas as letras que os dois
+  juntos são recomendados: se o Google pedir outra coisa na aprovação,
+  desligue a opção.)
+  * Opção nova no painel, LIGADA por padrão: "Anúncios automáticos do
+    Google no portal de jogos" (`google_automaticos`, migração 0226, só
+    esquema). Vale só com o Google ligado. Com ela, o script do Google
+    entra em toda página da área de jogos mesmo sem anúncio premiado.
+  * ONDE NUNCA: o script só existe no bloco da presença dos jogos do
+    base.html, que só as views dos jogos ligam (o portal /jogos/, a página
+    de cada jogo). A loja, o carrinho, o checkout, Meus pedidos, as
+    páginas de assinar e o painel não o carregam -- há teste que confere
+    isso e o Chromium confirmou que não sai nenhum pedido para o Google
+    nessas páginas. Como o Auto ads do AdSense só coloca anúncio onde o
+    código está, ligar o Auto ads no AdSense não leva anúncio para a loja.
+  * PÚBLICO INFANTIL, da forma oficial atual: o AdSense trocou o TFCD
+    (data-tag-for-child-directed-treatment) pelo TFAT
+    (data-tag-for-age-treatment="1" = criança). O script agora sai com os
+    DOIS (o Google aplica o mais restritivo): vale para os anúncios
+    premiados e para os automáticos, que usam o mesmo código.
+  * SEM ATRAPALHAR O JOGO: o jogo roda num quadro próprio (o emulador e os
+    jogos cadastrados) ou no console da página; o código do Google não
+    entra dentro do quadro do jogo, então anúncio automático não cai
+    DENTRO dele. A exclusão de área oficial não é por código: é no AdSense
+    (editor visual: "Áreas excluídas" por página) e o formato fixo no
+    rodapé (âncora) se desliga em "Formatos de anúncio". Não escondemos
+    anúncio por CSS (é proibido mexer no anúncio).
+  * O que o dono faz no AdSense (também no quadro do painel):
+      1. Anúncios › Por site › lápis de lazersport.com.br;
+      2. ligar "Anúncios automáticos"; em Formatos de anúncio, deixar os
+         anúncios na página; se a âncora cobrir controles de algum jogo
+         no celular, desligar a âncora;
+      3. Exclusões de página: nada a fazer (o código só existe nos jogos);
+      4. se algum anúncio cair em cima de um jogo: "Áreas excluídas" no
+         editor visual daquela página;
+      5. Aplicar ao site (até uma hora para aparecer).
+  * Para desligar só os automáticos: a chave no painel e, se o AdSense
+    estiver com Anúncios automáticos ligado, excluir /jogos/ lá (o código
+    continua para os anúncios premiados).
+
+O QUE O DONO AINDA PRECISA FAZER
+  * No painel: DESLIGAR o "Modo de teste" (o aviso vermelho some).
+  * No AdSense: esperar a aprovação do site; pedir o acesso aos anúncios
+    para jogos (H5 Games Ads), se ainda não pediu; ligar Anúncios
+    automáticos para o site (passos acima).
+
+ARQUIVOS
+  core/templates/privacidade.html, core/static/site/paginas/privacidade.css,
+  core/templates/base.html (o rodapé curto, o link "Anúncios e cookies"),
+  core/static/site/ls-tema.css, core/models.py (google_automaticos),
+  core/migrations/0226_anuncios_automaticos_dos_jogos.py,
+  core/recompensas_jogos.py (linha_ads_txt, google_na_pagina),
+  core/views_recompensas_jogos.py (ads_txt pela mesma função),
+  core/templatetags/recompensas_jogos.py, core/templates/partials/
+  recompensas_jogos.html, core/static/site/paginas/anuncios-jogos.js (TFAT;
+  carrega só o script quando não há anúncio premiado),
+  sistema_interno/views_recompensas_jogos.py (situacao_adsense, a chave
+  dos automáticos), templates/recompensas_jogos_inner.html,
+  static/interno/recompensas-jogos.css.
+
+TESTES
+  core/tests_adsense_jogos.py: o que o AdSense exige na política (e a frase
+  antiga saiu); o link no rodapé da loja, do portal e da própria página (e
+  o rodapé curto no portal); o Google na área de jogos e NUNCA na loja,
+  carrinho, Meus pedidos e privacidade; o include só no bloco da presença
+  e só as views dos jogos o ligam (e o painel não); os automáticos (padrão
+  ligado, só o script quando nada mais está ligado, desligados não
+  carregam, só com o Google ligado); TFAT e TFCD no script; a situação do
+  AdSense (o aviso do modo de teste, tudo certo, sem código, a linha do
+  ads.txt igual à do endereço, salvar a chave).
+  CONFERIDO NO CHROMIUM (Playwright, servidor local, dados sintéticos,
+  código de editor inventado, o endereço do Google respondido pelo teste),
+  390 e 1366: a política (a seção dos anúncios), o rodapé curto no portal
+  com os dois links, o aviso do modo de teste e o quadro da situação no
+  painel, o portal com o script simulado carregado e a tag com
+  data-tag-for-age-treatment="1", data-tag-for-child-directed-treatment=
+  "1" e data-adbreak-test="on"; a loja (/), o carrinho, Meus pedidos e a
+  privacidade sem NENHUM pedido para o Google e sem a tag. Sem rolagem
+  lateral.
+  Visto e NÃO mexido (não é deste pedido): o carrinho vazio dá um erro de
+  JavaScript já existente (carrinho.html, o MutationObserver sem o total).
+  NÃO CONFERIDO: o Google de verdade (aprovação, Auto ads posicionando,
+  anúncios reais, receita) e o efeito real do TFAT.

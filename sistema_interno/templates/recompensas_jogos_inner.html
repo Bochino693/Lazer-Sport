@@ -26,6 +26,44 @@
   </div>
 </section>
 
+{% if cfg.google_ligado and cfg.google_teste %}
+<div class="ls-rj-alerta" role="alert">
+  <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+  <div>
+    <strong>Modo de teste ligado: os anúncios do Google não rendem.</strong>
+    <span>Desligue o “Modo de teste” na seção do Google, abaixo, para começar a ganhar.</span>
+  </div>
+  <a class="btn btn-outline-danger btn-sm" href="#rjGoogleTitulo">Ir para o Google</a>
+</div>
+{% endif %}
+
+<section class="ls-rj-bloco" aria-labelledby="rjAdsenseTitulo">
+  <div class="ls-rj-cartao">
+    <header class="ls-rj-cabeca">
+      <h2 id="rjAdsenseTitulo"><i class="bi bi-clipboard2-check-fill" aria-hidden="true"></i> Situação do AdSense</h2>
+    </header>
+    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> Conferências feitas pelo próprio servidor (sem perguntar ao Google). A aprovação e a receita só aparecem no AdSense.</p>
+    <ul class="ls-rj-situacao">
+      {% for i in situacao_adsense %}
+      <li class="ls-rj-situacao--{{ i.nivel }}">
+        <i class="bi {% if i.nivel == 'ok' %}bi-check-circle-fill{% elif i.nivel == 'aviso' %}bi-info-circle-fill{% else %}bi-x-octagon-fill{% endif %}" aria-hidden="true"></i>
+        <div><strong>{{ i.titulo }}</strong><span>{{ i.detalhe }}</span></div>
+      </li>
+      {% endfor %}
+    </ul>
+    <details class="ls-rj-passos">
+      <summary>O que fazer no AdSense para os anúncios automáticos</summary>
+      <ol>
+        <li>No AdSense, abra <strong>Anúncios › Por site</strong> e toque no lápis de <strong>lazersport.com.br</strong>.</li>
+        <li>Ligue <strong>Anúncios automáticos</strong>. Em <strong>Formatos de anúncio</strong>, deixe os anúncios na página; se o anúncio fixo no rodapé (âncora) cobrir os controles de algum jogo no celular, desligue a âncora.</li>
+        <li>Em <strong>Exclusões de página</strong>, nada a fazer: o código do Google só existe nas páginas de jogos (a loja, o carrinho, o checkout, Meus pedidos, a assinatura e o painel não o carregam).</li>
+        <li>Se algum anúncio automático cair em cima da área de um jogo, use <strong>Áreas excluídas</strong> no editor visual daquela página.</li>
+        <li>Toque em <strong>Aplicar ao site</strong>. Pode levar até uma hora para aparecer.</li>
+      </ol>
+    </details>
+  </div>
+</section>
+
 <section class="ls-rj-bloco" aria-labelledby="rjNumerosTitulo">
   <header class="ls-rj-cabeca">
     <h2 id="rjNumerosTitulo"><i class="bi bi-bar-chart-fill" aria-hidden="true"></i> Os números dos últimos {{ dias_de_numeros }} dias</h2>
@@ -213,6 +251,7 @@
     <div class="ls-rj-chaves">
       <label class="form-check form-switch"><input class="form-check-input" type="checkbox" name="google_ligado" value="1"{% if cfg.google_ligado %} checked{% endif %}><span class="form-check-label">Ligar os anúncios do Google</span></label>
       <label class="form-check form-switch"><input class="form-check-input" type="checkbox" name="google_infantil" value="1"{% if cfg.google_infantil %} checked{% endif %}><span class="form-check-label">Tratar como conteúdo para crianças <small>(o portal tem jogos Kids: o Google limita a anúncios adequados)</small></span></label>
+      <label class="form-check form-switch"><input class="form-check-input" type="checkbox" name="google_automaticos" value="1"{% if cfg.google_automaticos %} checked{% endif %}><span class="form-check-label">Anúncios automáticos do Google no portal de jogos <small>(só na área de jogos; vale com o Google ligado e com “Anúncios automáticos” ligado no AdSense)</small></span></label>
       <label class="form-check form-switch"><input class="form-check-input" type="checkbox" name="google_teste" value="1"{% if cfg.google_teste %} checked{% endif %}><span class="form-check-label">Modo de teste <small>(anúncios simulados do Google, para conferir antes de valer; não rende)</small></span></label>
     </div>
     <div class="ls-rj-acoes">

@@ -22,7 +22,7 @@
 (function () {
   "use strict";
   var R = window.LSRecompensas;
-  if (!R || !R.config || !R.config.anuncio) return;
+  if (!R || !R.config || !(R.config.anuncio || R.config.google)) return;
   var C = R.config, U = R.util, el = U.el, numero = U.numero;
   var ocupado = false;
 
@@ -46,7 +46,12 @@
       s.src = G.script + "?client=" + encodeURIComponent(G.cliente);
       s.crossOrigin = "anonymous";
       s.setAttribute("data-ad-client", G.cliente);
-      if (G.infantil) s.setAttribute("data-tag-for-child-directed-treatment", "1");
+      if (G.infantil) {
+        // público infantil: o sinal atual do AdSense (TFAT, "1" = criança) e o antigo (TFCD), que a
+        // página de jogos do AdSense ainda cita; com os dois, o Google aplica o mais restritivo
+        s.setAttribute("data-tag-for-age-treatment", "1");
+        s.setAttribute("data-tag-for-child-directed-treatment", "1");
+      }
       if (G.teste) s.setAttribute("data-adbreak-test", "on");
       s.onload = function () { carregou = true; };
       s.onerror = function () { falhou = true; };
@@ -105,6 +110,9 @@
       }
     };
   }
+
+  // só o script do Google (os anúncios automáticos): sem botão de anúncio premiado
+  if (!C.anuncio) return;
 
   /* ---------------------------------------------------------------- os botões */
   function rotulo() { return "Assistir e ganhar " + numero(C.anuncio.pontos) + " pontos"; }

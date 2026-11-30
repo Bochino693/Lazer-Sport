@@ -3749,6 +3749,10 @@ class ConfigRecompensasJogos(models.Model):
     google_infantil = models.BooleanField("Tratar como conteúdo para crianças", default=True)
     #: data-adbreak-test="on": o Google mostra anúncios simulados (para conferir antes de valer).
     google_teste = models.BooleanField("Modo de teste do Google", default=False)
+    #: Os anúncios automáticos (Auto ads) do AdSense na área de jogos: o mesmo script do Google,
+    #: carregado em toda página de jogo mesmo sem anúncio premiado (seção 154). O Auto ads em si
+    #: se liga no AdSense; o script nunca vai para a loja, o carrinho, o checkout nem o painel.
+    google_automaticos = models.BooleanField("Anúncios automáticos do Google no portal de jogos", default=True)
     atualizado = models.DateTimeField(auto_now=True)
     atualizado_por = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 

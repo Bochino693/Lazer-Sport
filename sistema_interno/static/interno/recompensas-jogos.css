@@ -104,3 +104,28 @@
 .ls-rj-chaves{display:grid;gap:10px;margin:0 0 16px}
 .ls-rj-chaves .form-check{margin:0;color:var(--text-2);font-weight:700}
 .ls-rj-chaves small{font-weight:600;color:var(--muted)}
+
+/* SEÇÃO 154: o aviso do modo de teste e a situação do AdSense */
+.ls-rj-alerta{
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 18px;padding:16px 18px;border-radius:var(--radius-lg);
+  color:var(--text);background:rgba(var(--red-rgb),.16);border:2px solid var(--red);box-shadow:var(--shadow-soft);
+}
+.ls-rj-alerta > i{font-size:1.6rem;color:var(--red-claro)}
+.ls-rj-alerta > div{flex:1 1 240px;display:flex;flex-direction:column;gap:2px}
+.ls-rj-alerta strong{font-size:1.02rem;font-weight:900}
+.ls-rj-alerta span{color:var(--text-2);font-size:.88rem}
+.ls-rj-situacao{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:0 0 14px;padding:0;list-style:none}
+.ls-rj-situacao li{display:flex;gap:10px;align-items:flex-start;min-width:0;padding:12px 14px;border-radius:14px;border:1px solid var(--line)}
+.ls-rj-situacao li > i{font-size:1.15rem;line-height:1.3}
+.ls-rj-situacao li div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ls-rj-situacao li strong{color:var(--text);font-size:.9rem}
+.ls-rj-situacao li span{color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}
+.ls-rj-situacao--ok{background:rgba(var(--green-rgb),.08);border-color:rgba(var(--green-rgb),.35)!important}
+.ls-rj-situacao--ok > i{color:var(--green-texto)}
+.ls-rj-situacao--aviso{background:rgba(var(--info-rgb),.08);border-color:rgba(var(--info-rgb),.35)!important}
+.ls-rj-situacao--aviso > i{color:var(--info-claro)}
+.ls-rj-situacao--erro{background:rgba(var(--red-rgb),.1);border-color:rgba(var(--red-rgb),.45)!important}
+.ls-rj-situacao--erro > i{color:var(--red-claro)}
+.ls-rj-passos{color:var(--text-2);font-size:.88rem}
+.ls-rj-passos summary{cursor:pointer;font-weight:800;color:var(--text)}
+.ls-rj-passos ol{margin:10px 0 0;padding-left:20px;line-height:1.55}

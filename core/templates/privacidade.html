@@ -2,7 +2,7 @@
 {% load interno_extras %}
 
 {% block title %}Política de privacidade — Lazer & Sport{% endblock %}
-{% block meta_description %}Como a Lazer & Sport Brinquedos usa os seus dados no site e no aplicativo: conta, pedidos, curtidas, cookies, IP e região aproximada para segurança.{% endblock %}
+{% block meta_description %}Como a Lazer & Sport Brinquedos usa os seus dados no site e no aplicativo: conta, pedidos, curtidas, cookies, anúncios do Google na área de jogos, IP e região aproximada para segurança.{% endblock %}
 
 {% block content %}
 <link rel="stylesheet" href="{% estatico 'site/paginas/privacidade.css' %}">
@@ -28,7 +28,8 @@
             <li><strong>Curtidas e lista de desejos:</strong> os produtos que você marcou. Sem conta, ficam ligados a uma chave do seu aparelho; com conta, à sua conta.</li>
             <li><strong>Segurança e prevenção de fraude:</strong> ao criar uma conta, registramos o endereço IP, a região aproximada tirada do IP (cidade, estado e país — nunca a sua localização precisa), o navegador usado e a data/hora. Isso serve para barrar cadastros automáticos e contas falsas e para investigar abusos. Não pedimos a localização do seu aparelho.</li>
             <li><strong>Jogos do simulador:</strong> a sua melhor pontuação em cada jogo e o seu primeiro nome com a inicial do sobrenome no ranking.</li>
-            <li><strong>Cookies:</strong> os necessários para a sessão (saber que você está logado), a proteção contra envio falso de formulários e a chave do aparelho das curtidas. Não usamos cookies de publicidade.</li>
+            <li><strong>Pontos da área de jogos:</strong> com a conta aberta, o tempo que você passou na área de jogos em cada dia, os presentes que abriu e os anúncios que escolheu assistir (quando, qual anúncio, se foi até o fim e se tocou no botão do anunciante). É o que permite dar os pontos uma vez só e mostrar a quem anuncia quantas vezes o anúncio foi visto — em números, sem identificar ninguém.</li>
+            <li><strong>Cookies do site:</strong> os necessários para a sessão (saber que você está logado), a proteção contra envio falso de formulários e a chave do aparelho das curtidas. Na área de jogos, o Google também pode usar cookies de publicidade (veja “Anúncios na área de jogos”, abaixo). Na loja, no carrinho, na finalização da compra, em Meus pedidos e nas páginas de assinatura não há anúncios nem cookies de publicidade.</li>
         </ul>
     </section>
 
@@ -39,17 +40,48 @@
             <li>Manter a sua conta e a sua lista de desejos em qualquer aparelho.</li>
             <li>Proteger o site: evitar contas falsas, cadastros em massa e uso indevido.</li>
             <li>Melhorar o catálogo com o que o público mais curte — em números, sem identificar ninguém.</li>
+            <li>Dar os pontos da área de jogos (presentes e anúncios premiados) e mostrar a quem anuncia os números dos anúncios, sem identificar ninguém.</li>
         </ul>
-        <p>Não vendemos nem cedemos os seus dados para publicidade. Compartilhamos apenas com quem presta serviço para nós (hospedagem, envio de e-mail, pagamento, transporte) e só o necessário para cada um.</p>
+        <p>Não vendemos nem cedemos os seus dados para publicidade. Compartilhamos apenas com quem presta serviço para nós (hospedagem, envio de e-mail, pagamento, transporte) e só o necessário para cada um. Na área de jogos, o Google veicula os anúncios com o código dele (veja abaixo).</p>
+    </section>
+
+    <section class="ls-privacidade-secao" id="anuncios">
+        <h2><i class="fa-solid fa-tv" aria-hidden="true"></i> Anúncios na área de jogos</h2>
+        <p>Os jogos do <a href="{% url 'jogos' %}">Lazer &amp; Sport Games</a> são grátis e podem exibir anúncios do <strong>Google AdSense</strong> (inclusive anúncios que o Google posiciona sozinho na página e anúncios em vídeo que você escolhe assistir). Os anúncios aparecem <strong>só na área de jogos</strong> (o portal /jogos/ e as páginas de cada jogo).</p>
+        <ul>
+            <li><strong>Fornecedores terceiros, incluindo o Google, usam cookies</strong> para veicular anúncios com base em visitas anteriores de um usuário a este site ou a outros sites.</li>
+            <li>Com os <strong>cookies de publicidade</strong>, o Google e os parceiros dele podem veicular anúncios com base nas suas visitas a este e a outros sites na Internet. Saiba como o Google usa as informações dos sites parceiros em <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">policies.google.com/technologies/partner-sites</a> e como usa cookies em publicidade em <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener">policies.google.com/technologies/ads</a>.</li>
+            <li><strong>Para desativar a publicidade personalizada</strong> do Google, use as <a href="https://adssettings.google.com/" target="_blank" rel="noopener">Configurações de anúncios do Google</a> (Minha Central de Anúncios). Para desativar os cookies de publicidade personalizada de outros fornecedores, use <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener">www.aboutads.info/choices</a> ou <a href="https://www.youronlinechoices.com/" target="_blank" rel="noopener">www.youronlinechoices.com</a>. Você também pode bloquear ou apagar cookies no seu navegador.</li>
+            <li><strong>Público infantil:</strong> a área de jogos tem jogos para crianças. Por isso marcamos os pedidos de anúncio dessa área para o tratamento de público infantil do Google (os sinais oficiais de idade do AdSense). Com essa marcação, o Google desativa nesses pedidos a publicidade baseada em interesses e o remarketing e mostra só anúncios adequados.</li>
+            <li><strong>O que o site manda ao Google:</strong> nada além do que o próprio código do Google coleta ao carregar na página (o Google é o controlador desses dados; veja a <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Política de Privacidade do Google</a>). Não enviamos ao Google o seu nome, e-mail, telefone, CPF nem dados da sua conta.</li>
+        </ul>
+        <h3>Anúncios premiados e presentes</h3>
+        <ul>
+            <li>Na área de jogos você pode <strong>escolher</strong> assistir a um anúncio (“Assistir e ganhar pontos”). O anúncio nunca interrompe o jogo sem você pedir. Os pontos só valem para quem está logado e assiste até o fim, com limite por dia.</li>
+            <li>Com a conta aberta, você também ganha <strong>presentes pelo tempo de jogo</strong> no dia. O prêmio de cada presente é fixo — não há sorteio. Sem conta, o presente e os anúncios aparecem, mas os pontos não ficam guardados.</li>
+            <li>Os pontos vão para a sua carteira de pontos e podem virar cupom de desconto na loja de pontos.</li>
+        </ul>
+    </section>
+
+    <section class="ls-privacidade-secao">
+        <h2><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Base legal (LGPD)</h2>
+        <ul>
+            <li><strong>Execução de contrato</strong> (art. 7º, V): conta, pedidos, orçamentos, entregas, pontos e cupons.</li>
+            <li><strong>Obrigação legal</strong> (art. 7º, II): notas fiscais e registros que a lei manda guardar.</li>
+            <li><strong>Legítimo interesse</strong> (art. 7º, IX): segurança e prevenção de fraude, os números do catálogo e os anúncios da área de jogos, que mantêm os jogos grátis — sempre com a marcação de público infantil e com as opções de desativar a personalização acima.</li>
+            <li><strong>Consentimento</strong> (art. 7º, I): o que você escolhe fazer, como entrar com Google ou Apple e receber avisos no celular. Você pode retirar quando quiser.</li>
+            <li>Dados de crianças e adolescentes, no melhor interesse deles (art. 14): a área de jogos não pede dado pessoal para jogar, e o pai, a mãe ou o responsável pode pedir a qualquer momento a exclusão de uma conta criada por criança ou adolescente.</li>
+        </ul>
     </section>
 
     <section class="ls-privacidade-secao">
         <h2><i class="fa-solid fa-clock" aria-hidden="true"></i> Por quanto tempo</h2>
-        <p>Dados da conta ficam enquanto a conta existir. Pedidos e notas ficam pelo prazo que a lei fiscal exige. Os registros de segurança do cadastro (IP, região aproximada, navegador) ficam por até 12 meses, ou mais se forem necessários para apurar um abuso.</p>
+        <p>Dados da conta ficam enquanto a conta existir. Pedidos e notas ficam pelo prazo que a lei fiscal exige. Os registros de segurança do cadastro (IP, região aproximada, navegador) ficam por até 12 meses, ou mais se forem necessários para apurar um abuso. O tempo de jogo, os presentes e os anúncios vistos ficam enquanto a conta existir (são a prova dos pontos da carteira). Os cookies do Google seguem os prazos do Google.</p>
     </section>
 
     <section class="ls-privacidade-secao">
         <h2><i class="fa-solid fa-hand" aria-hidden="true"></i> O que você pode pedir</h2>
+        <p>Pela LGPD (art. 18) você pode: confirmar se tratamos dados seus e ter acesso a eles, corrigir dados incompletos ou errados, pedir a anonimização, o bloqueio ou a eliminação do que for desnecessário, a portabilidade, a eliminação dos dados tratados com consentimento, saber com quem compartilhamos, retirar o consentimento e se opor a um tratamento. Também pode reclamar à Autoridade Nacional de Proteção de Dados (<a href="https://www.gov.br/anpd" target="_blank" rel="noopener">ANPD</a>).</p>
         <p>Ver os seus dados, corrigir, pedir a exclusão da conta, retirar o consentimento ou saber com quem compartilhamos. É só escrever para <a href="mailto:comercial@lazersport.com.br">comercial@lazersport.com.br</a> ou falar no <a href="https://wa.me/5511960563135" target="_blank" rel="noopener">WhatsApp</a>. Respondemos em até 15 dias.</p>
     </section>
 

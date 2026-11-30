@@ -105,6 +105,19 @@ def google_ativo(cfg=None) -> bool:
     return bool(getattr(cfg, "google_ligado", False) and FORMATO_CLIENTE.match(cliente))
 
 
+def linha_ads_txt(cfg=None) -> str:
+    """A linha do /ads.txt do Google ("" sem código de editor válido). A mesma do endereço e do painel."""
+    cfg = cfg or config()
+    cliente = getattr(cfg, "google_cliente", "") or ""
+    return ADS_TXT.format(pub=cliente[3:]) if FORMATO_CLIENTE.match(cliente) else ""
+
+
+def google_na_pagina(cfg=None) -> bool:
+    """O script do Google entra na página da área de jogos: ligado e com algo para fazer lá."""
+    cfg = cfg or config()
+    return google_ativo(cfg) and bool(getattr(cfg, "google_automaticos", False) or cfg.anuncios_ligados)
+
+
 def ler_numeros(texto: str) -> list[int]:
     """'30, 120,240' -> [30, 120, 240] (ignora o que não é número)."""
     numeros = []
