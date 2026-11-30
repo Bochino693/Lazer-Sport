@@ -104,3 +104,8 @@ RECORTE_PECAS_AUTOMATICO = False  # nos testes, o recorte só roda quando o test
 LOGIN_FREIO_ATIVO = False
 # A remontagem do cache vencido na mesma linha (seção 132): dá para conferir.
 CACHE_RENOVA_EM_SEGUNDO_PLANO = False
+
+# Os jogos livres (LEIA-ME-V10, seção 163): a migração de dados os cadastra no ar; no
+# banco de teste, não (os testes que contam jogos começam vazios). core/tests_jogos_livres.py
+# roda a migração de propósito.
+JOGOS_LIVRES_NA_MIGRACAO = False

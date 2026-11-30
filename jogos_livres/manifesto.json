@@ -1,0 +1,44 @@
+{
+ "a-dark-room": {
+  "arquivos": 55,
+  "commit": "1fada4620b6c66bd07bf15a3f1eb8223df8bc1d7",
+  "tamanho": 1121805,
+  "versao": "0c4f8bc30201"
+ },
+ "astray": {
+  "arquivos": 9,
+  "commit": "d3c4f61f2cbbe35752fbfa205f85a41d7f9fe0f0",
+  "tamanho": 1622068,
+  "versao": "b8e20037ec80"
+ },
+ "clumsy-bird": {
+  "arquivos": 38,
+  "commit": "fae3d487d5102af29fb3f78431cbd45e9b83aed3",
+  "tamanho": 3945065,
+  "versao": "3faa92b6f471"
+ },
+ "hextris": {
+  "arquivos": 67,
+  "commit": "3f4847dc8fd7dab3d1c87e6324b9159d92fbd396",
+  "tamanho": 1480076,
+  "versao": "8b6f77e34430"
+ },
+ "jogo-2048": {
+  "arquivos": 27,
+  "commit": "478b6ec346e3787f589e4af751378d06ded4cbbc",
+  "tamanho": 586714,
+  "versao": "e1ef1e817422"
+ },
+ "radius-raid": {
+  "arquivos": 18,
+  "commit": "361ab5166570cfc8a29a4fc15c9afba566117b66",
+  "tamanho": 104531,
+  "versao": "a2ed8ff3e2da"
+ },
+ "torre-de-blocos": {
+  "arquivos": 54,
+  "commit": "c6fa84afe179b661fa71cf7cc8788d0c47ca2875",
+  "tamanho": 1914356,
+  "versao": "a16e62347da8"
+ }
+}

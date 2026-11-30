@@ -1,4 +1,8 @@
-"""Os arquivos de um jogo web guardado pelo site (core/jogos_web.py; LEIA-ME-V10, seção 156)."""
+"""Os arquivos de um jogo web guardado pelo site (core/jogos_web.py; LEIA-ME-V10, seção 156).
+
+O jogo livre (seção 163) mora na pasta jogos_livres/ do repositório: o mesmo endereço, os
+mesmos cabeçalhos e a mesma chave; só o arquivo vem do disco em vez do banco.
+"""
 
 from __future__ import annotations
 
@@ -7,7 +11,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
-from . import jogos_web
+from . import jogos_livres, jogos_web
 
 #: O HTML e o SVG do jogo, mesmo abertos fora do quadro, ficam sem a origem do site.
 SANDBOX = "sandbox allow-scripts allow-pointer-lock allow-orientation-lock allow-popups"
@@ -24,9 +28,11 @@ class ArquivoJogoWebView(View):
         from .models import ArquivoJogoWeb, JogoCadastrado
 
         jogo = JogoCadastrado.objects.filter(slug=slug, ativo=True).only(
-            "id", "slug", "particular", "web_versao", "web_entrada").first()
+            "id", "slug", "particular", "web_versao", "web_entrada", "web_origem").first()
         if jogo is None or not jogo_web_chave_ok(jogo, chave):
             raise Http404("Jogo não encontrado")
+        if jogo.web_origem == jogos_livres.ORIGEM:
+            return self._da_pasta(jogo, caminho)
         try:
             caminho = jogos_web._caminho_seguro(caminho)
         except jogos_web.PacoteInvalido:
@@ -47,6 +53,22 @@ class ArquivoJogoWebView(View):
         return self._cabecalhos(resposta, jogo, caminho)
 
     head = get
+
+    def _da_pasta(self, jogo, caminho):
+        """O jogo livre que mora na pasta do repositório (core/jogos_livres.py, seção 163)."""
+        arquivo = jogos_livres.arquivo_servido(jogo.slug, caminho)
+        if arquivo is None:
+            if caminho.rsplit("/", 1)[-1] == "cordova.js":
+                resposta = HttpResponse(jogos_web.CORDOVA_FALSO, content_type="text/javascript; charset=utf-8")
+                return self._cabecalhos(resposta, jogo, caminho)
+            raise Http404("Arquivo não encontrado")
+        if caminho == (jogo.web_entrada or "index.html"):
+            # a entrada ganha o armazenamento na memória (o quadro isolado não tem), como a do banco
+            resposta = HttpResponse(jogos_web.preparar_entrada(arquivo.read_bytes()), content_type=jogos_web.tipo_do_arquivo(caminho))
+        else:
+            resposta = FileResponse(arquivo.open("rb"), content_type=jogos_web.tipo_do_arquivo(caminho))
+            resposta["Content-Length"] = str(arquivo.stat().st_size)
+        return self._cabecalhos(resposta, jogo, caminho)
 
     @staticmethod
     def _cabecalhos(resposta, jogo, caminho):

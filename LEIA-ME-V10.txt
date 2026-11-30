@@ -13010,3 +13010,123 @@ binder, sem Docker rodando contêiner, sem GPU), a latência real, o Safari
 de verdade num iPhone, um controle físico, o som de verdade, a instalação de
 um APK real. A ponte foi escrita para o scrcpy-server 3.x e precisa ser
 conferida numa máquina antes de ligar no painel.
+
+
+==========================================================================
+163. OS JOGOS LIVRES ENTRAM SOZINHOS NA PUBLICAÇÃO (A PASTA jogos_livres/)
+==========================================================================
+
+O PEDIDO DO DONO
+"você não adicionou nenhum jogo como já tinha falado, você deve inserir
+jogos, com as capas e tudo mais."
+
+A CAUSA. Os 7 jogos livres da seção 157 só entravam rodando
+`python manage.py importar_jogos_livres` no Shell do Render, que baixava cada
+repositório do GitHub na hora. Ninguém rodou -- e não deveria precisar. De
+quebra: o jogo web guardado pelo site ia para o armazenamento de jogos, que em
+produção ainda é o Cloudinary "raw" (core/objetos_3d.armazenamento_de_jogo),
+a conta que foi desativada em 23/11/2026 (seção 130). Mesmo rodando o
+comando, os arquivos podiam não ter onde morar.
+
+O CAMINHO ESCOLHIDO (e por quê)
+  * OS ARQUIVOS MORAM NO REPOSITÓRIO: jogos_livres/<slug>/, um por jogo, com
+    os arquivos que o jogo usa no navegador (já sem o anúncio, a estatística
+    e as bibliotecas de CDN do autor), o arquivo de LICENÇA ORIGINAL e o
+    CREDITO.txt (autor, licença, repositório oficial, commit e a lista do que
+    a Lazer & Sport mudou). jogos_livres/manifesto.json guarda a versão de
+    cada um (o resumo SHA-256 dos arquivos), quantos arquivos e o tamanho.
+    A publicação leva os jogos junto com o código: sem rede, sem Cloudinary,
+    sem banco para guardar arquivo.
+  * UMA MIGRAÇÃO DE DADOS (core/migrations/0232_jogos_livres_no_repositorio,
+    só RunPython) cadastra cada jogo PUBLICADO no portal: nome, chamada,
+    descrição em português, controles (teclado, toque, controle de Xbox),
+    estante (Jogos HTML5) e gênero, crédito (autor, licença, fonte, commit),
+    a "declaração" registrada como a licença conferida, e a CAPA. Idempotente:
+    rodar de novo não duplica (o jogo é achado pelo slug) e não mexe no que a
+    equipe mudou no painel (nome, descrição, particular, ativo, capa enviada).
+    Capa que falhar ao guardar não derruba a migração (ela roda num ponto de
+    salvamento próprio): o jogo entra com a arte de reserva e a capa vem na
+    próxima subida.
+  * A CADA SUBIDA DO SERVIDOR (gunicorn.conf.py, _garantir_cadastros, o mesmo
+    lugar do Strike Kids): core.jogos_livres.garantir confere a versão de
+    cada jogo com o manifesto (mudou a pasta, muda o endereço -- o cache de 7
+    dias nunca serve arquivo velho) e refaz a capa que faltou ou cujo desenho
+    mudou. NÃO cadastra de novo o que a equipe apagou (só uma migração nova
+    cadastra). Para tirar um jogo do portal: desligue "Ativo" no painel (ou
+    apague: não volta).
+  * COMO É SERVIDO: o mesmo endereço, a mesma chave e os mesmos cabeçalhos
+    dos jogos web (seção 156): /jogos/<slug>/web/<versão>/<arquivo>, no
+    quadro isolado (sandbox sem allow-same-origin), "só fala com o site"
+    (seção 157), o armazenamento na memória injetado no index.html, CORS
+    aberto, cache de 7 dias imutável. A diferença: web_origem = "repositorio"
+    e o arquivo vem da pasta (core/views_jogos_web.py, _da_pasta). Só os
+    tipos de jogo de navegador; caminho que sai da pasta, o CREDITO.txt, a
+    LICENÇA .md e o que não existe: 404.
+  * PONTOS, PRESENTES, FICHAS E O RELÓGIO: valem iguais -- o jogo é um
+    JogoCadastrado com web_versao, então o pulso, o relógio e a ficha da
+    seção 161 funcionam do mesmo jeito (há teste: jogo livre por ficha só
+    abre com o passe).
+  * POR QUE NÃO NO SHELL NEM NO BANCO: o comando dependia de alguém lembrar;
+    o banco não guarda pasta de jogo bem e o Cloudinary caiu. Os jogos são
+    pequenos (7 jogos = 11 MB), têm licença que permite redistribuir, e o
+    código-fonte junto é justamente o que a GPL e a MPL pedem.
+
+AS LICENÇAS AO REDISTRIBUIR (o que foi cumprido)
+  MIT / Unlicense: o aviso de copyright e a licença vão junto (o arquivo
+  original na pasta). GPL-3.0 (Hextris, Clumsy Bird): a licença inteira na
+  pasta, o aviso das mudanças (CREDITO.txt) e o código-fonte disponível -- a
+  própria pasta é o código-fonte (JavaScript legível) e a página do jogo leva
+  ao repositório oficial. MPL-2.0 (A Dark Room): a licença na pasta e os
+  arquivos modificados (index.html, script/engine.js, script/audio.js)
+  disponíveis na pasta, com o link da fonte original.
+
+O QUE FOI MUDADO NOS JOGOS (está no CREDITO.txt de cada um)
+  A Dark Room: abre em português do Brasil (só o pt_br das 26 línguas vem;
+  economiza 1,5 MB), não manda o celular para a página das lojas de
+  aplicativo dos autores, e segue sem os sons .flac (5 MB) sem dar erro.
+  Astray: as texturas eram pedidas na raiz do site ("/ball.png") -- agora na
+  pasta do jogo (antes a bola e as paredes ficavam sem textura).
+  Todos: sem o script do Google Analytics/AdSense do autor e sem a folha de
+  estilo/fonte do Google Fonts (a limpeza agora tira também o <link> de fora).
+
+AS CAPAS (core/capas_jogos_livres.py, novo)
+  Arte NOSSA, desenhada por código, nas fontes da casa (Titan One e Fredoka):
+  a cor do jogo num degradê para a noite do portal, um MOTIVO desenhado aqui
+  (as peças numeradas do 2048, o hexágono do Hextris, o passarinho entre
+  nuvens, a fogueira, a nave, o labirinto, a torre...), o nome, o selo
+  amarelo "JOGO LIVRE · <licença>" e "gênero · plataforma". Quadrada, 600 px,
+  WebP de ~15 KB, inteira no cartão (sem corte), com carregamento preguiçoso
+  (o cartão já tinha loading="lazy"). Nenhum logo nem captura de ninguém. O
+  nome do arquivo leva a assinatura do desenho: mudou o desenho (suba
+  VERSAO_DO_DESENHO), a próxima subida refaz.
+
+O COMANDO (continua, com outro papel)
+  python manage.py importar_jogos_livres [slug] [--de <clones>] [--pasta <dir>]
+  Roda no computador de quem programa: baixa o commit fixado do repositório
+  oficial (ou usa os clones de --de, conferindo o commit), confere a licença
+  no arquivo do próprio repositório, copia o que o jogo usa, limpa, aplica os
+  ajustes (cada um TEM de achar o trecho, senão para: o autor mudou o
+  arquivo), grava a pasta, o CREDITO.txt e o manifesto, e confere o banco
+  local. Depois: commit (e, para jogo NOVO, uma migração de dados com o slug).
+  --so-banco: não baixa nada, só confere o banco com a pasta.
+
+ARQUIVOS: jogos_livres/ (novo: 7 pastas e manifesto.json), core/jogos_livres.py,
+core/capas_jogos_livres.py (novo), core/views_jogos_web.py,
+core/management/commands/importar_jogos_livres.py,
+core/migrations/0232_jogos_livres_no_repositorio.py (só dados),
+gunicorn.conf.py, lazer/settings_test.py (JOGOS_LIVRES_NA_MIGRACAO = False:
+o banco de teste nasce sem os jogos; os testes dos jogos livres rodam a
+migração de propósito).
+TESTES (core/tests_jogos_livres.py): a curadoria (licença comercial, fonte
+oficial, commit, crédito, sem marca de terceiro); a pasta de cada jogo (a
+licença original com o texto certo, o CREDITO.txt com autor/fonte/commit, a
+entrada, o manifesto EM DIA com os arquivos, o teto de tamanho, nenhuma
+página falando com outro site); o arquivo servido não sai da pasta; a
+migração cadastra os 7 publicados com capa, crédito e versão; rodar de novo
+não duplica nem muda nada; o que a equipe mudou fica e o apagado não volta;
+a pasta mudou: a subida troca a versão e refaz a capa; capa enviada pela
+equipe e jogo trocado por APK ficam; capa que falha não impede o cadastro;
+o portal e a página com capa e crédito; os arquivos isolados, "só o site",
+com o calço e o cache; o jogo livre por ficha só abre com o passe; o comando
+(copia, limpa, ajusta, credita, cadastra; licença ou commit que não conferem
+e ajuste que não acha o trecho: nada copiado).

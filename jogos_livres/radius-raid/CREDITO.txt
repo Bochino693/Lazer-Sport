@@ -1,0 +1,16 @@
+Radius Raid
+
+Autor: Jack Rugile
+Licença: MIT (o texto está em LICENSE.md, nesta pasta)
+Código-fonte oficial: https://github.com/jackrugile/radius-raid-js13k
+Versão (commit): 361ab5166570cfc8a29a4fc15c9afba566117b66
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local).

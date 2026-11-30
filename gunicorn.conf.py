@@ -126,6 +126,16 @@ def _garantir_cadastros(server):
         garantir_strike_kids(Brinquedos, CategoriasBrinquedos, ImagemBrinquedo, ObjetoTresD, avisar=server.log.info)
     except Exception as erro:
         server.log.error(f"O Strike Kids não foi cadastrado ao subir: {erro!r}")
+    # Os jogos livres (LEIA-ME-V10, seção 163): os arquivos vêm no repositório e a migração
+    # cadastra; aqui, a cada subida, a versão de cada um acompanha a pasta e a capa que
+    # faltou é feita. Não cadastra de novo o que a equipe apagou.
+    try:
+        from core import jogos_livres
+        from core.models import JogoCadastrado
+
+        jogos_livres.garantir(JogoCadastrado, avisar=server.log.info)
+    except Exception as erro:
+        server.log.error(f"Os jogos livres não foram conferidos ao subir: {erro!r}")
 
 
 def on_starting(server):

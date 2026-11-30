@@ -1,0 +1,16 @@
+Clumsy Bird
+
+Autor: Ellison Leão
+Licença: GPL-3.0 (o texto está em LICENSE.md, nesta pasta)
+Código-fonte oficial: https://github.com/ellisonleao/clumsy-bird
+Versão (commit): fae3d487d5102af29fb3f78431cbd45e9b83aed3
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local).

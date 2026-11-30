@@ -1,0 +1,17 @@
+Astray
+
+Autor: Rye Terrell
+Licença: Unlicense (domínio público) (o texto está em License.md, nesta pasta)
+Código-fonte oficial: https://github.com/wwwtyro/Astray
+Versão (commit): d3c4f61f2cbbe35752fbfa205f85a41d7f9fe0f0
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local);
+  * index.html: as texturas são lidas da pasta do jogo (o original as procurava na raiz do site).

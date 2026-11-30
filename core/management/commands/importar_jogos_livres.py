@@ -1,13 +1,18 @@
-"""Baixa e publica os jogos livres da curadoria (core/jogos_livres.py; LEIA-ME-V10, seção 157).
+"""Copia os jogos livres das fontes oficiais para a pasta do repositório (core/jogos_livres.py; LEIA-ME-V10, seção 163).
 
     python manage.py importar_jogos_livres            # todos
     python manage.py importar_jogos_livres hextris    # só um
     python manage.py importar_jogos_livres --de /pasta/com/os/clones   # sem rede (as pastas já baixadas)
+    python manage.py importar_jogos_livres --so-banco  # não baixa: só confere o banco local com a pasta
 
-Idempotente: o jogo que já está na versão (o commit) fixada não é baixado de novo.
-Cada repositório é baixado do endereço OFICIAL do autor, no commit fixado, numa
-pasta temporária própria; nada dele é executado (só lido e copiado). A licença é
-conferida no arquivo do próprio repositório antes de publicar.
+Roda no computador de quem programa, NÃO no Render: grava `jogos_livres/<slug>/`
+e o `jogos_livres/manifesto.json`, que vão para o repositório num commit. No ar,
+os jogos entram sozinhos (a migração de dados e a subida do servidor).
+
+Cada repositório é baixado do endereço OFICIAL do autor, só no commit fixado,
+numa pasta temporária própria; nada dele é executado (só lido e copiado). A
+licença é conferida no arquivo do próprio repositório antes de copiar. No fim,
+o banco local recebe os jogos (cadastra o que falta, atualiza a versão e a capa).
 """
 
 from __future__ import annotations
@@ -21,37 +26,40 @@ from django.core.management.base import BaseCommand, CommandError
 
 
 class Command(BaseCommand):
-    help = "Baixa das fontes oficiais e publica os jogos livres da curadoria (seção 157)."
+    help = "Copia os jogos livres das fontes oficiais para a pasta do repositório e confere o banco (seção 163)."
 
     def add_arguments(self, parser):
         parser.add_argument("slugs", nargs="*")
         parser.add_argument("--de", default="", help="Uma pasta com os repositórios já baixados (um por pasta, com o nome do repositório).")
-        parser.add_argument("--forcar", action="store_true", help="Publica de novo mesmo na mesma versão.")
+        parser.add_argument("--pasta", default="", help="Onde gravar os jogos (o padrão é jogos_livres/ do repositório).")
+        parser.add_argument("--so-banco", action="store_true", help="Não copia nada: só confere o banco com a pasta.")
 
     def handle(self, *args, **opcoes):
         from core import jogos_livres
+        from core.models import JogoCadastrado
 
+        pasta = Path(opcoes["pasta"]) if opcoes["pasta"] else jogos_livres.PASTA
         escolhidos = [j for j in jogos_livres.CATALOGO if not opcoes["slugs"] or j["slug"] in opcoes["slugs"]]
         if not escolhidos:
             raise CommandError("Nenhum jogo com esse nome na curadoria.")
-        feitos = 0
-        for jogo in escolhidos:
-            try:
-                situacao = self.importar(jogo, opcoes["de"], opcoes["forcar"])
-            except CommandError as erro:
-                self.stderr.write(f"{jogo['slug']}: {erro}")
-                continue
-            feitos += 1
-            self.stdout.write(f"{jogo['slug']}: {situacao}")
-        self.stdout.write(f"Pronto: {feitos} de {len(escolhidos)} jogo(s).")
+        if not opcoes["so_banco"]:
+            feitos = 0
+            for jogo in escolhidos:
+                try:
+                    quantos, tamanho = self.copiar(jogo, opcoes["de"], pasta)
+                except (CommandError, ValueError) as erro:
+                    self.stderr.write(f"{jogo['slug']}: {erro}")
+                    continue
+                feitos += 1
+                self.stdout.write(f"{jogo['slug']}: {quantos} arquivos, {tamanho // 1024} KB")
+            jogos_livres.atualizar_manifesto(pasta)
+            self.stdout.write(f"Pasta: {feitos} de {len(escolhidos)} jogo(s) em {pasta}.")
+        for linha in jogos_livres.garantir(JogoCadastrado, slugs=[j["slug"] for j in escolhidos], criar=True, pasta=pasta):
+            self.stdout.write(f"Banco: {linha}")
 
-    def importar(self, dados, pasta_pronta, forcar):
+    def copiar(self, dados, pasta_pronta, pasta):
         from core import jogos_livres
-        from core.models import JogoCadastrado
 
-        atual = JogoCadastrado.objects.filter(slug=dados["slug"]).first()
-        if atual and atual.fonte_commit == dados["commit"] and atual.web_versao and not forcar:
-            return "já está na versão fixada"
         with tempfile.TemporaryDirectory(prefix="jogo-livre-") as temporaria:
             nome_repo = dados["repo"].rstrip("/").rsplit("/", 1)[-1]
             if pasta_pronta:
@@ -66,9 +74,8 @@ class Command(BaseCommand):
                 _baixar(dados["repo"], dados["commit"], raiz)
             licenca = raiz / dados["arquivo_licenca"]
             if not licenca.is_file() or dados["marca_licenca"] not in licenca.read_text(encoding="utf-8", errors="replace"):
-                raise CommandError("a licença do repositório não confere com a da curadoria: NÃO publicado")
-            arquivos = _ler(raiz)
-        return jogos_livres.publicar(dados, arquivos)
+                raise CommandError("a licença do repositório não confere com a da curadoria: NÃO copiado")
+            return jogos_livres.escrever_na_pasta(dados, raiz, pasta)
 
 
 def _git(argumentos, pasta):
@@ -86,24 +93,3 @@ def _baixar(repo, commit, destino):
     _git(["remote", "add", "origin", repo], destino)
     _git(["fetch", "-q", "--depth", "1", "origin", commit], destino)
     _git(["checkout", "-q", "FETCH_HEAD"], destino)
-
-
-def _ler(raiz: Path):
-    """Os arquivos de jogo de navegador da pasta (os mesmos tipos e tetos dos APKs; sem .git)."""
-    from core import jogos_web
-
-    arquivos, total = [], 0
-    for caminho in sorted(raiz.rglob("*")):
-        relativo = caminho.relative_to(raiz).as_posix()
-        if relativo.startswith(".git") or "/." in "/" + relativo or not caminho.is_file() or caminho.is_symlink():
-            continue
-        if caminho.suffix.lower() not in jogos_web.TIPOS:
-            continue
-        tamanho = caminho.stat().st_size
-        if tamanho > jogos_web.ARQUIVO_MAXIMO:
-            continue
-        total += tamanho
-        if total > jogos_web.TOTAL_MAXIMO or len(arquivos) >= jogos_web.ARQUIVOS_MAXIMO:
-            raise CommandError("o jogo passa do tamanho que o site guarda")
-        arquivos.append((relativo, caminho.read_bytes()))
-    return arquivos

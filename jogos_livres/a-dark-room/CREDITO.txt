@@ -1,0 +1,19 @@
+A Dark Room
+
+Autor: Doublespeak Games (Michael Townsend e Amir Rajan)
+Licença: MPL-2.0 (o texto está em LICENSE.md, nesta pasta)
+Código-fonte oficial: https://github.com/doublespeakgames/adarkroom
+Versão (commit): 1fada4620b6c66bd07bf15a3f1eb8223df8bc1d7
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local);
+  * index.html: abre em português do Brasil;
+  * script/engine.js: não manda o celular para a página das lojas de aplicativo (o jogo abre no celular também);
+  * script/audio.js: sem os sons .flac do original (5 MB): o jogo segue em silêncio, sem erro.

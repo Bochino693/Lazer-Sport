@@ -1,0 +1,16 @@
+2048
+
+Autor: Gabriele Cirulli
+Licença: MIT (o texto está em LICENSE.txt, nesta pasta)
+Código-fonte oficial: https://github.com/gabrielecirulli/2048
+Versão (commit): 478b6ec346e3787f589e4af751378d06ded4cbbc
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local).
