@@ -31,7 +31,7 @@ from django.views.generic import View
 from sistema_interno.templatetags.interno_extras import estatico
 
 from .fichas import config as fichas_config
-from . import arena, paginas_tema, ranking
+from . import arena, capas_geradas, paginas_tema, ranking
 from .home_cache import get_cached_catalog_page
 from .jogos_emulador import (DICAS_DE_CONTROLE, SISTEMAS, controles_do_emulador, controles_do_sistema, gamepad_na_tela, opcoes_no_computador,
                              ler_acoes, opcoes_do_emulador, origem_do_nucleo, sistemas_para)
@@ -66,6 +66,7 @@ def jogos_cadastrados(particulares=False, slug=None):
             continue
         android = bool(getattr(jogo, "android_pacote", ""))  # o APK nativo no Android na nuvem (seção 162)
         emulador = not (jogo.endereco or jogo.arquivo_html or jogo.web_versao or android)
+        capa = jogo.capa_url
         jogos.append({
             "slug": jogo.slug,
             "titulo": jogo.nome,
@@ -73,7 +74,9 @@ def jogos_cadastrados(particulares=False, slug=None):
             "descricao": jogo.descricao,
             "comandos": jogo.comandos,
             "cor": jogo.cor,
-            "capa": jogo.capa_url,
+            "capa": capa,
+            # a capa na largura do cartão (o dobro, "capa", vai no srcset da tela de alta densidade)
+            "capa_p": capas_geradas.pequena(capa),
             "poster": jogo.poster_url,
             "jogar": jogo.url_para_jogar,
             "proporcao": jogo.proporcao,
@@ -586,7 +589,7 @@ class PortalJogosView(View):
         contexto["lider"] = (contexto["ranking_portal"]["geral"] or [None])[0]
         contexto["indice_busca"] = [
             {
-                **{chave: c[chave] for chave in ("slug", "titulo", "url", "capa", "poster", "cor", "plataforma", "sigla",
+                **{chave: c[chave] for chave in ("slug", "titulo", "url", "capa", "capa_p", "poster", "cor", "plataforma", "sigla",
                                                  "categoria", "tipo", "familias", "estante", "tema", "busca", "ranking",
                                                  "destaque", "partidas", "novidade", "chamada", "como", "sistema", "dicas", "acoes", "icones",
                                                  "jogando", "topo_estreito")},

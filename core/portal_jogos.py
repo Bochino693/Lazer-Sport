@@ -190,6 +190,7 @@ def _cartao_da_casa(jogo):
         "chamada": jogo.get("chamada", ""),
         "descricao": jogo.get("descricao", ""),
         "capa": jogo.get("capa_url") or jogo.get("capa", ""),
+        "capa_p": "",
         "poster": jogo.get("poster_url") or jogo.get("poster", ""),
         # as artes do destaque (a cena do jogo), quando já foram montadas
         "topo": f"site/arena/capas/topo/{jogo['slug']}.webp" if jogo["slug"] in TOPOS_DA_CASA else "",
@@ -234,6 +235,7 @@ def _cartao_cadastrado(jogo):
         "chamada": jogo.get("chamada", ""),
         "descricao": jogo.get("descricao", ""),
         "capa": jogo.get("capa", ""),
+        "capa_p": jogo.get("capa_p", ""),
         "poster": jogo.get("poster", "") or jogo.get("capa", ""),
         # sem arte própria: o destaque monta um mural da capa no navegador (portal-jogos.js)
         "topo": "",

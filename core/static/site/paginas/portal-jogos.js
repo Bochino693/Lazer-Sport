@@ -147,9 +147,12 @@
     var arte = el("span", "bj-capa-arte");
     if (jogo.capa) {
       var fundo = el("img", "bj-capa-fundo");
-      fundo.src = jogo.capa; fundo.alt = ""; fundo.loading = "lazy"; fundo.decoding = "async"; fundo.setAttribute("aria-hidden", "true");
+      fundo.src = jogo.capa_p || jogo.capa; fundo.alt = ""; fundo.loading = "lazy"; fundo.decoding = "async"; fundo.setAttribute("aria-hidden", "true");
       var img = el("img", "bj-capa-img");
-      img.src = jogo.capa; img.alt = ""; img.loading = "lazy"; img.decoding = "async"; img.width = 320; img.height = 320;
+      // a capa na largura do cartão e o dobro para a tela de alta densidade (a ilustrada e a do banco)
+      img.loading = "lazy"; img.decoding = "async"; img.width = 320; img.height = 320; img.alt = "";
+      if (jogo.capa_p) { img.srcset = jogo.capa_p + " 320w, " + jogo.capa + " 640w"; img.sizes = "(max-width: 600px) 46vw, 260px"; }
+      img.src = jogo.capa_p || jogo.capa;
       arte.appendChild(fundo);
       arte.appendChild(img);
     } else {

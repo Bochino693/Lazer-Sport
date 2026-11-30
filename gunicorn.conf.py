@@ -127,8 +127,8 @@ def _garantir_cadastros(server):
     except Exception as erro:
         server.log.error(f"O Strike Kids não foi cadastrado ao subir: {erro!r}")
     # Os jogos livres (LEIA-ME-V10, seção 163): os arquivos vêm no repositório e a migração
-    # cadastra; aqui, a cada subida, a versão de cada um acompanha a pasta e a capa que
-    # faltou é feita. Não cadastra de novo o que a equipe apagou.
+    # cadastra; aqui, a cada subida, a versão de cada um acompanha a pasta (a capa é a ilustrada,
+    # desenhada pelo post_worker_init). Não cadastra de novo o que a equipe apagou.
     try:
         from core import jogos_livres
         from core.models import JogoCadastrado
@@ -170,6 +170,31 @@ def post_worker_init(worker):
         agendar(atraso=2.0, motivo="servidor subiu")
     except Exception as erro:  # o site sobe mesmo assim
         worker.log.warning(f"Aquecimento do cache não agendado: {erro!r}")
+    # As capas ilustradas que faltam (LEIA-ME-V10, seção 166): o primeiro worker desenha, uma de cada
+    # vez e em segundo plano, as dos jogos novos (ou de desenho novo) -- o primeiro visitante do portal
+    # já as encontra guardadas. A que ainda faltar é desenhada quando o cartão a pedir.
+    if getattr(worker, "age", 1) == 1:
+        try:
+            import threading
+
+            def _capas():
+                import time
+
+                from django.db import connection
+
+                time.sleep(20)
+                try:
+                    from core.capas_geradas import preparar_todas
+
+                    preparar_todas(prazo=900, avisar=worker.log.info)
+                except Exception as erro:  # noqa: BLE001
+                    worker.log.warning(f"Capas ilustradas não preparadas: {erro!r}")
+                finally:
+                    connection.close()
+
+            threading.Thread(target=_capas, name="capas-ilustradas", daemon=True).start()
+        except Exception as erro:  # o site sobe mesmo assim
+            worker.log.warning(f"Capas ilustradas não agendadas: {erro!r}")
     # A fila de e-mails das campanhas anda aqui dentro: o Render não roda o
     # `worker:` do Procfile (sistema_interno/fila_de_emails.py, LEIA-ME 101).
     try:

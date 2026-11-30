@@ -13320,3 +13320,133 @@ ROM; o código-fonte completo ao lado da ROM (o .tar.xz abre e traz a
 licença); as estantes NES e Game Boy; apagar não vai ao balde; a subida
 acompanha a versão; o comando com ramo publicado + licença do principal +
 biblioteca do npm + `so`.
+
+
+==========================================================================
+166. AS CAPAS ILUSTRADAS DOS JOGOS (ARTE NOSSA, GERADA PELO SITE)
+==========================================================================
+
+O PEDIDO DO DONO
+"MELHORE AS CAPAS, PONHA ARTES BOAS E ORIGINAIS." (Ele pediu também para
+buscar na internet as capas oficiais de jogos comerciais -- Crash, Super Mario
+64, Pokémon, Toy Story 2. ISSO NÃO FOI FEITO: capa oficial, logotipo,
+personagem e arte de jogo comercial são obra protegida das empresas donas.
+Nenhuma foi baixada nem imitada; nenhuma cena desenha personagem conhecido.)
+
+A CAUSA. O jogo sem capa (e o que perdeu a capa com o Cloudinary, seção 133)
+aparecia com a "arte de reserva": o degradê da cor, o ícone apagado do console,
+o selo e o nome -- todos iguais (o print do dono). Os 27 jogos livres tinham a
+capa simples da seção 163 (um motivo por gênero e o nome).
+
+O QUE MUDOU
+  * core/capas_geradas.py (novo; substitui core/capas_jogos_livres.py, apagado):
+    a CAPA ILUSTRADA, desenhada só com Pillow (roda no Render, sem GPU nem
+    navegador), nas fontes da casa (Titan One e Fredoka).
+      - A CENA vem do GÊNERO do cadastro: corrida (a pista em perspectiva com
+        a curva, as zebras, os postes e um carrinho esportivo nosso visto por
+        trás; serra, cidade ou deserto), plataforma (ilhas flutuantes, moedas,
+        gemas e a bandeira; grama, neve, deserto ou doce), RPG (o castelo
+        distante, as montanhas com neve, a fogueira e a espada fincada),
+        aventura (o templo em degraus na selva, o rio, os raios de sol),
+        quebra-cabeça (blocos 3D isométricos, as peças numeradas, o campo com
+        bandeiras, o labirinto de neon, a colmeia de hexágonos, as gemas, a
+        grade de bolinhas), tiro (nebulosa, planeta com anel, a nave nossa, os
+        lasers e as explosões), ação (o meteoro sobre a cidade com raios, a
+        pipa no céu, o fundo da lagoa), arcade (o pôr do sol de neon com a
+        grade, os tijolos e a raquete, as bolhas e o lançador, a cobrinha),
+        luta (o ringue com holofotes ou o dojô com a janela redonda; o choque
+        de duas luvas), esporte (futebol, basquete ou tênis -- pela PALAVRA do
+        nome, senão pela semente), cartas (o leque na mesa de feltro ou as
+        colunas da paciência), tabuleiro (damas ou peças de xadrez genéricas,
+        dados), estratégia (o mapa isométrico ou a fortaleza no morro),
+        música (palco, equalizador, disco, notas) e infantil (arco-íris, sol,
+        balões, blocos ABC). Sem gênero: a ilha flutuante com o cristal.
+      - O ESTILO vem da GERAÇÃO do console, sem logotipo de fabricante: 8 bits
+        (NES, Master System, Atari, Commodore, DOS...: a cena reduzida a 128 px
+        com 16 cores e ampliada em pixel), os portáteis de uma cor (Game Boy em
+        4 tons de verde, Virtual Boy em 4 vermelhos), 16 bits (SNES, Mega Drive,
+        PC Engine, GBA, Amiga: 214 px, 40 cores), 3D (PS1, N64, Saturn, 3DO,
+        Jaguar: o fundo em triângulos facetados, só onde a cor é lisa, e os
+        objetos em tons chapados), fliperama (neon: brilho e linhas de tubo) e
+        o liso luminoso (HTML5, PSP, DS: brilho suave e grão fino).
+      - A MOLDURA e o TÍTULO também: a borda em degraus e as letras em pixel
+        do 8 bits, o título em degradê ouro do 16 bits, o chanfro prateado do
+        3D, o tubo de neon do fliperama. O nome fica embaixo, grande, numa
+        faixa escura que acompanha a altura do título (as linhas equilibradas:
+        "Herói de / 8 Bits"); em cima dele, o rótulo "GÊNERO · GERAÇÃO"; nos
+        jogos livres, o selo amarelo "JOGO LIVRE · <licença>". Os cantos de
+        cima ficam livres para os selos do cartão.
+      - A VARIAÇÃO: a semente é o slug + o número do "Gerar outra". Ela escolhe
+        a hora do dia, as cores (do campo "cor" do jogo, ou da semente quando é
+        a cor padrão do cadastro), a composição e a variante da cena. Nos
+        jogos livres, o `motivo` do catálogo escolhe a variante (2048: as peças
+        numeradas; Astray: o labirinto; Trio de Joias: as gemas...).
+      - PESO: 640 x 640 em WebP, 17 a 42 KB (média ~25 KB); a do cartão (320)
+        sai do banco pelo ".w320.webp", 9 a 14 KB. ~0,2 s para desenhar uma
+        aqui (a meia CPU do Render deve levar o dobro).
+  * GUARDADA NO BANCO (seção 130 -- nada de Cloudinary): o campo novo
+    JogoCadastrado.capa_gerada (MidiaNoBanco) e JogoCadastrado.capa_semente
+    (migração 0236, só esquema). O nome do arquivo leva a ASSINATURA do desenho
+    (versão do desenho, nome, slug, gênero, console, cor, semente, licença,
+    variante): mudou algo, a capa é refeita e a velha sai do banco.
+      - QUANDO É DESENHADA: (1) ao salvar o jogo no painel; (2) logo depois de
+        o servidor subir, em segundo plano, uma de cada vez, pelo primeiro
+        worker (gunicorn.conf.py, post_worker_init, 20 s depois:
+        capas_geradas.preparar_todas); (3) na hora em que falta: o cartão
+        aponta para /midia/capa-gerada/<slug>/<assinatura>.webp (e .w320.webp),
+        que desenha, guarda e redireciona para /midia/banco/... (cache de um
+        ano). No máximo 2 desenhos juntos por processo e um por jogo; fila
+        cheia: 503 curto com Retry-After. Endereço de desenho antigo leva ao
+        atual; jogo particular só para a equipe.
+      - QUAL CAPA VAI (JogoCadastrado.capa_url): a ENVIADA pela equipe sempre
+        vence (capa_enviada_url). Não contam como enviadas: a que só o
+        Cloudinary tinha (fora do ar), a dos jogos livres da seção 163
+        ("livre-<slug>-..."), e a do antigo "Criar capa" do painel
+        ("capa-gerada...", o desenho do navegador com o tema do console).
+        Sem enviada: a ilustrada. A "arte de reserva" do cartão continua no
+        código, mas não aparece mais para jogo cadastrado.
+      - OS JOGOS LIVRES: jogos_livres.garantir não desenha mais capa; a capa
+        antiga (livre-...) sai do campo da capa enviada a cada subida e o
+        cartão usa a ilustrada (com o selo da licença).
+  * O PORTAL: o cartão usa a capa de 320 e o dobro no srcset (tela de alta
+    densidade), com carregamento preguiçoso; a ficha, o destaque e o "Continue
+    de onde parou" usam a mesma capa. A capa é quadrada e inteira (sem corte).
+  * O PAINEL (passo 2 do cadastro): a prévia da CAPA ILUSTRADA (desenhada pelo
+    servidor com o que está na janela: nome, gênero, console -- inclusive o
+    reconhecido pelos arquivos --, cor e variação; ação "capa_previa", nada é
+    guardado), o "Gerar outra" (troca a variação, salva junto), o "Enviar capa"
+    (o envio que já existia; agora opcional) com o aviso "Use só imagem que
+    você tem direito de usar (arte própria ou licenciada). Capa oficial de jogo
+    comercial é protegida." e, com capa enviada, "Tirar a capa enviada e usar a
+    ilustrada". O selo "em uso"/"reserva" diz qual vai ao site. O "Criar capa"
+    antigo (canvas no navegador) saiu. Apagar o jogo apaga também a ilustrada.
+
+ARQUIVOS: core/capas_geradas.py (novo), core/views_capas_jogos.py (novo),
+lazer/urls.py, core/models.py, core/migrations/0236_jogo_capa_gerada.py,
+core/jogos_livres.py, core/capas_jogos_livres.py (apagado), core/views_jogos.py,
+core/portal_jogos.py, core/templates/partials/cartao_jogo.html,
+core/static/site/paginas/portal-jogos.js, sistema_interno/views_jogos.py,
+sistema_interno/templates/jogos_inner.html, sistema_interno/static/interno/
+games.css (seção nova no fim), gunicorn.conf.py, lazer/settings_test.py
+(CAPAS_ILUSTRADAS_AO_SALVAR = False: só os testes das capas desenham ao salvar).
+
+TESTES (core/tests_capas_geradas.py): toda cena, toda variante e todo estilo
+desenham 640 x 640 WebP abaixo de 80 KB; a mesma capa sai igual e a semente e
+o slug variam; o tema pela plataforma; a assinatura muda com o que muda a capa;
+o título equilibrado; a capa do cartão (320); a enviada vence e as feitas por
+código não; a rota desenha uma vez, guarda, redireciona (640 e 320), refaz
+quando o nome muda e apaga a velha, recusa particular/endereço estranho e
+largura fora da lista, e vira 503 com a fila cheia; preparar_todas; o portal
+com o srcset; o painel: a prévia sem guardar, salvar sem capa enviada com a
+variação, tirar a enviada volta para a ilustrada, o aviso de direitos.
+Ajustados: core/tests_jogos_livres.py, core/tests_portal_jogos.py,
+core/tests_fotos_que_faltam.py (a ilustrada no lugar da reserva).
+
+CONFERIDO NO CHROMIUM (servidor local, SQLite, 32 jogos SINTÉTICOS de nomes
+inventados em 18 consoles + os 27 livres; 1366 e 390 com toque): biblioteca,
+estantes (PS1, GBA, NES, N64, HTML5), todos os jogos, a ficha e o "Continue de
+onde parou", antes e depois; o painel (a prévia, "Gerar outra", jogo novo
+digitando o nome). Sem erro de JavaScript, sem rolagem de lado, nenhuma capa
+quebrada. NÃO conferido: o tempo de desenho na CPU do Render, Safari de verdade.
+Observação: no celular o botão "Jogar" (fixo no canto de baixo da capa) cobre
+o fim do título em nomes longos -- o nome completo continua embaixo do cartão.

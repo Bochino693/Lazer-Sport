@@ -4,6 +4,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 
 from core.arquivos_no_banco import midia_no_banco
+from core.views_capas_jogos import capa_gerada
 
 handler404 = 'core.views.erro_404'
 handler500 = 'core.views.erro_500'
@@ -22,6 +23,9 @@ urlpatterns = [
     # verdade é o MidiaNoBancoMiddleware, antes da sessão; a rota fica aqui
     # para o reverse() e para o caso de o middleware sair da lista.
     path("midia/banco/<path:caminho>", midia_no_banco, name="midia_no_banco"),
+    # A capa ilustrada que ainda vai ser desenhada (seção 166): desenha, guarda no banco e redireciona.
+    path("midia/capa-gerada/<slug:slug>/<str:assinatura>.w<int:largura>.webp", capa_gerada, name="capa_gerada_largura"),
+    path("midia/capa-gerada/<slug:slug>/<str:assinatura>.webp", capa_gerada, name="capa_gerada"),
     path('', include('core.urls')),
 
 ]

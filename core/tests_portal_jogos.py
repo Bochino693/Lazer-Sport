@@ -175,17 +175,19 @@ class GaleriaTests(BasePortal):
         self.assertContains(resposta, 'class="bj-capa-img"')
         self.assertNotContains(resposta, 'class="bj-capa-reserva"')  # todos têm capa
 
-    def test_jogo_sem_capa_ganha_a_arte_de_reserva(self):
+    def test_jogo_sem_capa_ganha_a_capa_ilustrada(self):
+        """Seção 166: sem capa enviada, a capa ilustrada da casa (e não mais o quadro de reserva)."""
         self.salvo()
         JogoCadastrado.objects.filter(slug="corrida-maluca").update(capa="")
         resposta = self.portal()
         corrida = next(c for c in resposta.context["todos"] if c["slug"] == "corrida-maluca")
-        self.assertEqual(corrida["capa"], "")
+        self.assertTrue(corrida["capa"].startswith("/midia/capa-gerada/corrida-maluca/"))
+        self.assertTrue(corrida["capa_p"].endswith(".w320.webp"))
         self.assertEqual(corrida["icone"], "fa-html5")
-        # nunca um quadrado vazio: o ícone do console e o nome, sobre a cor do jogo
-        self.assertContains(resposta, '<span class="bj-capa-reserva" aria-hidden="true"><i class="fa-brands fa-html5"></i><b>Corrida Maluca</b></span>',
-                            count=1, html=False)
-        self.assertContains(resposta, "data-bj-ficha-reserva")  # e a ficha também tem a dela
+        self.assertNotContains(resposta, '<b>Corrida Maluca</b></span>')  # o quadro de reserva não aparece
+        # a do cartão (320) e o dobro para a tela de alta densidade
+        self.assertContains(resposta, f'srcset="{corrida["capa_p"]} 320w, {corrida["capa"]} 640w"')
+        self.assertContains(resposta, "data-bj-ficha-reserva")  # a ficha continua sabendo montar a dela
 
     def test_o_recorde_aparece_no_selo_de_ranking(self):
         from .models import RecordeJogo

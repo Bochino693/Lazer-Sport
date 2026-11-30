@@ -12,7 +12,7 @@
     <a class="bj-capa-link" href="{{ jogo.url }}" data-bj-jogo="{{ jogo.slug }}">
         <span class="bj-capa-arte">
             {% if jogo.jogando %}<span class="bj-vivo"><i class="pg-vivo-ponto" aria-hidden="true"></i>{{ jogo.jogando }} jogando</span>{% endif %}
-            {% if jogo.capa %}<img class="bj-capa-fundo" src="{{ jogo.capa }}" alt="" loading="lazy" decoding="async" aria-hidden="true"><img class="bj-capa-img" src="{{ jogo.capa }}" alt="" loading="lazy" decoding="async" width="320" height="320">{% else %}<span class="bj-capa-reserva" aria-hidden="true"><i class="fa-{% if jogo.icone == 'fa-html5' %}brands{% else %}solid{% endif %} {{ jogo.icone|default:'fa-gamepad' }}"></i><b>{{ jogo.titulo }}</b></span>{% endif %}
+            {% if jogo.capa %}<img class="bj-capa-fundo" src="{{ jogo.capa_p|default:jogo.capa }}" alt="" loading="lazy" decoding="async" aria-hidden="true"><img class="bj-capa-img" src="{{ jogo.capa_p|default:jogo.capa }}"{% if jogo.capa_p %} srcset="{{ jogo.capa_p }} 320w, {{ jogo.capa }} 640w" sizes="(max-width: 600px) 46vw, 260px"{% endif %} alt="" loading="lazy" decoding="async" width="320" height="320">{% else %}<span class="bj-capa-reserva" aria-hidden="true"><i class="fa-{% if jogo.icone == 'fa-html5' %}brands{% else %}solid{% endif %} {{ jogo.icone|default:'fa-gamepad' }}"></i><b>{{ jogo.titulo }}</b></span>{% endif %}
         </span>
         <span class="bj-capa-texto">
             <strong>{{ jogo.titulo }}</strong>

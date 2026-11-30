@@ -109,3 +109,9 @@ CACHE_RENOVA_EM_SEGUNDO_PLANO = False
 # banco de teste, não (os testes que contam jogos começam vazios). core/tests_jogos_livres.py
 # roda a migração de propósito.
 JOGOS_LIVRES_NA_MIGRACAO = False
+
+
+# As capas ilustradas dos jogos (seção 166): o painel desenha a capa ao salvar. Nos testes, só
+# os que conferem isso (core/tests_capas_geradas.py) ligam -- desenhar em cada cadastro de teste
+# só deixaria a suíte mais lenta.
+CAPAS_ILUSTRADAS_AO_SALVAR = False

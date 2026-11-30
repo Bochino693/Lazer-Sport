@@ -28,6 +28,7 @@ import logging
 import tempfile
 
 from django import forms
+from django.conf import settings
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from django.db.models import Prefetch, Q
@@ -37,7 +38,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views import View
 
-from core import arena, emulador_envio as envio, jogos_apk
+from core import arena, capas_geradas, emulador_envio as envio, jogos_apk
 from core import jogos_emulador as emu
 from core.jogos_pc import CAMINHO_PARA_O_SITE, MOTORES
 from core.models import ArquivoEmulador, JogoCadastrado
@@ -105,7 +106,25 @@ class JogoForm(forms.ModelForm):
             "nome", "slug", "chamada", "descricao", "comandos", "cor", "ordem", "ativo",
             "capa", "poster", "endereco", "arquivo_html", "proporcao", "apk", "liberar_download",
             "versao_pc", "versao_pc_link", "sistema", "categoria", "feito_pela_lazer", "destaque", "particular", "acoes",
+            "capa_semente",
         ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # a capa enviada é opcional (seção 166): sem ela, o jogo usa a capa ilustrada da casa
+        self.fields["capa"].required = False
+        self.fields["capa"].widget.is_required = False  # e o "capa-clear" (tirar a enviada) passa a valer
+        self.fields["capa_semente"].required = False
+
+    def _get_validation_exclusions(self):
+        # a capa vazia (nunca enviada ou tirada com "capa-clear") é válida: o modelo ainda a marca como
+        # obrigatória, mas desde a seção 166 o jogo sem capa enviada usa a ilustrada
+        exclusoes = super()._get_validation_exclusions()
+        exclusoes.add("capa")
+        return exclusoes
+
+    def clean_capa_semente(self):
+        return self.cleaned_data.get("capa_semente") or 0
 
     def _conferir_tamanho(self, campo):
         arquivo = self.cleaned_data.get(campo)
@@ -215,6 +234,8 @@ class JogosInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
 
     rota_padrao = "jogos_inner"
     template_name = "jogos_inner.html"
+    #: a prévia da capa só desenha (não grava nada): sem transação
+    ACOES_SEM_TRANSACAO = ("capa_previa",)
 
     def get(self, request):
         if not tabela_pronta(JogoCadastrado):
@@ -346,6 +367,10 @@ class JogosInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
             ),
             "acoes": jogo.acoes,
             "capa": jogo.capa_url,
+            # a capa ENVIADA (vence) e a ilustrada da casa (seção 166), com a variação do "Gerar outra"
+            "capa_enviada": jogo.capa_enviada_url,
+            "capa_gerada": jogo.capa_gerada_url,
+            "capa_semente": jogo.capa_semente,
             "poster": self._nome_do_arquivo(jogo.poster),
             "arquivo_html": self._nome_do_arquivo(jogo.arquivo_html),
             "apk": self._nome_do_arquivo(jogo.apk),
@@ -423,6 +448,12 @@ class JogosInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
                 "O armazenamento de arquivos recusou o envio (o plano tem um limite por arquivo, ou a conexão "
                 "caiu). Para a versão para computador, use o campo do link (Google Drive, Dropbox...)."
             ) from erro
+        try:
+            # a capa ilustrada já sai desenhada (nome, gênero, console ou "Gerar outra" mudaram)
+            if getattr(settings, "CAPAS_ILUSTRADAS_AO_SALVAR", True):
+                capas_geradas.garantir(salvo)
+        except Exception:  # noqa: BLE001 -- sem ela agora, o cartão desenha na primeira visita
+            log.warning("capa ilustrada do jogo %s não foi desenhada ao salvar", salvo.slug, exc_info=True)
         log.info(
             "jogo %s %s por %s (ativo=%s, endereco=%s, html=%s, apk=%s, pc=%s %s)",
             "editado" if jogo else "criado", salvo.slug, request.user.username,
@@ -450,6 +481,29 @@ class JogosInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
             jogo=self._serializar(salvo),
             abrir_emulador=aguardando,
         )
+
+    def acao_capa_previa(self, request):
+        """A prévia da capa ilustrada com o que está na janela (o jogo ainda não salvo): nada é guardado."""
+        dados = request.POST
+        jogo = self._jogo_do_pedido(request)
+        categoria = (dados.get("categoria") or "").strip()
+        sistema = (dados.get("sistema") or "").strip()
+        try:
+            semente = max(0, min(100000, int(dados.get("capa_semente") or 0)))
+        except ValueError:
+            semente = 0
+        nome = (dados.get("nome") or "").strip()[:80] or "Nome do jogo"
+        previa = {
+            "nome": nome,
+            "slug": ((dados.get("slug") or "").strip()[:80] or (jogo.slug if jogo else "")),
+            "categoria": categoria if categoria in dict(JogoCadastrado.CATEGORIAS) else "",
+            "sistema": sistema if sistema in emu.SISTEMAS else "",
+            "cor": (dados.get("cor") or "").strip()[:9],
+            "semente": semente,
+            "licenca": (jogo.licenca or "").split(" ")[0] if jogo else "",
+            "plataforma_nome": "",
+        }
+        return self.sucesso(request, "Prévia da capa pronta.", imagem=capas_geradas.data_url(previa))
 
     @staticmethod
     def _html5_do_apk(request, dados, jogo):
@@ -515,7 +569,7 @@ class JogosInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
         exigir_confirmacao_exclusao(request)
         nome, slug = jogo.nome, jogo.slug
         # a versão para computador também ocupa espaço: antes ela ficava órfã no armazenamento
-        arquivos = [campo for campo in (jogo.capa, jogo.poster, jogo.arquivo_html, jogo.apk, jogo.versao_pc) if campo]
+        arquivos = [campo for campo in (jogo.capa, jogo.capa_gerada, jogo.poster, jogo.arquivo_html, jogo.apk, jogo.versao_pc) if campo]
         do_emulador = list(jogo.arquivos_emulador.all()) if tabela_pronta(ArquivoEmulador) else []
         jogo.delete()
 

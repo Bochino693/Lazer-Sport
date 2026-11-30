@@ -55,16 +55,19 @@ class CuradoriaTests(TestCase):
         self.assertIn('src="lib/jquery.js"', limpo)
         self.assertIn("var jogo=1;", limpo)
 
-    def test_a_capa_e_nossa_quadrada_leve_e_muda_com_o_desenho(self):
+    def test_a_capa_e_a_ilustrada_quadrada_leve_com_o_selo_da_licenca(self):
         from PIL import Image
+
+        from . import capas_geradas
 
         dados = jogos_livres.CATALOGO[0]
         bruta = jogos_livres.capa(dados)
         imagem = Image.open(BytesIO(bruta))
-        self.assertEqual((imagem.size, imagem.format), ((600, 600), "WEBP"))
+        self.assertEqual((imagem.size, imagem.format), ((640, 640), "WEBP"))
         self.assertLess(len(bruta), 80 * 1024)  # o portal continua leve
-        outra = dict(dados, cor="#123456")
-        self.assertNotEqual(jogos_livres.nome_da_capa(dados), jogos_livres.nome_da_capa(outra))
+        livre = jogos_livres.dados_da_capa(dados)
+        self.assertEqual(livre["licenca"], dados["licenca"].split(" ")[0])  # o selo "JOGO LIVRE · MIT"
+        self.assertNotEqual(capas_geradas.assinatura(livre), capas_geradas.assinatura(dict(livre, cor="#123456")))
 
 
 class PastaDoRepositorioTests(TestCase):
@@ -144,8 +147,9 @@ class CadastroSozinhoTests(TestCase):
                 self.assertEqual((jogo.licenca, jogo.autor, jogo.fonte_url, jogo.fonte_commit),
                                  (dados["licenca"], dados["autor"], dados["repo"], dados["commit"]))
                 self.assertEqual((jogo.descricao, jogo.comandos, jogo.categoria), (dados["descricao"], dados["comandos"], dados["categoria"]))
-                self.assertIn(jogos_livres.nome_da_capa(dados)[:-5], jogo.capa.name)
-                self.assertTrue(jogo.capa_url)
+                # a capa é a ilustrada da casa (seção 166): o campo da capa ENVIADA fica vazio
+                self.assertFalse(jogo.capa)
+                self.assertTrue(jogo.capa_url.startswith(f"/midia/capa-gerada/{slug}/"))
 
     def test_rodar_de_novo_nao_duplica_nem_muda_nada(self):
         antes = JogoCadastrado.objects.count()
@@ -172,13 +176,15 @@ class CadastroSozinhoTests(TestCase):
         self.assertEqual((hextris.nome, hextris.particular, hextris.ativo), ("Hextris da Casa", True, False))
         self.assertFalse(JogoCadastrado.objects.filter(slug="astray").exists())
 
-    def test_a_pasta_mudou_a_subida_troca_a_versao_e_refaz_a_capa(self):
+    def test_a_pasta_mudou_a_subida_troca_a_versao_e_retira_a_capa_antiga(self):
         JogoCadastrado.objects.filter(slug="jogo-2048").update(web_versao="antiga", capa="banco/jogos/capas/livre-jogo-2048-velha.webp")
         feito = jogos_livres.garantir(JogoCadastrado)
         jogo = JogoCadastrado.objects.get(slug="jogo-2048")
         self.assertEqual(jogo.web_versao, jogos_livres.manifesto()["jogo-2048"]["versao"])
-        self.assertIn(jogos_livres.nome_da_capa(jogos_livres.por_slug("jogo-2048"))[:-5], jogo.capa.name)
-        self.assertIn("jogo-2048: capa", feito)
+        # a capa antiga (seção 163) sai do campo da capa enviada: no cartão, a ilustrada (seção 166)
+        self.assertFalse(jogo.capa)
+        self.assertIn("jogo-2048: capa antiga retirada", feito)
+        self.assertTrue(jogo.capa_url.startswith("/midia/capa-gerada/jogo-2048/"))
 
     def test_capa_enviada_pela_equipe_e_jogo_trocado_por_apk_ficam(self):
         JogoCadastrado.objects.filter(slug="hextris").update(capa="banco/jogos/capas/foto-da-equipe_abc123.webp",
@@ -188,16 +194,14 @@ class CadastroSozinhoTests(TestCase):
         self.assertEqual((jogo.capa.name, jogo.web_origem, jogo.web_versao),
                          ("banco/jogos/capas/foto-da-equipe_abc123.webp", "apk", "doapk"))
 
-    def test_capa_que_falha_nao_impede_o_cadastro(self):
+    def test_o_cadastro_nao_desenha_capa_nenhuma(self):
+        # a capa ilustrada é desenhada depois (pelo cartão ou logo após a subida): o cadastro fica leve
         JogoCadastrado.objects.filter(slug="radius-raid").delete()
-        avisos = []
-        with mock.patch.object(jogos_livres, "capa", side_effect=RuntimeError("sem fonte")):
-            jogos_livres.garantir(JogoCadastrado, slugs=["radius-raid"], criar=True, avisar=avisos.append)
+        with mock.patch("core.capas_geradas.capa", side_effect=AssertionError("desenhou no cadastro")):
+            jogos_livres.garantir(JogoCadastrado, slugs=["radius-raid"], criar=True)
         jogo = JogoCadastrado.objects.get(slug="radius-raid")
-        self.assertFalse(jogo.capa)
-        self.assertTrue(any("capa não foi guardada" in a for a in avisos))
-        jogos_livres.garantir(JogoCadastrado)  # a próxima subida faz a capa
-        self.assertTrue(JogoCadastrado.objects.get(slug="radius-raid").capa)
+        self.assertFalse(jogo.capa or jogo.capa_gerada)
+        self.assertTrue(jogo.capa_url)
 
 
 class JogarTests(TestCase):

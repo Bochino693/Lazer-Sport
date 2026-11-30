@@ -1107,6 +1107,16 @@ class JogoCadastrado(Prime):
         upload_to="jogos/capas/", storage=MidiaNoBanco(),
         verbose_name="Foto de capa", help_text="A imagem do card, de preferência quadrada.",
     )
+    # A CAPA ILUSTRADA (seção 166): desenhada por código (core/capas_geradas.py) para quem não tem capa
+    # enviada pela equipe -- ou cuja capa sumiu com o Cloudinary. A enviada sempre vence. O nome leva a
+    # assinatura do desenho (nome, gênero, console, cor, semente): mudou, a capa é refeita.
+    capa_gerada = models.ImageField(
+        upload_to="jogos/capas-geradas/", storage=MidiaNoBanco(), blank=True, max_length=200,
+        verbose_name="Capa ilustrada (gerada)",
+    )
+    capa_semente = models.PositiveIntegerField(
+        default=0, verbose_name="Variação da capa ilustrada", help_text="O “Gerar outra” do painel troca este número.",
+    )
     poster = models.ImageField(
         upload_to="jogos/posters/", storage=MidiaNoBanco(), blank=True,
         verbose_name="Imagem grande (opcional)", help_text="A arte grande da tela do jogo. Sem ela, usa a capa.",
@@ -1290,18 +1300,41 @@ class JogoCadastrado(Prime):
         return bool(self.sistema) and not (self.endereco or self.arquivo_html or self.web_versao)
 
     @property
-    def capa_url(self):
-        """A capa, ou "" -- e "" também para a que só o Cloudinary tinha, fora do ar (seção 133).
-
-        Sem endereço, o launcher monta a capa de reserva dele (a cor do jogo, o
-        console e o nome: partials/cartao_jogo.html), nunca o quadro vazio.
-        """
+    def capa_enviada_url(self):
+        """A capa ENVIADA pela equipe, ou "" -- sem ela, com a que foi feita por código (a dos jogos livres,
+        o antigo "Criar capa") e com a que só o Cloudinary tinha, fora do ar (seção 133)."""
+        from .capas_geradas import capa_e_nossa
         from .fotos import foto_disponivel
 
         try:
-            return self.capa.url if self.capa and foto_disponivel(self.capa) else ""
+            if self.capa and not capa_e_nossa(self.capa.name, self.slug, livre=bool(self.licenca)) and foto_disponivel(self.capa):
+                return self.capa.url
+        except Exception:
+            pass
+        return ""
+
+    @property
+    def capa_gerada_url(self):
+        """A capa ilustrada (core/capas_geradas.py): a guardada, ou o endereço que a desenha na primeira vez."""
+        from .capas_geradas import endereco
+
+        try:
+            return endereco(self)
         except Exception:
             return ""
+
+    @property
+    def tem_capa_enviada(self):
+        return bool(self.capa_enviada_url)
+
+    @property
+    def capa_url(self):
+        """A capa do jogo: a enviada pela equipe sempre vence; sem ela, a ilustrada (seção 166).
+
+        Só sai "" para o jogo ainda sem slug. O launcher ainda sabe montar a capa de reserva
+        (partials/cartao_jogo.html), mas ela não aparece mais para jogo cadastrado.
+        """
+        return self.capa_enviada_url or self.capa_gerada_url
 
     @property
     def poster_url(self):

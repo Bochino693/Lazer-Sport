@@ -12,7 +12,7 @@ os jogos entram sozinhos (a migração de dados e a subida do servidor).
 Cada repositório é baixado do endereço OFICIAL do autor, só no commit fixado,
 numa pasta temporária própria; nada dele é executado (só lido e copiado). A
 licença é conferida no arquivo do próprio repositório antes de copiar. No fim,
-o banco local recebe os jogos (cadastra o que falta, atualiza a versão e a capa).
+o banco local recebe os jogos (cadastra o que falta e atualiza a versão; a capa é a ilustrada, seção 166).
 """
 
 from __future__ import annotations

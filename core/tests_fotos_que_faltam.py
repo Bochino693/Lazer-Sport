@@ -245,10 +245,12 @@ class GaleriaEPecasTests(ComOCloudinaryFora):
                 self.assertNotContains(resposta, "foto-em-atualizacao")
                 self.assertNotContains(resposta, 'src=""')
 
-    def test_o_jogo_sem_capa_no_ar_usa_a_capa_do_launcher(self):
+    def test_o_jogo_sem_capa_no_ar_usa_a_capa_ilustrada(self):
+        # a capa que só o Cloudinary tinha não sai: no lugar, a capa ilustrada da casa (seção 166)
         jogo = JogoCadastrado(nome="Jogo Teste", slug="jogo-teste", capa="jogos/capas/image_e6hpxm")
-        self.assertEqual(jogo.capa_url, "")
-        self.assertEqual(jogo.poster_url, "")
+        self.assertEqual(jogo.capa_enviada_url, "")
+        self.assertTrue(jogo.capa_url.startswith("/midia/capa-gerada/jogo-teste/"))
+        self.assertEqual(jogo.poster_url, jogo.capa_url)
         jogo.capa = "banco/jogos/capas/capa.webp"
         self.assertIn("/midia/banco/jogos/capas/capa.webp", jogo.capa_url)
 

@@ -42,7 +42,7 @@ import posixpath
 import re
 from pathlib import Path
 
-from . import capas_jogos_livres
+from . import capas_geradas
 
 #: A pasta dos jogos livres, na raiz do repositório.
 PASTA = Path(__file__).resolve().parent.parent / "jogos_livres"
@@ -57,7 +57,7 @@ TAMANHO_MAXIMO = 8 * 1024 * 1024
 
 #: Cada jogo: de onde vem (o repositório oficial e o commit), a licença (e o trecho que
 #: tem de estar no arquivo de licença do repositório), o autor e como aparece no portal.
-#: `motivo` é o desenho da capa (core/capas_jogos_livres.py); `excluir`, o que não vai
+#: `motivo` era o desenho da capa antiga (hoje a capa é a ilustrada, seção 166); `excluir`, o que não vai
 #: para a pasta; `ajustes`, as trocas no código (cada uma explicada no CREDITO.txt).
 CATALOGO = (
     {
@@ -482,14 +482,17 @@ def por_slug(slug):
     return next((j for j in CATALOGO if j["slug"] == slug), None)
 
 
+def dados_da_capa(dados) -> dict:
+    """O jogo livre para a capa ilustrada (core/capas_geradas.py): o gênero, o console e o selo da licença."""
+    return {"nome": dados["nome"], "slug": dados["slug"], "categoria": dados.get("categoria", ""),
+            "sistema": dados.get("sistema", ""), "cor": dados.get("cor", ""), "semente": 0,
+            "licenca": dados["licenca"].split(" ")[0], "plataforma_nome": dados.get("plataforma_nome", ""),
+            "variante": capas_geradas.VARIANTE_DO_MOTIVO.get(dados.get("motivo", ""), "")}
+
+
 def capa(dados) -> bytes:
-    """A capa nossa, desenhada por código (core/capas_jogos_livres.py)."""
-    return capas_jogos_livres.capa(dados)
-
-
-def nome_da_capa(dados) -> str:
-    """O nome do arquivo da capa: muda quando o desenho muda (e a capa é refeita)."""
-    return f"livre-{dados['slug']}-{capas_jogos_livres.assinatura(dados)}.webp"
+    """A capa do jogo livre: a ilustrada da casa, com o selo "JOGO LIVRE · <licença>" (seção 166)."""
+    return capas_geradas.capa(dados_da_capa(dados))
 
 
 # ---------------------------------------------------------------- a pasta do repositório
@@ -715,10 +718,9 @@ def arquivo_servido(slug: str, caminho: str, pasta: Path = PASTA):
 
 # ---------------------------------------------------------------- o cadastro no banco
 
-def _capa_e_nossa(jogo, slug) -> bool:
-    """A capa vazia ou feita por nós (esta, ou a da importação antiga): pode ser refeita. A enviada pela equipe, não."""
-    nome = posixpath.basename(getattr(jogo.capa, "name", "") or "")
-    return not nome or nome.startswith(f"livre-{slug}-") or nome.startswith(f"{slug}.") or nome.startswith(f"{slug}_")
+def _capa_antiga_nossa(jogo, slug) -> bool:
+    """A capa do campo `capa` feita por nós (a da seção 163, ou a da importação antiga). A enviada pela equipe, não."""
+    return capas_geradas.capa_e_nossa(getattr(jogo.capa, "name", "") or "", slug, livre=True)
 
 
 def chave_da_rom(dados, versao) -> str:
@@ -758,7 +760,7 @@ def rom_servida(slug: str, versao: str, nome: str, pasta: Path = PASTA):
 
 
 def garantir(Jogo, slugs=None, criar=False, avisar=None, pasta: Path = PASTA):
-    """Os jogos livres no banco, conferidos: cadastra (com `criar`), põe na versão da pasta e faz a capa.
+    """Os jogos livres no banco, conferidos: cadastra (com `criar`), põe na versão da pasta e retira a capa antiga.
 
     Pode rodar quantas vezes for (a migração de dados, a subida do servidor, o
     comando): o que já está certo só é conferido. `Jogo` é o modelo (o da
@@ -767,7 +769,6 @@ def garantir(Jogo, slugs=None, criar=False, avisar=None, pasta: Path = PASTA):
     como estão. Jogo apagado no painel só volta se uma migração nova pedir
     (`criar` só na migração). Devolve a lista do que fez.
     """
-    from django.core.files.base import ContentFile
     from django.db import transaction
     from django.utils import timezone
 
@@ -813,15 +814,22 @@ def garantir(Jogo, slugs=None, criar=False, avisar=None, pasta: Path = PASTA):
         if dados.get("sistema") and jogo.sistema == dados["sistema"] and jogo.fonte_url == dados["repo"]:
             if _garantir_rom(Jogo, jogo, dados, info):
                 feito.append(f"{slug}: ROM {info['versao']}")
-        nome_capa = nome_da_capa(dados)
-        if _capa_e_nossa(jogo, slug) and not posixpath.basename(jogo.capa.name or "").startswith(nome_capa[:-5]):
+        # A CAPA (seção 166): a ilustrada da casa (JogoCadastrado.capa_gerada), desenhada quando falta --
+        # pelo cartão do portal ou logo depois da subida (gunicorn.conf.py). A antiga, desenhada aqui no
+        # campo da capa ENVIADA (seção 163), sai: aquele campo fica só para a capa que a equipe envia.
+        if _capa_antiga_nossa(jogo, slug):
+            antiga = jogo.capa.name
             try:
                 with transaction.atomic():
-                    jogo.capa.save(nome_capa, ContentFile(capa(dados)), save=False)
-                    Jogo.objects.filter(pk=jogo.pk).update(capa=jogo.capa.name)
-                feito.append(f"{slug}: capa")
-            except Exception as erro:  # noqa: BLE001 -- sem a capa, o cartão mostra a arte de reserva; a próxima subida tenta de novo
-                avisar(f"{slug}: a capa não foi guardada ({erro!r})")
+                    Jogo.objects.filter(pk=jogo.pk).update(capa="")
+                feito.append(f"{slug}: capa antiga retirada")
+            except Exception as erro:  # noqa: BLE001 -- a antiga não aparece mais; a próxima subida tenta de novo
+                avisar(f"{slug}: a capa antiga não foi retirada ({erro!r})")
+            else:
+                try:
+                    jogo.capa.storage.delete(antiga)
+                except Exception:  # noqa: BLE001 -- o arquivo que sobrou não aparece em lugar nenhum
+                    pass
     if feito:
         try:  # o catálogo do portal guardado neste processo (o da subida nasce vazio; o do comando, não)
             from .home_cache import invalidate_public_catalog_caches
