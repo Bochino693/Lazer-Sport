@@ -152,7 +152,7 @@
   /* A janela do meio da tela, com o foco preso nela e o Esc fechando. */
   function janela(opcoes) {
     fecharPopup();
-    var fundo = el("div", "rj-fundo");
+    var fundo = el("div", "rj-fundo" + (opcoes.classeFundo ? " " + opcoes.classeFundo : ""));
     fundo.setAttribute("role", "dialog");
     fundo.setAttribute("aria-modal", "true");
     fundo.setAttribute("aria-labelledby", "rjTitulo");
@@ -221,8 +221,40 @@
 
   var estado = { situacao: null, abrindo: false, dispensado: {} };
 
+  /* O BAÚ ANIMADO (bau-presente.js e .css, seção 159): baixado só quando o
+     primeiro presente aparece. Se não carregar (rede, navegador antigo), o
+     presente de sempre, logo abaixo, faz o mesmo trabalho. */
+  var bauCarregando = null;
+  function carregarBau() {
+    if (window.LSBau) return Promise.resolve(window.LSBau);
+    if (!C.bau || !C.bau.js) return Promise.reject(new Error("sem baú"));
+    if (bauCarregando) return bauCarregando;
+    bauCarregando = new Promise(function (ok, falhou) {
+      var css = document.createElement("link");
+      css.rel = "stylesheet";
+      css.href = C.bau.css;
+      var cssPronto = new Promise(function (fim) { css.onload = fim; css.onerror = fim; });
+      document.head.appendChild(css);
+      var js = document.createElement("script");
+      js.src = C.bau.js;
+      js.async = true;
+      js.onload = function () { cssPronto.then(function () { if (window.LSBau) ok(window.LSBau); else falhou(new Error("baú vazio")); }); };
+      js.onerror = function () { bauCarregando = null; falhou(new Error("baú não carregou")); };
+      document.head.appendChild(js);
+      setTimeout(function () { falhou(new Error("baú demorou")); }, 8000);
+    });
+    return bauCarregando;
+  }
+
   function mostrarPresente(pronto, total) {
     if (!pronto) return;
+    if (C.bau && !mostrarPresente.semBau) {
+      carregarBau().then(function (B) { B.mostrar(pronto, total); }).catch(function () {
+        mostrarPresente.semBau = true;
+        mostrarPresente(pronto, total);
+      });
+      return;
+    }
     var p = janela({
       tipo: "presente",
       classe: "rj-cartao--presente",
@@ -451,5 +483,16 @@
   }
   api.config = C;
   api.mostrarPresente = mostrarPresente;
+  api.convite = convite;
+  api.textoDoProximo = textoDoProximo;
+  api.atualizarBotao = atualizarBotao;
+  /* o baú avisa a situação nova depois de abrir (o botão do canto e a faixa acompanham) */
+  api.situacaoNova = function (sit) {
+    if (!sit) return;
+    estado.situacao = sit;
+    api.situacao = sit;
+    document.dispatchEvent(new CustomEvent("ls-presentes", { detail: sit }));
+    atualizarBotao();
+  };
   document.dispatchEvent(new CustomEvent("ls-recompensas-pronto"));
 })();

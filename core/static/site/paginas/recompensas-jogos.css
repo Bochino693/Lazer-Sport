@@ -29,7 +29,7 @@
 .rj-cartao--video { width: min(560px, 100%); }
 
 .rj-fechar {
-  position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; display: grid; place-items: center;
+  position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; display: grid; place-items: center;
   border: 0; border-radius: 50%; color: var(--rj-suave); background: rgba(255, 255, 255, .07); cursor: pointer;
 }
 .rj-fechar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }

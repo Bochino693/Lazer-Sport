@@ -1,0 +1,148 @@
+/* ======================================================================
+   O BAÚ DO PRESENTE (bau-presente.js, LEIA-ME-V10 seção 159).
+   Arte própria da Lazer & Sport: o baú de brinquedo com a faísca da marca,
+   em três versões (Ciano, Rubi, Estelar), nas cores do portal. Só
+   transform e opacity se movem; carregado só quando o presente aparece.
+   ====================================================================== */
+.rj-fundo.rj-fundo--bau {
+  --bau-a: #4fb3ff; --bau-b: #1747b8; --bau-claro: #a8dcff; --bau-friso: #eefaff; --bau-friso2: #8fd0ff;
+  --bau-luz: #3fd0ff; --bau-joia: #ffd23f; --bau-contorno: #0a2a6e;
+  background: radial-gradient(70% 55% at 50% 42%, color-mix(in srgb, var(--bau-luz) 22%, transparent), transparent 70%), rgba(2, 5, 15, .86);
+  overflow: hidden auto; place-items: safe center;
+  /* o fundo já é quase opaco: sem o desfoque, que custa caro com a animação por cima */
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.rj-fundo--bau.bau--rubi {
+  --bau-a: #ff6b7a; --bau-b: #b0122c; --bau-claro: #ffb0b8; --bau-friso: #ffe9a3; --bau-friso2: #f0b400;
+  --bau-luz: #ff4757; --bau-joia: #3fd0ff; --bau-contorno: #5a0614;
+}
+.rj-fundo--bau.bau--estelar {
+  --bau-a: #ffd23f; --bau-b: #e07b00; --bau-claro: #fff1a8; --bau-friso: #ffffff; --bau-friso2: #8fe6ff;
+  --bau-luz: #ffd23f; --bau-joia: #ff4757; --bau-contorno: #6b3a00;
+}
+@supports not (background: color-mix(in srgb, red 20%, transparent)) {
+  .rj-fundo.rj-fundo--bau { background: radial-gradient(70% 55% at 50% 42%, rgba(63, 208, 255, .18), transparent 70%), rgba(2, 5, 15, .86); }
+}
+
+.rj-fundo .rj-cartao--bau {
+  width: min(440px, 100%); overflow: visible; padding: 18px 14px 16px; border: 0; background: none; box-shadow: none; animation: none;
+}
+.rj-cartao--bau .rj-fechar { width: 44px; height: 44px; top: 0; right: 0; z-index: 5; }
+.rj-cartao--bau .bau-som { left: 0; right: auto; }
+.rj-cartao--bau .rj-kicker { margin: 4px 48px 6px; color: var(--bau-luz); }
+.rj-cartao--bau .rj-titulo { font-size: clamp(1.5rem, 6.4vw, 1.95rem); text-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
+.bau-som svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bau-leitor { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---------------------------------------------------------------- a cena (camadas por cima umas das outras) */
+.bau-cena { position: relative; height: clamp(210px, 34vh, 270px); margin: 6px auto 0; width: 100%; perspective: 700px; }
+.bau-aura, .bau-raios, .bau-sombra, .bau-queda, .bau-ficha { position: absolute; left: 0; right: 0; margin: 0 auto; }
+.bau-aura {
+  top: 0; bottom: 0; margin: auto; width: min(230px, 62vw); height: min(230px, 62vw); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, var(--bau-luz), transparent); opacity: .35;
+}
+.bau-esperando .bau-aura { animation: bau-pulsa 1.5s ease-in-out infinite; }
+.bau-toque-1 .bau-aura { opacity: .5; }
+.bau-toque-2 .bau-aura { opacity: .7; animation-duration: .9s; }
+@keyframes bau-pulsa { 50% { opacity: .65; } }
+
+.bau-raios { top: -60px; bottom: -60px; margin: auto; width: min(480px, 124vw); height: min(480px, 124vw); left: 50%; right: auto; margin-left: calc(min(480px, 124vw) / -2); pointer-events: none; opacity: 0; }
+.bau-raios svg { width: 100%; height: 100%; display: block; animation: bau-gira 7s cubic-bezier(.15, .6, .35, 1) both; }
+.bau-raio-centro { stop-color: #fff8d6; stop-opacity: .85; }
+.bau-raio-fim { stop-color: var(--bau-luz); stop-opacity: 0; }
+/* os raios giram um pouco e param: depois, nada se mexe atrás do prêmio além da ficha */
+@keyframes bau-gira { from { transform: rotate(-40deg); } to { transform: rotate(60deg); } }
+
+.bau-sombra {
+  bottom: 2px; width: min(150px, 44vw); height: 22px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, .6), transparent);
+}
+.bau-queda { bottom: 10px; width: min(230px, 62vw); transform-origin: 50% 100%; will-change: transform; }
+.bau-botao {
+  display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 28px;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.bau-botao:disabled { cursor: default; }
+.bau-botao:focus { outline: none; }
+html .rj-fundo:not(.bau-teclado) .bau-botao:focus-visible { outline: none; }
+html .rj-fundo.bau-teclado .bau-botao:focus-visible { outline: 3px solid var(--bau-luz); outline-offset: 4px; border-radius: 32px; }
+.bau-treme { transform-origin: 50% 92%; }
+.bau-esperando .bau-treme { animation: bau-balanca 1.8s ease-in-out infinite; }
+.bau-esperando.bau-toque-1 .bau-treme { animation-duration: 1.1s; }
+.bau-esperando.bau-toque-2 .bau-treme { animation-duration: .7s; }
+@keyframes bau-balanca {
+  0%, 55%, 100% { transform: none; }
+  62% { transform: rotate(-4deg) translateY(-3px); } 70% { transform: rotate(3.5deg); } 78% { transform: rotate(-2deg); } 86% { transform: rotate(1deg); }
+}
+.bau-svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+/* ---------------------------------------------------------------- as cores das camadas */
+.bau-c-a { stop-color: var(--bau-a); }
+.bau-c-b { stop-color: var(--bau-b); }
+.bau-c-claro { stop-color: var(--bau-claro); }
+.bau-c-friso { stop-color: var(--bau-friso); }
+.bau-c-friso2 { stop-color: var(--bau-friso2); }
+.bau-contorno { stroke: var(--bau-contorno); stroke-width: 4; stroke-linejoin: round; }
+.bau-rebite { fill: var(--bau-contorno); opacity: .55; }
+.bau-joia { fill: var(--bau-joia); stroke: var(--bau-contorno); stroke-width: 2; stroke-linejoin: round; }
+.bau-fecho-base { stroke: var(--bau-contorno); stroke-width: 3; }
+.bau-reflexo { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; opacity: .35; }
+.bau-estrelas { fill: #fff; opacity: 0; }
+.bau--estelar .bau-estrelas { opacity: .9; }
+.bau--estelar .bau-esperando .bau-estrelas { animation: bau-cintila 1.2s ease-in-out infinite; }
+@keyframes bau-cintila { 50% { opacity: .3; } }
+.bau-tampa { transform-box: fill-box; transform-origin: 50% 100%; }
+.bau-fresta { fill: #fff8d6; opacity: 0; transition: opacity .25s; }
+.bau-toque-1 .bau-fresta { opacity: .45; }
+.bau-toque-2 .bau-fresta { opacity: .85; }
+.bau-rachas path { fill: none; stroke: #fff8d6; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.bau-rachas { opacity: 0; transition: opacity .18s; }
+.bau-rachas.aceso { opacity: 1; }
+
+/* ---------------------------------------------------------------- aberto: a ficha dos pontos */
+.bau-ficha { top: 0; width: clamp(84px, 24vw, 104px); z-index: 1; transform-style: preserve-3d; will-change: transform; }
+.bau-ficha[hidden] { display: none; }
+.bau-ficha-svg { display: block; width: 100%; height: auto; }
+.bau-revelado .bau-ficha:not([hidden]) { animation: bau-flutua 2.4s 1s ease-in-out infinite; }
+@keyframes bau-flutua { 50% { transform: translateY(-6px); } }
+.bau-flash {
+  position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 2;
+  background: radial-gradient(60% 50% at 50% 42%, #fffbe6, color-mix(in srgb, var(--bau-luz) 40%, transparent) 60%, transparent);
+}
+.bau-confete { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+.bau-moedas { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+.bau-moeda { position: fixed; width: 28px; height: 28px; will-change: transform, opacity; }
+.bau-moeda svg { width: 100%; height: 100%; display: block; }
+
+/* ---------------------------------------------------------------- a dica e os toques */
+.bau-dica { display: grid; justify-items: center; gap: 8px; margin: 10px 0 2px; }
+.bau-dica[hidden] { display: none; }
+.bau-dica-texto {
+  padding: 8px 16px; border-radius: 999px; color: #fff; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .16);
+  font: 800 1rem/1.2 "Poppins", system-ui, sans-serif; letter-spacing: .01em;
+}
+.bau-esperando ~ .bau-dica .bau-dica-texto { animation: bau-chama 1.5s ease-in-out infinite; }
+@keyframes bau-chama { 50% { transform: scale(1.05); } }
+.bau-pontinhos { display: flex; gap: 8px; }
+.bau-pontinhos i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255, 255, 255, .18); border: 2px solid rgba(255, 255, 255, .3); transition: transform .2s, background .2s; }
+.bau-pontinhos i.feito { background: var(--bau-luz); border-color: #fff; transform: scale(1.2); }
+
+/* o pé da cena tem altura fixa: o cartão não pula quando o prêmio aparece */
+.bau-pe { min-height: 252px; display: grid; align-content: start; }
+.bau-resultado { gap: 10px; margin-top: 6px; animation: none; }
+.bau-mais b { font-variant-numeric: tabular-nums; }
+.bau-convite-texto { max-width: 340px; }
+.rj-cartao--bau .rj-acoes { margin-top: 8px; }
+.rj-cartao--bau .rj-botao { min-height: 48px; }
+
+@media (max-height: 700px) {
+  .bau-cena { height: clamp(170px, 30vh, 220px); }
+  .bau-queda { width: min(180px, 50vw); }
+  .rj-cartao--bau .rj-titulo { font-size: 1.35rem; }
+  .bau-pe { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bau-esperando .bau-aura, .bau-esperando .bau-treme, .bau-raios svg, .bau-revelado .bau-ficha:not([hidden]),
+  .bau-esperando ~ .bau-dica .bau-dica-texto, .bau--estelar .bau-esperando .bau-estrelas { animation: none; }
+  .bau-aberto .bau-raios { opacity: 1; }
+}

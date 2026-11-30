@@ -12,6 +12,7 @@ from django import template
 from django.urls import reverse
 
 from core import recompensas_jogos as regras
+from sistema_interno.templatetags.interno_extras import estatico
 
 register = template.Library()
 
@@ -39,6 +40,8 @@ def recompensas_jogos(context):
         "presentes": {
             "marcos": [{"minutos": m, "pontos": p, "cupom": regras._tem_cupom(cfg, i + 1)} for i, (m, p) in enumerate(lista)],
         },
+        # o baú animado (seção 159): o recompensas-jogos.js só baixa quando o presente aparece
+        "bau": {"js": estatico("site/paginas/bau-presente.js"), "css": estatico("site/paginas/bau-presente.css")} if lista else None,
         "anuncio": {"pontos": cfg.pontos_por_anuncio, "video": not google or anuncios_jogos.ha_video_no_ar()} if anuncio else None,
         # o Google (seção 153.3): o anuncios-jogos.js carrega o script dele só com isto, depois de a página abrir
         "google": {

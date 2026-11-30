@@ -12529,3 +12529,115 @@ ROTEIRO DE 5 MINUTOS (no celular e no PC, com o controle de Xbox)
   5. No celular (Android e iPhone): /jogos/ > Jogos HTML5 > 2048: deslize
      para mover as peças; gire o celular; toque em tela cheia.
   Se algo travar, anote o jogo, o aparelho e o navegador.
+
+
+==========================================================================
+159. O PRESENTE VIRA UM BAÚ ANIMADO (ARTE E ANIMAÇÃO DA CASA)
+==========================================================================
+
+O PEDIDO DO DONO
+Sobre o pop-up do presente pelo tempo de jogo (seção 153.1): "faça bem
+melhor, como uma produção de sprites animados, como abrir um baú no Clash
+of Clans etc." A SENSAÇÃO de abrir um baú de jogo de celular, mas com arte
+e animação 100% da Lazer & Sport: nada copiado nem imitado de outro jogo
+(baú, cores características, efeitos, sons), nada baixado da internet.
+
+A ARTE (core/static/site/paginas/bau-presente.js, desenhada em SVG no
+próprio arquivo)
+  * Um baú de BRINQUEDO, arredondado, com frisos, rebites, tampa em cúpula
+    e a fechadura em losango com a FAÍSCA de 4 pontas da marca (a mesma do
+    ícone dos pontos). Camadas separadas: corpo, tampa (que voa), a fresta
+    de luz entre tampa e corpo, e três grupos de rachaduras de luz.
+  * Três versões, uma por presente do dia (a regra do prêmio não muda):
+      1º  Baú Ciano    -- azul e ciano, frisos de gelo, fechadura amarela;
+      2º  Baú Rubi     -- vermelho, frisos dourados, fechadura ciano;
+      3º  Baú Estelar  -- amarelo, frisos brancos, estrelinhas na tampa e
+          faíscas no confete.
+    (Com mais de 3 marcos no painel, as versões se repetem em ordem.)
+  * A FICHA DE PONTOS: moeda com 8 entalhes de ficha, aro e a faísca no
+    meio, dourada (é a recompensa que sobe do baú e as moedinhas que voam).
+
+A SEQUÊNCIA (60 qps; só transform e opacity, pelas Web Animations e CSS)
+  1. ENTRADA: o baú cai do alto no centro, amassa ao bater, quica e assenta;
+     a sombra cresce com a queda; os textos sobem logo depois.
+  2. ESPERA: balança de tempos em tempos, a aura pulsa, "Toque para abrir"
+     com três bolinhas (os toques).
+  3. TOQUES (3): cada toque treme mais forte, acende um grupo de rachaduras
+     de luz, a fresta brilha mais, solta faíscas e o balanço acelera
+     ("Mais 2 toques!", "Mais um toque!").
+  4. ABERTURA (no 3º toque): o baú carrega (amassa e treme), a tampa voa
+     girando, raios de luz giram um pouco e param, confete nas cores da
+     marca (vermelho, azul, ciano, amarelo, verde, branco) e um flash suave.
+  5. RECOMPENSA: a ficha sobe de dentro do baú girando (rotação em Y), o
+     "+20" conta de 0 até o prêmio, o quadro "Sua pontuação agora" aparece
+     com o saldo de ANTES e 7 moedinhas voam da ficha até ele -- cada uma
+     que chega soma a sua parte, até o saldo certo; o quadro pulsa.
+  6. "Continuar jogando" (ou "Abrir o próximo", se outro presente já está
+     pronto -- vem o baú da versão seguinte). Cupom no lugar dos pontos: a
+     ficha vira o cupom com o código para copiar, sem moedinhas.
+  SEM CONTA: o baú cai, treme e abre igual, mostra "+20 pontos" e "Esses
+  pontos estão esperando por você", com Criar conta grátis / Já tenho conta
+  -- nada é pedido ao servidor e nada é ganho.
+
+O SOM (opcional): gerado na hora pelo Web Audio (nenhum arquivo): o "toc"
+  do toque (mais agudo a cada um), o estalo, o sopro e o acorde da abertura,
+  o tique da contagem e o plim das moedas. Só nasce DENTRO do primeiro toque
+  (regra do iPhone: nada toca antes). Botão de som no canto (44 px), ligado
+  por padrão, lembrado no aparelho (localStorage "ls-bau-som").
+
+LEVE E SEM ATRAPALHAR O JOGO
+  * O baú (JS e CSS, ~13 KB comprimidos) NÃO vem na página: o endereço dele
+    está na configuração (rj.bau) e o recompensas-jogos.js só baixa quando
+    o primeiro presente aparece. Se não carregar em 8 s (rede, navegador
+    antigo sem Web Animations), o presente de antes faz o mesmo trabalho.
+  * O confete é um canvas com limite de 160 partículas (DPR até 2) que para
+    sozinho quando a última cai; os raios giram 7 s e param; depois da
+    abertura só a ficha flutua. O fundo do baú é quase opaco e SEM o
+    desfoque (backdrop-filter), que custava caro com a animação por cima.
+  * Medido no Chromium SEM GPU (renderização por software): 390 px,
+    mediana de 16,7 ms por quadro durante toda a sequência (p95 33 ms);
+    1366 px, mediana de 33 ms durante a espera e a abertura (a página por
+    trás, sozinha, faz 16,7 ms). Com GPU (celular e PC de verdade) a
+    composição de transform/opacity é feita pela placa -- não deu para
+    medir aqui.
+  * "REDUZIR MOVIMENTO" (prefers-reduced-motion) ou navegador sem Web
+    Animations: um toque só, sem queda, tremida, confete, flash nem moedas
+    -- abre direto no prêmio e no saldo.
+  * Leitor de tela: a janela é um diálogo; uma região "status" (aria-live)
+    anuncia o baú, os toques que faltam e o prêmio com o saldo ("Você ganhou
+    20 pontos. Sua pontuação agora: 185 pontos."). O baú é um botão com o
+    rótulo "Abrir o baú: toque 3 vezes"; Enter/Espaço tocam. O contorno do
+    foco aparece só para quem usa o teclado. Alvos: fechar e som 44 px,
+    botões 48 px, o baú ~230 px.
+
+A REGRA NÃO MUDA (seção 153.1): o pedido ao servidor (POST
+/jogos/presente/abrir/) sai uma vez, no ÚLTIMO toque; o servidor continua
+decidindo tudo (prêmio fixo do marco, sem sorte, uma vez por marco, só
+logado). Fechar o baú antes do último toque não abre nada: ele fica no
+botão "Presente!" do canto.
+
+ARQUIVOS
+  core/static/site/paginas/bau-presente.js e bau-presente.css (novos),
+  core/static/site/paginas/recompensas-jogos.js (carregarBau, a janela com
+  classe no fundo, situacaoNova), recompensas-jogos.css (fechar com 44 px),
+  core/templatetags/recompensas_jogos.py (rj.bau com os endereços
+  versionados).
+TESTES: core/tests_bau_presente.py -- o baú só na configuração e fora do
+HTML; sem presentes, sem baú; nenhuma consulta a mais; nada de fora (sem
+http, sem imagem baixada, sem alert/confirm); as 3 versões; só transform e
+opacity nos quadros-chave do CSS e nas Web Animations; o limite do confete
+e o reduzir movimento; o aria-live, o saldo anunciado e o som só depois do
+toque; um único pedido de abrir; o carregamento sob demanda com a volta ao
+presente antigo; os 44 px.
+CONFERIDO NO CHROMIUM (Playwright, servidor local, SQLite com dados
+SINTÉTICOS), 390 x 844 e 1366 x 768: a sequência inteira gravada em vídeo
+(jg3-bau-390.webm/.mp4 e jg3-bau-1366.webm/.mp4, ~13 s), os prints de cada
+estágio (jg3-bau-<largura>-1-entrada, 2-espera, 3-toque2, 4-abertura,
+5-moedas, 6-recompensa), as três versões (Rubi com +30 e Estelar com +50,
+saldo certo), o visitante (convite, sem pedido ao servidor) e o reduzir
+movimento (um toque, direto no prêmio). Saldo certo (165 + 20 = 185), o
+leitor de tela com o texto do prêmio, sem rolagem lateral e sem erro de
+JavaScript.
+NÃO CONFERIDO: Safari de verdade (iPhone), GPU de verdade, o som ouvido
+(o Chromium sem tela não toca áudio; o código só roda depois do toque) e
+leitor de tela de verdade (só o texto da região aria-live).
