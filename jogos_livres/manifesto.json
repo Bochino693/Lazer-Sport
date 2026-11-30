@@ -66,10 +66,10 @@
   "versao": "fd61af84af62"
  },
  "hextris": {
-  "arquivos": 67,
+  "arquivos": 66,
   "commit": "3f4847dc8fd7dab3d1c87e6324b9159d92fbd396",
-  "tamanho": 1480076,
-  "versao": "8b6f77e34430"
+  "tamanho": 1446792,
+  "versao": "8fe70ed458d1"
  },
  "jogo-2048": {
   "arquivos": 27,

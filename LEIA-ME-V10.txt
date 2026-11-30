@@ -13200,8 +13200,10 @@ autor mudar):
     O mesmo no The Pond (a Leckerli One, OFL). PENDENTE: o Hextris e o 2048
     (seção 163) trazem as fontes que vieram no repositório oficial deles
     (Font Awesome, Exo 2, Quattrocento Sans e Roboto -- OFL/Apache; Clear Sans
-    -- Apache; e a Lovelo, da Fontfabric, cuja licença não vem junto): vale
-    conferir a Lovelo ou tirá-la (o título do Hextris cai na fonte do sistema).
+    -- Apache; e a Lovelo, da Fontfabric, cuja licença não vem junto). A
+    Lovelo foi RETIRADA antes da publicação (o Hextris não a usava: nenhum
+    CSS a chama). Ainda vale juntar os textos das licenças OFL/Apache dessas
+    fontes nas pastas dos dois jogos.
 
 DESCARTADOS (e por quê)
   * Javascript Racer (Jake Gordon): os carros são do Outrun (Sega) e a música

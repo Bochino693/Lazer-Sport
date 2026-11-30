@@ -14,3 +14,5 @@ O que a Lazer & Sport mudou:
     arquivos de desenvolvimento);
   * as páginas perderam os scripts de outros sites (estatística, anúncio e
     bibliotecas de CDN: o jogo usa a cópia local).
+  * a fonte Lovelo (Fontfabric), que vinha no repositório sem a licença dela
+    e o jogo não usa, foi retirada.
