@@ -11951,3 +11951,97 @@ TESTES
   certo (155 = 135 de antes + 20), o convite de quem não entrou (Criar
   conta / Já tenho conta, voltando para /jogos/), a tela do painel. Sem
   rolagem lateral e sem erro de JavaScript.
+
+153.2 OS ANÚNCIOS EM VÍDEO DOS PARCEIROS, COM RECOMPENSA, E OS NÚMEROS
+---------------------------------------------------------------------
+COMO FUNCIONA PARA O CLIENTE
+  O botão "Assistir e ganhar N pontos" aparece (só quando há anúncio no
+  ar) em três lugares, e só faz algo se a pessoa tocar -- nada interrompe o
+  jogo: a faixa "Ganhe pontos jogando" do portal (que também diz quando
+  vem o próximo presente), o cartão de FIM DA PARTIDA dos jogos da casa (ao
+  lado de "Jogar de novo") e a página de cada jogo cadastrado. O vídeo
+  abre na janela do meio, sem controles de avançar (pular para a frente
+  volta ao ponto já visto), com barra, "Faltam N s", botão de som e, se o
+  parceiro tem link, o botão dele ("Conhecer"). No fim: "+10 pontos" e o
+  quadro "Sua pontuação agora", mais quantos anúncios com pontos ainda dá
+  para ver hoje. Fechar antes do fim: "desta vez sem pontos". Sem conta:
+  assiste e, no fim, o convite para criar conta ou entrar. Extrato:
+  "Anúncio assistido" (origem `anuncio`).
+
+COMO O SERVIDOR CONFERE (core/anuncios_jogos.py)
+  * POST /jogos/anuncio/comecar/ cria a EXIBIÇÃO (`ExibicaoAnuncioJogos`)
+    com um token aleatório de 43 caracteres, a hora e o tempo mínimo do
+    vídeo, e devolve o vídeo. Com conta, recusa antes de mostrar quando
+    passou do limite do dia ("limite") ou do intervalo ("intervalo").
+  * POST /jogos/anuncio/terminar/ só paga se JÁ PASSOU o tempo mínimo desde
+    o começo ("cedo" se não), se o token é da própria pessoa (conta, ou a
+    sessão de quem não entrou) e se ainda não foi usado ("repetido"); o
+    token vence 30 min depois do mínimo ("expirou"). Paga com a carteira
+    travada (`select_for_update`): duas abas terminando juntas não passam
+    do limite. A linha do extrato tem chave única ("anuncio:<id>").
+  * GET /jogos/anuncio/clique/<token>/ conta o clique (uma vez por
+    exibição) e leva ao parceiro.
+  * Os vídeos rodam na ordem do painel, um depois do outro (rodízio por
+    sessão, não sorteio). Quem não entrou: no máximo 20 exibições por
+    sessão e dia; robôs e outros sites ficam fora (os mesmos filtros da
+    presença).
+  * Sem vídeo no ar (e sem o Google): o botão nem aparece, e o script dos
+    anúncios nem é carregado. Saber se há vídeo no ar fica 1 min no cache
+    (salvar um vídeo limpa): a página não ganha consulta por isso.
+
+OS VALORES PADRÃO (o dono confirma ou muda no painel)
+  10 pontos por anúncio visto até o fim; 5 anúncios com pontos por dia por
+  conta (50 pontos); 3 min entre um anúncio com pontos e o próximo.
+
+O PAINEL (a mesma tela, Anúncios e presentes dos jogos)
+  * Os números dos últimos 14 dias: presentes, exibições, vistas até o fim
+    (e a %), cliques e pontos -- por dia e POR ANÚNCIO (título e parceiro),
+    o quadro que se mostra a quem anuncia.
+  * "Anúncios com recompensa": liga/desliga, pontos, limite por dia,
+    intervalo.
+  * "Vídeos dos parceiros": cartões (no ar, agendado, terminou,
+    desativado) com Editar e Desativar/Ativar (Desativar pede confirmação
+    na folha do LSAviso). "Novo vídeo" abre a folha: título, parceiro,
+    segundos para contar como visto (3 a 180; o servidor só paga depois
+    deles), o ARQUIVO (MP4 ou WebM até 15 MB -- conferido pelo começo do
+    arquivo, não pelo nome; guardado como "anuncio.mp4/.webm") ou o LINK de
+    um vídeo hospedado fora (https), para onde o clique leva, texto do
+    botão, começo, fim, ordem e ativo. O aviso na folha e na tela: "Este
+    vídeo pode ser visto por crianças (o portal tem jogos Kids)" -- só
+    avisa, não bloqueia.
+  Por que 15 MB: em produção o arquivo enviado mora no banco do site
+  (seção 130). Vídeo maior: hospede fora e cadastre o link.
+
+ARQUIVOS
+  core/models.py (VideoAnuncioJogos, ExibicaoAnuncioJogos; na configuração,
+  anuncios_ligados, pontos_por_anuncio, anuncios_por_dia,
+  intervalo_anuncios), core/migrations/0224_anuncios_em_video_dos_jogos.py
+  (só esquema), core/anuncios_jogos.py, core/views_recompensas_jogos.py,
+  core/urls.py, core/templatetags/recompensas_jogos.py, core/templates/
+  partials/recompensas_jogos.html, jogos_portal.html (a faixa), jogos.html
+  (o botão no fim da partida), jogo_cadastrado.html, core/static/site/
+  paginas/anuncios-jogos.js (novo), recompensas-jogos.js e .css,
+  sistema_interno/views_recompensas_jogos.py, templates/
+  recompensas_jogos_inner.html, static/interno/recompensas-jogos.js e .css.
+
+TESTES
+  core/tests_anuncios_jogos.py: começar dá o vídeo e o token; só conta
+  inteiro (terminar na hora não paga; depois do mínimo paga 10); token não
+  reaproveitável; token de outra pessoa ou inventado não vale; token
+  expira; intervalo entre anúncios; limite diário; dois términos juntos
+  não passam do limite; configuração desligada; sem vídeo no ar; o rodízio
+  na ordem; Google desligado não começa; sem conta assiste e não ganha (e
+  conta como vista para o parceiro); robô não conta; o clique conta uma vez
+  e leva ao parceiro; os números por dia e por anúncio; o script só com
+  vídeo no ar; tudo desligado nada carrega; o painel (salvar os anúncios,
+  cadastrar por link e desativar, sem arquivo nem link recusado, arquivo
+  que não é vídeo recusado, envio de MP4).
+  CONFERIDO NO CHROMIUM (Playwright, servidor local, SQLite, dados
+  SINTÉTICOS e um vídeo de teste gerado na hora -- barras de cor, 8 s),
+  390 e 1366: o cadastro do vídeo pela folha do painel (com o envio do
+  arquivo), a faixa "Ganhe pontos jogando" com "Próximo presente em 1 h 9
+  min de jogo" e "Assistir e ganhar 10 pontos", o vídeo tocando até o fim
+  ("Faltam 5 s"), "+10 pontos" com o saldo certo e "Você ainda pode
+  assistir 4 anúncios com pontos hoje", a janela no centro, o botão no fim
+  da partida de um jogo da casa e os números do painel (exibições, até o
+  fim, por anúncio). Sem rolagem lateral e sem erro de JavaScript.

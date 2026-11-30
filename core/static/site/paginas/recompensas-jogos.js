@@ -143,6 +143,7 @@
     popup = null;
     p.fundo.classList.add("rj-saindo");
     document.removeEventListener("keydown", p.tecla, true);
+    if (p.aoFechar) { try { p.aoFechar(); } catch (e) { /* segue fechando */ } }
     setTimeout(function () { p.fundo.remove(); }, 220);
     if (p.voltar && p.voltar.focus) { try { p.voltar.focus({ preventScroll: true }); } catch (e) { /* sem foco */ } }
     atualizarBotao();
@@ -181,7 +182,7 @@
     };
     document.addEventListener("keydown", tecla, true);
     document.body.appendChild(fundo);
-    popup = { fundo: fundo, cartao: cartao, titulo: titulo, sub: sub, tecla: tecla, voltar: document.activeElement, tipo: opcoes.tipo };
+    popup = { fundo: fundo, cartao: cartao, titulo: titulo, sub: sub, tecla: tecla, voltar: document.activeElement, tipo: opcoes.tipo, aoFechar: opcoes.aoFechar };
     return popup;
   }
   api.janela = janela;
@@ -414,6 +415,26 @@
     api.situacao = sit;
     document.dispatchEvent(new CustomEvent("ls-presentes", { detail: sit }));
   }
+
+  /* a faixa "Ganhe pontos" do portal: aparece quando algo está ligado e diz quando vem o próximo presente */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-rj-faixa]"), function (f) { f.hidden = false; });
+  function textoDaFaixa(sit) {
+    if (!marcos.length) return C.anuncio ? "Assista a um anúncio curto e ganhe " + numero(C.anuncio.pontos) + " pontos." : "";
+    if (!sit) return "Presentes com " + marcos.map(function (m) { return duracao(m.minutos); }).join(", ") + " de jogo por dia.";
+    if (sit.pronto) return "Seu presente está pronto! Toque no presente para abrir.";
+    if (sit.proximo) {
+      var faltam = Math.max(1, Math.ceil(sit.proximo.faltam / 60));
+      return "Próximo presente em " + duracao(faltam) + " de jogo" + (sit.visitante ? " (entre para guardar o prêmio)." : ".");
+    }
+    if (sit.total) return "Você abriu os presentes de hoje. Amanhã tem mais!";
+    return "";
+  }
+  function pintarFaixa(sit) {
+    var texto = textoDaFaixa(sit);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-rj-presente-texto]"), function (n) { if (texto) n.textContent = texto; });
+  }
+  document.addEventListener("ls-presentes", function (e) { pintarFaixa(e.detail); });
+  pintarFaixa(null);
 
   if (marcos.length) {
     if (C.logado) {

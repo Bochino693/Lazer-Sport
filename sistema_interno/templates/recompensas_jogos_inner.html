@@ -17,7 +17,7 @@
   <div class="ls-page-hero-copy">
     <span class="ls-page-kicker">Lazer &amp; Sport Games · pontos na área de jogos</span>
     <h1>Anúncios e presentes dos jogos</h1>
-    <p>Quem joga com a conta aberta ganha pontos: um presente a cada marco de tempo de jogo no dia (sem sorteio, o prêmio é fixo){% block hero_anuncios %}{% endblock %}. Os pontos caem na carteira do cliente e viram cupom na loja de pontos.</p>
+    <p>Quem joga com a conta aberta ganha pontos: um presente a cada marco de tempo de jogo no dia (sem sorteio, o prêmio é fixo) e cada anúncio de parceiro visto até o fim, quando a pessoa escolhe assistir. Os pontos caem na carteira do cliente e viram cupom na loja de pontos.</p>
   </div>
   <div class="ls-page-hero-actions">
     <a class="btn btn-outline-secondary" href="/jogos/" target="_blank" rel="noopener" data-no-soft-nav="true">
@@ -41,19 +41,32 @@
       <strong class="ls-metric-value">{{ presentes.pontos }}</strong>
       <span class="ls-metric-note">dados aos clientes</span>
     </article>
-    {% block metricas_anuncios %}{% endblock %}
+    <article class="ls-metric-card violet">
+      <div class="ls-metric-head"><span class="ls-metric-label">Anúncios exibidos</span><span class="ls-metric-icon"><i class="bi bi-play-btn-fill"></i></span></div>
+      <strong class="ls-metric-value">{{ anuncios.exibicoes }}</strong>
+      <span class="ls-metric-note">{{ anuncios.vistas }} até o fim ({{ anuncios.taxa }}%)</span>
+    </article>
+    <article class="ls-metric-card yellow">
+      <div class="ls-metric-head"><span class="ls-metric-label">Cliques nos anúncios</span><span class="ls-metric-icon"><i class="bi bi-hand-index-thumb-fill"></i></span></div>
+      <strong class="ls-metric-value">{{ anuncios.cliques }}</strong>
+      <span class="ls-metric-note">{{ anuncios.pontos }} pontos dados</span>
+    </article>
   </div>
 
   <div class="ls-rj-tabela-caixa">
     <table class="ls-rj-tabela">
       <caption class="visually-hidden">Por dia</caption>
-      <thead><tr><th scope="col">Dia</th><th scope="col">Presentes</th><th scope="col">Pontos</th>{% block colunas_anuncios %}{% endblock %}</tr></thead>
+      <thead><tr><th scope="col">Dia</th><th scope="col">Presentes</th><th scope="col">Pontos (presentes)</th><th scope="col">Exibições</th><th scope="col">Até o fim</th><th scope="col">Cliques</th><th scope="col">Pontos (anúncios)</th></tr></thead>
       <tbody>
-        {% for d in presentes.dias %}
+        {% for d in dias %}
         <tr>
           <th scope="row">{{ d.dia|date:"D d/m" }}</th>
-          <td data-rotulo="Presentes">{{ d.abertos }}</td>
-          <td data-rotulo="Pontos">{{ d.pontos }}</td>
+          <td{% if not d.abertos %} class="ls-rj-zero"{% endif %}>{{ d.abertos }}</td>
+          <td{% if not d.abertos %} class="ls-rj-zero"{% endif %}>{{ d.pontos_presentes }}</td>
+          <td{% if not d.exibicoes %} class="ls-rj-zero"{% endif %}>{{ d.exibicoes }}</td>
+          <td{% if not d.vistas %} class="ls-rj-zero"{% endif %}>{{ d.vistas }}</td>
+          <td{% if not d.cliques %} class="ls-rj-zero"{% endif %}>{{ d.cliques }}</td>
+          <td{% if not d.exibicoes %} class="ls-rj-zero"{% endif %}>{{ d.pontos_anuncios }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -120,7 +133,150 @@
     </div>
   </form>
 </section>
-{% block secoes_anuncios %}{% endblock %}
+
+<section class="ls-rj-bloco" aria-labelledby="rjPorAnuncioTitulo">
+  <header class="ls-rj-cabeca">
+    <h2 id="rjPorAnuncioTitulo"><i class="bi bi-megaphone-fill" aria-hidden="true"></i> Por anúncio (últimos {{ dias_de_numeros }} dias)</h2>
+  </header>
+  {% if anuncios.por_anuncio %}
+  <div class="ls-rj-tabela-caixa">
+    <table class="ls-rj-tabela">
+      <caption class="visually-hidden">Números de cada anúncio</caption>
+      <thead><tr><th scope="col">Anúncio</th><th scope="col">Exibições</th><th scope="col">Até o fim</th><th scope="col">% até o fim</th><th scope="col">Cliques</th><th scope="col">Pontos</th></tr></thead>
+      <tbody>
+        {% for a in anuncios.por_anuncio %}
+        <tr>
+          <th scope="row">{{ a.titulo }}{% if a.parceiro %}<small class="ls-rj-sub">{{ a.parceiro }}</small>{% endif %}</th>
+          <td>{{ a.exibicoes }}</td><td>{{ a.vistas }}</td><td>{{ a.taxa }}%</td><td>{{ a.cliques }}</td><td>{{ a.pontos }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="ls-empty ls-rj-vazio"><i class="bi bi-play-btn" aria-hidden="true"></i> Nenhum anúncio exibido nos últimos {{ dias_de_numeros }} dias.</p>
+  {% endif %}
+</section>
+
+<section class="ls-rj-bloco" aria-labelledby="rjAnunciosTitulo">
+  <form class="ls-rj-cartao" id="formAnuncios" method="post" action="{% url 'recompensas_jogos' %}" autocomplete="off" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="salvar_anuncios">
+    <div class="visually-hidden" id="rjAnunciosErro" role="alert"></div>
+    <header class="ls-rj-cabeca">
+      <h2 id="rjAnunciosTitulo"><i class="bi bi-play-btn-fill" aria-hidden="true"></i> Anúncios com recompensa</h2>
+      <label class="form-check form-switch ls-rj-chave">
+        <input class="form-check-input" type="checkbox" name="anuncios_ligados" value="1"{% if cfg.anuncios_ligados %} checked{% endif %}>
+        <span class="form-check-label">Ligados</span>
+      </label>
+    </header>
+    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> A pessoa escolhe assistir (“Assistir e ganhar pontos”, no portal, no fim da partida e na página do jogo). Só ganha com a conta aberta e vendo até o fim — o servidor confere o tempo. Nada interrompe o jogo.</p>
+    <div class="ls-rj-grade">
+      <label class="ls-rj-campo">
+        <span>Pontos por anúncio visto até o fim</span>
+        <input class="form-control" type="number" min="0" max="1000" step="1" inputmode="numeric" name="pontos_por_anuncio" value="{{ cfg.pontos_por_anuncio }}" required data-rotulo="Pontos por anúncio">
+      </label>
+      <label class="ls-rj-campo">
+        <span>Anúncios com pontos por dia <small>(por conta)</small></span>
+        <input class="form-control" type="number" min="0" max="100" step="1" inputmode="numeric" name="anuncios_por_dia" value="{{ cfg.anuncios_por_dia }}" required data-rotulo="Anúncios por dia">
+      </label>
+      <label class="ls-rj-campo">
+        <span>Intervalo entre anúncios <small>(minutos)</small></span>
+        <input class="form-control" type="number" min="0" max="1440" step="1" inputmode="numeric" name="intervalo_anuncios" value="{{ cfg.intervalo_anuncios }}" required data-rotulo="Intervalo entre anúncios">
+      </label>
+    </div>
+    <div class="ls-rj-acoes">
+      <button type="submit" class="btn btn-success btn-lg"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Salvar anúncios</button>
+    </div>
+  </form>
+</section>
+
+<section class="ls-rj-bloco" aria-labelledby="rjVideosTitulo">
+  <header class="ls-rj-cabeca">
+    <h2 id="rjVideosTitulo"><i class="bi bi-film" aria-hidden="true"></i> Vídeos dos parceiros</h2>
+    <button type="button" class="btn btn-success" data-rj-video-novo><i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Novo vídeo</button>
+  </header>
+  <p class="ls-rj-nota"><i class="bi bi-people" aria-hidden="true"></i> A área de jogos tem jogos Kids: <strong>&nbsp;o vídeo pode ser visto por crianças</strong>. Cadastre só anúncio adequado a todas as idades.</p>
+  {% if videos %}
+  <div class="ls-rj-videos">
+    {% for c in videos %}
+    <article class="ls-rj-video ls-rj-video--{{ c.classe }}">
+      <div class="ls-rj-video-topo">
+        <span class="ls-rj-selo ls-rj-selo--{{ c.classe }}">{{ c.situacao }}</span>
+        <span class="ls-rj-video-seg"><i class="bi bi-stopwatch" aria-hidden="true"></i> {{ c.obj.duracao_minima }} s</span>
+      </div>
+      <h3>{{ c.obj.titulo }}</h3>
+      <p class="ls-rj-video-parceiro">{{ c.obj.parceiro|default:"Sem parceiro informado" }}</p>
+      <p class="ls-rj-video-meta">
+        {% if c.obj.video %}<i class="bi bi-file-earmark-play" aria-hidden="true"></i> Arquivo enviado{% else %}<i class="bi bi-link-45deg" aria-hidden="true"></i> Por link{% endif %}
+        {% if c.obj.inicio or c.obj.fim %} · {{ c.obj.inicio|date:"d/m"|default:"já" }} a {{ c.obj.fim|date:"d/m"|default:"sem fim" }}{% endif %}
+      </p>
+      <div class="ls-rj-video-acoes">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-rj-video-editar="{{ c.obj.pk }}"><i class="bi bi-pencil me-1" aria-hidden="true"></i> Editar</button>
+        <form method="post" action="{% url 'recompensas_jogos' %}" data-rj-alternar>
+          {% csrf_token %}<input type="hidden" name="action" value="alternar_video"><input type="hidden" name="id" value="{{ c.obj.pk }}">
+          <button type="submit" class="btn btn-outline-{% if c.obj.ativo %}danger{% else %}success{% endif %} btn-sm">{% if c.obj.ativo %}<i class="bi bi-pause-circle me-1" aria-hidden="true"></i> Desativar{% else %}<i class="bi bi-play-circle me-1" aria-hidden="true"></i> Ativar{% endif %}</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {{ videos_dados|json_script:"rjVideosDados" }}
+  {% else %}
+  <p class="ls-empty ls-rj-vazio"><i class="bi bi-film" aria-hidden="true"></i> Nenhum vídeo cadastrado. Sem vídeo no ar (e sem o Google), o botão do anúncio não aparece no portal.</p>
+  {% endif %}
+</section>
+
+<!-- ================= FOLHA: cadastrar / corrigir um vídeo ================= -->
+<div class="modal fade" id="modalVideo" tabindex="-1" aria-hidden="true" aria-labelledby="rjVideoFormTitulo">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <form class="modal-content" id="formVideo" method="post" enctype="multipart/form-data" action="{% url 'recompensas_jogos' %}" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="salvar_video">
+      <input type="hidden" name="id" id="rjVideoId">
+      <div class="modal-header">
+        <div>
+          <span class="ls-modal-kicker">Lazer &amp; Sport Games · anúncio com recompensa</span>
+          <h5 class="modal-title" id="rjVideoFormTitulo">Novo vídeo</h5>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body">
+        <div id="rjVideoErro" class="visually-hidden" role="alert"></div>
+        <p class="ls-rj-aviso"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> Este vídeo pode ser visto por crianças (o portal tem jogos Kids). Use só conteúdo adequado a todas as idades.</p>
+        <div class="ls-rj-grade ls-rj-grade--folha">
+          <label class="ls-rj-campo largo"><span>Título</span>
+            <input class="form-control" name="titulo" id="rjVideoTitulo" maxlength="80" required data-rotulo="Título" placeholder="Ex.: Promoção de férias"></label>
+          <label class="ls-rj-campo"><span>Parceiro <small>(quem anuncia)</small></span>
+            <input class="form-control" name="parceiro" maxlength="80" placeholder="Ex.: Loja parceira"></label>
+          <label class="ls-rj-campo"><span>Segundos para contar como visto</span>
+            <input class="form-control" type="number" name="duracao_minima" min="3" max="180" step="1" inputmode="numeric" value="15" required data-rotulo="Segundos para contar">
+            <em class="ls-rj-ajuda">A duração do vídeo, ou um pouco menos: o servidor só dá os pontos depois deste tempo.</em></label>
+          <label class="ls-rj-campo"><span>Arquivo do vídeo <small>(MP4 ou WebM, até {{ video_maximo_mb }} MB)</small></span>
+            <input class="form-control" type="file" name="video" accept="video/mp4,video/webm,.mp4,.webm" data-rotulo="Arquivo do vídeo">
+            <em class="ls-rj-ajuda" data-rj-video-arquivo hidden>Já tem um arquivo enviado. Escolha outro só para trocar.</em></label>
+          <label class="ls-rj-campo"><span>…ou o link do vídeo <small>(https://…mp4)</small></span>
+            <input class="form-control" type="url" name="video_link" maxlength="500" placeholder="https://"></label>
+          <label class="ls-rj-campo"><span>Para onde o clique leva <small>(opcional)</small></span>
+            <input class="form-control" type="url" name="link" maxlength="500" placeholder="https://"></label>
+          <label class="ls-rj-campo"><span>Texto do botão</span>
+            <input class="form-control" name="botao" maxlength="30" value="Conhecer"></label>
+          <label class="ls-rj-campo"><span>Começa em <small>(opcional)</small></span>
+            <input class="form-control" type="date" name="inicio"></label>
+          <label class="ls-rj-campo"><span>Termina em <small>(opcional)</small></span>
+            <input class="form-control" type="date" name="fim" data-rotulo="Termina em"></label>
+          <label class="ls-rj-campo"><span>Ordem <small>(menor vai primeiro)</small></span>
+            <input class="form-control" type="number" name="ordem" min="0" max="999" value="100" inputmode="numeric"></label>
+        </div>
+        <label class="form-check form-switch mt-2"><input class="form-check-input" type="checkbox" name="ativo" value="1" checked><span class="form-check-label">Ativo</span></label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-success"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Salvar vídeo</button>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}

@@ -76,3 +76,85 @@ class AbrirPresenteView(View):
             log.warning("Presente do tempo de jogo: não deu para abrir")
             return _json({"ok": False, "erro": "Não deu para abrir agora. Tente de novo em instantes."}, 503)
         return _json({"ok": True, **dados})
+
+
+# ---------------------------------------------------------------- os anúncios com recompensa (seção 153.2)
+
+def _corpo(request) -> dict:
+    import json
+
+    try:
+        pedido = json.loads(request.body[:2048] or b"{}")
+    except ValueError:
+        return {}
+    return pedido if isinstance(pedido, dict) else {}
+
+
+def _barrado_sem_conta(request):
+    """Os anúncios aceitam quem não entrou (vê e é convidado a entrar); robôs e outros sites, não."""
+    from . import presenca_jogos
+    from .views_jogos import _mesmo_site
+
+    if not _mesmo_site(request):
+        return _json({"ok": False, "erro": "de outro site"}, 403)
+    if presenca_jogos.e_robo(request):
+        return _json({"ok": False, "erro": "robô"}, 403)
+    return None
+
+
+class ComecarAnuncioView(View):
+    """POST /jogos/anuncio/comecar/ {fonte}: a exibição (o token) e o vídeo a mostrar."""
+
+    http_method_names = ["post"]
+
+    def post(self, request):
+        from . import anuncios_jogos
+
+        recusa = _barrado_sem_conta(request)
+        if recusa:
+            return recusa
+        fonte = str(_corpo(request).get("fonte") or "video")
+        try:
+            dados = anuncios_jogos.comecar(request, fonte)
+        except anuncios_jogos.ErroAnuncio as erro:
+            return _json({"ok": False, "erro": str(erro), "motivo": erro.motivo, **erro.extras}, 409)
+        except DatabaseError:
+            log.warning("Anúncio dos jogos: não deu para começar")
+            return _json({"ok": False, "erro": "Sem anúncio agora.", "motivo": "sem_anuncio"}, 503)
+        return _json({"ok": True, **dados})
+
+
+class TerminarAnuncioView(View):
+    """POST /jogos/anuncio/terminar/ {token}: confere o tempo no servidor e paga (uma vez)."""
+
+    http_method_names = ["post"]
+
+    def post(self, request):
+        from . import anuncios_jogos
+
+        recusa = _barrado_sem_conta(request)
+        if recusa:
+            return recusa
+        try:
+            dados = anuncios_jogos.terminar(request, _corpo(request).get("token"))
+        except anuncios_jogos.ErroAnuncio as erro:
+            return _json({"ok": False, "erro": str(erro), "motivo": erro.motivo, **erro.extras}, 409)
+        except DatabaseError:
+            log.warning("Anúncio dos jogos: não deu para terminar")
+            return _json({"ok": False, "erro": "Não deu para contar agora. Tente de novo."}, 503)
+        return _json({"ok": True, **dados})
+
+
+class CliqueAnuncioView(View):
+    """GET /jogos/anuncio/clique/<token>/: conta o clique no vídeo e leva ao parceiro."""
+
+    def get(self, request, token):
+        from django.http import Http404
+        from django.shortcuts import redirect
+
+        from . import anuncios_jogos
+
+        destino = anuncios_jogos.clicou(token)
+        if not destino:
+            raise Http404
+        return redirect(destino)

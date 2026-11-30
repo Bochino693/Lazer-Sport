@@ -5,4 +5,5 @@
   {{ rj|json_script:"ls-recompensas-jogos" }}
   <link rel="stylesheet" href="{% estatico 'site/paginas/recompensas-jogos.css' %}">
   <script src="{% estatico 'site/paginas/recompensas-jogos.js' %}" defer></script>
+  {% if rj.anuncio %}<script src="{% estatico 'site/paginas/anuncios-jogos.js' %}" defer></script>{% endif %}
 {% endif %}

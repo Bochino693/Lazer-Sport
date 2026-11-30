@@ -73,3 +73,31 @@
   .ls-rj-marco--titulo span:nth-child(2){font-size:.68rem}
   .ls-rj-acoes .btn-lg{width:100%}
 }
+
+/* os vídeos dos parceiros: no máximo 4 por fileira */
+.ls-rj-videos{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+@media (min-width:1200px){.ls-rj-videos{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ls-rj-video{
+  display:flex;flex-direction:column;gap:6px;min-width:0;padding:16px;border:1px solid var(--line);border-radius:var(--radius-lg);
+  background:var(--panel);box-shadow:var(--shadow-soft);
+}
+.ls-rj-video--off{opacity:.72}
+.ls-rj-video h3{margin:4px 0 0;font-size:1rem;font-weight:800;color:var(--text);overflow-wrap:anywhere}
+.ls-rj-video-topo{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ls-rj-video-seg{color:var(--muted);font-size:.78rem;font-weight:700}
+.ls-rj-video-parceiro{margin:0;color:var(--text-2);font-size:.86rem;font-weight:700}
+.ls-rj-video-meta{margin:0;color:var(--muted);font-size:.78rem}
+.ls-rj-video-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:8px}
+.ls-rj-video-acoes form{margin:0}
+.ls-rj-selo{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:.72rem;font-weight:800;border:1px solid var(--line)}
+.ls-rj-selo--no-ar{color:var(--green-texto);background:rgba(var(--green-rgb),.12);border-color:rgba(var(--green-rgb),.4)}
+.ls-rj-selo--agendado{color:var(--info-claro);background:rgba(var(--info-rgb),.12);border-color:rgba(var(--info-rgb),.4)}
+.ls-rj-selo--off{color:var(--muted);background:rgba(var(--muted-rgb),.1)}
+.ls-rj-sub{display:block;margin-top:2px;color:var(--muted);font-size:.74rem;font-weight:700}
+.ls-rj-vazio{display:flex;align-items:center;gap:8px;margin:0;padding:16px;border:1px dashed var(--line);border-radius:var(--radius-lg);color:var(--muted)}
+.ls-rj-aviso{
+  display:flex;gap:8px;align-items:flex-start;margin:0 0 14px;padding:12px 14px;border-radius:14px;font-size:.86rem;font-weight:700;
+  color:var(--text);background:rgba(var(--yellow-rgb),.12);border:1px solid rgba(var(--yellow-rgb),.4);
+}
+.ls-rj-aviso i{color:var(--yellow-texto)}
+.ls-rj-grade--folha{max-width:none}

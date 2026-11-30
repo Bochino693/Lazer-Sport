@@ -5,7 +5,13 @@ A tela da Gestão (e do dono) para o que dá pontos na área de jogos:
 * os PRESENTES PELO TEMPO DE JOGO: liga/desliga, os marcos (minutos de jogo no
   dia) e os pontos de cada presente, o limite por dia e, se quiser, um cupom da
   loja de pontos no lugar dos pontos em um dos presentes;
-* os NÚMEROS: presentes abertos e pontos dados, por dia.
+* os ANÚNCIOS COM RECOMPENSA (seção 153.2): liga/desliga, pontos por anúncio
+  visto até o fim, limite por dia e intervalo; os VÍDEOS DOS PARCEIROS
+  (arquivo ou link, tempo mínimo para contar, período, para onde o clique
+  leva);
+* os NÚMEROS: presentes abertos e pontos dados; exibições, vistas até o fim,
+  cliques e pontos dos anúncios -- por dia e por anúncio (o que se mostra a
+  quem anuncia).
 
 As regras moram em core/recompensas_jogos.py; aqui só se lê, confere e grava
 a configuração. Sem select: as escolhas são chips.
@@ -16,17 +22,24 @@ from __future__ import annotations
 from django.shortcuts import render
 from django.views.generic import View
 
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+
+from core import anuncios_jogos
 from core import recompensas_jogos as regras
-from core.models import ConfigRecompensasJogos, RecompensaCupom
+from core.models import ConfigRecompensasJogos, RecompensaCupom, VideoAnuncioJogos
 
 from .permissoes import GESTAO
-from .utils import ErroDeFormulario
+from .utils import ErroDeFormulario, data, texto
 from .views import InternoRequiredMixin, RespostaJSONMixin
 
 #: Quantas linhas de marco a tela mostra (as vazias não contam).
 LINHAS_DE_MARCO = regras.MARCOS_MAXIMO
 #: Quantos dias de números a tela mostra.
 DIAS_DE_NUMEROS = 14
+#: O vídeo enviado: até 15 MB (ele mora no banco do site; vídeo maior, por link).
+VIDEO_MAXIMO = 15 * 1024 * 1024
+VIDEO_TIPOS = {".mp4": "video/mp4", ".webm": "video/webm"}
 
 
 def _inteiro(request, campo, rotulo, minimo, maximo, padrao=None):
@@ -51,6 +64,10 @@ class RecompensasJogosView(RespostaJSONMixin, InternoRequiredMixin, View):
 
     def get(self, request):
         cfg = regras.config()
+        hoje = timezone.localdate()
+        presentes = regras.numeros_dos_presentes(DIAS_DE_NUMEROS, hoje)
+        anuncios = anuncios_jogos.numeros(DIAS_DE_NUMEROS, hoje)
+        videos = [self._cartao(v, hoje) for v in VideoAnuncioJogos.objects.order_by("-ativo", "ordem", "-id")]
         minutos = regras.ler_numeros(cfg.presentes_marcos)
         pontos = regras.ler_numeros(cfg.presentes_pontos)
         linhas = []
@@ -64,9 +81,40 @@ class RecompensasJogosView(RespostaJSONMixin, InternoRequiredMixin, View):
             "cfg": cfg,
             "linhas_marco": linhas,
             "recompensas": list(RecompensaCupom.objects.filter(ativo=True).order_by("ordem", "custo_pontos")),
-            "presentes": regras.numeros_dos_presentes(DIAS_DE_NUMEROS),
+            "presentes": presentes,
+            "anuncios": anuncios,
+            "dias": [
+                {"dia": p["dia"], "abertos": p["abertos"], "pontos_presentes": p["pontos"], "exibicoes": a["exibicoes"],
+                 "vistas": a["vistas"], "cliques": a["cliques"], "pontos_anuncios": a["pontos"]}
+                for p, a in zip(presentes["dias"], anuncios["dias"])
+            ],
             "dias_de_numeros": DIAS_DE_NUMEROS,
+            "videos": videos,
+            "videos_dados": {str(c["dados"]["id"]): c["dados"] for c in videos},
+            "video_maximo_mb": VIDEO_MAXIMO // (1024 * 1024),
         })
+
+    @staticmethod
+    def _cartao(video, hoje):
+        if not video.ativo:
+            situacao, classe = "Desativado", "off"
+        elif not video.endereco:
+            situacao, classe = "Sem vídeo", "off"
+        elif video.inicio and video.inicio > hoje:
+            situacao, classe = f"Começa em {video.inicio:%d/%m}", "agendado"
+        elif video.fim and video.fim < hoje:
+            situacao, classe = f"Terminou em {video.fim:%d/%m}", "off"
+        else:
+            situacao, classe = "No ar", "no-ar"
+        return {
+            "obj": video, "situacao": situacao, "classe": classe,
+            "dados": {
+                "id": video.pk, "titulo": video.titulo, "parceiro": video.parceiro, "video_link": video.video_link,
+                "tem_arquivo": bool(video.video), "duracao_minima": video.duracao_minima, "link": video.link,
+                "botao": video.botao, "inicio": video.inicio.isoformat() if video.inicio else "",
+                "fim": video.fim.isoformat() if video.fim else "", "ordem": video.ordem, "ativo": video.ativo,
+            },
+        }
 
     # ------------------------------------------------------------ os presentes
     def acao_salvar_presentes(self, request):
@@ -112,3 +160,68 @@ class RecompensasJogosView(RespostaJSONMixin, InternoRequiredMixin, View):
         cfg.atualizado_por = request.user
         cfg.save()
         return self.sucesso(request, "Presentes salvos. Valem a partir do próximo pulso de quem está jogando.")
+
+    # ------------------------------------------------------------ os anúncios
+    def acao_salvar_anuncios(self, request):
+        cfg = ConfigRecompensasJogos.objects.select_for_update().filter(pk=1).first() or ConfigRecompensasJogos(pk=1)
+        cfg.anuncios_ligados = request.POST.get("anuncios_ligados") in ("1", "on", "true")
+        cfg.pontos_por_anuncio = _inteiro(request, "pontos_por_anuncio", "os pontos por anúncio", 0, 1000)
+        cfg.anuncios_por_dia = _inteiro(request, "anuncios_por_dia", "o limite de anúncios por dia", 0, 100)
+        cfg.intervalo_anuncios = _inteiro(request, "intervalo_anuncios", "o intervalo entre anúncios", 0, 24 * 60)
+        cfg.atualizado_por = request.user
+        cfg.save()
+        return self.sucesso(request, "Anúncios salvos.")
+
+    def acao_salvar_video(self, request):
+        ident = (request.POST.get("id") or "").strip()
+        video = get_object_or_404(VideoAnuncioJogos, pk=ident) if ident.isdigit() else VideoAnuncioJogos()
+        video.titulo = texto(request, "titulo", obrigatorio=True, rotulo="o título", limite=80)
+        video.parceiro = texto(request, "parceiro", rotulo="Parceiro", limite=80)
+        video.video_link = texto(request, "video_link", rotulo="Link do vídeo", limite=500)
+        if video.video_link and not video.video_link.startswith("https://"):
+            raise ErroDeFormulario("O link do vídeo precisa começar com https:// (um arquivo MP4 ou WebM).",
+                                   campo="video_link", titulo="Confira o link")
+        arquivo = request.FILES.get("video")
+        if arquivo is not None:
+            import os
+
+            extensao = os.path.splitext(arquivo.name or "")[1].lower()
+            if extensao not in VIDEO_TIPOS:
+                raise ErroDeFormulario("Envie o vídeo em MP4 ou WebM.", campo="video", titulo="Confira o vídeo")
+            if arquivo.size > VIDEO_MAXIMO:
+                raise ErroDeFormulario(
+                    f"O vídeo passa de {VIDEO_MAXIMO // (1024 * 1024)} MB. Reduza o arquivo ou use o link de um vídeo hospedado fora.",
+                    campo="video", titulo="Vídeo grande demais")
+            inicio = arquivo.read(64)
+            arquivo.seek(0)
+            # o começo do arquivo diz o que ele é (MP4: "ftyp" no byte 4; WebM: a assinatura EBML)
+            if not (inicio[4:8] == b"ftyp" or inicio[:4] == b"\x1a\x45\xdf\xa3"):
+                raise ErroDeFormulario("Este arquivo não é um vídeo MP4 ou WebM.", campo="video", titulo="Confira o vídeo")
+            arquivo.name = f"anuncio{extensao}"
+            video.video = arquivo
+        elif request.POST.get("remover_arquivo") == "1":
+            video.video = None
+        if not video.video and not video.video_link:
+            raise ErroDeFormulario("Envie o arquivo do vídeo ou informe o link dele.", campo="video", titulo="Falta o vídeo")
+        video.duracao_minima = _inteiro(request, "duracao_minima", "os segundos para contar como visto", 3, 180)
+        video.link = texto(request, "link", rotulo="Para onde o clique leva", limite=500)
+        if video.link and not video.link.startswith(("https://", "http://")):
+            raise ErroDeFormulario("O link do parceiro precisa começar com https://.", campo="link", titulo="Confira o link")
+        video.botao = texto(request, "botao", rotulo="Texto do botão", limite=30) or "Conhecer"
+        video.inicio = data(request.POST.get("inicio"), "Começa em")
+        video.fim = data(request.POST.get("fim"), "Termina em")
+        if video.inicio and video.fim and video.fim < video.inicio:
+            raise ErroDeFormulario("O fim vem antes do começo.", campo="fim", titulo="Confira o período")
+        video.ordem = _inteiro(request, "ordem", "a ordem", 0, 999, padrao=100)
+        video.ativo = request.POST.get("ativo") in ("1", "on", "true")
+        video.save()
+        return self.sucesso(request, f"Vídeo “{video.titulo}” salvo.")
+
+    def acao_alternar_video(self, request):
+        ident = (request.POST.get("id") or "").strip()
+        video = get_object_or_404(VideoAnuncioJogos, pk=ident) if ident.isdigit() else None
+        if video is None:
+            raise ErroDeFormulario("Vídeo não encontrado.")
+        video.ativo = not video.ativo
+        video.save(update_fields=["ativo", "atualizado"])
+        return self.sucesso(request, f"Vídeo “{video.titulo}” {'ativado' if video.ativo else 'desativado'}.")

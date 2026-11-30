@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import re
 
 from django.core.cache import cache
 from django.db import DatabaseError, IntegrityError, transaction
@@ -52,10 +53,15 @@ JANELA = 100
 #: Pulsos mais próximos que isto, da mesma conta, nem vão ao banco.
 PULSO_MINIMO = 20
 
+#: O código de editor do AdSense: "ca-pub-" e 16 dígitos.
+FORMATO_CLIENTE = re.compile(r"^ca-pub-\d{16}$")
+
 CHAVE_CONFIG = "ls:config-recompensas-jogos"
 CONFIG_SEGUNDOS = 300
 #: No máximo tantos marcos na configuração.
 MARCOS_MAXIMO = 6
+#: O anúncio do Google: o mínimo de segundos entre começar e o "visto" (seção 153.3).
+GOOGLE_MINIMO = 5
 
 
 class ErroPresente(Exception):
@@ -84,6 +90,13 @@ def config():
         return ConfigRecompensasJogos(pk=1)
     cache.set(CHAVE_CONFIG, linha, CONFIG_SEGUNDOS)
     return linha
+
+
+def google_ativo(cfg=None) -> bool:
+    """O Google só entra ligado E com um código de editor no formato certo (seção 153.3)."""
+    cfg = cfg or config()
+    cliente = getattr(cfg, "google_cliente", "") or ""
+    return bool(getattr(cfg, "google_ligado", False) and FORMATO_CLIENTE.match(cliente))
 
 
 def ler_numeros(texto: str) -> list[int]:

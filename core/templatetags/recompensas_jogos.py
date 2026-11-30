@@ -21,9 +21,13 @@ def recompensas_jogos(context):
     request = context.get("request")
     if request is None:
         return None
+    from core import anuncios_jogos
+
     cfg = regras.config()
     lista = regras.marcos(cfg) if cfg.presentes_ligados else []
-    if not lista:
+    google = regras.google_ativo(cfg)
+    anuncio = bool(cfg.anuncios_ligados and (google or anuncios_jogos.ha_video_no_ar()))
+    if not lista and not anuncio:
         return None
     logado = bool(request.user.is_authenticated)
     volta = request.get_full_path()
@@ -33,9 +37,12 @@ def recompensas_jogos(context):
         "presentes": {
             "marcos": [{"minutos": m, "pontos": p, "cupom": regras._tem_cupom(cfg, i + 1)} for i, (m, p) in enumerate(lista)],
         },
+        "anuncio": {"pontos": cfg.pontos_por_anuncio, "video": not google or anuncios_jogos.ha_video_no_ar()} if anuncio else None,
         "urls": {
             "tempo": reverse("jogos_tempo"),
             "abrir": reverse("jogos_presente_abrir"),
+            "comecar": reverse("jogos_anuncio_comecar"),
+            "terminar": reverse("jogos_anuncio_terminar"),
             "entrar": reverse("login") + "?next=" + volta + "#login-box",
             "criar": reverse("registrar") + "?next=" + volta + "#register-box",
         },

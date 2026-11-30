@@ -161,6 +161,20 @@
     </section>
     {% endif %}
 
+    {% comment %}
+      GANHE PONTOS (seção 153): os presentes pelo tempo de jogo e o anúncio com recompensa.
+      Escondida até o recompensas-jogos.js saber que algo está ligado; o botão do anúncio,
+      até o anuncios-jogos.js. Nada aqui interrompe o jogo: a pessoa escolhe.
+    {% endcomment %}
+    <section class="rj-faixa" data-rj-faixa hidden aria-label="Ganhe pontos">
+        <span class="rj-faixa-icone" aria-hidden="true"><i class="fa-solid fa-coins"></i></span>
+        <div class="rj-faixa-texto">
+            <strong>Ganhe pontos jogando</strong>
+            <span data-rj-presente-texto>Presentes pelo tempo de jogo, todo dia.</span>
+        </div>
+        <button type="button" class="rj-faixa-botao" data-rj-anuncio hidden><i class="fa-solid fa-play" aria-hidden="true"></i> <span data-rj-anuncio-texto>Assistir e ganhar pontos</span></button>
+    </section>
+
     <!-- ================= O PULSO: o que acontece agora no portal =================
          Só número de verdade: quem joga agora (a batida de presença atualiza sem recarregar), as partidas
          contadas, quem jogou valendo ranking hoje, o líder do ranking e, deste aparelho, o último jogo

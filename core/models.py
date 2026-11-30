@@ -3734,6 +3734,12 @@ class ConfigRecompensasJogos(models.Model):
         verbose_name="Cupom do presente",
         help_text="Uma recompensa da loja de pontos. Sem estoque ou desativada, o presente dá os pontos dele.",
     )
+    # ---- os anúncios com recompensa (seção 153.2)
+    anuncios_ligados = models.BooleanField("Anúncios com recompensa ligados", default=True)
+    pontos_por_anuncio = models.PositiveSmallIntegerField("Pontos por anúncio visto até o fim", default=10)
+    anuncios_por_dia = models.PositiveSmallIntegerField("Anúncios com pontos por dia", default=5)
+    #: Minutos entre um anúncio com pontos e o próximo, da mesma conta.
+    intervalo_anuncios = models.PositiveSmallIntegerField("Intervalo entre anúncios (min)", default=3)
     atualizado = models.DateTimeField(auto_now=True)
     atualizado_por = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
@@ -3801,6 +3807,97 @@ class PresenteTempoJogo(models.Model):
 
     def __str__(self):
         return f"{self.usuario} · {self.dia:%d/%m} · presente {self.numero}"
+
+
+class VideoAnuncioJogos(Prime):
+    """Um vídeo de parceiro para o anúncio com recompensa da área de jogos (seção 153.2).
+
+    A equipe cadastra no painel (Anúncios e presentes dos jogos): o arquivo
+    (até 15 MB, MP4 ou WebM) ou o link de um vídeo hospedado fora, quanto
+    tempo é preciso assistir para contar, para onde o clique leva e o
+    período. Quem assiste até o fim, com a conta aberta, ganha os pontos da
+    configuração. A área de jogos tem jogos Kids: o vídeo pode ser visto por
+    crianças.
+    """
+
+    titulo = models.CharField("Título", max_length=80)
+    parceiro = models.CharField("Parceiro (quem anuncia)", max_length=80, blank=True)
+    video = models.FileField("Arquivo do vídeo", upload_to="anuncios_jogos/videos/", blank=True, max_length=200)
+    video_link = models.URLField("Link do vídeo (MP4/WebM)", blank=True, max_length=500)
+    duracao_minima = models.PositiveSmallIntegerField(
+        "Segundos para contar como visto", default=15,
+        help_text="Use a duração do vídeo (ou um pouco menos): o servidor só dá os pontos depois deste tempo.",
+    )
+    link = models.URLField("Para onde o clique leva", blank=True, max_length=500)
+    botao = models.CharField("Texto do botão", max_length=30, default="Conhecer")
+    inicio = models.DateField("Começa em", null=True, blank=True)
+    fim = models.DateField("Termina em", null=True, blank=True)
+    ordem = models.PositiveSmallIntegerField("Ordem", default=100)
+
+    class Meta:
+        verbose_name = "Vídeo de anúncio dos jogos"
+        verbose_name_plural = "Vídeos de anúncio dos jogos"
+        ordering = ("ordem", "-id")
+
+    def __str__(self):
+        return self.titulo
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        from core.anuncios_jogos import esquecer_no_ar
+
+        esquecer_no_ar()
+
+    @property
+    def endereco(self):
+        if self.video:
+            try:
+                return self.video.url
+            except Exception:  # noqa: BLE001 -- armazenamento fora do ar
+                return self.video_link
+        return self.video_link
+
+    def no_ar(self, dia) -> bool:
+        return bool(self.ativo and self.endereco and (self.inicio is None or self.inicio <= dia)
+                    and (self.fim is None or self.fim >= dia))
+
+
+class ExibicaoAnuncioJogos(models.Model):
+    """Cada vez que um anúncio com recompensa começou: o token, quem, quando e se foi até o fim.
+
+    O token é de uma exibição só: terminar confere que passou o tempo mínimo
+    desde o começo (no servidor) e marca `concluida` -- o mesmo token não
+    vale de novo. É também a base dos números do painel: exibições, vistas
+    até o fim, cliques e pontos, por dia e por anúncio.
+    """
+
+    VIDEO = "video"
+    GOOGLE = "google"
+    FONTES = ((VIDEO, "Vídeo de parceiro"), (GOOGLE, "Google"))
+
+    token = models.CharField(max_length=64, unique=True)
+    usuario = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="anuncios_vistos")
+    #: quem não tem conta: um número tirado da sessão (não diz quem é)
+    visitante = models.CharField(max_length=16, blank=True, default="")
+    video = models.ForeignKey(VideoAnuncioJogos, null=True, blank=True, on_delete=models.SET_NULL, related_name="exibicoes")
+    fonte = models.CharField(max_length=8, choices=FONTES, default=VIDEO)
+    inicio = models.DateTimeField(default=django_timezone.now)
+    minimo = models.PositiveSmallIntegerField(default=15)
+    concluida = models.DateTimeField(null=True, blank=True)
+    pontos = models.IntegerField(default=0)
+    clicou = models.BooleanField(default=False)
+
+    class Meta:
+        verbose_name = "Exibição de anúncio dos jogos"
+        verbose_name_plural = "Exibições de anúncio dos jogos"
+        ordering = ("-inicio",)
+        indexes = [
+            models.Index(fields=("-inicio",), name="exib_anuncio_inicio"),
+            models.Index(fields=("usuario", "-concluida"), name="exib_anuncio_usuario"),
+        ]
+
+    def __str__(self):
+        return f"{self.get_fonte_display()} · {self.inicio:%d/%m %H:%M}"
 
 
 class RecordeJogo(models.Model):

@@ -13,7 +13,8 @@ from .views_kits import KitDetalheView, KitsView
 from .views_app_avisos import service_worker_do_site
 from .escudo_jogos import ArmadilhaView, PasseDoJogoView
 from .views_app_jogos import manifesto_dos_jogos, service_worker_dos_jogos
-from .views_recompensas_jogos import AbrirPresenteView, TempoDeJogoView
+from .views_recompensas_jogos import (AbrirPresenteView, CliqueAnuncioView, ComecarAnuncioView, TempoDeJogoView,
+                                     TerminarAnuncioView)
 from sistema_interno.views_avisos_app import InscricaoDoAplicativoView
 from .views_arena import ArenaView
 from .views_projeto3d import PedirProjeto3DView, monte_seu_projeto
@@ -318,6 +319,10 @@ urlpatterns = [
     # os presentes pelo tempo de jogo (core/recompensas_jogos.py, LEIA-ME-V10 seção 153)
     path("jogos/tempo/", TempoDeJogoView.as_view(), name="jogos_tempo"),
     path("jogos/presente/abrir/", AbrirPresenteView.as_view(), name="jogos_presente_abrir"),
+    # os anúncios com recompensa (core/anuncios_jogos.py, seção 153.2)
+    path("jogos/anuncio/comecar/", ComecarAnuncioView.as_view(), name="jogos_anuncio_comecar"),
+    path("jogos/anuncio/terminar/", TerminarAnuncioView.as_view(), name="jogos_anuncio_terminar"),
+    path("jogos/anuncio/clique/<str:token>/", CliqueAnuncioView.as_view(), name="jogos_anuncio_clique"),
     path("jogos/<slug:slug>/", SimuladorView.as_view(), name="jogo"),
     # jogos de console pelo emulador: a página do quadro e o índice (.cue/.m3u)
     path("jogos/<slug:slug>/emulador/", JogoEmuladorView.as_view(), name="jogo_emulador"),
