@@ -85,3 +85,27 @@ class ArquivoJogoWebView(View):
 
 def jogo_web_chave_ok(jogo, chave):
     return jogos_web.chave_vale(jogo, chave)
+
+
+class RomLivreView(View):
+    """A ROM de um jogo livre de console (seção 165), da pasta do repositório, para o emulador do site.
+
+    O mesmo nível de proteção das partes dos outros jogos de console (seção 161): o endereço só
+    chega ao reprodutor pelo passe; quem já tem o endereço baixa. A versão no endereço: o arquivo
+    nunca muda nele (cache de um ano).
+    """
+
+    def get(self, request, slug, versao, nome):
+        arquivo = jogos_livres.rom_servida(slug, versao, nome)
+        if arquivo is None:
+            raise Http404("Arquivo não encontrado")
+        resposta = FileResponse(arquivo.open("rb"), content_type="application/octet-stream")
+        resposta["Content-Length"] = str(arquivo.stat().st_size)
+        resposta["X-Content-Type-Options"] = "nosniff"
+        resposta["Access-Control-Allow-Origin"] = "*"
+        resposta["Cross-Origin-Resource-Policy"] = "cross-origin"
+        resposta["X-Robots-Tag"] = "noindex"
+        resposta["Cache-Control"] = "public, max-age=31536000, immutable"
+        return resposta
+
+    head = get

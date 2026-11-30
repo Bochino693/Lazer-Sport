@@ -1,0 +1,24 @@
+Campo Minado
+
+Autor: Paweł Marczewski
+Licença: MIT (o texto está em LICENSE, nesta pasta)
+Código-fonte oficial: https://github.com/pwmarcz/kaboom
+Versão (commit): 2c5cc170ae7a2ac6faf4da348e13b50c5c3dddb4
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local);
+  * index.html: o Novo jogo funciona no quadro isolado (sem enviar formulário) e em português;
+  * index.html: os níveis em português;
+  * index.html: os níveis em português;
+  * index.html: os níveis em português;
+  * index.html: os níveis em português;
+  * index.html: os campos em português;
+  * index.html: os campos em português;
+  * index.html: os campos em português.

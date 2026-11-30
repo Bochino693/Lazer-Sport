@@ -389,7 +389,8 @@ def _apagar_pedacos(pedacos, slug):
 
 def apagar_do_armazenamento(registros, slug):
     """Apaga do armazenamento os arquivos de um conjunto que saiu (melhor esforço)."""
-    chaves = [r.chave for r in registros if r.chave]
+    # a ROM livre mora no repositório (chave "livre:..."), não no balde: nada a apagar
+    chaves = [r.chave for r in registros if r.chave and not r.chave.startswith("livre:")]
     if chaves:
         try:
             armazenamento_grande.apagar(chaves)

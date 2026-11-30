@@ -1,0 +1,19 @@
+Damas
+
+Autor: Jason Yu (codethejason)
+Licença: GPL-2.0 (o texto está em LICENSE, nesta pasta)
+Código-fonte oficial: https://github.com/codethejason/checkers
+Versão (commit): 1612d4dbc1d44895d8ca7e3e77bfecba8cc7dab4
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local);
+  * index.html: o jQuery vem da cópia local, não do CDN;
+  * jquery.min.js: jQuery 2.1.3 (MIT, a versão que o jogo pedia do CDN do Google), local;
+  * LICENCA-jquery.txt: a licença do jQuery.

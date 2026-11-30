@@ -1,0 +1,16 @@
+Paciência Spider
+
+Autor: Tomás Malbrán
+Licença: MIT (o texto está em LICENSE, nesta pasta)
+Código-fonte oficial: https://github.com/TomMalbran/games
+Versão (commit): ad25e5be146850942cb42cf98c2c342a8a45cea2
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local).

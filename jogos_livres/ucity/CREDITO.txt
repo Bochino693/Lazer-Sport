@@ -1,0 +1,15 @@
+µCity
+
+Autor: Antonio Niño Díaz
+Licença: GPL-3.0 (código) e CC BY-SA 4.0 (artes) (o texto está em gpl-3.0.txt, nesta pasta)
+Código-fonte oficial: https://github.com/AntonioND/ucity
+Versão (commit): 71fb08e7ca53fe4228e66316968d9c6bea3439ba
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * a ROM (ucity.gbc) foi COMPILADA pela Lazer & Sport a partir do código-fonte
+    oficial deste commit, sem mudar nada: make (RGBDS 1.0.4);
+  * o código-fonte completo deste commit está nesta pasta (codigo-fonte-71fb08e7ca53.tar.xz).

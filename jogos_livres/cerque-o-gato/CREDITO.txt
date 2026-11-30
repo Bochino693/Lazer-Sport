@@ -1,0 +1,29 @@
+Cerque o Gato
+
+Autor: Ganlv (ganlvtech)
+Licença: MIT (o texto está em LICENSE, nesta pasta)
+Código-fonte oficial: https://github.com/ganlvtech/phaser-catch-the-cat
+Versão (commit): 634fa1a9cf88d9d631ce957748557f6ed260f7f1
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local);
+  * catch-the-cat.js: os textos traduzidos do chinês para o português;
+  * catch-the-cat.js: os textos traduzidos do chinês para o português;
+  * catch-the-cat.js: os textos traduzidos do chinês para o português;
+  * catch-the-cat.js: os textos traduzidos do chinês para o português;
+  * catch-the-cat.js: os textos traduzidos do chinês para o português;
+  * catch-the-cat.js: os textos traduzidos do chinês para o português;
+  * catch-the-cat.js: os textos traduzidos do chinês para o português;
+  * catch-the-cat.js: os textos traduzidos do chinês para o português;
+  * catch-the-cat.js: os textos traduzidos do chinês para o português;
+  * catch-the-cat.js: os textos traduzidos do chinês para o português;
+  * catch-the-cat.js: os textos traduzidos do chinês para o português;
+  * catch-the-cat.js: os textos traduzidos do chinês para o português;
+  * index.html: o título em português e o ajuste de tela do celular.

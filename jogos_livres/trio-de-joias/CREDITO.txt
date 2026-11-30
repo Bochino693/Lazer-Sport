@@ -1,0 +1,17 @@
+Trio de Joias
+
+Autor: Rembound.com
+Licença: MIT (o texto está em LICENSE, nesta pasta)
+Código-fonte oficial: https://github.com/rembound/Match-3-Game-HTML5
+Versão (commit): be7df47403668623ed40073fa87d39d9b4c7da2d
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local);
+  * match3.html: a página ganhou o ajuste de tela (o jogo encolhe para caber no celular, sem rolar).

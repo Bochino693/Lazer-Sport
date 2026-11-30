@@ -1,0 +1,17 @@
+The Pond
+
+Autor: Zolmeister
+Licença: GPL-3.0 (o texto está em COPYING, nesta pasta)
+Código-fonte oficial: https://github.com/Zolmeister/pond
+Versão (commit): 68fa8b542bff6c405cce83a6bd433e16e7b4e7f6
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local);
+  * index.html: sem o Google Analytics do autor (o resto do carregador do jogo ficou).

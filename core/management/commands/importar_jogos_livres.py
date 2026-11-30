@@ -62,20 +62,32 @@ class Command(BaseCommand):
 
         with tempfile.TemporaryDirectory(prefix="jogo-livre-") as temporaria:
             nome_repo = dados["repo"].rstrip("/").rsplit("/", 1)[-1]
-            if pasta_pronta:
-                raiz = Path(pasta_pronta) / nome_repo
-                if not raiz.is_dir():
-                    raise CommandError(f"não achei {raiz}")
-                commit = _git(["rev-parse", "HEAD"], raiz).strip()
-                if commit != dados["commit"]:
-                    raise CommandError(f"a pasta está no commit {commit[:12]}, a curadoria fixa {dados['commit'][:12]}")
-            else:
-                raiz = Path(temporaria) / nome_repo
-                _baixar(dados["repo"], dados["commit"], raiz)
-            licenca = raiz / dados["arquivo_licenca"]
+            # o jogo pronto pode morar no ramo publicado ("gh-pages", o que o autor compilou);
+            # a licença, então, vem do commit fixado do ramo principal
+            pastas = {"jogo": (nome_repo + ("@" + dados["ramo"] if dados.get("ramo") else ""), dados["commit"])}
+            if dados.get("licenca_no_commit"):
+                pastas["licenca"] = (nome_repo, dados["licenca_no_commit"])
+            raizes = {}
+            for papel, (nome, commit_fixado) in pastas.items():
+                if pasta_pronta:
+                    raiz = Path(pasta_pronta) / nome
+                    if not raiz.is_dir():
+                        raise CommandError(f"não achei {raiz}")
+                    commit = _git(["rev-parse", "HEAD"], raiz).strip()
+                    if commit != commit_fixado:
+                        raise CommandError(f"{nome} está no commit {commit[:12]}, a curadoria fixa {commit_fixado[:12]}")
+                else:
+                    raiz = Path(temporaria) / nome
+                    _baixar(dados["repo"], commit_fixado, raiz)
+                raizes[papel] = raiz
+            raiz_licenca = raizes.get("licenca", raizes["jogo"])
+            licenca = raiz_licenca / dados["arquivo_licenca"]
             if not licenca.is_file() or dados["marca_licenca"] not in licenca.read_text(encoding="utf-8", errors="replace"):
                 raise CommandError("a licença do repositório não confere com a da curadoria: NÃO copiado")
-            return jogos_livres.escrever_na_pasta(dados, raiz, pasta)
+            npm = Path(pasta_pronta) / "_npm" if pasta_pronta else Path(temporaria) / "_npm"
+            if dados.get("terceiros") and not pasta_pronta:
+                _baixar_do_npm(dados["terceiros"], npm)
+            return jogos_livres.escrever_na_pasta(dados, raizes["jogo"], pasta, raiz_licenca=raiz_licenca, npm=npm)
 
 
 def _git(argumentos, pasta):
@@ -84,6 +96,24 @@ def _git(argumentos, pasta):
     if resultado.returncode:
         raise CommandError(f"git {argumentos[0]} falhou: {resultado.stderr.strip()[:200]}")
     return resultado.stdout
+
+
+def _baixar_do_npm(terceiros, npm):
+    """As bibliotecas de terceiros (jQuery...) do registro oficial do npm: `npm pack` e abre, sem rodar nada."""
+    import tarfile
+
+    npm.mkdir(parents=True, exist_ok=True)
+    for _destino, origem, _porque in terceiros:
+        pacote = origem[4:].partition("/")[0]
+        nome, _, versao = pacote.rpartition("@")
+        alvo = npm / f"{nome.replace('/', '-')}-{versao}"
+        if alvo.exists():
+            continue
+        resultado = subprocess.run(["npm", "pack", "-q", "--ignore-scripts", pacote], cwd=npm, capture_output=True, text=True, timeout=300)
+        if resultado.returncode:
+            raise CommandError(f"npm pack {pacote} falhou: {resultado.stderr.strip()[:200]}")
+        with tarfile.open(npm / resultado.stdout.strip().splitlines()[-1]) as tar:
+            tar.extractall(alvo, filter="data")
 
 
 def _baixar(repo, commit, destino):

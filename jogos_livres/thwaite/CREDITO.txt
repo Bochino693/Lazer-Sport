@@ -1,0 +1,15 @@
+Thwaite
+
+Autor: Damian Yerrick (PinoBatch)
+Licença: GPL-3.0 (o texto está em LICENSE.txt, nesta pasta)
+Código-fonte oficial: https://github.com/pinobatch/thwaite-nes
+Versão (commit): 00e36745188bc165990f60eed6b093c3ce6ad0e3
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * a ROM (thwaite.nes) foi COMPILADA pela Lazer & Sport a partir do código-fonte
+    oficial deste commit, sem mudar nada: make (ca65/ld65 do cc65 2.19, Python 3 com Pillow);
+  * o código-fonte completo deste commit está nesta pasta (codigo-fonte-00e36745188b.tar.xz).

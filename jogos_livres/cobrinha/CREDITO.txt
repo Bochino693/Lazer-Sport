@@ -1,0 +1,18 @@
+Cobrinha
+
+Autor: Rembound.com
+Licença: MIT (o texto está em LICENSE, nesta pasta)
+Código-fonte oficial: https://github.com/rembound/Snake-Game-HTML5
+Versão (commit): 91030dd3cbec5b88fd67887ce6a51e4f108eeed0
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local);
+  * snake.html: a página ganhou o ajuste de tela (o jogo encolhe para caber no celular, sem rolar) e os botões de seta no celular;
+  * toque-teclas.js: botões na tela para o celular, escritos pela Lazer & Sport.

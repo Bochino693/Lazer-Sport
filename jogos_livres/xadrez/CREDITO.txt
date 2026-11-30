@@ -1,0 +1,27 @@
+Xadrez
+
+Autor: Kaj Björklund
+Licença: MIT (o texto está em LICENSE, nesta pasta)
+Código-fonte oficial: https://github.com/kbjorklu/chess
+Versão (commit): 61c19eaa8afbb54a73870c2be883023b06a455bc
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local);
+  * chess.html: o tema do jQuery UI local;
+  * chess.html: o jQuery local;
+  * chess.html: o jQuery UI local;
+  * chess.html: o Touch Punch local;
+  * chess.html: sem o reforço do Internet Explorer 8 (que vinha de um CDN);
+  * jquery.min.js: jQuery 1.9.1 (MIT), local no lugar do CDN;
+  * jquery-ui.min.js: jQuery UI 1.12.1 (MIT), local no lugar do 1.10 do CDN;
+  * jquery-ui.min.css: o tema do jQuery UI, local;
+  * jquery.ui.touch-punch.min.js: jQuery UI Touch Punch 0.2.3 (MIT/GPL), local: o arrastar com o dedo;
+  * LICENCA-jquery.txt: a licença do jQuery;
+  * LICENCA-jquery-ui.txt: a licença do jQuery UI.

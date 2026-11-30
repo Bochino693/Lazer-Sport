@@ -13130,3 +13130,191 @@ o portal e a página com capa e crédito; os arquivos isolados, "só o site",
 com o calço e o cache; o jogo livre por ficha só abre com o passe; o comando
 (copia, limpa, ajusta, credita, cadastra; licença ou commit que não conferem
 e ajuste que não acha o trecho: nada copiado).
+
+
+==========================================================================
+164. MAIS JOGOS LIVRES: CARTAS, TABULEIRO, CORRIDA, PLATAFORMA E ARCADE
+==========================================================================
+
+O PEDIDO: chegar perto de 30 jogos, variando os gêneros, todos de código
+aberto com licença que permite uso comercial, conferida NO repositório
+oficial (sem licença não comercial, sem repositório sem licença, sem marca de
+terceiro no nome ou na arte). Entram pelo mesmo caminho da seção 163 (pasta
+no repositório + migração de dados 0234 + conferência na subida).
+
+OS 17 NOVOS JOGOS DE NAVEGADOR (estante Jogos HTML5)
+  Jogo                 Gênero        Licença   Autor / fonte oficial (github.com/...)
+  Trio de Joias        Quebra-cabeça MIT       Rembound.com      rembound/Match-3-Game-HTML5
+  Estoura Bolhas       Arcade        MIT       Rembound.com      rembound/Bubble-Shooter-HTML5
+  Cobrinha             Arcade        MIT       Rembound.com      rembound/Snake-Game-HTML5
+  Mini Plataforma      Plataforma    MIT       Jake Gordon       jakesgordon/javascript-tiny-platformer
+  Torre Giratória      Plataforma    MIT       Jake Gordon       jakesgordon/javascript-tower-platformer
+  Cerque o Gato        Quebra-cabeça MIT       Ganlv             ganlvtech/phaser-catch-the-cat (ramo gh-pages)
+  Campo Minado         Quebra-cabeça MIT       Paweł Marczewski  pwmarcz/kaboom
+  Damas                Tabuleiro     GPL-2.0   Jason Yu          codethejason/checkers
+  Xadrez               Tabuleiro     MIT       Kaj Björklund     kbjorklu/chess
+  ONOFF                Plataforma    MIT       D. Marino e B. Dunbar  starzonmyarmz/js13k-2018
+  Paciência            Cartas        MIT       Edoardo Colombo   gcedo/react-solitaire (ramo gh-pages)
+  Paciência Spider     Cartas        MIT       Tomás Malbrán     TomMalbran/games (spider/)
+  The Pond             Ação          GPL-3.0   Zolmeister        Zolmeister/pond
+  Defesa da Torre      Estratégia    MIT       oldj              oldj/html5-tower-defense (build/)
+  Defensores da Base   Estratégia    MIT       Tomás Malbrán     TomMalbran/games (defender/)
+  Quebra-Blocos        Arcade        MIT       Frank Force       KilledByAPixel/LittleJS (examples/breakout)
+  Corrida no Circuito  Corrida       MIT       Frank Force       KilledByAPixel/LittleJS (shorts/render3dRacingGame)
+  Cada um com o commit fixado em core/jogos_livres.py e no CREDITO.txt da pasta.
+
+GÊNEROS NOVOS NO CADASTRO: Arcade, Cartas, Tabuleiro e Estratégia
+(JogoCadastrado.CATEGORIAS; migração 0233, só esquema -- só as escolhas). O
+filtro "Gêneros" do portal e o painel já os mostram.
+
+O QUE FOI MUDADO (cada troca no CREDITO.txt; o comando para se o trecho do
+autor mudar):
+  * Bibliotecas de CDN viram cópias locais, do registro oficial do npm, com a
+    licença ao lado: o jQuery 2.1.3 das Damas; o jQuery 1.9.1, o jQuery UI
+    1.12.1 (no lugar do 1.10 do CDN) e o Touch Punch 0.2.3 do Xadrez. O jogo
+    só fala com o site (seção 157) -- sem isso, não abria.
+  * Cerque o Gato e Defesa da Torre: os textos em chinês viraram português
+    (a Defesa usa o pacote em inglês do próprio autor; o chinês ficou fora).
+  * Campo Minado: o "Novo jogo" era um formulário, e o quadro isolado não
+    envia formulário (sandbox sem allow-forms: o botão não fazia nada) --
+    virou um botão comum; os níveis (com nomes de outro jogo) e os campos em
+    português.
+  * The Pond: tirado só o trecho do Google Analytics do autor (ele estava no
+    mesmo <script> que carrega o jogo; a limpeza da seção 157 levaria o
+    jogo junto). Por isso os ajustes agora rodam ANTES da limpeza.
+  * Os jogos de tela fixa (Trio de Joias, Estoura Bolhas, Cobrinha) ganharam
+    o ajuste de tela: o canvas encolhe para caber no celular, sem rolar (o
+    jogo já converte a posição do toque para o tamanho real).
+  * BOTÕES NA TELA (jogos_livres/_comum/toque-teclas.js, código nosso): nos
+    jogos que só tinham teclado (Cobrinha, Mini Plataforma, Torre Giratória,
+    ONOFF, Corrida no Circuito), em tela de toque aparecem botões redondos
+    que "apertam" a tecla de verdade (keydown/keyup com o keyCode e o key que
+    o jogo espera). No computador não aparecem.
+  * LittleJS: a página de entrada da Corrida é nossa (o que o base.html dos
+    exemplos faz), e os imports do Quebra-Blocos apontam para o motor na pasta.
+  * Paciência e Cerque o Gato vêm do ramo publicado (gh-pages, o que o autor
+    compilou); a licença é conferida no commit fixado do ramo principal
+    (`licenca_no_commit`). Paciência Spider e Defensores vêm de um repositório
+    com vários jogos (`so`: só as pastas do jogo e a utils/ que ele importa);
+    as fontes .ttf ficaram de fora (licença própria) -- o navegador usa a dele.
+    O mesmo no The Pond (a Leckerli One, OFL). PENDENTE: o Hextris e o 2048
+    (seção 163) trazem as fontes que vieram no repositório oficial deles
+    (Font Awesome, Exo 2, Quattrocento Sans e Roboto -- OFL/Apache; Clear Sans
+    -- Apache; e a Lovelo, da Fontfabric, cuja licença não vem junto): vale
+    conferir a Lovelo ou tirá-la (o título do Hextris cai na fonte do sistema).
+
+DESCARTADOS (e por quê)
+  * Javascript Racer (Jake Gordon): os carros são do Outrun (Sega) e a música
+    tem licença só para aquele projeto -- o próprio README avisa.
+  * Crazy Racing: "os materiais vieram da internet" (README): sem licença.
+  * Turbo Kart Rally: "clone de Mario Kart" (cascos, bananas, cogumelos).
+  * Drive Mad (md-abu-kayser): nome de um jogo comercial conhecido.
+  * Witch Cup (js13k 2023, GPL-3): a música é de uma banda, com permissão só
+    para o autor.
+  * Memory Game (mmenavas): fotos de frutas sem origem declarada.
+  * Annex (Reversi, Apache-2.0): precisa de biblioteca que não está no
+    repositório (bower).
+  * Pseudo-3D Racer: tutorial incompleto (só uma reta).
+  * js13k-2020 (Trackmania-like): o build baixa ferramentas de fora do npm.
+  * Planador nas Colinas (LittleJS): funcionava, mas era só um esboço (um
+    triângulo sobre a colina) -- pouco para o portal.
+  * Plataforma do LittleJS: o herói anda com uma arma de fogo -- fora do
+    público infantil do site.
+  * HexGL, Untrusted: licença não comercial (seção 157). BrowserQuest: precisa
+    de servidor. Onslaught Arena: sem licença.
+
+CONFERIDO NO CHROMIUM (servidor local, SQLite; a conta sintética; 1366, 390
+com toque e perfil de iPhone 13): os 17 abrem no quadro isolado, desenham e
+MUDAM depois do toque/clique/teclado (comparação da imagem antes e depois),
+sem erro de JavaScript que impeça jogar. Avisos que ficaram e não atrapalham:
+a fita "fork me" do Xadrez (imagem de fora, bloqueada), "unload" do jQuery
+das Damas, AudioContext do ONOFF. O Campo Minado conferido de propósito:
+"Fácil" + "Novo jogo" refaz o tabuleiro e o clique abre casas. No perfil de
+iPhone, o toque no meio do Cerque o Gato caiu fora de um círculo (o quadro
+não mudou) -- no Android, mudou. O Quebra-Blocos e a Corrida (WebGL) levam
+~20 s para desenhar SEM GPU aqui; com GPU de verdade é bem menos (não medido).
+Jogos de tela deitada (Xadrez, Paciência, Defesa) ficam pequenos no celular
+em pé: o portal já oferece a tela cheia e girar o aparelho. Safari de verdade
+e aparelho de verdade: NÃO testados.
+
+
+==========================================================================
+165. AS ROMs LIVRES DE NES E GAME BOY, COMPILADAS DA FONTE OFICIAL
+==========================================================================
+
+O PEDIDO: as ROMs homebrew livres que a seção 157 deixou para compilar
+(Nova the Squirrel, Thwaite, Super Tilt Bro, Libbet, µCity, Tobu Tobu Girl),
+conferindo a licença e o emulador de cada console.
+
+O EMULADOR: NES = FCEUmm (GPL-2.0) e Game Boy/Color = Gambatte (GPL-2.0), os
+dois com uso comercial permitido (core/jogos_emulador.py). SNES, Mega Drive,
+Master System: núcleo NÃO comercial -- nada desses no portal.
+
+AS FERRAMENTAS (só da fonte oficial / do Ubuntu): cc65 2.19 (apt); RGBDS
+compilado do repositório oficial gbdev/rgbds (v1.0.4; a 0.7.0 não montava o
+Libbet atual); Python 3 com Pillow.
+
+ENTRARAM (3)
+  Thwaite (NES)          GPL-3.0   Damian Yerrick  pinobatch/thwaite-nes  00e36745188b
+                         make (ca65/ld65) -> thwaite.nes (40 KB). Ação: defender a vila dos mísseis.
+  Libbet e o Piso Mágico (Game Boy)  zlib  Damian Yerrick  pinobatch/libbet  1232e71dc1ac
+                         make (RGBDS 1.0.4) -> libbet.gb (32 KB). Quebra-cabeça.
+  µCity (Game Boy Color) GPL-3.0 (código) e CC BY-SA 4.0 (artes)  Antonio Niño Díaz
+                         AntonioND/ucity  71fb08e7ca53  make (RGBDS 1.0.4) -> ucity.gbc (128 KB). Simulador de cidade.
+  Na pasta de cada um: a ROM, a licença original, o CREDITO.txt ("compilada
+  pela Lazer & Sport a partir do código-fonte oficial deste commit, sem mudar
+  nada") e o CÓDIGO-FONTE COMPLETO do commit (codigo-fonte-<commit>.tar.xz,
+  git archive): a GPL pede o código ao lado do binário -- está lá, além do
+  link na página do jogo.
+
+FICARAM DE FORA (e por quê)
+  * Nova the Squirrel: o código é GPL-3, mas as ARTES e fases são CC BY-NC-SA
+    4.0 (não comercial) -- o README do autor diz. Compilou, mas NÃO entra.
+  * Super Tilt Bro: precisa do compilador 6502-gcc (um GCC próprio, horas de
+    build) e usa o mapeador Rainbow, que o FCEUmm do site não garante.
+  * Tobu Tobu Girl (MIT + CC BY 4.0): pede o GBDK 2.96a; o download oficial
+    (SourceForge) respondeu 404 por aqui, e o GBDK-2020 não compila o código
+    antigo sem mudanças. Fica para quando houver o GBDK 2.96a.
+
+COMO ENTRAM SOZINHOS: a migração de dados 0235 cadastra cada ROM como jogo
+de console PÚBLICO (sistema nes/gb, os botões em "O que cada botão faz") e um
+ArquivoEmulador com a chave "livre:<slug>/<versão>/<arquivo>". O endereço
+dessa chave é /jogos/<slug>/rom/<versão>/<arquivo> (RomLivreView: só a ROM do
+catálogo, só na versão do manifesto, cache de um ano, CORS), servido da pasta
+-- nada no balde nem no Cloudinary. O escudo (seção 161) continua: o endereço
+só chega ao reprodutor pelo passe. Apagar o jogo no painel não tenta apagar
+nada do balde (a chave "livre:" é pulada). A subida do servidor acompanha a
+versão da ROM. As estantes "NES (Nintendinho)" e "Game Boy e Game Boy Color"
+aparecem sozinhas (a estante de cada console nasce quando ele tem jogo).
+
+CONFERIDO NO CHROMIUM (1366 e iPhone 13 deitado): o passe (200), a ROM
+baixada (200), o núcleo carregado e a tela do jogo: Thwaite na tela de
+título com o aviso da GPL, Libbet nos créditos, µCity no "Select Slot"
+depois das teclas. O emulador recusa o Chromium automatizado de propósito
+(navigator.webdriver; e o "HeadlessChrome" no navegador de mesa) -- o teste
+desligou esses sinais. Controle físico, som e Safari de verdade: NÃO testados.
+
+O TOTAL: 27 jogos livres no portal (24 de navegador + 3 de console), em
+22 MB no repositório (jogos_livres/, 691 arquivos; o maior é o Clumsy Bird,
+4 MB, pela música). Ficou abaixo dos 30: o resto dos candidatos caiu na
+conferência de licença ou de qualidade (listas acima).
+
+ARQUIVOS (164 e 165): core/jogos_livres.py (o catálogo novo; ajustes antes
+da limpeza; `arquivos`, `criar`, `so`, `comum`, `terceiros` do npm,
+`ramo`/`licenca_no_commit`, `licencas_extras`, `fonte_junto`; as ROMs no
+garantir; rom_servida), core/capas_jogos_livres.py (gêneros novos),
+core/management/commands/importar_jogos_livres.py (o ramo publicado, a
+licença do principal, o npm), core/views_jogos_web.py (RomLivreView),
+core/urls.py, core/models.py (CATEGORIAS; ArquivoEmulador.url da chave
+"livre:"), core/emulador_envio.py, core/traffic_shield.py (/rom/ é arquivo
+leve), core/migrations/0233 (esquema), 0234 e 0235 (dados), jogos_livres/
+(20 pastas novas, _comum/toque-teclas.js, manifesto.json).
+TESTES (core/tests_jogos_livres.py): os gêneros e o filtro do portal; as
+bibliotecas locais com licença; os botões na tela onde o jogo só tem teclado;
+a tradução e o Novo jogo sem formulário; o jogo montado e o de subpasta
+abrindo pelo quadro; a ROM no console certo (só núcleo comercial), pronta no
+emulador, baixada com os mesmos bytes da pasta; ROM só na versão certa e só a
+ROM; o código-fonte completo ao lado da ROM (o .tar.xz abre e traz a
+licença); as estantes NES e Game Boy; apagar não vai ao balde; a subida
+acompanha a versão; o comando com ramo publicado + licença do principal +
+biblioteca do npm + `so`.

@@ -1,0 +1,20 @@
+Quebra-Blocos
+
+Autor: Frank Force (LittleJS)
+Licença: MIT (o texto está em LICENSE, nesta pasta)
+Código-fonte oficial: https://github.com/KilledByAPixel/LittleJS
+Versão (commit): 03ec8a843ec78a43a6af08bdaab42baf9e11ee10
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local);
+  * game.js: o motor vem da pasta do jogo;
+  * gameObjects.js: o motor vem da pasta do jogo;
+  * index.html: o título em português;
+  * index.html: sem o ícone da pasta de exemplos.

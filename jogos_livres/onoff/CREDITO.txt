@@ -1,0 +1,18 @@
+ONOFF
+
+Autor: Daniel Marino e Brad Dunbar
+Licença: MIT (o texto está em LICENSE, nesta pasta)
+Código-fonte oficial: https://github.com/starzonmyarmz/js13k-2018
+Versão (commit): cb1e2e4615af6195aeb0dade06c08738511dd3b6
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local);
+  * index.html: os botões na tela para o celular;
+  * toque-teclas.js: botões na tela para o celular, escritos pela Lazer & Sport.

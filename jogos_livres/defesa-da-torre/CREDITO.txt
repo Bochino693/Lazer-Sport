@@ -1,0 +1,22 @@
+Defesa da Torre
+
+Autor: oldj
+Licença: MIT (o texto está em License.md, nesta pasta)
+Código-fonte oficial: https://github.com/oldj/html5-tower-defense
+Versão (commit): e3e009c7673121e98d6ff02c85fb442c774b6391
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local);
+  * td.html: o jogo em inglês (o pacote em chinês ficou de fora);
+  * td.html: o título em português;
+  * td.html: o aviso de carregar em português;
+  * td.html: o aviso de navegador em português;
+  * td.html: os links do rodapé em português;
+  * td.html: os links do rodapé em português.

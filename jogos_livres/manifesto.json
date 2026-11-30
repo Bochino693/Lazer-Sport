@@ -11,11 +11,59 @@
   "tamanho": 1622068,
   "versao": "b8e20037ec80"
  },
+ "campo-minado": {
+  "arquivos": 8,
+  "commit": "2c5cc170ae7a2ac6faf4da348e13b50c5c3dddb4",
+  "tamanho": 408517,
+  "versao": "3ecf36b9a4bc"
+ },
+ "cerque-o-gato": {
+  "arquivos": 3,
+  "commit": "634fa1a9cf88d9d631ce957748557f6ed260f7f1",
+  "tamanho": 965846,
+  "versao": "ce66cd6819c1"
+ },
  "clumsy-bird": {
   "arquivos": 38,
   "commit": "fae3d487d5102af29fb3f78431cbd45e9b83aed3",
   "tamanho": 3945065,
   "versao": "3faa92b6f471"
+ },
+ "cobrinha": {
+  "arquivos": 4,
+  "commit": "91030dd3cbec5b88fd67887ce6a51e4f108eeed0",
+  "tamanho": 55721,
+  "versao": "f573d365c1fe"
+ },
+ "corrida-no-circuito": {
+  "arquivos": 6,
+  "commit": "03ec8a843ec78a43a6af08bdaab42baf9e11ee10",
+  "tamanho": 624796,
+  "versao": "cec5be440103"
+ },
+ "damas": {
+  "arquivos": 9,
+  "commit": "1612d4dbc1d44895d8ca7e3e77bfecba8cc7dab4",
+  "tamanho": 129576,
+  "versao": "b2ccdab9dad3"
+ },
+ "defensores-da-base": {
+  "arquivos": 86,
+  "commit": "ad25e5be146850942cb42cf98c2c342a8a45cea2",
+  "tamanho": 551229,
+  "versao": "1c3785c5d4b6"
+ },
+ "defesa-da-torre": {
+  "arquivos": 3,
+  "commit": "e3e009c7673121e98d6ff02c85fb442c774b6391",
+  "tamanho": 53987,
+  "versao": "62301b42ee55"
+ },
+ "estoura-bolhas": {
+  "arquivos": 3,
+  "commit": "2e62806ef5d7471f77566bc1cf6f2ac17a584c4d",
+  "tamanho": 56465,
+  "versao": "fd61af84af62"
  },
  "hextris": {
   "arquivos": 67,
@@ -29,16 +77,88 @@
   "tamanho": 586714,
   "versao": "e1ef1e817422"
  },
+ "libbet": {
+  "arquivos": 1,
+  "commit": "1232e71dc1ac852786ad9825316e19d2b341bc4a",
+  "tamanho": 32768,
+  "versao": "15b8a28c800c"
+ },
+ "mini-plataforma": {
+  "arquivos": 7,
+  "commit": "50cbd06c410efe768b7c76f4458387a194130339",
+  "tamanho": 44863,
+  "versao": "9f7b95d6e6d7"
+ },
+ "onoff": {
+  "arquivos": 20,
+  "commit": "cb1e2e4615af6195aeb0dade06c08738511dd3b6",
+  "tamanho": 67655,
+  "versao": "d968895df06e"
+ },
+ "paciencia": {
+  "arquivos": 2,
+  "commit": "528afb8360749ead9e885191031cf6214f33b601",
+  "tamanho": 297777,
+  "versao": "28d353d92b52"
+ },
+ "paciencia-spider": {
+  "arquivos": 89,
+  "commit": "ad25e5be146850942cb42cf98c2c342a8a45cea2",
+  "tamanho": 849031,
+  "versao": "13b32d6b24d9"
+ },
+ "quebra-blocos": {
+  "arquivos": 6,
+  "commit": "03ec8a843ec78a43a6af08bdaab42baf9e11ee10",
+  "tamanho": 723987,
+  "versao": "d3c03363f31a"
+ },
  "radius-raid": {
   "arquivos": 18,
   "commit": "361ab5166570cfc8a29a4fc15c9afba566117b66",
   "tamanho": 104531,
   "versao": "a2ed8ff3e2da"
  },
+ "the-pond": {
+  "arquivos": 25,
+  "commit": "68fa8b542bff6c405cce83a6bd433e16e7b4e7f6",
+  "tamanho": 2756161,
+  "versao": "ea3a97715ac8"
+ },
+ "thwaite": {
+  "arquivos": 2,
+  "commit": "00e36745188bc165990f60eed6b093c3ce6ad0e3",
+  "tamanho": 76117,
+  "versao": "e072d4a815e3"
+ },
  "torre-de-blocos": {
   "arquivos": 54,
   "commit": "c6fa84afe179b661fa71cf7cc8788d0c47ca2875",
   "tamanho": 1914356,
   "versao": "a16e62347da8"
+ },
+ "torre-giratoria": {
+  "arquivos": 65,
+  "commit": "d242450d05af9e43c5901f8797935228d5f8ee6b",
+  "tamanho": 315969,
+  "versao": "ea30395434b9"
+ },
+ "trio-de-joias": {
+  "arquivos": 2,
+  "commit": "be7df47403668623ed40073fa87d39d9b4c7da2d",
+  "tamanho": 31248,
+  "versao": "60d2fee06db6"
+ },
+ "ucity": {
+  "arquivos": 2,
+  "commit": "71fb08e7ca53fe4228e66316968d9c6bea3439ba",
+  "tamanho": 166219,
+  "versao": "cc336e210699"
+ },
+ "xadrez": {
+  "arquivos": 22,
+  "commit": "61c19eaa8afbb54a73870c2be883023b06a455bc",
+  "tamanho": 541391,
+  "versao": "5a62f99fbbf1"
  }
 }

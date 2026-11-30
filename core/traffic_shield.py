@@ -40,7 +40,7 @@ _LIGHT_PREFIXES = ("/static/", "/media/", "/midia/")
 # Os arquivos de um jogo web guardado pelo site (seção 156): o jogo pede dezenas
 # de .js/.png de uma vez; disputando as vagas públicas, metade voltava 503 e o
 # jogo não abria ("Grid is not defined" no 2048, medido no Chromium).
-_JOGO_WEB_RE = re.compile(r"^/jogos/[a-z0-9-]+/web/")
+_JOGO_WEB_RE = re.compile(r"^/jogos/[a-z0-9-]+/(?:web|rom)/")  # e a ROM livre (seção 165)
 _LIGHT_PATHS = frozenset({
     "/favicon.ico", "/robots.txt", "/manifest.webmanifest", "/sw.js",
 })

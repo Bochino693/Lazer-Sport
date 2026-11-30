@@ -1,0 +1,18 @@
+Torre Giratória
+
+Autor: Jake Gordon
+Licença: MIT (o texto está em license, nesta pasta)
+Código-fonte oficial: https://github.com/jakesgordon/javascript-tower-platformer
+Versão (commit): d242450d05af9e43c5901f8797935228d5f8ee6b
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * só os arquivos que o jogo usa no navegador vieram (sem testes, capturas e
+    arquivos de desenvolvimento);
+  * as páginas perderam os scripts de outros sites (estatística, anúncio e
+    bibliotecas de CDN: o jogo usa a cópia local);
+  * index.html: os botões na tela para o celular;
+  * toque-teclas.js: botões na tela para o celular, escritos pela Lazer & Sport.

@@ -30,14 +30,14 @@ AMARELO = (255, 210, 63)
 GENEROS = {
     "acao": "Ação", "aventura": "Aventura", "corrida": "Corrida", "esporte": "Esporte", "luta": "Luta",
     "plataforma": "Plataforma", "puzzle": "Quebra-cabeça", "rpg": "RPG", "tiro": "Tiro", "musica": "Música",
-    "infantil": "Infantil", "cartas": "Cartas", "tabuleiro": "Tabuleiro", "arcade": "Arcade", "outros": "Jogo",
+    "infantil": "Infantil", "cartas": "Cartas", "tabuleiro": "Tabuleiro", "arcade": "Arcade", "estrategia": "Estratégia", "outros": "Jogo",
 }
 
 #: O motivo de cada gênero, quando o jogo não diz o dele.
 MOTIVO_DO_GENERO = {
     "puzzle": "blocos", "acao": "estrelas", "arcade": "estrelas", "tiro": "nave", "corrida": "estrada",
     "plataforma": "plataformas", "cartas": "cartas", "tabuleiro": "tabuleiro", "rpg": "fogueira",
-    "aventura": "fogueira", "infantil": "bolhas",
+    "aventura": "fogueira", "infantil": "bolhas", "estrategia": "torre",
 }
 
 

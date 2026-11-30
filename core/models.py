@@ -1180,6 +1180,10 @@ class JogoCadastrado(Prime):
         ("tiro", "Tiro"),
         ("musica", "Música"),
         ("infantil", "Infantil"),
+        ("arcade", "Arcade"),
+        ("cartas", "Cartas"),
+        ("tabuleiro", "Tabuleiro"),
+        ("estrategia", "Estratégia"),
         ("outros", "Outros"),
     )
     categoria = models.CharField(max_length=12, choices=CATEGORIAS, blank=True, default="",
@@ -1474,6 +1478,12 @@ class ArquivoEmulador(models.Model):
     @property
     def url(self):
         """De onde o emulador baixa este arquivo inteiro ("" para o índice, que o site serve, e para o em pedaços)."""
+        if self.chave.startswith("livre:"):
+            # a ROM livre que mora na pasta do repositório (core/jogos_livres.py, seção 165)
+            from django.urls import reverse
+
+            slug, versao, nome = self.chave[len("livre:"):].split("/", 2)
+            return reverse("jogo_rom_livre", args=[slug, versao, nome])
         if self.chave:
             from .armazenamento_grande import url_publica
 

@@ -1,0 +1,15 @@
+Libbet e o Piso Mágico
+
+Autor: Damian Yerrick (PinoBatch)
+Licença: zlib (o texto está em LICENSE, nesta pasta)
+Código-fonte oficial: https://github.com/pinobatch/libbet
+Versão (commit): 1232e71dc1ac852786ad9825316e19d2b341bc4a
+
+Copiado do repositório oficial pela Lazer & Sport para rodar no portal de jogos
+(https://www.lazersport.com.br/jogos/). O código-fonte desta versão é esta
+pasta e o repositório oficial acima.
+
+O que a Lazer & Sport mudou:
+  * a ROM (libbet.gb) foi COMPILADA pela Lazer & Sport a partir do código-fonte
+    oficial deste commit, sem mudar nada: make (RGBDS 1.0.4, Python 3 com Pillow);
+  * o código-fonte completo deste commit está nesta pasta (codigo-fonte-1232e71dc1ac.tar.xz).
