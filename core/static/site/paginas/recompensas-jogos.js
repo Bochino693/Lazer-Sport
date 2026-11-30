@@ -203,7 +203,9 @@
   /* o quadro da pontuação de agora: o número grande, bem no meio */
   function quadroDoSaldo(saldo) {
     var q = el("div", "rj-saldo");
-    q.appendChild(el("span", "rj-saldo-rotulo", "Sua pontuação agora"));
+    var rotulo = el("span", "rj-saldo-rotulo", "Sua pontuação agora");
+    if (window.LSPontos && window.LSPontos.icone) rotulo.insertAdjacentHTML("afterbegin", window.LSPontos.icone("rj-saldo-ico") + " ");
+    q.appendChild(rotulo);
     var n = el("strong", "rj-saldo-numero", numero(saldo));
     q.appendChild(n);
     q.appendChild(el("span", "rj-saldo-unidade", Number(saldo) === 1 ? "ponto" : "pontos"));

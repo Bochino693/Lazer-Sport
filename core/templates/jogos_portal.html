@@ -90,6 +90,13 @@
         </div>
 
         <div class="pg-conta">
+            {% if user.is_authenticated and not usuario_da_equipe %}
+                {# o saldo de pontos (seção 160): o número vem à parte, sem cache (ls-pontos.js) #}
+                <a class="pg-pontos is-carregando" href="{% url 'meus_pontos' %}" data-ls-saldo-selo title="Meus pontos" aria-label="Meus pontos">
+                    <span class="pg-pontos-ficha">{% include "partials/icone_pontos.html" %}</span>
+                    <b data-ls-saldo data-curto aria-hidden="true"></b>
+                </a>
+            {% endif %}
             {% if eu %}
                 <a class="pg-conta-chip" href="#ranking" title="{{ eu.nome }}{% if eu.geral %} · {{ eu.geral.posicao }}º no ranking geral{% endif %}">
                     <span class="pg-avatar" aria-hidden="true">{{ eu.nome|slice:":1"|upper }}</span>
@@ -167,7 +174,7 @@
       até o anuncios-jogos.js. Nada aqui interrompe o jogo: a pessoa escolhe.
     {% endcomment %}
     <section class="rj-faixa" data-rj-faixa hidden aria-label="Ganhe pontos">
-        <span class="rj-faixa-icone" aria-hidden="true"><i class="fa-solid fa-coins"></i></span>
+        <span class="rj-faixa-icone" aria-hidden="true">{% include "partials/icone_pontos.html" %}</span>
         <div class="rj-faixa-texto">
             <strong>Ganhe pontos jogando</strong>
             <span data-rj-presente-texto>Presentes pelo tempo de jogo, todo dia.</span>

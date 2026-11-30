@@ -250,6 +250,11 @@
     compra na loja: nem botão nem folha.
   {% endcomment %}
   <link rel="stylesheet" href="{% estatico 'site/ls-carrinho-rapido.css' %}">
+  {% if user.is_authenticated and not usuario_da_equipe %}
+    {# os pontos no site (seção 160): o selo do topo, o do Menu e o da conta; o número vem à parte, sem cache (ls-pontos.js) #}
+    <link rel="stylesheet" href="{% estatico 'site/ls-pontos.css' %}">
+    <script src="{% estatico 'site/ls-pontos.js' %}" data-url="{% url 'meus_pontos_saldo' %}" defer></script>
+  {% endif %}
   <script src="{% estatico 'site/ls-carrinho-rapido.js' %}" defer
           data-url-carrinho="{% url 'carrinho' %}#carrinho"
           data-url-login="{% url 'login' %}"
@@ -356,6 +361,18 @@
         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
       </a>
 
+  {% if user.is_authenticated and not usuario_da_equipe %}
+    {% comment %}
+      O SALDO DE PONTOS (seção 160). O número NUNCA vai no HTML (a página
+      pode sair do cache e o saldo é de cada um): o ls-pontos.js pede o
+      saldo à parte e preenche. Até lá, o selo mostra o "carregando".
+    {% endcomment %}
+    <a class="ls-topo-pontos is-carregando" href="{% url 'meus_pontos' %}" data-ls-saldo-selo title="Meus pontos" aria-label="Meus pontos">
+      <span class="ls-topo-pontos-ficha">{% include "partials/icone_pontos.html" %}</span>
+      <b class="ls-topo-pontos-n" data-ls-saldo data-curto aria-hidden="true"></b>
+    </a>
+  {% endif %}
+
   <div class="user-area">
     {% if user.is_authenticated %}
       <div class="user-dropdown" data-user-dropdown>
@@ -405,6 +422,13 @@
             </div>
           {% endif %}
           <div class="ls-mc-lista">
+            {% if not usuario_da_equipe %}
+              <a href="{% url 'meus_pontos' %}" role="menuitem" class="ls-mc-pontos" data-ls-saldo-selo>
+                <span class="ls-mc-ico ls-mc-ico--ouro" aria-hidden="true">{% include "partials/icone_pontos.html" %}</span>
+                <span>Meus pontos<small><b data-ls-saldo></b> · extrato, presentes e cupons</small></span>
+                <i class="ls-mc-seta fa-solid fa-chevron-right" aria-hidden="true"></i>
+              </a>
+            {% endif %}
             <a href="{% url 'perfil' %}#perfil-box" role="menuitem">
               <i class="ls-mc-ico fa-solid fa-user-gear" aria-hidden="true"></i>
               <span>Meu perfil<small>Seus dados de cadastro</small></span>
@@ -535,6 +559,10 @@
           <a class="ls-atalho" href="{% url 'meus_pedidos' %}#pedidos">
             <i class="fa-solid fa-box" aria-hidden="true"></i><span>Pedidos</span>
             {% if total_pedidos_ativos %}<b class="ls-atalho-selo">{{ total_pedidos_ativos }}</b>{% endif %}
+          </a>
+          <a class="ls-atalho ls-atalho--pontos" href="{% url 'meus_pontos' %}" data-ls-saldo-selo>
+            {% include "partials/icone_pontos.html" %}<span>Pontos</span>
+            <b class="ls-atalho-selo ls-atalho-selo--pontos" data-ls-saldo data-curto></b>
           </a>
         {% endif %}
       {% endif %}

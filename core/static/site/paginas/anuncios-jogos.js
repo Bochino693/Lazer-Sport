@@ -152,6 +152,8 @@
     p.sub.textContent = "";
     if (d.pontos) {
       var linha = el("p", "rj-premio");
+      /* o ícone dos pontos da casa (seção 160), quando o selo do saldo está na página */
+      if (window.LSPontos && window.LSPontos.icone) { var ico = el("span", "rj-premio-ico"); ico.innerHTML = window.LSPontos.icone(); linha.appendChild(ico); }
       linha.appendChild(el("b", "", "+" + numero(d.pontos)));
       linha.appendChild(el("small", "", " pontos"));
       caixa.appendChild(linha);

@@ -85,6 +85,8 @@
 
 .loja-hero {
     position: relative;
+    /* é um <header>: sem isto herdava o z-index 1000 do cabeçalho do site e cobria o menu da conta (seção 160) */
+    z-index: 0;
     min-height: 310px;
     margin-top: 18px;
     padding: clamp(34px, 6vw, 68px);

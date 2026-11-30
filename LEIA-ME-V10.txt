@@ -12641,3 +12641,129 @@ JavaScript.
 NÃO CONFERIDO: Safari de verdade (iPhone), GPU de verdade, o som ouvido
 (o Chromium sem tela não toca áudio; o código só roda depois do toque) e
 leitor de tela de verdade (só o texto da região aria-live).
+
+
+==========================================================================
+160. O SALDO DE PONTOS NO SITE INTEIRO, COM ÍCONE PRÓPRIO, E "MEUS PONTOS"
+==========================================================================
+
+O PEDIDO DO DONO
+"Veja se por todo o site a visualização dos pontos acontece quando o
+usuário houver" e depois "faça melhor, estilo app e mais bonito, com ícones
+originais e uniformidade com o restante".
+
+O LEVANTAMENTO (Chromium, conta sintética com 185 pontos, 360/390/1366 e o
+perfil de iPhone 13; recortes do topo em jg3-pontos-antes-* e -depois-*)
+  Página              ANTES                     DEPOIS (logado)
+  Início, Loja        nada                      selo no topo
+  Produto, Categoria  nada                      selo no topo
+  Carrinho            nada                      selo no topo
+  Pagamento           nada (não aberto aqui:    selo no topo (o mesmo base.html)
+                      precisa de carrinho pago)
+  Meus pedidos        nada                      selo no topo
+  Perfil (conta)      nada                      selo no topo + menu da conta
+  Portal de jogos     só "Sua pontuação agora"  selo na barra do portal
+                      DENTRO do presente/anúncio
+  Página do jogo      idem                      selo no topo (o quadro do jogo
+  (casa e cadastrado)                           fica livre: o relógio da seção 161)
+  Emulador            nada                      nada de propósito: é o quadro do
+                                                jogo em tela cheia; o selo fica na
+                                                página do jogo, por fora
+  Menu do celular     nada                      atalho "Pontos" com o número
+  Menu da conta       nada                      linha "Meus pontos · 185 pontos"
+  Meus pontos         não existia no site       página nova (/conta/pontos/)
+  Proposta, O.S. e    nada                      NADA (pedido do dono): são páginas
+  assinatura públicas                           soltas, fora do base.html
+  Sem conta: nenhum selo nem script (o convite fica em "Meus pontos" e no
+  presente). Contas da equipe: sem selo (não têm pontos).
+
+O ÍCONE (partials/icone_pontos.html; o mesmo desenho em ls-pontos.js,
+LSPontos.icone -- há teste que confere): a FICHA da casa, uma moeda com 8
+entalhes de ficha, o aro e a faísca de 4 pontas da marca vazada no meio.
+Cheio, na cor do texto, como os ícones do site. Usado no selo, no atalho do
+Menu, no menu da conta, em "Meus pontos" (saldo, marcos, loja), na faixa
+"Ganhe pontos jogando" do portal, nos botões "Assistir e ganhar", no "+N"
+do anúncio e no quadro "Sua pontuação agora" (quando o selo está na
+página), na loja de pontos da página de parceiros e no baú (seção 159,
+na versão dourada). Junto, um ícone do BAÚ (partials/icone_bau.html), o
+baú da seção 159 em traço cheio, para o presente no extrato e nos cartões
+(o recorte do Font Awesome do site não tem o "presente").
+Sem emoji em lugar nenhum.
+
+O SELO
+  * Topo da loja (base.html): pílula de 44 px, raio de pílula como o botão
+    da conta, a ficha dourada num círculo de 32 px e o número. No celular
+    (até 600 px): o círculo do mesmo tamanho do carrinho (42 px; 40 px até
+    380 px, com os vizinhos) e o número num selinho dourado embaixo, como o
+    selo do carrinho. Com o selo, até 480 px o lema "Qualidade e diversão"
+    sai e o nome da fábrica vai em duas linhas -- medido: nada passa da
+    borda em 360, 375, 390, 414 e 430 px.
+  * Portal de jogos: a mesma pílula na barra (40 px no celular).
+  * Número que CONTA até o novo ao mudar e um brilho leve com o giro da
+    ficha ao ganhar; "reduzir movimento": troca direto. Até o número chegar,
+    um traço que pisca ("carregando"); sem resposta, "–"; sessão que caiu
+    (o pedido responde "sem conta"): o selo some. Acima de 9.999, o selo
+    pequeno mostra "12 mil".
+  * Atualiza na hora: o presente, o anúncio e a ficha mandam o evento
+    "ls-pontos" com o saldo novo; as outras abas abertas recebem pelo
+    BroadcastChannel; ao voltar para a aba (mais de 1 min), pergunta de novo.
+
+O CACHE E A PRIVACIDADE (a regra que manda)
+  O número NUNCA vai no HTML (só o lugar dele, vazio): a loja, o produto e o
+  portal saem do cache. O ls-pontos.js pede GET /conta/pontos/saldo/ depois
+  de a página abrir -- "private, no-store", só a sessão de quem está logado
+  responde (sem conta: {"logado": false}) e custa UMA consulta (a carteira),
+  além da sessão e da conta. O CSS e o script do selo só vêm para quem está
+  logado: a página de quem não entrou não muda (a segunda visita continua
+  sem banco -- o teste de sempre segue passando). A página "Meus pontos" é a
+  única com o número no HTML, e ela sai com "private, no-store".
+
+A PÁGINA "MEUS PONTOS" (/conta/pontos/, meus_pontos.html + meus-pontos.css;
+o casco do carrinho, do pagamento e do perfil)
+  * O saldo grande com a ficha, o total ganho e "Jogar e ganhar".
+  * Presentes pelo tempo de jogo: o anel do próximo presente, "Próximo
+    presente em 1 h 30 min de jogo", os marcos do dia (aberto, pronto,
+    próximo) com os pontos de cada um (a seção 161 deixa o relógio vivo).
+  * A LOJA DE PONTOS: as recompensas com "Mostrar prévia no site", com a
+    barra de quanto falta. O RESGATE CONTINUA SÓ NO APLICATIVO (regra do
+    dono, `RecompensaCupom.exibir_na_vitrine_site`): o aviso diz isso e o
+    botão leva ao aplicativo.
+  * Meus cupons (trocados ou ganhos no presente), com a validade.
+  * O EXTRATO, por dia (Hoje, Ontem, data), com o ícone de cada origem:
+    presente, anúncio, curtida, meta, resgate, ajuste (e as fichas, 161).
+  * Como ganhar: os marcos e os pontos do painel, os anúncios, as curtidas
+    e as metas. "Prêmios fixos, sem sorteio. Pontos não viram dinheiro."
+  * Sem conta: "Entre para juntar pontos" (Criar conta / Já tenho conta),
+    como ganhar e a loja (sem a barra).
+
+DE QUEBRA (achado na conferência): na /loja/, o herói da página é um
+<header> e herdava o z-index 1000 do cabeçalho do site -- cobria o menu da
+conta e o Menu do celular. loja.css: z-index 0 no .loja-hero.
+
+ARQUIVOS: core/views_pontos_site.py (novo), core/urls.py, core/templates/
+meus_pontos.html, partials/icone_pontos.html e icone_bau.html (novos),
+base.html (selo, atalho, menu da conta, CSS/JS só com conta),
+jogos_portal.html (selo e o ícone na faixa), jogos.html e
+jogo_cadastrado.html (o ícone no botão do anúncio), estabelecimentos_info.html,
+core/static/site/ls-pontos.js e .css (novos), paginas/meus-pontos.css
+(novo), paginas/loja.css, paginas/recompensas-jogos.js e .css,
+paginas/anuncios-jogos.js.
+TESTES: core/tests_pontos_site.py -- o saldo à parte (sem conta, só o
+próprio, sem cache, sem carteira é 0, uma consulta); o lugar do saldo nas
+páginas e o número NUNCA no HTML; o cache não passa o saldo de uma pessoa
+para outra; sem conta, sem selo nem script; a segunda visita anônima sem
+banco; a equipe sem selo; as páginas públicas de proposta e assinatura sem
+o saldo; "Meus pontos" (convite, saldo, extrato com presente, anúncio e
+resgate, "Faltam N pontos", o aviso do aplicativo, o próximo presente, sem
+cache, sem select, poucas consultas); o ícone igual no modelo e no script;
+sem emoji nem alert; reduzir movimento e 44 px.
+CONFERIDO NO CHROMIUM (servidor local, SQLite, dados sintéticos), 360, 390,
+1366 e o perfil de iPhone 13, logado e não: o selo em todas as páginas da
+tabela com o número certo, sem rolagem lateral; o topo do celular medido
+em 5 larguras; o menu da conta, o Menu do celular, a barra do portal;
+"Meus pontos" inteira (jg3-pontos-pagina-390/1366-logado/visitante); o
+número contando e o brilho depois de "ganhar" (jg3-pontos-ganhou-*), com o
+rótulo "Meus pontos: 205 pontos" para o leitor de tela. NÃO conferido:
+Safari de verdade e a página de pagamento (precisa de um carrinho pago).
+O erro de JavaScript do carrinho vazio (seção 154) continua -- não é deste
+pedido.

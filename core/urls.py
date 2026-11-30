@@ -47,6 +47,7 @@ from .sitemaps import (
     TemasSitemap,
 )
 from . import indexnow
+from . import views_pontos_site
 from .paginas_tema import TEMAS
 from .views_tema import pagina_tema
 from .views import (
@@ -442,6 +443,9 @@ urlpatterns = [
 
     # Conta pública: todas as views vêm de core/views_conta.py.
     path("perfil/", ClientePerfilView.as_view(), name="perfil"),
+    # os pontos no site (LEIA-ME-V10, seção 160): a página e o saldo à parte (sem cache, só da sessão)
+    path("conta/pontos/", views_pontos_site.meus_pontos, name="meus_pontos"),
+    path("conta/pontos/saldo/", views_pontos_site.saldo_json, name="meus_pontos_saldo"),
     path("login/", LoginUsuarioView.as_view(), name="login"),
     path("logout/", LogoutUsuarioView.as_view(), name="logout"),
     path("registrar/", RegistrarView.as_view(), name="registrar"),

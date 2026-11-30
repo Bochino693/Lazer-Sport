@@ -93,7 +93,7 @@
       <h3 class="cup-grupo-titulo">Loja de pontos do aplicativo</h3>
       <div class="cup-grade">
         {% for recompensa in recompensas_app %}
-          <article class="cup-card"><strong>{{ recompensa.nome }}</strong><span>{{ recompensa.descricao|default:"Transforme seus pontos em desconto na loja." }}</span><span class="cup-pontos"><i class="fa-solid fa-coins"></i> {{ recompensa.custo_pontos }} pontos · {{ recompensa.desconto_percentual|floatformat:0 }}%</span></article>
+          <article class="cup-card"><strong>{{ recompensa.nome }}</strong><span>{{ recompensa.descricao|default:"Transforme seus pontos em desconto na loja." }}</span><span class="cup-pontos">{% include "partials/icone_pontos.html" %} {{ recompensa.custo_pontos }} pontos · {{ recompensa.desconto_percentual|floatformat:0 }}%</span></article>
         {% endfor %}
       </div>
     {% endif %}

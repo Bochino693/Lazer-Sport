@@ -1,0 +1,178 @@
+{% extends 'base.html' %}
+{% load interno_extras %}
+
+{% block title %}Meus pontos | Lazer & Sport{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+
+{% block content %}
+{% comment %}
+  MEUS PONTOS (LEIA-ME-V10, seção 160): o saldo, o próximo presente pelo
+  tempo de jogo, a loja de pontos (o resgate é SÓ no aplicativo, regra do
+  dono), os cupons trocados e o extrato. O mesmo casco do carrinho, do
+  pagamento, de Meus pedidos e do perfil (checkout.css). Particular: a view
+  manda "private, no-store" -- o saldo pode ir no HTML aqui.
+{% endcomment %}
+<link rel="stylesheet" href="{% estatico 'site/paginas/checkout.css' %}">
+<link rel="stylesheet" href="{% estatico 'site/paginas/meus-pontos.css' %}">
+
+<div class="ck mp" id="meus-pontos">
+  <div class="ck-cabeca">
+    <div class="ck-cabeca-texto">
+      <nav class="ck-trilha breadcrumb" aria-label="Navegação">
+        <a href="{% url 'home' %}"><i class="fa-solid fa-house" aria-hidden="true"></i> Início</a>
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+        <span aria-current="page">Meus pontos</span>
+      </nav>
+      <h1 class="ck-titulo">Meus pontos</h1>
+      <p class="ck-sub">Ganhe jogando na área de jogos e no aplicativo, e troque por cupons de desconto.</p>
+    </div>
+  </div>
+
+  <div class="mp-grade">
+    <div class="mp-coluna">
+      {% if logado %}
+        <section class="ck-card mp-saldo" aria-labelledby="mp-saldo-titulo">
+          <div class="mp-saldo-ficha" aria-hidden="true">{% include "partials/icone_pontos.html" with classe="mp-ficha-ico" %}</div>
+          <div class="mp-saldo-texto">
+            <h2 class="mp-rotulo" id="mp-saldo-titulo">Seu saldo</h2>
+            <p class="mp-numero"><strong data-ls-saldo data-ls-saldo-inicial="{{ saldo }}">{{ saldo }}</strong> <span>ponto{{ saldo|pluralize }}</span></p>
+            <p class="mp-total">{{ total_ganho }} ponto{{ total_ganho|pluralize }} ganho{{ total_ganho|pluralize }} desde o começo</p>
+          </div>
+          <a class="ck-botao ck-botao--primario mp-saldo-acao" href="{% url 'jogos' %}"><i class="fa-solid fa-gamepad" aria-hidden="true"></i> Jogar e ganhar</a>
+        </section>
+      {% else %}
+        <section class="ck-card mp-saldo mp-saldo--convite" aria-labelledby="mp-convite-titulo">
+          <div class="mp-saldo-ficha" aria-hidden="true">{% include "partials/icone_pontos.html" with classe="mp-ficha-ico" %}</div>
+          <div class="mp-saldo-texto">
+            <h2 class="mp-rotulo mp-rotulo--grande" id="mp-convite-titulo">Entre para juntar pontos</h2>
+            <p class="mp-total">Com a conta, os presentes do tempo de jogo, os anúncios e as curtidas do aplicativo viram pontos guardados.</p>
+          </div>
+          <div class="mp-saldo-botoes">
+            <a class="ck-botao ck-botao--primario" href="{% url 'registrar' %}?next={{ volta|urlencode }}#register-box"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Criar conta grátis</a>
+            <a class="ck-botao ck-botao--fantasma" href="{% url 'login' %}?next={{ volta|urlencode }}#login-box"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Já tenho conta</a>
+          </div>
+        </section>
+      {% endif %}
+
+      {% if presentes %}
+        <section class="ck-card mp-presentes" aria-labelledby="mp-presentes-titulo" data-mp-presentes>
+          <div class="ck-card-cabeca">
+            <span class="ck-card-icone mp-icone--ouro">{% include "partials/icone_bau.html" %}</span>
+            <h2 class="ck-card-titulo" id="mp-presentes-titulo">Presentes pelo tempo de jogo
+              <span class="ck-card-nota">{% if logado %}{{ presentes.abertos }} de {{ presentes.total }} abertos hoje · {{ presentes.jogado }} de jogo{% else %}Até {{ presentes.total }} por dia, só jogando{% endif %}</span>
+            </h2>
+          </div>
+          <div class="mp-relogio">
+            {% if logado %}
+              <svg class="mp-anel" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+                <circle class="mp-anel-fundo" cx="60" cy="60" r="52"/>
+                <circle class="mp-anel-valor" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="{{ presentes.percentual }} 100"/>
+              </svg>
+              <div class="mp-relogio-texto">
+                <strong>{{ presentes.texto }}</strong>
+                <a class="mp-link" href="{% url 'jogos' %}">Ir para os jogos <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
+              </div>
+            {% endif %}
+          </div>
+          <ol class="mp-marcos">
+            {% for m in presentes.marcos %}
+              <li class="mp-marco mp-marco--{% if logado %}{{ m.estado }}{% else %}depois{% endif %}">
+                <span class="mp-marco-bola" aria-hidden="true">{% if logado and m.estado == "aberto" %}<i class="fa-solid fa-check"></i>{% else %}{{ m.numero }}{% endif %}</span>
+                <span class="mp-marco-texto"><b>{{ m.rotulo }} de jogo</b><small>{% if logado and m.estado == "aberto" %}Aberto{% elif logado and m.estado == "pronto" %}Pronto para abrir{% else %}{{ m.numero }}º presente do dia{% endif %}</small></span>
+                <span class="mp-marco-pontos">{% include "partials/icone_pontos.html" %} {{ m.pontos }}</span>
+              </li>
+            {% endfor %}
+          </ol>
+        </section>
+      {% endif %}
+
+      {% if logado %}
+        <section class="ck-card mp-extrato" aria-labelledby="mp-extrato-titulo">
+          <div class="ck-card-cabeca">
+            <span class="ck-card-icone"><i class="fa-solid fa-receipt" aria-hidden="true"></i></span>
+            <h2 class="ck-card-titulo" id="mp-extrato-titulo">Extrato<span class="ck-card-nota">Os últimos movimentos da sua carteira</span></h2>
+          </div>
+          {% if tem_extrato %}
+            {% for grupo in extrato %}
+              <h3 class="mp-dia">{{ grupo.rotulo }}</h3>
+              <ul class="mp-linhas">
+                {% for l in grupo.linhas %}
+                  <li class="mp-linha mp-linha--{{ l.tipo }}">
+                    <span class="mp-linha-ico" aria-hidden="true">{% if l.tipo == "presente" %}{% include "partials/icone_bau.html" %}{% elif l.icone == "pontos" %}{% include "partials/icone_pontos.html" %}{% else %}<i class="fa-solid {{ l.icone }}"></i>{% endif %}</span>
+                    <span class="mp-linha-texto"><b>{{ l.descricao }}</b><small>{% if l.origem != l.descricao %}{{ l.origem }} · {% endif %}{{ l.hora }}</small></span>
+                    <span class="mp-linha-pontos{% if l.pontos < 0 %} mp-linha-pontos--gasto{% endif %}">{% if l.pontos > 0 %}+{% endif %}{{ l.pontos }}</span>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% endfor %}
+          {% else %}
+            <p class="mp-vazio">Nada por aqui ainda. Jogue na área de jogos: com 30 minutos de jogo no dia vem o primeiro presente.</p>
+          {% endif %}
+        </section>
+      {% endif %}
+    </div>
+
+    <div class="mp-coluna">
+      <section class="ck-card mp-loja" aria-labelledby="mp-loja-titulo">
+        <div class="ck-card-cabeca">
+          <span class="ck-card-icone mp-icone--ouro"><i class="fa-solid fa-ticket" aria-hidden="true"></i></span>
+          <h2 class="ck-card-titulo" id="mp-loja-titulo">Loja de pontos<span class="ck-card-nota">Troque por cupons de desconto</span></h2>
+        </div>
+        <p class="mp-aviso"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> A troca dos pontos por cupom é feita no aplicativo da Lazer &amp; Sport. O cupom vale no carrinho do site.</p>
+        {% if recompensas %}
+          <ul class="mp-recompensas">
+            {% for r in recompensas %}
+              <li class="mp-recompensa">
+                <div class="mp-recompensa-topo">
+                  <span class="mp-recompensa-desconto">-{{ r.desconto_percentual|floatformat:0 }}%</span>
+                  <span class="mp-recompensa-texto"><b>{{ r.nome }}</b>{% if r.descricao %}<small>{{ r.descricao }}</small>{% endif %}</span>
+                  <span class="mp-recompensa-custo">{% include "partials/icone_pontos.html" %} {{ r.custo_pontos }}</span>
+                </div>
+                {% if logado %}
+                  <div class="mp-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ r.percentual }}" aria-label="Progresso para {{ r.nome }}"><span style="width: {{ r.percentual }}%"></span></div>
+                  <p class="mp-recompensa-falta">{% if r.faltam %}Faltam {{ r.faltam }} ponto{{ r.faltam|pluralize }}{% else %}Você já pode trocar no aplicativo{% endif %}</p>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="mp-vazio">Nenhuma recompensa no ar agora.</p>
+        {% endif %}
+        <a class="ck-botao ck-botao--secundario mp-app" href="{% url 'home' %}#aplicativo"><i class="fa-brands fa-android" aria-hidden="true"></i> Baixar o aplicativo</a>
+      </section>
+
+      {% if logado and cupons %}
+        <section class="ck-card mp-cupons" aria-labelledby="mp-cupons-titulo">
+          <div class="ck-card-cabeca">
+            <span class="ck-card-icone ck-card-icone--verde"><i class="fa-solid fa-tags" aria-hidden="true"></i></span>
+            <h2 class="ck-card-titulo" id="mp-cupons-titulo">Meus cupons<span class="ck-card-nota">Trocados com pontos ou ganhos no presente</span></h2>
+          </div>
+          <ul class="mp-linhas">
+            {% for c in cupons %}
+              <li class="mp-linha mp-linha--cupom{% if not c.valido %} mp-linha--vencido{% endif %}">
+                <span class="mp-linha-ico" aria-hidden="true"><i class="fa-solid fa-ticket"></i></span>
+                <span class="mp-linha-texto"><b class="mp-codigo">{{ c.r.cupom.codigo }}</b><small>{{ c.r.recompensa.nome }} · {% if c.valido %}vale até {{ c.r.expira_em|date:"d/m/Y" }}{% else %}usado ou vencido{% endif %}</small></span>
+                <span class="mp-linha-pontos mp-linha-pontos--cupom">-{{ c.r.cupom.desconto_percentual|floatformat:0 }}%</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      <section class="ck-card mp-como" aria-labelledby="mp-como-titulo">
+        <div class="ck-card-cabeca">
+          <span class="ck-card-icone"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></span>
+          <h2 class="ck-card-titulo" id="mp-como-titulo">Como ganhar</h2>
+        </div>
+        <ul class="mp-como-lista">
+          {% if marcos %}<li>{% include "partials/icone_bau.html" %}<span><b>Presentes pelo tempo de jogo</b><small>{% for m, p in marcos %}{% if not forloop.first %}{% if forloop.last %} e {% else %}, {% endif %}{% endif %}{{ p }} pontos{% endfor %} ao jogar {{ presentes.marcos.0.rotulo }}{% for m in presentes.marcos %}{% if not forloop.first %}, {{ m.rotulo }}{% endif %}{% endfor %} no dia</small></span></li>{% endif %}
+          {% if pontos_por_anuncio %}<li><i class="fa-solid fa-play" aria-hidden="true"></i><span><b>Anúncio assistido até o fim</b><small>{{ pontos_por_anuncio }} pontos cada, até {{ anuncios_por_dia }} por dia</small></span></li>{% endif %}
+          <li><i class="fa-solid fa-heart" aria-hidden="true"></i><span><b>Curtidas no aplicativo</b><small>{{ pontos_por_curtida }} pontos por produto curtido</small></span></li>
+          <li><i class="fa-solid fa-star" aria-hidden="true"></i><span><b>Metas da lista de desejos</b><small>30 pontos ao guardar 5 produtos, e mais nas próximas metas</small></span></li>
+        </ul>
+        <p class="mp-nota">Prêmios fixos, sem sorteio. Pontos não viram dinheiro: valem cupons de desconto na loja.</p>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
