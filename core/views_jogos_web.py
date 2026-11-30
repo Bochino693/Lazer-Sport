@@ -11,6 +11,11 @@ from . import jogos_web
 
 #: O HTML e o SVG do jogo, mesmo abertos fora do quadro, ficam sem a origem do site.
 SANDBOX = "sandbox allow-scripts allow-pointer-lock allow-orientation-lock allow-popups"
+#: E o jogo só fala com o próprio site: nada de anúncio, estatística ou fonte de outros sites
+#: (o jogo livre que trazia o Google Analytics do autor, por exemplo). Privacidade do jogador.
+SO_O_SITE = ("default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval'; "
+             "connect-src 'self' data: blob:; img-src 'self' data: blob:; media-src 'self' data: blob:; "
+             "font-src 'self' data:; frame-src 'none'; object-src 'none'")
 
 
 @method_decorator(xframe_options_sameorigin, name="dispatch")
@@ -50,7 +55,7 @@ class ArquivoJogoWebView(View):
         resposta["Cross-Origin-Resource-Policy"] = "cross-origin"
         resposta["X-Robots-Tag"] = "noindex"
         if caminho.lower().endswith((".html", ".htm", ".svg", ".xml")):
-            resposta["Content-Security-Policy"] = SANDBOX
+            resposta["Content-Security-Policy"] = SANDBOX + "; " + SO_O_SITE
         # a versão está no endereço: o arquivo não muda; o particular não fica em cache compartilhado
         resposta["Cache-Control"] = "private, max-age=3600" if jogo.particular else "public, max-age=604800, immutable"
         return resposta

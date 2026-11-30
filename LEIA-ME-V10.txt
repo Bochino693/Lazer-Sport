@@ -12415,3 +12415,117 @@ substituto; a página pública); nativo recusado e nada guardado; ZIP sem
 manifesto; caminho que sai da pasta; link simbólico; bomba de ZIP; limites
 de tamanho e quantidade; particular só com a chave assinada; mandar de novo
 troca a versão e apaga a antiga.
+
+
+==========================================================================
+157. OS JOGOS LIVRES: CURADORIA DE JOGOS DE CÓDIGO ABERTO NO PORTAL
+==========================================================================
+
+O PEDIDO: "veja os mais famosos e adicione", "espero que inclua jogos novos
+para povoar mais minha biblioteca de jogos". A REGRA: só entra jogo cuja
+LICENÇA permite publicar num site comercial com anúncios, baixado da FONTE
+OFICIAL do autor, numa versão fixa, com o crédito na página. Nada de jogo
+com dono (Subway Surfers, Angry Birds, Flappy Bird...), nada com marca de
+terceiro no nome, nada de ROM comercial, nem "abandonware".
+
+OS JOGOS (core/jogos_livres.py: repositório oficial + commit fixado)
+  2048            MIT          Gabriele Cirulli        github.com/gabrielecirulli/2048
+  Hextris         GPL-3.0      Logan Engstrom e outros github.com/Hextris/hextris
+  Clumsy Bird     GPL-3.0      Ellison Leão            github.com/ellisonleao/clumsy-bird
+  A Dark Room     MPL-2.0      Doublespeak Games       github.com/doublespeakgames/adarkroom
+  Radius Raid     MIT          Jack Rugile             github.com/jackrugile/radius-raid-js13k
+  Astray          Unlicense    Rye Terrell             github.com/wwwtyro/Astray
+  Torre de Blocos MIT          BMQB, Inc. (iamkun)     github.com/iamkun/tower_game
+  Todas permitem uso comercial (GPL/MPL pedem o crédito e o código-fonte
+  disponível: a página do jogo leva ao repositório oficial).
+
+COMO ENTRAM
+  python manage.py importar_jogos_livres   (no Shell do Render, uma vez;
+  idempotente: o que já está no commit fixado não baixa de novo; --forcar
+  publica de novo; --de <pasta> usa clones já baixados; um slug, só ele.)
+  Para cada jogo: baixa SÓ o commit fixado do repositório oficial (git init
+  + fetch do commit, numa pasta temporária; nada é executado), confere a
+  licença no arquivo do próprio repositório (não confere: não publica),
+  copia só os tipos de jogo de navegador (as travas da seção 156), TIRA das
+  páginas o que fala com terceiros (o Google Analytics e o AdSense do
+  autor, CDNs: o jogo usa a cópia local) e publica pelo caminho dos jogos
+  web (seção 156), PÚBLICO, com o crédito (licença, autor, fonte, commit:
+  migração 0229, só esquema) e a "declaração" registrada como a licença
+  conferida. A capa é NOSSA, gerada pelo código (a cor do jogo, o nome, o
+  selo "JOGO LIVRE · licença"; fontes da casa), sem logo de ninguém.
+  Na página do jogo: "Créditos -- Jogo livre de <autor>, publicado com a
+  licença <X>. Código-fonte e licença: <link>."
+
+O JOGO SÓ FALA COM O SITE: o HTML dos jogos web sai com uma política que
+bloqueia rede para fora (default-src/connect-src 'self'): no Chromium, o
+Hextris tentava o Google Analytics, uma fonte do Google e um script do
+site do autor -- agora nada sai. Vale também para os jogos de APK.
+
+O QUE FICOU DE FORA, E POR QUÊ
+  * HexGL, Untrusted e outros com licença NÃO comercial (CC BY-NC).
+  * BrowserQuest: precisa de servidor próprio.
+  * Onslaught Arena: o repositório não tem arquivo de licença.
+  * ROMs homebrew (NES: Nova the Squirrel GPL-3, Thwaite GPL-3, Super Tilt
+    Bro WTFPL; Game Boy: Libbet zlib, Tobu Tobu Girl MIT + CC BY 4.0,
+    µCity GPL-3): as licenças permitem, mas os repositórios trazem só o
+    código-fonte -- a ROM sai de compilar (cc65/ca65, RGBDS, GBDK) e o
+    download das "releases" do GitHub estava bloqueado nesta máquina.
+    Ficam para a próxima rodada (compilar da fonte oficial).
+  * Super Nintendo, Mega Drive, Master System, Game Gear: os emuladores do
+    site para eles têm licença NÃO comercial -- no portal público não
+    rodam (só no particular), então homebrew desses consoles não entra.
+  * A Dark Room avisa no celular que pede teclado ("isn't mobile-friendly").
+
+CONFERIDO NO CHROMIUM (servidor local; os 7 jogos importados pelo comando,
+um deles baixado do GitHub pelo próprio comando), no PC (1366) e no perfil
+de iPhone 13 do Chromium: os 7 abrem no quadro isolado, com canvas/página
+desenhados; tempo de quadro mediano de 16,7 ms (60 qps) em 6 deles e 50 ms
+no Astray (3D por software, sem GPU aqui) no PC -- no perfil de iPhone,
+16,7 ms; ~1,6 a 1,8 s do toque em Jogar ao jogo desenhado (servidor local);
+a estante "Jogos HTML5" do portal com as 7 capas inteiras, sem quebrar a
+grade, em 390 e 1366. O Safari de verdade e a GPU de verdade NÃO foram
+testados.
+
+ARQUIVOS: core/jogos_livres.py, core/management/commands/
+importar_jogos_livres.py, core/models.py, core/migrations/
+0229_credito_dos_jogos_livres.py, core/views_jogos.py ("credito"),
+core/templates/jogo_cadastrado.html (Créditos), core/jogos_web.py (o calço
+do localStorage com o protótipo do Storage: o Radius Raid estende
+Storage.prototype), core/views_jogos_web.py (a rede só para o site).
+TESTES: core/tests_jogos_livres.py: a curadoria (licença, fonte oficial,
+commit fixado, crédito, sem marca de terceiro no nome); a limpeza (sem
+anúncio/estatística de fora, com o script local); a capa nossa; a
+importação (publica com crédito, sem rastreio, só os tipos de jogo, a
+política "só o site", idempotente; licença que não confere e commit
+diferente NÃO publicam).
+
+
+==========================================================================
+158. O CONTROLE DE XBOX E A FLUIDEZ: O QUE FOI MEDIDO E O ROTEIRO DO DONO
+==========================================================================
+
+SIMULADO NO CHROMIUM (Playwright; um controle "Xbox Wireless Controller"
+de mentira na Gamepad API, mapeamento "standard", 17 botões e 4 eixos):
+  * launcher /jogos/: conectar acende o modo controle (body.tem-controle);
+    a cruz anda pelos jogos (o foco foi a um cartão de jogo); A abre a
+    ficha; B fecha; desconectar volta tudo ao normal. Sem erro de JS.
+  * os jogos web (seções 156 e 157) recebem o controle pelo allow="gamepad"
+    do quadro; os da casa e o emulador já tinham o caminho (seção 134).
+  * fluidez medida (sem GPU, servidor local): tempo de quadro mediano de
+    16,7 ms (60 qps) nos jogos 2D e 50 ms no Astray 3D (renderização por
+    software); ~1,6-1,8 s do Jogar ao jogo desenhado.
+  LIMITE: sem GPU e sem controle físico aqui, a fluidez real e o controle
+  de verdade só o dono confirma.
+
+ROTEIRO DE 5 MINUTOS (no celular e no PC, com o controle de Xbox)
+  1. Abra /jogos/ no PC, ligue o controle (USB ou Bluetooth) e aperte A:
+     deve aparecer "Controle conectado" e a barra de dicas embaixo.
+  2. Ande pelos jogos com a cruz; LB/RB troca a estante; A abre a ficha; B
+     volta. Desligue o controle: a barra some e o mouse volta ao normal.
+  3. Abra "Hextris" e "Clumsy Bird" (estante Jogos HTML5): devem abrir em
+     até 2 s e rodar sem engasgo; no Hextris, as setas e o controle giram.
+  4. Abra um jogo de console seu (particular) e jogue 1 minuto com o
+     controle: sem atraso perceptível entre o botão e o personagem.
+  5. No celular (Android e iPhone): /jogos/ > Jogos HTML5 > 2048: deslize
+     para mover as peças; gire o celular; toque em tela cheia.
+  Se algo travar, anote o jogo, o aparelho e o navegador.

@@ -143,6 +143,16 @@
         </section>
         {% endif %}
 
+        {% if jogo.credito %}
+        {# o crédito do jogo livre (seção 157): quem fez, a licença e o código-fonte oficial #}
+        <section class="jc-bloco jc-credito">
+            <h2><i class="fa-solid fa-award" aria-hidden="true"></i> Créditos</h2>
+            <p>Jogo livre de <strong>{{ jogo.credito.autor }}</strong>, publicado com a licença <strong>{{ jogo.credito.licenca }}</strong>.
+            {% if jogo.credito.fonte %}Código-fonte e licença: <a href="{{ jogo.credito.fonte }}" target="_blank" rel="noopener">{{ jogo.credito.fonte }}</a>.{% endif %}
+            A Lazer &amp; Sport só hospeda o jogo; os direitos são dos autores.</p>
+        </section>
+        {% endif %}
+
         <div class="jc-acoes-extra">
             {% if jogo.apk %}
             <a class="ls-botao ls-botao--claro" href="{{ jogo.apk }}" download>

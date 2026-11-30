@@ -1211,6 +1211,12 @@ class JogoCadastrado(Prime):
     web_entrada = models.CharField(max_length=200, blank=True, default="index.html", verbose_name="Página de entrada")
     web_origem = models.CharField(max_length=12, blank=True, default="", verbose_name="De onde veio o jogo web")
     web_tamanho = models.BigIntegerField(default=0, verbose_name="Tamanho do jogo web")
+    # O CRÉDITO DO JOGO LIVRE (seção 157): quem fez, a licença e de onde veio (o repositório oficial
+    # e o commit fixado). Aparece na página do jogo.
+    licenca = models.CharField(max_length=60, blank=True, default="", verbose_name="Licença")
+    autor = models.CharField(max_length=160, blank=True, default="", verbose_name="Autor")
+    fonte_url = models.URLField(blank=True, default="", max_length=300, verbose_name="Fonte oficial")
+    fonte_commit = models.CharField(max_length=40, blank=True, default="", verbose_name="Versão da fonte (commit)")
     declaracao_direitos_em = models.DateTimeField(
         null=True, blank=True, verbose_name="Declaração de direitos em",
         help_text="Quando alguém declarou que a Lazer & Sport tem o direito de distribuir este jogo (para publicar).",

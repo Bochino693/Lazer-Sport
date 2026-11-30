@@ -89,6 +89,8 @@ def jogos_cadastrados(particulares=False, slug=None):
             # por trás ele roda mais leve, deita no celular com os controles por cima e (PSP, DOS) usa threads
             "tela_propria": bool(emulador),
             "particular": jogo.particular,
+            # o crédito do jogo livre (seção 157): autor, licença e fonte oficial
+            "credito": {"autor": jogo.autor, "licenca": jogo.licenca, "fonte": jogo.fonte_url} if jogo.licenca else None,
             # o jogo web guardado pelo site (seção 156): a versão e a página de entrada
             "web": [jogo.web_versao, jogo.web_entrada or "index.html"] if jogo.web_versao else None,
             # o que cada botão faz neste jogo ("B: Pular"), já com o nome do botão do console

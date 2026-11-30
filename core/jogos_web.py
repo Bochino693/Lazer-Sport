@@ -83,9 +83,11 @@ CORDOVA_FALSO = (
 #: e muito jogo quebra sem ele -- aqui ele ganha um na memória (o progresso dura a partida).
 CALCO = (
     "<script>/* Lazer & Sport: armazenamento na memória para o quadro isolado */(function(){"
-    "function m(){var d={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},"
-    "setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},"
-    "key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}"
+    "function m(){var d={},o=Object.create(window.Storage?Storage.prototype:Object.prototype);"
+    "o.getItem=function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null};"
+    "o.setItem=function(k,v){d[k]=String(v)};o.removeItem=function(k){delete d[k]};o.clear=function(){d={}};"
+    "o.key=function(i){return Object.keys(d)[i]||null};"
+    "Object.defineProperty(o,'length',{get:function(){return Object.keys(d).length}});return o}"
     "['localStorage','sessionStorage'].forEach(function(n){try{window[n].getItem('x')}catch(e){"
     "try{Object.defineProperty(window,n,{value:m(),configurable:true})}catch(e2){}}});})();</script>"
 )
