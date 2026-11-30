@@ -13,6 +13,7 @@ from .views_kits import KitDetalheView, KitsView
 from .views_app_avisos import service_worker_do_site
 from .escudo_jogos import ArmadilhaView, PasseDoJogoView
 from .views_app_jogos import manifesto_dos_jogos, service_worker_dos_jogos
+from .views_jogos_web import ArquivoJogoWebView
 from .views_recompensas_jogos import (AbrirPresenteView, CliqueAnuncioView, ComecarAnuncioView, TempoDeJogoView,
                                      TerminarAnuncioView, ads_txt)
 from sistema_interno.views_avisos_app import InscricaoDoAplicativoView
@@ -328,6 +329,8 @@ urlpatterns = [
     path("jogos/<slug:slug>/", SimuladorView.as_view(), name="jogo"),
     # jogos de console pelo emulador: a página do quadro e o índice (.cue/.m3u)
     path("jogos/<slug:slug>/emulador/", JogoEmuladorView.as_view(), name="jogo_emulador"),
+    # os arquivos de um jogo web guardado pelo site (o HTML5 de um APK, os jogos livres: seção 156)
+    path("jogos/<slug:slug>/web/<str:chave>/<path:caminho>", ArquivoJogoWebView.as_view(), name="jogo_web"),
     # o passe: a prova de trabalho que libera de onde baixar o jogo (core/escudo_jogos.py)
     path("jogos/<slug:slug>/passe/", PasseDoJogoView.as_view(), name="jogo_passe"),
     path("jogos/<slug:slug>/emulador/<path:nome>", ArquivoDoEmuladorView.as_view(), name="jogo_emulador_arquivo"),

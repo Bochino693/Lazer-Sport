@@ -129,3 +129,11 @@ class TrafficShieldTests(SimpleTestCase):
                 self.assertTrue(_call(self.shield, _environ(caminho))["status"].startswith("503"), caminho)
         finally:
             self._liberar(acquired)
+
+
+class JogoWebLeveTests(__import__("unittest").TestCase):
+    def test_arquivos_do_jogo_web_nao_disputam_as_vagas(self):
+        from core.traffic_shield import TrafficShieldWSGI
+
+        self.assertTrue(TrafficShieldWSGI._is_light("/jogos/jogo-2048/web/abc123/js/grid.js"))
+        self.assertFalse(TrafficShieldWSGI._is_light("/jogos/jogo-2048/"))

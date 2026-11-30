@@ -327,7 +327,25 @@
                 <div class="col-12 col-md-4"><label class="form-label" for="jogoCategoria">Categoria</label><select class="form-select" id="jogoCategoria" name="categoria">{% for valor, rotulo in categorias %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}</select></div>
                 <div class="col-12 col-md-4"><label class="form-check form-switch mt-md-4"><input class="form-check-input" id="jogoFeitoPelaLazer" type="checkbox" name="feito_pela_lazer"><span class="form-check-label">Feito pela Lazer &amp; Sport <span class="text-muted">(fica junto dos jogos da casa)</span></span></label></div>
                 <div class="col-12 col-md-4"><label class="form-check form-switch mt-md-4"><input class="form-check-input" id="jogoDestaque" type="checkbox" name="destaque"><span class="form-check-label">Destaque no topo do portal</span></label></div>
-                <div class="col-12"><label class="form-check form-switch"><input class="form-check-input" id="jogoParticular" type="checkbox" name="particular"><span class="form-check-label"><strong>Particular (só a equipe)</strong> <span class="text-muted">— só quem entra com conta de administrador vê e joga; fica fora do portal, da busca e do Google. No particular rodam todos os consoles, inclusive Super Nintendo, Mega Drive e fliperama.</span></span></label></div>
+                <div class="col-12">
+                  {% comment %}
+                    A VISIBILIDADE (seção 155): Particular é o padrão. Publicar pede a declaração de direitos,
+                    gravada com quem e quando; sem ela, o jogo é salvo do mesmo jeito, mas como particular.
+                  {% endcomment %}
+                  <fieldset class="ls-jf-visibilidade">
+                    <legend class="form-label">Quem vê este jogo</legend>
+                    <div class="ls-jf-chips" role="radiogroup" aria-label="Visibilidade">
+                      <label class="ls-jf-chip"><input type="radio" id="jogoParticular" name="particular" value="on" checked><span><i class="bi bi-lock-fill" aria-hidden="true"></i> Particular (só a equipe)</span></label>
+                      <label class="ls-jf-chip"><input type="radio" id="jogoPublico" name="particular" value=""><span><i class="bi bi-globe2" aria-hidden="true"></i> Público no portal</span></label>
+                    </div>
+                    <span class="form-text">Particular: só quem entra com conta de administrador vê e joga; fica fora do portal, da busca e do Google. No particular rodam todos os consoles, inclusive Super Nintendo, Mega Drive e fliperama.</span>
+                    <div class="ls-jf-declaracao" id="jogoDeclaracaoCaixa" hidden>
+                      <label class="form-check"><input class="form-check-input" type="checkbox" id="jogoDeclaracao" name="declaracao_direitos" value="on"><span class="form-check-label"><strong>{{ declaracao_de_direitos }}</strong></span></label>
+                      <span class="form-text" id="jogoDeclaracaoQuem"></span>
+                      <span class="form-text">Sem esta marca, o jogo é salvo como particular. A declaração fica gravada com o seu usuário e a hora.</span>
+                    </div>
+                  </fieldset>
+                </div>
               </div>
             </details>
           </div>
@@ -841,7 +859,16 @@ LSTela.pronto(function () {
     var escolhida = el("jogoSistema").selectedOptions[0];
     if (escolhida && escolhida.disabled) el("jogoSistema").value = "auto";
   }
+  function mostrarDeclaracao() {
+    el("jogoDeclaracaoCaixa").hidden = el("jogoParticular").checked;
+  }
+  el("jogoPublico").addEventListener("change", function () {
+    mostrarDeclaracao();
+    liberarConsoles();
+    if (envio && envio.temArquivos()) envio.conferir().catch(function (erro) { Painel.erro("jogoErro", erro.message); });
+  });
   el("jogoParticular").addEventListener("change", function () {
+    mostrarDeclaracao();
     liberarConsoles();
     // os arquivos já escolhidos são conferidos de novo, agora com a regra certa
     if (envio && envio.temArquivos()) envio.conferir().catch(function (erro) { Painel.erro("jogoErro", erro.message); });
@@ -1144,7 +1171,13 @@ LSTela.pronto(function () {
     Painel.valor("jogoCategoria", jogo ? (jogo.categoria || "") : "");
     el("jogoFeitoPelaLazer").checked = jogo ? !!jogo.feito_pela_lazer : false;
     el("jogoDestaque").checked = jogo ? !!jogo.destaque : false;
-    el("jogoParticular").checked = jogo ? !!jogo.particular : false;
+    // particular é o padrão (seção 155): o jogo novo nasce só para a equipe
+    var particular = jogo ? !!jogo.particular : true;
+    el("jogoParticular").checked = particular;
+    el("jogoPublico").checked = !particular;
+    el("jogoDeclaracao").checked = !!(jogo && jogo.declaracao);
+    el("jogoDeclaracaoQuem").textContent = jogo && jogo.declaracao ? jogo.declaracao + "." : "";
+    el("jogoDeclaracaoCaixa").hidden = particular;
     Painel.valor("jogoAcoes", jogo ? (jogo.acoes || "") : "");
     el("jfApkGerar").classList.toggle("d-none", !(jogo && jogo.pode_gerar_apk && jogo.gerar_apk));
     el("jfApkStatus").textContent = "";

@@ -236,12 +236,13 @@ class JogosInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
             jogo.como_roda = (
                 "Endereço hospedado" if jogo.endereco
                 else "Arquivo .html" if jogo.arquivo_html
+                else ("HTML5 tirado do APK" if jogo.web_origem == "apk" else "Jogo web guardado pelo site") if jogo.web_versao
                 else f"Emulador · {sistema.nome}" if sistema and emulador_pronto and jogo.emulador_pronto
                 else "Emulador · faltam os arquivos" if jogo.sistema
                 else "Só versão para computador" if jogo.so_versao_pc
                 else "Sem onde jogar"
             )
-            jogo.aguardando_arquivos = bool(jogo.sistema) and not (jogo.endereco or jogo.arquivo_html) and not (emulador_pronto and jogo.emulador_pronto)
+            jogo.aguardando_arquivos = bool(jogo.sistema) and not (jogo.endereco or jogo.arquivo_html or jogo.web_versao) and not (emulador_pronto and jogo.emulador_pronto)
             jogo.motor_nome = MOTORES.get(jogo.motor, "") if jogo.motor else ""
             jogo.caminho_para_o_site = CAMINHO_PARA_O_SITE.get(jogo.motor or "desconhecido", "")
             jogo.versao_pc_url = self._url_do_arquivo(jogo.versao_pc)
@@ -271,6 +272,7 @@ class JogosInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
             "categorias": JogoCadastrado.CATEGORIAS,
             "site": site,
             "emulador": self._emulador_contexto(),
+            "declaracao_de_direitos": DECLARACAO_DE_DIREITOS,
         })
 
     @staticmethod
@@ -338,6 +340,10 @@ class JogosInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
             "feito_pela_lazer": jogo.feito_pela_lazer,
             "destaque": jogo.destaque,
             "particular": jogo.particular,
+            "declaracao": (
+                f"Declarado por {jogo.declaracao_direitos_por.get_username() if jogo.declaracao_direitos_por else 'alguém da equipe'}"
+                f" em {jogo.declaracao_direitos_em:%d/%m/%Y %H:%M}" if jogo.declaracao_direitos_em else ""
+            ),
             "acoes": jogo.acoes,
             "capa": jogo.capa_url,
             "poster": self._nome_do_arquivo(jogo.poster),
@@ -377,11 +383,31 @@ class JogosInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
 
     def acao_salvar(self, request):
         jogo = self._jogo_do_pedido(request)
-        form = JogoForm(request.POST, request.FILES, instance=jogo)
+        dados = request.POST
+        if "particular" not in dados:
+            # quem não escolheu a visibilidade fica no padrão: particular (seção 155)
+            dados = dados.copy()
+            dados["particular"] = "on" if jogo is None or jogo.particular else ""
+        arquivos = request.FILES
+        web = self._html5_do_apk(request, dados, jogo)
+        if web is not None and not str(dados.get("liberar_download") or "").strip():
+            # o APK virou o jogo do site; sem o download liberado, ele não precisa ficar guardado
+            arquivos = arquivos.copy()
+            arquivos.pop("apk", None)
+        form = JogoForm(dados, arquivos, instance=jogo)
+        if web is not None:
+            form.instance._web_pendente = True
         if not form.is_valid():
             raise ErroDeFormulario(form.primeiro_erro())
+        aviso_visibilidade = _visibilidade(form.instance, jogo, request)
         try:
             salvo = form.save()
+            if web is not None:
+                from core import jogos_web
+
+                jogos_web.publicar(salvo, web, "apk")
+                salvo.apk_motor = "html5"
+                salvo.save(update_fields=["apk_motor"])
         except Exception as erro:  # noqa: BLE001 -- o armazenamento recusou (tamanho, tipo, rede)
             if erro.__class__.__module__.split(".")[0] not in ("cloudinary", "urllib3", "requests", "botocore"):
                 raise
@@ -409,12 +435,45 @@ class JogosInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
             situacao = "Já está no ar em /jogos/%s/." % salvo.slug
         else:
             situacao = "Está desligado: ligue quando quiser publicar."
+        if aviso_visibilidade:
+            situacao = aviso_visibilidade + " " + situacao
         return self.sucesso(
             request,
             f"Jogo \"{salvo.nome}\" {'salvo' if jogo else 'cadastrado'}. " + situacao,
             jogo=self._serializar(salvo),
             abrir_emulador=aguardando,
         )
+
+    @staticmethod
+    def _html5_do_apk(request, dados, jogo):
+        """O APK enviado SEM outro jeito de jogar (endereço, .html, console): o jogo HTML5 de dentro.
+
+        Devolve os arquivos do jogo (para publicar depois de salvar) ou None. APK nativo:
+        a frase de app, e nada é guardado. Nada do APK roda no servidor (core/jogos_web.py).
+        """
+        from core import jogos_web
+
+        apk = request.FILES.get("apk")
+        if apk is None:
+            return None
+        outro_jeito = (
+            str(dados.get("endereco") or "").strip() or request.FILES.get("arquivo_html")
+            or str(dados.get("sistema") or "").strip()
+            or (jogo is not None and (jogo.endereco or jogo.arquivo_html or jogo.sistema))
+        )
+        if outro_jeito:
+            return None  # o APK é só o download do jogo, como antes
+        if apk.size > _limite_de_arquivo_grande():
+            raise ErroDeFormulario(f"O APK tem {_tamanho_legivel(apk.size)}; o limite é {_tamanho_legivel(_limite_de_arquivo_grande())}.",
+                                   campo="apk", titulo="APK grande demais")
+        try:
+            _pasta, arquivos = jogos_web.html5_do_apk(apk)
+        except jogos_web.ApkNativo as nativo:
+            log.info("APK nativo recusado (%s) por %s", nativo.motor, request.user.username)
+            raise ErroDeFormulario(str(nativo), campo="apk", titulo="APK nativo") from nativo
+        except jogos_web.PacoteInvalido as erro:
+            raise ErroDeFormulario(str(erro), campo="apk", titulo="APK recusado") from erro
+        return arquivos
 
     def acao_alternar(self, request):
         jogo = self._jogo_do_pedido(request)
@@ -497,6 +556,40 @@ class JogosInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
 
 
 
+#: A frase que quem publica um jogo no portal declara (seção 155).
+DECLARACAO_DE_DIREITOS = (
+    "Declaro que a Lazer & Sport tem o direito de distribuir este jogo ao público "
+    "(é nosso, tem licença que permite, ou temos a autorização do dono)."
+)
+
+
+def _visibilidade(novo, antigo, request):
+    """Particular é o padrão; publicar pede a declaração de direitos, gravada com quem e quando.
+
+    Não bloqueia o envio: sem a declaração, um jogo que IA para o portal fica salvo como
+    particular, com o recado. O jogo que já estava público antes desta regra continua
+    público (o recado lembra que falta a declaração).
+    """
+    from django.utils import timezone
+
+    if novo.particular:
+        return ""
+    declarou = str(request.POST.get("declaracao_direitos") or "").strip().lower() in ("on", "true", "1")
+    if declarou:
+        if not novo.declaracao_direitos_em or (antigo is not None and antigo.particular):
+            novo.declaracao_direitos_em = timezone.now()
+            novo.declaracao_direitos_por = request.user
+        return ""
+    if novo.declaracao_direitos_em:
+        return ""
+    ja_publico = antigo is not None and not antigo.particular
+    if ja_publico:
+        return "Continua no portal, mas falta a declaração de direitos: marque-a na próxima edição."
+    novo.particular = True
+    return ("Ficou PARTICULAR (só a equipe): para publicar no portal, marque a declaração de que a "
+            "Lazer & Sport tem o direito de distribuir o jogo.")
+
+
 def _aviso_de_licenca(jogo):
     from core.jogos_exe_gerar import aviso_de_licenca
 
@@ -539,7 +632,7 @@ def _estado_quando_ligado(jogo):
         return "so-pc", "Só para computador"
     if jogo.particular:
         return "particular", "Particular"
-    if not (jogo.endereco or jogo.arquivo_html or jogo.sistema):
+    if not (jogo.endereco or jogo.arquivo_html or jogo.sistema or jogo.web_versao):
         return "faltam", "Sem onde jogar"
     return "no-ar", "No ar"
 
@@ -550,7 +643,7 @@ def _sigla(jogo):
 
     if jogo.endereco:
         return "LINK"
-    if jogo.arquivo_html:
+    if jogo.arquivo_html or jogo.web_versao:
         return "HTML5"
     if jogo.sistema and jogo.sistema in emu.SISTEMAS:
         return SIGLAS.get(jogo.sistema, "CONSOLE")

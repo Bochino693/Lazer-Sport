@@ -1197,10 +1197,26 @@ class JogoCadastrado(Prime):
         help_text="Uma linha por botão, no formato “botão: ação”. Ex.: “B: Pular”, “Y: Correr e pegar”, "
                   "“Start: Pausar”. Aparece no “Como jogar” e no botão Comandos, no lugar da função geral do console.",
     )
+    # PARTICULAR É O PADRÃO DO PAINEL (seção 155): o jogo enviado pela tela nasce só para a equipe; para
+    # ir ao portal, quem publica declara que a Lazer & Sport tem o direito de distribuir (quem e quando,
+    # abaixo). O padrão do modelo continua False: os cadastros feitos por código decidem explicitamente.
     particular = models.BooleanField(
         default=False, verbose_name="Particular (só a equipe)",
         help_text="Só quem entra com conta de administrador vê e joga: fica fora do portal, da busca e do Google. "
                   "No particular rodam todos os consoles reconhecidos, inclusive os de licença não comercial.",
+    )
+    # JOGO DE NAVEGADOR DE VÁRIOS ARQUIVOS GUARDADO PELO SITE (seção 156): o HTML5 tirado de um APK ou
+    # um jogo livre baixado da fonte oficial. Os arquivos moram em `ArquivoJogoWeb`; ver core/jogos_web.py.
+    web_versao = models.CharField(max_length=16, blank=True, default="", verbose_name="Versão do jogo web")
+    web_entrada = models.CharField(max_length=200, blank=True, default="index.html", verbose_name="Página de entrada")
+    web_origem = models.CharField(max_length=12, blank=True, default="", verbose_name="De onde veio o jogo web")
+    web_tamanho = models.BigIntegerField(default=0, verbose_name="Tamanho do jogo web")
+    declaracao_direitos_em = models.DateTimeField(
+        null=True, blank=True, verbose_name="Declaração de direitos em",
+        help_text="Quando alguém declarou que a Lazer & Sport tem o direito de distribuir este jogo (para publicar).",
+    )
+    declaracao_direitos_por = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", verbose_name="Declarado por",
     )
 
     class Meta:
@@ -1228,11 +1244,19 @@ class JogoCadastrado(Prime):
                 return self.arquivo_html.url
             except Exception:
                 return ""
+        if self.web_versao:
+            from .jogos_web import url_publica
+
+            return url_publica(self)
         if self.emulador_pronto:
             from django.urls import reverse
 
             return reverse("jogo_emulador", args=[self.slug])
         return ""
+
+    @property
+    def web_pronto(self):
+        return bool(self.web_versao)
 
     @property
     def emulador_pronto(self):
@@ -1246,7 +1270,7 @@ class JogoCadastrado(Prime):
     @property
     def roda_no_emulador(self):
         """Vai rodar (ou já roda) por emulador -- e não por endereço ou .html."""
-        return bool(self.sistema) and not (self.endereco or self.arquivo_html)
+        return bool(self.sistema) and not (self.endereco or self.arquivo_html or self.web_versao)
 
     @property
     def capa_url(self):
@@ -1276,7 +1300,7 @@ class JogoCadastrado(Prime):
     @property
     def so_versao_pc(self):
         """Tem só a versão para computador: ainda não joga no navegador (não aparece no site)."""
-        return bool((self.versao_pc or self.versao_pc_link) and not (self.endereco or self.arquivo_html or self.sistema))
+        return bool((self.versao_pc or self.versao_pc_link) and not (self.endereco or self.arquivo_html or self.sistema or self.web_versao))
 
     @property
     def apk_url(self):
@@ -1298,7 +1322,8 @@ class JogoCadastrado(Prime):
         # um jogo com um desses nomes nunca abriria
         if self.slug in ("partida", "ranking", "presenca", "abriu", "anuncio", "tempo", "presente"):
             raise ValidationError({"slug": "Este endereço é de uma página do portal de jogos. Escolha outro."})
-        if not (self.endereco or self.arquivo_html or self.versao_pc or self.versao_pc_link or self.sistema):
+        if not (self.endereco or self.arquivo_html or self.versao_pc or self.versao_pc_link or self.sistema
+                or self.web_versao or getattr(self, "_web_pendente", False)):
             raise ValidationError(
                 "Informe o endereço do jogo hospedado, envie o arquivo .html, escolha o sistema "
                 "(jogo de console, pelo emulador) ou guarde a versão para computador (o arquivo ou o link)."
@@ -1350,6 +1375,29 @@ class ComponenteBrinquedo(models.Model):
 def _caminho_do_arquivo_emulador(instance, filename):
     """Uma pasta por envio (o `lote`): o nome do arquivo nunca colide com o de outro envio."""
     return f"jogos/emulador/{instance.jogo.slug}/{instance.lote}/{filename}"
+
+
+class ArquivoJogoWeb(models.Model):
+    """Um arquivo de um jogo de navegador guardado pelo site (seção 156; core/jogos_web.py).
+
+    Uma linha por arquivo da pasta do jogo (index.html, .js, .png, .ogg...), na
+    VERSÃO em que entrou: publicar de novo cria outra versão e a antiga sai
+    depois. Servido por /jogos/<slug>/web/<chave>/<caminho>.
+    """
+
+    jogo = models.ForeignKey(JogoCadastrado, on_delete=models.CASCADE, related_name="arquivos_web")
+    versao = models.CharField(max_length=16)
+    caminho = models.CharField(max_length=300)
+    arquivo = models.FileField(upload_to="jogos/web/", storage=_armazenamento_jogo, max_length=300)
+    tamanho = models.BigIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Arquivo de jogo web"
+        verbose_name_plural = "Arquivos de jogos web"
+        constraints = [UniqueConstraint(fields=["jogo", "versao", "caminho"], name="arquivo_web_unico_na_versao")]
+
+    def __str__(self):
+        return f"{self.jogo} · {self.caminho}"
 
 
 class ArquivoEmulador(models.Model):

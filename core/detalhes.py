@@ -1248,7 +1248,7 @@ def detalhe_jogo(pk, usuario, pagina=1, so_atividade=False):
     partidas = PartidasDoJogo.objects.filter(slug=jogo.slug).values_list("partidas", flat=True).first() or 0
     plataforma = " · ".join(p for p in (
         getattr(jogo, "get_sistema_display", lambda: "")() if getattr(jogo, "sistema", "") else "",
-        "HTML5" if (jogo.endereco or jogo.arquivo_html) else "",
+        "HTML5" if (jogo.endereco or jogo.arquivo_html or jogo.web_versao) else "",
         "Android (APK)" if jogo.apk else "",
         "Windows" if (jogo.versao_pc or jogo.versao_pc_link) else "",
     ) if p)

@@ -12302,3 +12302,116 @@ TESTES
   JavaScript já existente (carrinho.html, o MutationObserver sem o total).
   NÃO CONFERIDO: o Google de verdade (aprovação, Auto ads posicionando,
   anúncios reais, receita) e o efeito real do TFAT.
+
+
+==========================================================================
+155. A GALERIA DE JOGOS: PARTICULAR É O PADRÃO E A DECLARAÇÃO PARA PUBLICAR
+==========================================================================
+
+O PEDIDO DO DONO
+"deixe então a opção de inclusão manual, eu tenho as roms, adapte a área de
+jogos para pegar jogos android também para subir, como apk e rodando liso e
+certinho na tela inicial, verifique se está funcionando o controle de xbox e
+os jogos rodam lisos." (E, antes, pegar APKs e ROMs de jogos comerciais na
+internet -- isso NÃO foi feito: jogo com dono não se redistribui sem
+licença. No lugar, os jogos livres da seção 157.)
+
+O QUE JÁ EXISTIA (e continua): Administração > Lazer & Sport Games > Jogos ·
+APK · Windows (/site/jogos/, só o superusuário) -- escolher a plataforma
+(reconhecida pelos arquivos), enviar os arquivos grandes em pedaços com
+progresso (o disco, a ROM, a BIOS: seção 13x), capa (enviada ou "Criar capa"),
+nome, descrição, controles ("O que cada botão faz").
+
+O QUE MUDOU
+  * QUEM VÊ: dois chips no lugar do interruptor -- "Particular (só a equipe)"
+    (o PADRÃO de todo jogo novo) e "Público no portal". O padrão vale também
+    quando o pedido não diz a visibilidade.
+  * A DECLARAÇÃO: ao escolher "Público", aparece "Declaro que a Lazer & Sport
+    tem o direito de distribuir este jogo ao público (é nosso, tem licença que
+    permite, ou temos a autorização do dono)". Marcada, fica gravada com quem
+    e quando (declaracao_direitos_por / _em, migração 0227, só esquema) e o
+    painel mostra "Declarado por X em DD/MM/AAAA HH:MM". NÃO BLOQUEIA o envio:
+    sem a marca, o jogo é salvo do mesmo jeito, só que PARTICULAR, com o
+    recado "Ficou PARTICULAR (só a equipe): para publicar no portal, marque a
+    declaração". O jogo que já era público antes desta regra continua público
+    (o recado lembra que falta a declaração).
+  * O padrão do MODELO continua "não particular": os cadastros feitos por
+    código (os jogos livres, seção 157) dizem a visibilidade deles.
+
+ARQUIVOS: core/models.py, core/migrations/0227_declaracao_de_direitos_dos_jogos.py,
+sistema_interno/views_jogos.py (_visibilidade, DECLARACAO_DE_DIREITOS),
+templates/jogos_inner.html, static/interno/games.css.
+TESTES: sistema_interno/tests_galeria_jogos.py (VisibilidadeTests): sem
+escolher nasce particular; público sem declaração fica particular sem
+bloquear; com declaração grava quem e quando; o público antigo continua
+público; a tela mostra as duas opções e a declaração.
+
+
+==========================================================================
+156. APK DE JOGO HTML5 VIRA JOGO DO SITE (O NATIVO É RECUSADO)
+==========================================================================
+
+O QUE É POSSÍVEL DE VERDADE. Um APK nativo (Java/Kotlin, Unity, Unreal...)
+não roda dentro do navegador, e não se promete isso. Mas muito jogo Android é
+HTML5 empacotado (Cordova, Capacitor, Construct, Phaser): a pasta
+`assets/www/` (ou `assets/public/`) do APK é o jogo de navegador pronto.
+
+COMO FUNCIONA (core/jogos_web.py)
+  * No painel, o APK enviado SEM outro jeito de jogar (endereço, .html,
+    console) é aberto pelo servidor como ZIP, SÓ PARA LER -- nada do APK roda
+    no servidor. Achou a pasta HTML5 com o index.html: os arquivos dela são
+    copiados e o jogo passa a rodar no site (no mesmo quadro isolado dos
+    jogos HTML5). Sem "Deixar baixar o APK", o APK não fica guardado.
+  * APK nativo: "Este APK é um jogo nativo de Android e não roda no
+    navegador. Só jogos HTML5 empacotados em APK funcionam no site." -- e
+    nada é guardado (o erro sai antes de salvar).
+  * Mandar o APK de novo cria uma VERSÃO nova; a antiga sai depois do commit.
+  * As mesmas regras de visibilidade e declaração da seção 155.
+
+AS TRAVAS DO PACOTE: até 120 MB extraído, 3.000 arquivos, 40 MB por
+arquivo; bomba de ZIP (arquivo que cresce mais de 200x e passa de 1 MB)
+recusada; caminho com "..", absoluto, barra invertida ou byte nulo:
+recusado; link simbólico: recusado; só entram os tipos de arquivo de jogo de
+navegador (html, js, css, json, imagens, sons, fontes, wasm, dados...): o
+.exe, o .dex e o resto ficam de fora; cada arquivo é lido com teto e tem de
+bater com o tamanho declarado.
+
+COMO É SERVIDO: /jogos/<slug>/web/<chave>/<caminho> (ArquivoJogoWeb,
+migração 0228, só esquema; core/views_jogos_web.py).
+  * O HTML (e SVG/XML) sai com "Content-Security-Policy: sandbox
+    allow-scripts ..." (sem allow-same-origin): mesmo aberto fora do quadro,
+    não tem a origem do site (não lê cookie, sessão nem o resto do site).
+  * O quadro da página do jogo já não dava allow-same-origin a arquivo do
+    próprio site (jogo-cadastrado.js): a origem é opaca. Por isso os arquivos
+    saem com CORS aberto, e o index.html ganha, no começo do <head>, um
+    localStorage/sessionStorage na memória (o quadro isolado não tem; muito
+    jogo quebra sem ele -- o progresso dura a partida).
+  * cordova.js que não veio no APK (ele vem do Android): o site serve um
+    substituto que só avisa o "deviceready", para o jogo começar.
+  * A <chave> é a versão (jogo público, cache de 7 dias, imutável) ou, no
+    PARTICULAR, uma assinatura de 12 h feita na página do jogo (o quadro
+    isolado não leva o cookie da sessão; a autorização vai no endereço).
+  * O tempo de jogo (pulso) conta pelo foco no quadro (seção 153.1); o
+    controle passa pelo atributo allow="gamepad" do quadro.
+  * O ESCUDO DE TRÁFEGO (core/traffic_shield.py) trata /jogos/<slug>/web/
+    como arquivo leve, igual a /static/ e /midia/: antes, o jogo pedia
+    dezenas de .js de uma vez, metade voltava 503 e o jogo não abria
+    (medido no Chromium com o 2048: "Grid is not defined").
+  CONFERIDO NO CHROMIUM (servidor local, o 2048 de código aberto publicado
+  por este caminho), no PC (1366) e no perfil de iPhone 13 do Chromium: o
+  jogo abre no quadro isolado (sandbox sem allow-same-origin), o
+  localStorage da memória funciona, as setas movem as peças (2 -> 6 peças),
+  sem erro de JavaScript. O Safari de verdade NÃO foi testado.
+
+ARQUIVOS: core/jogos_web.py, core/views_jogos_web.py, core/models.py
+(web_versao, web_entrada, web_origem, web_tamanho, ArquivoJogoWeb),
+core/migrations/0228_jogos_web_de_varios_arquivos.py, core/urls.py,
+core/views_jogos.py (a chave assinada do particular, "web" no catálogo),
+core/detalhes.py, sistema_interno/views_jogos.py (_html5_do_apk).
+TESTES: sistema_interno/tests_galeria_jogos.py (ApkHtml5Tests): o HTML5 de
+dentro vira o jogo (só os tipos de jogo; o .exe fora; o APK não guardado; o
+index isolado com o calço; o .js com o tipo certo e CORS; o cordova.js
+substituto; a página pública); nativo recusado e nada guardado; ZIP sem
+manifesto; caminho que sai da pasta; link simbólico; bomba de ZIP; limites
+de tamanho e quantidade; particular só com a chave assinada; mandar de novo
+troca a versão e apaga a antiga.

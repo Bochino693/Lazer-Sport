@@ -63,7 +63,7 @@ def jogos_cadastrados(particulares=False, slug=None):
     for jogo in lista:
         if not jogo.url_para_jogar:
             continue
-        emulador = not (jogo.endereco or jogo.arquivo_html)
+        emulador = not (jogo.endereco or jogo.arquivo_html or jogo.web_versao)
         jogos.append({
             "slug": jogo.slug,
             "titulo": jogo.nome,
@@ -89,6 +89,8 @@ def jogos_cadastrados(particulares=False, slug=None):
             # por trás ele roda mais leve, deita no celular com os controles por cima e (PSP, DOS) usa threads
             "tela_propria": bool(emulador),
             "particular": jogo.particular,
+            # o jogo web guardado pelo site (seção 156): a versão e a página de entrada
+            "web": [jogo.web_versao, jogo.web_entrada or "index.html"] if jogo.web_versao else None,
             # o que cada botão faz neste jogo ("B: Pular"), já com o nome do botão do console
             "acoes": ler_acoes(jogo.acoes, jogo.sistema) if emulador else {},
             "categoria": jogo.get_categoria_display() if jogo.categoria else "",
@@ -230,6 +232,11 @@ class SimuladorView(View):
                 cadastrado = next(iter(jogos_cadastrados(particulares=True, slug=slug)), None)
             if cadastrado is None:
                 raise Http404("Jogo não encontrado")
+            if cadastrado.get("particular") and cadastrado.get("web"):
+                # o quadro isolado não leva o cookie da sessão: a autorização vai no endereço (12 h)
+                from .jogos_web import url_assinada
+
+                cadastrado = {**cadastrado, "jogar": url_assinada(cadastrado["slug"], *cadastrado["web"])}
             resposta = self.pagina_do_jogo_cadastrado(request, cadastrado, dados)
             if cadastrado.get("particular"):
                 resposta["X-Robots-Tag"] = "noindex, nofollow"

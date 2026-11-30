@@ -57,6 +57,12 @@ class BaseTela(TestCase):
             trocar = mock.patch.object(JogoCadastrado._meta.get_field(campo), "storage", self.disco)
             trocar.start()
             self.addCleanup(trocar.stop)
+        # os arquivos do jogo web tirado de um APK (seção 156) também no disco do teste
+        from core.models import ArquivoJogoWeb
+
+        trocar = mock.patch.object(ArquivoJogoWeb._meta.get_field("arquivo"), "storage", self.disco)
+        trocar.start()
+        self.addCleanup(trocar.stop)
         self.super = User.objects.create_superuser("chefe", "chefe@example.com", "senha-segura")
         self.criador = User.objects.create_user("criador", password="senha-segura", is_staff=True)
         atribuir_funcoes(self.criador, ["criacao", "gestao"])
@@ -73,6 +79,9 @@ class BaseTela(TestCase):
             "proporcao": "paisagem",
             "endereco": "https://jogos.exemplo.com/corrida/index.html",
             "capa": SimpleUploadedFile("capa.png", PNG, content_type="image/png"),
+            # estes testes publicam no portal: a visibilidade e a declaração de direitos (seção 155)
+            "particular": "",
+            "declaracao_direitos": "on",
         }
         base.update(extra)
         return base
@@ -361,9 +370,10 @@ class ApkEExeRevisadosTests(BaseTela):
                 self.assertEqual(JogoCadastrado.objects.get().apk_motor, esperado)
         JogoCadastrado.objects.all().delete()
         self.enviar(self.dados(endereco="", versao_pc_link="https://drive.google.com/x", apk=self.apk(_apk(**{"assets/www/index.html": b"<html>"}))))
+        # seção 156: sem outro jeito de jogar, o HTML5 de dentro do APK vira o jogo do site
         pagina = self.client.get("/site/jogos/", HTTP_HOST=HOST)
-        self.assertContains(pagina, "HTML5 empacotado")
-        self.assertContains(pagina, "o jogo de navegador pronto")
+        self.assertContains(pagina, "HTML5 tirado do APK")
+        self.assertTrue(JogoCadastrado.objects.get().web_versao)
 
     def test_exe_de_dos_e_reconhecido_e_o_de_windows_nao_vira_dos(self):
         dos = b"MZ" + bytes(0x3A) + (0x40).to_bytes(4, "little") + bytes(200)  # sem o "PE" no deslocamento

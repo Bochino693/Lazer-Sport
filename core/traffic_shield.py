@@ -37,6 +37,10 @@ _PUBLIC_EXPENSIVE = ("/brinquedos/", "/loja/", "/produto-tag/")
 # da home disputava as 4 vagas públicas com as páginas: com 70 fotos, a página
 # seguinte esperava ou voltava 503, e a foto cortada não aparecia.
 _LIGHT_PREFIXES = ("/static/", "/media/", "/midia/")
+# Os arquivos de um jogo web guardado pelo site (seção 156): o jogo pede dezenas
+# de .js/.png de uma vez; disputando as vagas públicas, metade voltava 503 e o
+# jogo não abria ("Grid is not defined" no 2048, medido no Chromium).
+_JOGO_WEB_RE = re.compile(r"^/jogos/[a-z0-9-]+/web/")
 _LIGHT_PATHS = frozenset({
     "/favicon.ico", "/robots.txt", "/manifest.webmanifest", "/sw.js",
 })
@@ -117,7 +121,7 @@ class TrafficShieldWSGI:
     @staticmethod
     def _is_light(path: str) -> bool:
         """Arquivo estático ou de manifesto: resposta de custo constante."""
-        return path.startswith(_LIGHT_PREFIXES) or path in _LIGHT_PATHS
+        return path.startswith(_LIGHT_PREFIXES) or path in _LIGHT_PATHS or bool(_JOGO_WEB_RE.match(path))
 
     def _bot_allowed(self, environ, user_agent: str) -> bool:
         forwarded = (environ.get("HTTP_X_FORWARDED_FOR") or "").split(",", 1)[0].strip()
