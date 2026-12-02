@@ -7309,3 +7309,53 @@ body.modal-open .ls-folha-veu{display:none!important}
 .ls-ficha-chip:disabled{opacity:.6;cursor:default}
 @media (max-width:700px){.ls-ficha-chip{min-height:44px}}
 @media (prefers-reduced-motion:reduce){.ls-ficha-chip{transition:none}}
+
+/* ======================================================================
+   ÁREA SEGURA DO APLICATIVO INSTALADO — PWA EM TELA CHEIA (seção 168)
+
+   No app instalado no celular (display-mode: standalone) com recorte/
+   relógio no topo, o conteúdo ocupa a tela inteira: sem isto, a barra do
+   topo (título, menu, sino, tema e conta) e o menu lateral nasciam em
+   cima de y=0 e ficavam ESCONDIDOS sob a faixa do sistema. No navegador
+   comum a barra de endereço já empurra a página para baixo, então o
+   problema só aparecia instalado -- e só no celular com recorte.
+
+   A correção é a ÁREA SEGURA (env(safe-area-inset-top), ligada pelo
+   `viewport-fit=cover` do base_inner): no PC e no celular sem recorte ela
+   vale 0, então nada muda ali; no celular com recorte, desce a barra do
+   topo e o menu para baixo da faixa, e os painéis que caem do topo
+   acompanham a barra mais alta. Correção de layout: não redesenha nada.
+   ====================================================================== */
+:root{ --safe-top: env(safe-area-inset-top, 0px); }
+
+/* A barra do topo desce abaixo da faixa do sistema (o fundo dela sobe até
+   o alto; só o conteúdo é empurrado). border-box: a altura cresce o tanto
+   da faixa para o miolo continuar com a altura de sempre. */
+.ls-topbar{
+  padding-top: var(--safe-top);
+  height: calc(var(--topbar-h) + var(--safe-top));
+}
+@media (max-width:720px){
+  .ls-topbar{ height: calc(68px + var(--safe-top)); }
+}
+
+/* O menu lateral (no celular, a gaveta) começa abaixo da faixa. */
+.ls-sidebar{ padding-top: var(--safe-top); }
+
+/* Os painéis que descem do topo acompanham a barra mais alta. */
+@media (max-width:720px){
+  .ls-tema-painel{
+    top: calc(var(--topbar-h) + var(--safe-top) + 8px);
+    max-height: calc(var(--ls-vh) - var(--topbar-h) - var(--safe-top) - 32px);
+  }
+}
+@media (max-width:760px){
+  .ls-equipe-painel{ top: calc(var(--topbar-h) + var(--safe-top) + 14px); }
+}
+
+/* A barra de abas de baixo cresce com a faixa do gesto (env safe-area-inset-
+   bottom) no app instalado; o conteúdo reserva o espaço dela MAIS essa faixa,
+   senão o último card fica atrás da barra. Sem recorte (0), continua 86px. */
+@media (max-width:760px){
+  .ls-content{ padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+}

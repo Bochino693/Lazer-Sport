@@ -3,7 +3,12 @@
 <html lang="pt-br" data-ls-navigation="document">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% comment %}
+    `viewport-fit=cover` liga as variáveis env(safe-area-inset-*): no app
+    instalado (standalone) com recorte/relógio, o CSS desce a barra do topo
+    e o menu para baixo da faixa do sistema (LEIA-ME-V10, seção 168).
+  {% endcomment %}
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   {# `color-scheme` real vem de cada tema no CSS; aqui só o palpite inicial. #}
   <meta name="color-scheme" content="dark light">
 

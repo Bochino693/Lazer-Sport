@@ -13570,3 +13570,69 @@ o aparelho certo -> valido:true com carimbo e assinatura e validade_seg 604800;
 aparelho diferente -> outro_aparelho; bloqueada -> bloqueado; serial inexistente
 -> nao_encontrado. NÃO conferido: a assinatura do lado do jogo (fora do escopo:
 não se tocou no APK); aparelho de arcade de verdade.
+
+
+==========================================================================
+168. ÁREA SEGURA DO PAINEL NO APP INSTALADO (PWA standalone no celular)
+==========================================================================
+
+O PEDIDO DO DONO
+No painel interno (interno.), no CELULAR, com o painel INSTALADO como
+aplicativo (PWA em tela cheia — display-mode: standalone), os "elementos de
+mudar o tema" (o seletor claro/escuro no topo) sumiam / ficavam escondidos
+ou sobrepostos. Ele pediu também para "verificar os outros para deixar tudo
+certo" — uma varredura do painel atrás da mesma classe de problema.
+
+A CAUSA. O painel instalado tem o status-bar em `black-translucent`
+(base_inner.html): no app em tela cheia o conteúdo sobe ATÉ O TOPO, por baixo
+do recorte/relógio do celular. Mas a meta viewport NÃO tinha `viewport-fit=
+cover`, então as variáveis `env(safe-area-inset-*)` valiam 0, e NADA no CSS
+descia o conteúdo para fora da faixa do sistema. A barra do topo (`.ls-topbar`,
+`position:sticky;top:0`) e o menu lateral nasciam em y=0: o título, o botão de
+menu, o sino, o SELETOR DE TEMA e a conta ficavam por baixo do relógio/recorte.
+No navegador comum isso não acontece porque a barra de endereço já ocupa esse
+espaço — por isso o defeito só aparecia instalado, e só no celular com recorte.
+
+O QUE MUDOU (correção de layout, sem redesenho)
+  * base_inner.html: a meta viewport ganhou `viewport-fit=cover` — é o que
+    liga as `env(safe-area-inset-*)` no app instalado.
+  * interno_modern.css (seção nova no FIM — seção 168): a ÁREA SEGURA.
+      - `:root{--safe-top: env(safe-area-inset-top,0px)}`.
+      - `.ls-topbar`: `padding-top:var(--safe-top)` e altura
+        `calc(<altura> + var(--safe-top))` (border-box: o fundo sobe até o
+        alto, só o conteúdo desce para baixo da faixa). Vale para a altura do
+        PC (60px) e a do celular (68px).
+      - `.ls-sidebar` (o menu; no celular, a gaveta): `padding-top:var(--safe-top)`.
+      - Os painéis que caem do topo acompanham a barra mais alta:
+        `.ls-tema-painel` (o próprio seletor de tema) e `.ls-equipe-painel`
+        somam `var(--safe-top)` ao `top`.
+      - A barra de ABAS de baixo cresce com `env(safe-area-inset-bottom)` no
+        app instalado; o conteúdo (`.ls-content`) agora reserva
+        `calc(86px + env(safe-area-inset-bottom,0px))` para o último card não
+        ficar atrás da barra.
+    No PC e no celular SEM recorte, todas as `env(...)` valem 0: nada muda ali
+    (conferido: topbar sem padding-top e com a altura de sempre).
+
+ARQUIVOS: sistema_interno/templates/base_inner.html (viewport-fit=cover),
+sistema_interno/static/interno/interno_modern.css (seção nova no fim).
+
+CONFERIDO NO CHROME (Playwright; banco sqlite novo migrado à parte; celular
+390px; o modo instalado emulado por CDP — display-mode: standalone — e o
+recorte simulado com Emulation.setSafeAreaInsetsOverride, topo 47px / base
+34px):
+  * ANTES: o gatilho do tema ficava em y=12..56, DENTRO da faixa do status-bar
+    (0..47) — coberto. DEPOIS: a barra do topo ganha padding-top de 47px, o
+    gatilho desce para y=59..103 (livre da faixa) e o painel do tema abre em
+    y=115, inteiro e clicável; a troca de tema funciona (lua -> sol).
+  * SEM regressão: no navegador normal (sem recorte) e no desktop 1366 a barra
+    do topo fica com padding-top 0 e a altura de sempre (68/60px).
+  * VARREDURA (detector de "sob a barra de status" e de sobreposição, em
+    standalone + recorte, celular): início, orçamentos, ordens de produção,
+    clientes, estoque (duas telas), financeiro, catálogo, jogos e minha conta —
+    "sob a barra de status" = 0 em TODAS depois do conserto. As poucas
+    sobreposições que o detector aponta (um card do início e os cards de filtro
+    de orçamentos) são itens ABAIXO DA DOBRA no scroll=0 (a página rola e eles
+    ficam acessíveis; a reserva de baixo garante a última fileira livre da
+    barra), não itens inacessíveis.
+  NÃO conferido: recorte de aparelho real (iPhone/Android físico) e Safari de
+  verdade — a emulação cobre a regra CSS, não o pixel do aparelho.
