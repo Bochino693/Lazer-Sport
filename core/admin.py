@@ -32,6 +32,8 @@ from .models import (
     ArquivoEmulador,
     AnuncioJogos,
     PartidasDoJogo,
+    LicencaMaquina,
+    ContatoLicenca,
 )
 from django.utils.html import format_html
 from .models import ImagensSite
@@ -1312,6 +1314,144 @@ class PartidasDoJogoAdmin(admin.ModelAdmin):
     list_display = ("slug", "partidas", "atualizado")
     ordering = ("-partidas",)
     search_fields = ("slug",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+# ============================================================
+# LICENÇA DAS MÁQUINAS DE ARCADE (LEIA-ME-V10, seção 167)
+# ============================================================
+from django.contrib import messages
+from django.contrib.admin import helpers as _admin_helpers
+
+
+@admin.register(LicencaMaquina)
+class LicencaMaquinaAdmin(admin.ModelAdmin):
+    """Controle dos seriais das máquinas: libera, bloqueia, põe prazo, gera.
+
+    O serial é gerado pelo sistema (nunca digitado): não aparece nos campos
+    de criar; crie pela ação "Gerar seriais para um jogo" ou pelo comando
+    `manage.py gerar_seriais`.
+    """
+
+    list_display = (
+        "serial", "jogo", "estabelecimento", "liberado", "liberado_ate",
+        "device_curto", "ativada_em", "ultimo_contato", "ativo",
+    )
+    list_display_links = ("serial",)
+    list_filter = ("liberado", "ativo", "jogo", "estabelecimento")
+    search_fields = ("serial", "device", "apelido")
+    readonly_fields = ("serial", "ativada_em", "ultimo_contato", "criacao", "atualizado")
+    actions = ("acao_liberar", "acao_bloquear", "acao_gerar_seriais")
+    fieldsets = (
+        ("A máquina", {
+            "fields": ("serial", "jogo", "estabelecimento", "apelido", "ativo"),
+        }),
+        ("Liberação (a sua chave)", {
+            "fields": ("liberado", "liberado_ate"),
+            "description": "Desmarque “Liberado” para a máquina parar de rodar o jogo. "
+                           "Prazo vazio = sem prazo.",
+        }),
+        ("Aparelho amarrado", {
+            "fields": ("device", "ativada_em", "ultimo_contato"),
+            "description": "O aparelho é amarrado na primeira ativação. Apague o campo "
+                           "“Aparelho” para soltar a licença e deixar ativar em outra máquina.",
+        }),
+        ("Anotações", {"fields": ("observacao", "criacao", "atualizado")}),
+    )
+
+    def get_queryset(self, request):
+        # jogo e estabelecimento vêm na mesma consulta: a lista mostra os dois
+        return super().get_queryset(request).select_related("jogo", "estabelecimento")
+
+    @admin.display(description="Aparelho")
+    def device_curto(self, obj):
+        if not obj.device:
+            return "— (não ativada)"
+        return obj.device if len(obj.device) <= 18 else obj.device[:16] + "…"
+
+    @admin.action(description="Liberar as selecionadas")
+    def acao_liberar(self, request, queryset):
+        total = queryset.update(liberado=True)
+        self.message_user(request, f"{total} licença(s) liberada(s).", messages.SUCCESS)
+
+    @admin.action(description="Bloquear as selecionadas")
+    def acao_bloquear(self, request, queryset):
+        total = queryset.update(liberado=False)
+        self.message_user(request, f"{total} licença(s) bloqueada(s).", messages.WARNING)
+
+    @admin.action(description="Gerar seriais para um jogo…")
+    def acao_gerar_seriais(self, request, queryset):
+        """Abre uma tela pedindo o jogo e a quantidade e cria os seriais."""
+        from django.template.response import TemplateResponse
+
+        class _FormGerar(forms.Form):
+            jogo = forms.ModelChoiceField(
+                queryset=JogoCadastrado.objects.order_by("nome"), label="Jogo",
+            )
+            quantidade = forms.IntegerField(
+                min_value=1, max_value=500, initial=10, label="Quantos seriais",
+            )
+            estabelecimento = forms.ModelChoiceField(
+                queryset=Estabelecimentos.objects.order_by("nome_estabelecimento"),
+                required=False, label="Estabelecimento (opcional)",
+            )
+            liberado = forms.BooleanField(required=False, label="Já criar liberadas")
+
+        if "aplicar" in request.POST:
+            form = _FormGerar(request.POST)
+            if form.is_valid():
+                criadas = LicencaMaquina.criar_varias(
+                    form.cleaned_data["jogo"],
+                    form.cleaned_data["quantidade"],
+                    estabelecimento=form.cleaned_data["estabelecimento"],
+                    liberado=form.cleaned_data["liberado"],
+                )
+                self.message_user(
+                    request,
+                    f"{len(criadas)} serial(is) gerado(s) para “{form.cleaned_data['jogo'].nome}”.",
+                    messages.SUCCESS,
+                )
+                return None  # volta para a lista
+        else:
+            inicial = {}
+            jogos = set(queryset.values_list("jogo_id", flat=True))
+            if len(jogos) == 1:
+                inicial["jogo"] = next(iter(jogos))
+            form = _FormGerar(initial=inicial)
+
+        contexto = {
+            **self.admin_site.each_context(request),
+            "titulo": "Gerar seriais para um jogo",
+            "form": form,
+            "selecionadas": queryset,
+            "opts": self.model._meta,
+            "action_checkbox_name": _admin_helpers.ACTION_CHECKBOX_NAME,
+        }
+        return TemplateResponse(request, "admin/core/licencamaquina/gerar_seriais.html", contexto)
+
+
+@admin.register(ContatoLicenca)
+class ContatoLicencaAdmin(admin.ModelAdmin):
+    """O histórico de validações (só leitura): quem tentou, com qual resultado."""
+
+    list_display = ("quando", "serial_tentado", "licenca", "device_curto", "ip", "resultado")
+    list_filter = ("resultado",)
+    search_fields = ("serial_tentado", "device", "ip")
+    readonly_fields = ("licenca", "serial_tentado", "device", "ip", "resultado", "quando")
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("licenca")
+
+    @admin.display(description="Aparelho")
+    def device_curto(self, obj):
+        if not obj.device:
+            return "—"
+        return obj.device if len(obj.device) <= 18 else obj.device[:16] + "…"
 
     def has_add_permission(self, request):
         return False

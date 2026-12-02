@@ -13450,3 +13450,123 @@ digitando o nome). Sem erro de JavaScript, sem rolagem de lado, nenhuma capa
 quebrada. NÃO conferido: o tempo de desenho na CPU do Render, Safari de verdade.
 Observação: no celular o botão "Jogar" (fixo no canto de baixo da capa) cobre
 o fim do título em nomes longos -- o nome completo continua embaixo do cartão.
+
+
+==========================================================================
+167. A LICENÇA DAS MÁQUINAS DE ARCADE (SERIAL, LIBERAÇÃO E API DE VALIDAÇÃO)
+==========================================================================
+
+O PEDIDO DO DONO
+"Faça a parte de LICENCIAMENTO das máquinas de arcade: o catálogo que GERA e
+controla os seriais, e a API que os jogos chamam pra validar, tudo interligado
+ao catálogo de jogos." A licença aponta para o jogo (JogoCadastrado) e para o
+estabelecimento, aparece no admin para o dono controlar/liberar, e é o que as
+máquinas consultam. (NÃO foi mexido em nada de geração/assinatura de APK, nem
+no download do APK: o dono foi explícito.)
+
+PARA QUE SERVE. Cada máquina de fliperama que a casa vende ou aluga roda UM
+jogo do catálogo. Para o jogo só funcionar em máquina que o dono liberou, ele
+traz um SERIAL impresso (formato XXXX-XXXX-XXXX-XXXX). Na primeira vez que a
+máquina liga, o jogo manda o serial e a "impressão digital" do aparelho
+(device) para a API de validação; a licença fica AMARRADA a esse aparelho (o
+mesmo serial não roda em dois aparelhos). O dono controla tudo pelo admin:
+libera, bloqueia, põe prazo. A resposta de validação vem ASSINADA (HMAC), para
+o jogo confiar no que guardou (cache offline) e perceber servidor falso.
+
+O QUE MUDOU
+  * MODELO LicencaMaquina (core/models.py, herda Prime): serial (único,
+    indexado, gerado pelo sistema -- não se digita), jogo (FK JogoCadastrado,
+    on_delete=PROTECT: não se apaga um jogo que tem licença sem apagar as
+    licenças antes), estabelecimento (FK Estabelecimentos, opcional),
+    apelido, liberado (a chave do dono; nasce False), liberado_ate (prazo;
+    vazio = sem prazo), device (amarrado na 1ª ativação; apague para soltar a
+    licença), ativada_em, ultimo_contato, observacao. Métodos:
+      - gerar_serial() -> um serial único (confere no banco); criar_varias()
+        -> cria N de uma vez com DUAS consultas só (carrega os existentes e
+        grava em bulk_create -- o banco está longe, cada consulta custa caro);
+      - esta_valida() -> ativo + liberado + (sem prazo ou prazo no futuro);
+      - validar_para(device) -> amarra o aparelho na 1ª vez, recusa aparelho
+        diferente ("outro_aparelho"), atualiza ativada_em/ultimo_contato;
+      - assinar(payload) -> HMAC-SHA256 (hex) com o segredo do ambiente.
+    O alfabeto do serial não tem 0/O nem 1/I (para não confundir na leitura).
+  * LOG ContatoLicenca (core/models.py): cada chamada de validação (até a
+    tentativa com serial que não existe), com device, ip, resultado e quando
+    -- o histórico que o dono vê e onde se enxerga sondagem de serial.
+  * ADMIN (core/admin.py): LicencaMaquinaAdmin com a lista (serial, jogo,
+    estabelecimento, liberado, liberado_ate, aparelho, ativada_em,
+    ultimo_contato, ativo), filtros (liberado, ativo, jogo, estabelecimento),
+    busca (serial, device, apelido) e as AÇÕES "Liberar", "Bloquear" e "Gerar
+    seriais para um jogo…" (esta abre uma tela pedindo o jogo e a quantidade e
+    cria os seriais -- template em core/templates/admin/core/licencamaquina/
+    gerar_seriais.html). ContatoLicencaAdmin é só leitura.
+  * COMANDO (core/management/commands/gerar_seriais.py):
+        python manage.py gerar_seriais <jogo-slug> <quantidade> \
+            [--estabelecimento <id>] [--liberar]
+    Ex.: `python manage.py gerar_seriais corrida-maluca 10`. Cria N licenças
+    (seriais únicos) e imprime cada serial. Nascem BLOQUEADAS por padrão (o
+    dono libera depois no admin); --liberar já cria liberadas.
+  * API (core/api/licenca_views.py, serializer.py, urls.py): AllowAny.
+      - POST /api/v1/licenca/validar/  body {serial, device, jogo?(slug),
+        assinatura_apk?}. Acha o serial; se não existe/bloqueado/vencido/jogo
+        não bate -> {valido:false, motivo:...}; senão amarra o aparelho
+        (mismatch -> {valido:false, motivo:"outro_aparelho"}); sucesso ->
+        {valido:true, serial, jogo, liberado_ate, carimbo (timestamp|serial|
+        device), assinatura (HMAC do carimbo), validade_seg (quanto o jogo
+        pode ficar offline; nunca passa do prazo da licença)}.
+      - POST /api/v1/licenca/pulso/  heartbeat de uma máquina já ativa
+        (atualiza o ultimo_contato e devolve carimbo novo).
+      As recusas de licença saem com HTTP 200 e {valido:false} (o jogo trata
+      sem adivinhar pelo código HTTP); corpo malformado -> 400; token de app
+      errado -> 403.
+  * SEGREDO e TOKEN (lazer/settings.py, via os.getenv como o SECRET_KEY):
+      - LICENCA_SEGREDO: a chave do HMAC (core/models.segredo_licenca). É
+        OBRIGATÓRIA em produção, mas a cobrança é NA HORA DE ASSINAR, não na
+        subida: deixar vazia NÃO derruba o site; só a API de licença falha
+        (erro claro em vez de assinar com chave fraca). Em DEBUG cai num valor
+        derivado do SECRET_KEY (para a máquina local e os testes). >>> PRECISA
+        SER CONFIGURADA NO RENDER <<<.
+      - LICENCA_APP_TOKEN: se preenchida, a API exige o cabeçalho X-App-Token
+        igual a ela (evita sondagem de serial). Vazia: sem exigência (para não
+        travar antes de o dono definir o token). >>> RECOMENDADO CONFIGURAR NO
+        RENDER <<<. Nunca commitar o valor real de nenhuma das duas.
+  * MIGRAÇÃO 0237_licencas_das_maquinas (core): só esquema (CreateModel das
+    duas tabelas), sem RunPython -- nada de misturar esquema e dados.
+
+INTERLIGADO: a licença aponta para JogoCadastrado (o jogo que a máquina roda)
+e para Estabelecimentos (onde está), aparece no admin para controle/liberação,
+e é o que as máquinas consultam. O download do APK (JogoCadastrado.
+liberar_download) NÃO foi amarrado à licença por ora (o dono não pediu, e
+mexer ali encosta no gerador/assinatura de APK, que é proibido tocar).
+
+ARQUIVOS: core/models.py (LicencaMaquina, ContatoLicenca, segredo_licenca,
+ALFABETO_SERIAL; imports hashlib/hmac/secrets), core/admin.py (LicencaMaquina
+Admin, ContatoLicencaAdmin), core/api/licenca_views.py (novo), core/api/
+serializer.py (LicencaValidarSerializer), core/api/urls.py (as duas rotas),
+core/management/commands/gerar_seriais.py (novo), core/templates/admin/core/
+licencamaquina/gerar_seriais.html (novo), lazer/settings.py (LICENCA_SEGREDO,
+LICENCA_APP_TOKEN), core/migrations/0237_licencas_das_maquinas.py (novo).
+
+TESTES (core/tests_licenca_maquina.py, 29 casos): o formato e o alfabeto do
+serial; serial único; criar_varias em 2 consultas; esta_valida (bloqueada,
+sem prazo, inativa, prazo no futuro/passado); validar_para amarra, recusa
+outro aparelho, recusa sem device, mesmo aparelho atualiza contato; assinar
+confere com o HMAC de um segredo conhecido; o comando imprime N seriais,
+--liberar + --estabelecimento, slug desconhecido falha; a API validar (serial
+inexistente, bloqueada, vencida, jogo errado, sucesso que assina e amarra +
+registra ContatoLicenca, outro aparelho, validade limitada pelo prazo, corpo
+inválido); o X-App-Token (sem token/errado -> 403, certo -> 200); a API pulso
+(sem ativação, após ativar, outro aparelho); o admin (a lista abre, a tela de
+gerar seriais cria, as ações liberar/bloquear). Suíte completa da casa:
+3996 testes, OK.
+
+CONFERIDO NO CHROME (Playwright; banco sqlite NOVO migrado do zero no
+scratchpad, nunca o db versionado nem o Supabase; 1366 e 390 px): o admin da
+licença -- a lista com os 6 seriais (liberado com o selo verde, os outros
+vermelhos; o aparelho amarrado só no liberado), os filtros, no PC e no celular;
+a ação "Gerar seriais para um jogo" abre a tela intermediária (jogo, quantidade,
+estabelecimento, "já criar liberadas"), e ao enviar criou 12 seriais com o
+aviso de sucesso e voltou à lista (6 -> 18). A API ao vivo (curl): validar com
+o aparelho certo -> valido:true com carimbo e assinatura e validade_seg 604800;
+aparelho diferente -> outro_aparelho; bloqueada -> bloqueado; serial inexistente
+-> nao_encontrado. NÃO conferido: a assinatura do lado do jogo (fora do escopo:
+não se tocou no APK); aparelho de arcade de verdade.

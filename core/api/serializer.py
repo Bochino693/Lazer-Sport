@@ -407,3 +407,26 @@ class PedidoSerializer(serializers.ModelSerializer):
 
     def get_total_final(self, obj):
         return _texto(obj.total_final)
+
+# ============================================================
+# LICENÇA DAS MÁQUINAS DE ARCADE (LEIA-ME-V10, seção 167)
+# ============================================================
+# O corpo que o jogo manda para /api/v1/licenca/validar/ (e /pulso/).
+# Só confere e normaliza a entrada -- a regra de licença mora no modelo
+# (LicencaMaquina) e na view (core/api/licenca_views.py).
+
+class LicencaValidarSerializer(serializers.Serializer):
+    serial = serializers.CharField(max_length=32)
+    device = serializers.CharField(max_length=200)
+    # o slug do jogo é opcional: mandado, a licença tem de bater com ele
+    jogo = serializers.CharField(max_length=80, required=False, allow_blank=True)
+    # a assinatura do APK (opcional), guardada no log para conferência futura
+    assinatura_apk = serializers.CharField(max_length=200, required=False, allow_blank=True)
+
+    def validate_serial(self, valor):
+        # O serial é impresso em maiúsculas; aceita digitado em minúsculas e
+        # com espaços à toa, mas guarda e compara sempre no formato impresso.
+        return (valor or "").strip().upper()
+
+    def validate_device(self, valor):
+        return (valor or "").strip()

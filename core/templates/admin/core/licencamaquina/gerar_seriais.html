@@ -1,0 +1,30 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% comment %}
+  Tela intermediária da ação "Gerar seriais para um jogo" (seção 167).
+  Pede o jogo, a quantidade e (opcional) o estabelecimento; ao confirmar,
+  cria as licenças com seriais únicos. Mesmo padrão da confirmação de
+  exclusão do admin do Django.
+{% endcomment %}
+
+{% block content %}
+<p>{% blocktranslate %}Escolha o jogo e quantos seriais criar. Cada serial é único e sai no formato XXXX-XXXX-XXXX-XXXX.{% endblocktranslate %}</p>
+
+<form method="post">{% csrf_token %}
+  {{ form.as_p }}
+
+  {% comment %}
+    Devolve as linhas selecionadas (o admin exige pelo menos uma seleção para
+    disparar a ação) e o nome da ação, para o POST cair de novo na mesma ação.
+  {% endcomment %}
+  {% for obj in selecionadas %}
+    <input type="hidden" name="{{ action_checkbox_name }}" value="{{ obj.pk }}">
+  {% endfor %}
+  <input type="hidden" name="action" value="acao_gerar_seriais">
+
+  <div class="submit-row">
+    <input type="submit" name="aplicar" value="{% translate 'Gerar seriais' %}" class="default">
+    <a href="#" onclick="history.back(); return false;" class="button cancel-link">{% translate 'Cancelar' %}</a>
+  </div>
+</form>
+{% endblock %}

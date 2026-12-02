@@ -1,3 +1,7 @@
+import hashlib
+import hmac
+import secrets
+
 from django.db import models
 from django.utils import timezone as django_timezone
 from django.contrib.auth.models import User
@@ -4508,3 +4512,211 @@ class AcessoDiario(models.Model):
 
     def __str__(self):
         return f"{self.usuario_id} em {self.dia:%d/%m/%Y}"
+
+
+# ============================================================
+# LICENÇA DAS MÁQUINAS DE ARCADE (LEIA-ME-V10, seção 167)
+# ============================================================
+# Cada máquina de fliperama que a casa vende ou aluga roda UM jogo do
+# catálogo (JogoCadastrado). Para o jogo só funcionar em máquina que o
+# dono liberou, ele vem com um SERIAL impresso; na primeira vez que liga,
+# o jogo manda o serial e a "impressão digital" do aparelho (device) para
+# a API de validação (core/api/licenca_views.py). O dono controla tudo
+# pelo admin: libera, bloqueia, põe prazo. A resposta vem ASSINADA (HMAC)
+# para o jogo confiar no que guardou (cache offline) e perceber servidor
+# falso.
+#
+# O SEGREDO do HMAC vem do ambiente (LICENCA_SEGREDO, como o SECRET_KEY),
+# NUNCA do código. Em produção ele é obrigatório; em desenvolvimento cai
+# num valor derivado do SECRET_KEY só para a máquina local e os testes
+# rodarem (ver segredo_licenca).
+
+# Alfabeto do serial: sem 0/O, 1/I para não confundir na hora de ler/digitar.
+ALFABETO_SERIAL = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def segredo_licenca():
+    """O segredo do HMAC das licenças, vindo do ambiente (LICENCA_SEGREDO).
+
+    Mesmo cuidado do SECRET_KEY (lazer/settings.py): em produção é
+    OBRIGATÓRIO -- sem ele, nada é assinado (erro claro em vez de assinar
+    com chave fraca). Em desenvolvimento (DEBUG), cai num valor derivado do
+    SECRET_KEY, só para a máquina local e os testes funcionarem.
+    """
+    from django.conf import settings
+
+    segredo = (getattr(settings, "LICENCA_SEGREDO", "") or "").strip()
+    if segredo:
+        return segredo
+    if settings.DEBUG:
+        return "licenca-dev-" + (settings.SECRET_KEY or "sem-chave")
+    raise RuntimeError("LICENCA_SEGREDO não configurada no ambiente de produção.")
+
+
+class LicencaMaquina(Prime):
+    """A licença de UMA máquina de arcade para rodar UM jogo do catálogo.
+
+    O dono gera os seriais (pelo admin ou pelo comando `gerar_seriais`),
+    imprime na máquina e a entrega. A máquina liga, valida o serial na API
+    e fica amarrada ao aparelho da primeira ativação (`device`): o mesmo
+    serial não roda em dois aparelhos. O dono liga/desliga em `liberado` e
+    pode pôr um prazo em `liberado_ate` (vazio = sem prazo).
+    """
+
+    serial = models.CharField(
+        "Serial", max_length=19, unique=True, db_index=True, editable=False,
+        help_text="O número impresso na máquina, no formato XXXX-XXXX-XXXX-XXXX. Gerado pelo sistema.",
+    )
+    jogo = models.ForeignKey(
+        JogoCadastrado, on_delete=models.PROTECT, related_name="licencas",
+        verbose_name="Jogo",
+        help_text="O jogo que esta máquina tem direito de rodar.",
+    )
+    estabelecimento = models.ForeignKey(
+        Estabelecimentos, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="licencas", verbose_name="Estabelecimento",
+        help_text="Onde a máquina está (opcional, só para o seu controle).",
+    )
+    apelido = models.CharField(
+        "Apelido da máquina", max_length=80, blank=True,
+        help_text="Um nome seu para achar fácil. Ex.: Fliperama da entrada.",
+    )
+    liberado = models.BooleanField(
+        "Liberado", default=False,
+        help_text="Desmarcado, a máquina NÃO roda o jogo. É a sua chave de liberação.",
+    )
+    liberado_ate = models.DateTimeField(
+        "Liberado até", null=True, blank=True,
+        help_text="Vazio: liberado sem prazo. Com data, a licença vence nesse dia e hora.",
+    )
+    device = models.CharField(
+        "Aparelho (device)", max_length=200, blank=True,
+        help_text="A impressão digital do aparelho, amarrada na primeira ativação. "
+                  "Apague para soltar a licença e deixar ativar em outra máquina.",
+    )
+    ativada_em = models.DateTimeField("Ativada em", null=True, blank=True)
+    ultimo_contato = models.DateTimeField("Último contato", null=True, blank=True)
+    observacao = models.TextField("Observação", blank=True)
+
+    class Meta:
+        verbose_name = "Licença de máquina"
+        verbose_name_plural = "Licenças de máquinas"
+        ordering = ["-criacao"]
+
+    def __str__(self):
+        return f"{self.serial} — {self.apelido or self.jogo.nome}"
+
+    # ---- geração de seriais ----
+    @staticmethod
+    def _sortear_serial():
+        """Sorteia um serial no formato XXXX-XXXX-XXXX-XXXX (sem conferir no banco)."""
+        return "-".join(
+            "".join(secrets.choice(ALFABETO_SERIAL) for _ in range(4)) for _ in range(4)
+        )
+
+    @classmethod
+    def gerar_serial(cls):
+        """Um serial único, conferido no banco.
+
+        Para criar VÁRIOS de uma vez, prefira `criar_varias`: ela confere o
+        banco uma vez só (o banco está longe, cada consulta custa ~170 ms).
+        """
+        for _ in range(50):
+            serial = cls._sortear_serial()
+            if not cls.objects.filter(serial=serial).exists():
+                return serial
+        raise RuntimeError("Não foi possível gerar um serial único; tente de novo.")
+
+    @classmethod
+    def criar_varias(cls, jogo, quantidade, estabelecimento=None, liberado=False):
+        """Cria N licenças com seriais únicos e devolve a lista criada.
+
+        Uma consulta para carregar os seriais que já existem e uma para
+        gravar (bulk_create); o resto é sorteio em memória.
+        """
+        quantidade = int(quantidade)
+        if quantidade < 1:
+            return []
+        existentes = set(cls.objects.values_list("serial", flat=True))
+        vistos = set()
+        novos = []
+        while len(novos) < quantidade:
+            serial = cls._sortear_serial()
+            if serial in existentes or serial in vistos:
+                continue
+            vistos.add(serial)
+            novos.append(cls(
+                serial=serial, jogo=jogo, estabelecimento=estabelecimento, liberado=liberado,
+            ))
+        cls.objects.bulk_create(novos)
+        return novos
+
+    # ---- validação ----
+    def esta_valida(self):
+        """A licença pode rodar agora? (ativa, liberada e dentro do prazo)."""
+        if not self.ativo or not self.liberado:
+            return False
+        if self.liberado_ate and self.liberado_ate < django_timezone.now():
+            return False
+        return True
+
+    def validar_para(self, device):
+        """Amarra a licença ao aparelho na 1ª vez; recusa aparelho diferente.
+
+        Devolve (ok: bool, motivo: str). No sucesso, grava `device` (na 1ª
+        vez), `ativada_em` (na 1ª vez) e `ultimo_contato` sempre. Supõe que
+        `esta_valida()` já foi conferido por quem chama (a API confere).
+        """
+        device = (device or "").strip()
+        if not device:
+            return False, "sem_device"
+        agora = django_timezone.now()
+        if self.device:
+            if self.device != device:
+                return False, "outro_aparelho"
+            self.ultimo_contato = agora
+            self.save(update_fields=["ultimo_contato", "atualizado"])
+            return True, "ok"
+        # primeira ativação: amarra o aparelho
+        self.device = device
+        self.ativada_em = agora
+        self.ultimo_contato = agora
+        self.save(update_fields=["device", "ativada_em", "ultimo_contato", "atualizado"])
+        return True, "ok"
+
+    def assinar(self, payload):
+        """Assinatura HMAC-SHA256 (hex) do texto, com o segredo do ambiente.
+
+        É o que deixa o jogo confiar no que guardou offline e perceber um
+        servidor falso: só quem tem o LICENCA_SEGREDO consegue reproduzir.
+        """
+        segredo = segredo_licenca().encode("utf-8")
+        mensagem = payload if isinstance(payload, bytes) else str(payload).encode("utf-8")
+        return hmac.new(segredo, mensagem, hashlib.sha256).hexdigest()
+
+
+class ContatoLicenca(models.Model):
+    """Um registro de cada chamada de validação (o histórico que o dono vê).
+
+    Guarda até as tentativas com serial que não existe (licenca em branco),
+    para o dono enxergar sondagem de serial.
+    """
+
+    licenca = models.ForeignKey(
+        LicencaMaquina, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="contatos", verbose_name="Licença",
+    )
+    serial_tentado = models.CharField("Serial tentado", max_length=32, blank=True)
+    device = models.CharField("Aparelho", max_length=200, blank=True)
+    ip = models.GenericIPAddressField("IP", null=True, blank=True)
+    resultado = models.CharField("Resultado", max_length=32)
+    quando = models.DateTimeField("Quando", auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "Contato de licença"
+        verbose_name_plural = "Contatos de licença"
+        ordering = ["-quando"]
+
+    def __str__(self):
+        alvo = self.serial_tentado or (self.licenca and self.licenca.serial) or "—"
+        return f"{alvo} · {self.resultado} · {self.quando:%d/%m/%Y %H:%M}"

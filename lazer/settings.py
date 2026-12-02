@@ -39,6 +39,20 @@ if not SECRET_KEY:
     else:
         raise RuntimeError("SECRET_KEY não configurada no ambiente de produção.")
 
+# ============================================================
+# LICENÇA DAS MÁQUINAS DE ARCADE (LEIA-ME-V10, seção 167)
+# ============================================================
+# LICENCA_SEGREDO: a chave do HMAC que assina a resposta de validação
+# (core/models.segredo_licenca). Como o SECRET_KEY, é obrigatório em
+# produção -- só que a cobrança é na hora de assinar, não aqui: deixar
+# vazio NÃO derruba a subida do site; quem roda sem ela só é a API de
+# licença (erro claro em vez de assinar com chave fraca). Em DEBUG cai
+# num valor derivado do SECRET_KEY.
+# LICENCA_APP_TOKEN: se preenchido, a API de validação exige o cabeçalho
+# X-App-Token igual a ele (evita sondagem de serial). Vazio: sem exigência.
+LICENCA_SEGREDO = os.getenv("LICENCA_SEGREDO", "").strip()
+LICENCA_APP_TOKEN = os.getenv("LICENCA_APP_TOKEN", "").strip()
+
 
 # ============================================================
 # HOSTS / CSRF

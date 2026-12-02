@@ -3,6 +3,7 @@
 from django.urls import path
 
 from .auth_app_views import AppEntrarSocial, AppTokenSocial
+from .licenca_views import LicencaPulsoAPI, LicencaValidarAPI
 from .auth_views import LoginAPI, LogoutAPI, PerfilAPI, RegistroAPI
 from .carrinho_views import SincronizarCarrinhoAPI
 from .favoritos_views import FavoritoAlternarAPI, FavoritoListaAPI
@@ -67,6 +68,10 @@ urlpatterns = [
         ResgatarCupomAPI.as_view(),
         name="cupons_resgatar",
     ),
+
+    # ---------- Licença das máquinas de arcade (seção 167) ----------
+    path("licenca/validar/", LicencaValidarAPI.as_view(), name="licenca_validar"),
+    path("licenca/pulso/", LicencaPulsoAPI.as_view(), name="licenca_pulso"),
 
     # ---------- Institucional (público) ----------
     path("estabelecimentos/", EstabelecimentoListAPI.as_view(), name="estabelecimentos"),
