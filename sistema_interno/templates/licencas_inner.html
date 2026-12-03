@@ -11,19 +11,10 @@
   .ls-serial-chip button{border:0;background:transparent;color:inherit;cursor:pointer;opacity:.6;padding:0;line-height:1}
   .ls-serial-chip button:hover{opacity:1}
 
-  /* ---- gerador ---- */
-  .ls-gerador{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end}
-  .ls-gerador .ls-campo label{display:block;font-size:.78rem;font-weight:600;color:var(--ls-texto-suave,#9aa6b2);margin-bottom:.25rem}
-  .ls-gerador .ls-acao{display:flex;align-items:end}
-  .ls-gerador .ls-acao .btn{width:100%;font-weight:700}
-  .ls-proximo-num{display:flex;align-items:center;gap:.3rem;height:calc(1.5em + .75rem + 2px);padding:.375rem .6rem;border-radius:.5rem;background:linear-gradient(145deg,#1b2430,#0f141c);border:1px solid rgba(255,255,255,.12);font-size:.82rem;color:var(--ls-texto-suave,#8a97a4);white-space:nowrap}
-  .ls-proximo-num b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1.05rem;color:#fff}
-
   /* ---- grade dos jogos oficiais (catálogo clicável) ---- */
   .ls-jogos-grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
   .ls-jogo-card{--cor:#ff6b1a;position:relative;display:block;width:100%;text-align:left;padding:0;border:1px solid rgba(255,255,255,.08);border-radius:18px;overflow:hidden;background:var(--ls-superficie,#141922);box-shadow:0 10px 30px rgba(0,0,0,.28);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
   .ls-jogo-card:hover,.ls-jogo-card:focus-visible{transform:translateY(-4px);box-shadow:0 16px 40px rgba(0,0,0,.4);border-color:color-mix(in srgb,var(--cor) 70%,transparent);outline:none}
-  .ls-jogo-card.ativo{border-color:var(--cor);box-shadow:0 0 0 2px color-mix(in srgb,var(--cor) 60%,transparent),0 16px 40px rgba(0,0,0,.4)}
   .ls-jogo-capa{position:relative;aspect-ratio:16/10;background:#0c0f14 center/cover no-repeat;overflow:hidden}
   .ls-jogo-capa::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(10,12,16,.92) 100%)}
   .ls-jogo-capa .ls-sem-capa{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.4rem;color:rgba(255,255,255,.35);background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--cor) 45%,#111) 0%,#0c0f14 75%)}
@@ -44,6 +35,31 @@
   .ls-num-badge small{font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ls-texto-suave,#8a97a4)}
   .ls-num-badge b{font-size:1.25rem;font-weight:800;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#fff}
   .ls-num-cel{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800}
+
+  /* ---- modal (estilo banco) ---- */
+  .ls-modal-overlay{position:fixed;inset:0;z-index:1080;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(6,8,12,.66);backdrop-filter:blur(6px);opacity:0;transition:opacity .2s ease}
+  .ls-modal-overlay.aberto{display:flex;opacity:1}
+  .ls-modal{--cor:#ff6b1a;width:100%;max-width:470px;background:var(--ls-superficie,#141922);border:1px solid rgba(255,255,255,.1);border-radius:22px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6);transform:translateY(14px) scale(.975);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+  .ls-modal-overlay.aberto .ls-modal{transform:none}
+  .ls-modal-topo{position:relative;padding:20px 22px;background:linear-gradient(135deg,color-mix(in srgb,var(--cor) 36%,#121820),#0e131b);display:flex;align-items:center;gap:14px;border-bottom:1px solid color-mix(in srgb,var(--cor) 34%,transparent)}
+  .ls-modal-capa{width:56px;height:56px;border-radius:13px;background:#0c0f14 center/cover no-repeat;flex:0 0 auto;border:1px solid rgba(255,255,255,.16)}
+  .ls-modal-topo .ls-modal-tit h3{margin:0;font-size:1.18rem;font-weight:800;color:#fff;line-height:1.15}
+  .ls-modal-topo .ls-modal-tit span{font-size:.8rem;color:rgba(255,255,255,.74)}
+  .ls-modal-fechar{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:10px;border:0;background:rgba(0,0,0,.32);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1.1rem;opacity:.85}
+  .ls-modal-fechar:hover{opacity:1;background:rgba(0,0,0,.5)}
+  .ls-modal-corpo{padding:20px 22px;display:flex;flex-direction:column;gap:15px}
+  .ls-campo-modal label{display:block;font-size:.8rem;font-weight:600;color:var(--ls-texto-suave,#9aa6b2);margin-bottom:.32rem}
+  .ls-campo-modal .form-control{border-radius:.7rem}
+  .ls-linha{display:flex;gap:12px}
+  .ls-linha>.ls-campo-modal{flex:1}
+  .ls-num-box{display:flex;align-items:center;gap:.4rem;height:calc(1.5em + 1rem + 2px);padding:.45rem .7rem;border-radius:.7rem;background:linear-gradient(145deg,#1b2430,#0f141c);border:1px solid color-mix(in srgb,var(--cor) 40%,rgba(255,255,255,.12));font-size:.84rem;color:var(--ls-texto-suave,#8a97a4);white-space:nowrap}
+  .ls-num-box b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1.1rem;color:#fff}
+  .ls-modal-rodape{display:flex;gap:10px;padding:16px 22px 20px;border-top:1px solid rgba(255,255,255,.07)}
+  .ls-modal-rodape .btn{flex:1;font-weight:700;padding:.62rem;border-radius:.7rem}
+  .ls-btn-cancelar{background:transparent;border:1px solid rgba(255,255,255,.18);color:var(--ls-texto,#e7edf3)}
+  .ls-btn-cancelar:hover{background:rgba(255,255,255,.06)}
+  .ls-btn-confirmar{background:var(--cor);border:0;color:#0b0d10}
+  .ls-btn-confirmar:hover{filter:brightness(1.06)}
 </style>
 {% endblock %}
 
@@ -57,7 +73,7 @@
     </div>
     <span class="ls-hero-selo"><i class="bi bi-shield-lock-fill" aria-hidden="true"></i>Só o superadministrador</span>
   </div>
-  <p>Gere o <strong>serial (ativador)</strong> de cada máquina para os jogos da casa. Depois, no PC, rode o <strong>GRAVAR_SERIAL.bat</strong> do jogo e cole o serial: o <code>.bat</code> já grava o serial e <strong>monta o APK com ele embutido</strong>. O APK <strong>não sobe aqui</strong> — este painel é só o catálogo de qual serial é de qual máquina. Tudo roda <strong>100% offline</strong>.</p>
+  <p>Clique num jogo para gerar o <strong>serial (ativador)</strong> de uma máquina. Depois, no PC, rode o <strong>GRAVAR_SERIAL.bat</strong> do jogo e cole o serial: o <code>.bat</code> já grava o serial e <strong>monta o APK com ele embutido</strong>. O APK <strong>não sobe aqui</strong> — este painel é só o catálogo de qual serial é de qual máquina. Tudo roda <strong>100% offline</strong>.</p>
 </section>
 
 {% if tabela_ausente %}
@@ -85,51 +101,15 @@
   </article>
 </section>
 
-<section class="ls-card p-3 p-md-4 mb-4" id="gerador">
-  <h2 class="h5 mb-1"><i class="bi bi-upc-scan me-1"></i> Gerar serial</h2>
-  <p class="text-muted mb-3">Escolha o jogo, diga para qual <strong>estabelecimento/máquina</strong> é e gere. Cada serial é único e vale para <strong>uma</strong> máquina.</p>
-  <form method="post" class="ls-gerador">
-    {% csrf_token %}
-    <input type="hidden" name="acao" value="gerar">
-    <div class="ls-campo">
-      <label for="gen-jogo">Jogo</label>
-      <select class="form-select" id="gen-jogo" name="jogo" required>
-        {% for jogo in jogos %}<option value="{{ jogo.slug }}">{{ jogo.titulo }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="ls-campo">
-      <label for="gen-estab">Estabelecimento</label>
-      <select class="form-select" id="gen-estab" name="estabelecimento">
-        <option value="">— sem estabelecimento —</option>
-        {% for e in estabelecimentos %}<option value="{{ e.id }}">{{ e.nome_estabelecimento }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="ls-campo">
-      <label for="gen-apelido">Apelido da máquina <span class="text-muted">(opcional)</span></label>
-      <input class="form-control" id="gen-apelido" type="text" name="apelido" maxlength="80" placeholder="Ex.: Fliperama da entrada">
-    </div>
-    <div class="ls-campo" style="max-width:130px">
-      <label>Nº da máquina</label>
-      <div class="ls-proximo-num" title="Número que vai ser escrito dentro da máquina (automático)">
-        Nº <b id="gen-num" data-base="{{ proximo_numero }}">{{ proximo_numero|stringformat:"04d" }}</b>
-      </div>
-    </div>
-    <div class="ls-campo" style="max-width:110px">
-      <label for="gen-qtd">Quantas</label>
-      <input class="form-control" id="gen-qtd" type="number" name="quantidade" value="1" min="1" max="500">
-    </div>
-    <div class="ls-acao ls-campo">
-      <button class="btn btn-success" type="submit"><i class="bi bi-upc-scan me-1"></i> Gerar serial</button>
-    </div>
-  </form>
-</section>
-
 <section class="mb-4">
   <h2 class="h5 mb-1"><i class="bi bi-joystick me-1"></i> Jogos da Lazer &amp; Sport</h2>
-  <p class="text-muted mb-3">Clique num jogo para escolhê-lo no gerador acima.</p>
+  <p class="text-muted mb-3">Clique num jogo para gerar o serial de uma máquina.</p>
   <div class="ls-jogos-grid">
     {% for jogo in jogos %}
-    <button type="button" class="ls-jogo-card js-escolher-jogo" data-slug="{{ jogo.slug }}" style="--cor: {{ jogo.cor }}" aria-label="Escolher {{ jogo.titulo }}">
+    <button type="button" class="ls-jogo-card js-abrir-modal"
+            data-slug="{{ jogo.slug }}" data-titulo="{{ jogo.titulo }}"
+            data-maquina="{{ jogo.maquina }}" data-cor="{{ jogo.cor }}" data-capa="{{ jogo.capa }}"
+            style="--cor: {{ jogo.cor }}" aria-label="Gerar serial de {{ jogo.titulo }}">
       <div class="ls-jogo-capa"{% if jogo.capa %} style="background-image:url('{{ jogo.capa }}')"{% endif %}>
         <span class="ls-jogo-faixa"></span>
         {% if not jogo.capa %}<span class="ls-sem-capa"><i class="bi bi-joystick"></i></span>{% endif %}
@@ -141,7 +121,7 @@
       </div>
       <div class="ls-jogo-rodape">
         <span><b>{{ jogo.n_licencas }}</b> serial{{ jogo.n_licencas|pluralize }} gerado{{ jogo.n_licencas|pluralize }}</span>
-        <span class="ls-escolher">Gerar <i class="bi bi-arrow-up-circle"></i></span>
+        <span class="ls-escolher">Gerar <i class="bi bi-plus-circle"></i></span>
       </div>
     </button>
     {% endfor %}
@@ -192,16 +172,68 @@
 </section>
 {% else %}
 <section class="ls-card p-4 text-center">
-  <p class="mb-0 text-muted"><i class="bi bi-upc-scan me-1"></i> Nenhum serial gerado ainda. Escolha um jogo e clique em <strong>Gerar serial</strong>.</p>
+  <p class="mb-0 text-muted"><i class="bi bi-upc-scan me-1"></i> Nenhum serial gerado ainda. Clique num jogo acima para gerar o primeiro.</p>
 </section>
 {% endif %}
+
+<!-- MODAL: gerar serial -->
+<datalist id="lista-estabelecimentos">
+  {% for e in estabelecimentos %}<option value="{{ e.nome_estabelecimento }}">{% endfor %}
+</datalist>
+
+<div class="ls-modal-overlay" id="ls-modal" aria-hidden="true">
+  <div class="ls-modal" role="dialog" aria-modal="true" aria-labelledby="ls-modal-titulo">
+    <form method="post" id="ls-modal-form">
+      {% csrf_token %}
+      <input type="hidden" name="acao" value="gerar">
+      <input type="hidden" name="jogo" id="ls-modal-slug" value="">
+      <div class="ls-modal-topo">
+        <span class="ls-modal-capa" id="ls-modal-capa"></span>
+        <div class="ls-modal-tit">
+          <h3 id="ls-modal-titulo">Jogo</h3>
+          <span id="ls-modal-maquina">máquina</span>
+        </div>
+        <button type="button" class="ls-modal-fechar js-fechar-modal" aria-label="Fechar"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="ls-modal-corpo">
+        <div class="ls-campo-modal">
+          <label for="ls-estab">Nome do estabelecimento</label>
+          <input class="form-control" id="ls-estab" type="text" name="estabelecimento_nome"
+                 list="lista-estabelecimentos" maxlength="180" autocomplete="off"
+                 placeholder="Ex.: Shopping Centro">
+        </div>
+        <div class="ls-campo-modal">
+          <label for="ls-apelido">Apelido da máquina <span class="text-muted">(opcional)</span></label>
+          <input class="form-control" id="ls-apelido" type="text" name="apelido" maxlength="80"
+                 placeholder="Ex.: Fliperama da entrada">
+        </div>
+        <div class="ls-linha">
+          <div class="ls-campo-modal" style="max-width:120px">
+            <label for="ls-qtd">Quantas</label>
+            <input class="form-control" id="ls-qtd" type="number" name="quantidade" value="1" min="1" max="500">
+          </div>
+          <div class="ls-campo-modal">
+            <label>Nº da máquina</label>
+            <div class="ls-num-box" title="Número para escrever DENTRO da máquina (automático)">
+              Nº <b id="ls-num" data-base="{{ proximo_numero }}">{{ proximo_numero|stringformat:"04d" }}</b>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="ls-modal-rodape">
+        <button type="button" class="btn ls-btn-cancelar js-fechar-modal">Cancelar</button>
+        <button type="submit" class="btn ls-btn-confirmar"><i class="bi bi-upc-scan me-1"></i> Confirmar e gerar</button>
+      </div>
+    </form>
+  </div>
+</div>
 
 {% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script>
-  // Copiar serial
+  // ---- copiar serial ----
   document.addEventListener("click", function (e) {
     var botao = e.target.closest ? e.target.closest(".js-copiar") : null;
     if (!botao) return;
@@ -222,34 +254,64 @@
     }
   });
 
-  // Mostrar a faixa de Nº conforme a quantidade (ex.: Nº 0007–0011)
+  // ---- modal de gerar serial ----
   (function () {
-    var elNum = document.getElementById("gen-num");
-    var elQtd = document.getElementById("gen-qtd");
-    if (!elNum || !elQtd) return;
+    var overlay = document.getElementById("ls-modal");
+    if (!overlay) return;
+    var modal = overlay.querySelector(".ls-modal");
+    var elSlug = document.getElementById("ls-modal-slug");
+    var elTit = document.getElementById("ls-modal-titulo");
+    var elMaq = document.getElementById("ls-modal-maquina");
+    var elCapa = document.getElementById("ls-modal-capa");
+    var elEstab = document.getElementById("ls-estab");
+    var elApelido = document.getElementById("ls-apelido");
+    var elQtd = document.getElementById("ls-qtd");
+    var elNum = document.getElementById("ls-num");
     var base = parseInt(elNum.getAttribute("data-base"), 10) || 1;
+
     function pad(n) { return ("000" + n).slice(-4); }
-    function atualizar() {
+    function atualizarNum() {
       var q = Math.max(1, Math.min(500, parseInt(elQtd.value, 10) || 1));
       elNum.textContent = q > 1 ? (pad(base) + "–" + pad(base + q - 1)) : pad(base);
     }
-    elQtd.addEventListener("input", atualizar);
-    atualizar();
-  })();
+    function abrir(dados) {
+      elSlug.value = dados.slug;
+      elTit.textContent = dados.titulo;
+      elMaq.textContent = dados.maquina;
+      modal.style.setProperty("--cor", dados.cor || "#ff6b1a");
+      elCapa.style.backgroundImage = dados.capa ? ("url('" + dados.capa + "')") : "none";
+      elEstab.value = ""; elApelido.value = ""; elQtd.value = 1;
+      atualizarNum();
+      overlay.classList.add("aberto");
+      overlay.setAttribute("aria-hidden", "false");
+      document.body.style.overflow = "hidden";
+      setTimeout(function () { elEstab.focus(); }, 180);
+    }
+    function fechar() {
+      overlay.classList.remove("aberto");
+      overlay.setAttribute("aria-hidden", "true");
+      document.body.style.overflow = "";
+    }
 
-  // Clicar num jogo do catálogo escolhe ele no gerador e rola até lá
-  document.addEventListener("click", function (e) {
-    var card = e.target.closest ? e.target.closest(".js-escolher-jogo") : null;
-    if (!card) return;
-    var slug = card.getAttribute("data-slug");
-    var select = document.getElementById("gen-jogo");
-    if (select) { select.value = slug; }
-    document.querySelectorAll(".ls-jogo-card.ativo").forEach(function (c) { c.classList.remove("ativo"); });
-    card.classList.add("ativo");
-    var gerador = document.getElementById("gerador");
-    if (gerador) { gerador.scrollIntoView({ behavior: "smooth", block: "start" }); }
-    var apelido = document.getElementById("gen-apelido");
-    if (apelido) { setTimeout(function () { apelido.focus(); }, 350); }
-  });
+    document.addEventListener("click", function (e) {
+      var card = e.target.closest ? e.target.closest(".js-abrir-modal") : null;
+      if (card) {
+        abrir({
+          slug: card.getAttribute("data-slug"),
+          titulo: card.getAttribute("data-titulo"),
+          maquina: card.getAttribute("data-maquina"),
+          cor: card.getAttribute("data-cor"),
+          capa: card.getAttribute("data-capa"),
+        });
+        return;
+      }
+      if (e.target.closest && e.target.closest(".js-fechar-modal")) { fechar(); return; }
+      if (e.target === overlay) { fechar(); }  // clicar no fundo fecha
+    });
+    elQtd.addEventListener("input", atualizarNum);
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && overlay.classList.contains("aberto")) { fechar(); }
+    });
+  })();
 </script>
 {% endblock %}

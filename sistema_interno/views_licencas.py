@@ -106,10 +106,15 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
             quantidade = 1
         quantidade = max(1, min(500, quantidade))
 
+        # O estabelecimento é DIGITADO pelo nome: reaproveita um com o mesmo
+        # nome (sem diferenciar maiúsculas) ou cria um novo na hora.
         estab = None
-        estab_id = (request.POST.get("estabelecimento") or "").strip()
-        if estab_id:
-            estab = Estabelecimentos.objects.filter(pk=estab_id).first()
+        estab_nome = (request.POST.get("estabelecimento_nome") or "").strip()
+        if estab_nome:
+            estab = (Estabelecimentos.objects
+                     .filter(nome_estabelecimento__iexact=estab_nome).first())
+            if estab is None:
+                estab = Estabelecimentos.objects.create(nome_estabelecimento=estab_nome[:180])
 
         apelido = (request.POST.get("apelido") or "").strip()[:80]
 
