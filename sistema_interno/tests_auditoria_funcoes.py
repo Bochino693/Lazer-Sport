@@ -80,6 +80,7 @@ MATRIZ = {
     "avaliacao_setores": SO_ADMIN,
     "objetos_3d_inner": SO_ADMIN,
     "jogos_inner": SO_ADMIN,
+    "licencas_inner": SO_ADMIN,
     # anúncios e presentes dos jogos (seção 153): a Gestão configura
     "recompensas_jogos": {"gestao"},
 }

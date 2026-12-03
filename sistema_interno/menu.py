@@ -134,6 +134,7 @@ BLOCOS = {
     ),
     "Lazer & Sport Games": (
         Item("Jogos do portal", "jogos_inner", "bi-controller", "usuarios", rotulo="Jogos · APK · Windows"),
+        Item("Licenças das máquinas", "licencas_inner", "bi-key-fill", "usuarios", rotulo="Serial · APK por máquina"),
         Item("Ao vivo no portal", "jogos_ao_vivo", "bi-broadcast", "usuarios"),
         Item("Anúncios e presentes dos jogos", "recompensas_jogos", "bi-gift-fill", "usuarios",
              rotulo="Anúncios e presentes"),
