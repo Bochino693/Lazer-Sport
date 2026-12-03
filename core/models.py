@@ -4553,6 +4553,73 @@ def segredo_licenca():
     raise RuntimeError("LICENCA_SEGREDO não configurada no ambiente de produção.")
 
 
+class ChaveLicenca(models.Model):
+    """O par de chaves RSA que assina o carimbo da licença (assinatura assimétrica).
+
+    Os repositórios dos JOGOS são PÚBLICOS: o jogo não pode embutir segredo.
+    Por isso o carimbo da API vem também com uma assinatura RSA que o jogo
+    confere com a CHAVE PÚBLICA (pub_pem) -- essa pode ser exposta/embutida.
+    A chave PRIVADA (priv_pem) fica SÓ no banco: nunca em repositório, página,
+    log ou resposta de API. É criada uma vez (singleton) e usada sempre;
+    trocá-la invalida os carimbos que os jogos já guardaram.
+
+    (O HMAC de LicencaMaquina.assinar continua: serve internamente. O que o
+    jogo público não tem como verificar é o HMAC -- daí a assinatura RSA.)
+    """
+
+    priv_pem = models.TextField("Chave privada (PEM)")
+    pub_pem = models.TextField("Chave pública (PEM)")
+    criada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Chave de licença"
+        verbose_name_plural = "Chave de licença"
+
+    def __str__(self):
+        return f"Chave de licença ({self.criada_em:%d/%m/%Y})"
+
+    @classmethod
+    def atual(cls):
+        """A chave guardada; gera o par RSA-2048 na primeira vez (lazy).
+
+        Devolve sempre a de menor pk: mesmo que duas corram por acaso numa
+        corrida, as assinaturas ficam estáveis. (Padrão do ChaveDosApks.)
+        """
+        chave = cls.objects.order_by("pk").first()
+        if chave is not None:
+            return chave
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+
+        par = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        priv_pem = par.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        ).decode()
+        pub_pem = par.public_key().public_bytes(
+            serialization.Encoding.PEM,
+            serialization.PublicFormat.SubjectPublicKeyInfo,
+        ).decode()
+        return cls.objects.create(priv_pem=priv_pem, pub_pem=pub_pem)
+
+    def assinar(self, payload):
+        """Assinatura RSA-SHA256 (PKCS1v15) do texto, em base64 (str).
+
+        Só quem tem a chave PRIVADA produz; o jogo confere com a pública. É o
+        que deixa o jogo confiar no carimbo sem embutir segredo nenhum.
+        """
+        import base64
+
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import padding
+
+        mensagem = payload if isinstance(payload, bytes) else str(payload).encode("utf-8")
+        privada = serialization.load_pem_private_key(self.priv_pem.encode(), password=None)
+        assinatura = privada.sign(mensagem, padding.PKCS1v15(), hashes.SHA256())
+        return base64.b64encode(assinatura).decode("ascii")
+
+
 class LicencaMaquina(Prime):
     """A licença de UMA máquina de arcade para rodar UM jogo do catálogo.
 

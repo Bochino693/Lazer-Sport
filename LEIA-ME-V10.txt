@@ -13597,6 +13597,44 @@ ACRÉSCIMO (ÚLTIMO IP DE CADA MÁQUINA NA FICHA)
     `DJANGO_SETTINGS_MODULE=lazer.settings_test /home/user/.venv-ls/bin/python
     manage.py test core sistema_interno contas rh --parallel 1`.
 
+ACRÉSCIMO (ASSINATURA ASSIMÉTRICA / RSA NO CARIMBO)
+  * O PEDIDO DO DONO: os repositórios dos JOGOS são públicos, então o jogo não
+    pode embutir segredo nenhum. O carimbo da API precisa ser VERIFICÁVEL pelo
+    jogo com uma CHAVE PÚBLICA.
+  * A CAUSA: a resposta de sucesso só vinha com o HMAC-SHA256 (assinatura;
+    segredo simétrico LICENCA_SEGREDO). Serve internamente, mas o jogo público
+    não tem como verificar HMAC sem o segredo (que vazaria no repo). Faltava
+    uma assinatura de chave PÚBLICA.
+  * O QUE MUDOU:
+      - MODELO ChaveLicenca (core/models.py, padrão do ChaveDosApks): singleton
+        com priv_pem, pub_pem e criada_em. ChaveLicenca.atual() devolve a chave
+        guardada e, na 1ª vez, GERA um par RSA-2048 (cryptography) e grava. A
+        PRIVADA fica SÓ no banco -- nunca em repo, página, log ou resposta de
+        API; a PÚBLICA pode ser exposta. .assinar(texto) -> base64 da
+        assinatura RSA-SHA256 PKCS1v15. NÃO é registrada no admin (não expor a
+        privada).
+      - API (core/api/licenca_views.py): no sucesso (validar e pulso, no
+        _payload_sucesso que os dois usam) o payload ganhou o campo
+        assinatura_rsa = base64(RSA-SHA256 PKCS1v15 do MESMO carimbo
+        "ts|serial|device"). Os campos de antes (inclusive o HMAC assinatura)
+        continuam iguais -- só acrescentou, nada quebrou.
+      - COMANDO (core/management/commands/licenca_chave_publica.py):
+            python manage.py licenca_chave_publica
+        imprime a chave PÚBLICA (PEM) para o dono embutir nos jogos. A privada
+        NUNCA é impressa. Não há endpoint público: é só para copiar a PEM.
+        >>> A PÚBLICA DE VERDADE É A DO BANCO DE PRODUÇÃO (Supabase): rode o
+        comando NO RENDER depois do deploy para pegar a PEM certa. Uma PEM
+        gerada numa cópia local é de OUTRA chave e NÃO serve para o jogo. <<<
+  * ARQUIVOS: core/models.py (ChaveLicenca), core/api/licenca_views.py
+    (assinatura_rsa no _payload_sucesso), core/management/commands/
+    licenca_chave_publica.py (novo), core/migrations/0239_chave_licenca_rsa.py
+    (novo, só esquema -- CreateModel, sem RunPython; a chave nasce em runtime,
+    não na migração), core/tests_licenca_maquina.py (4 casos novos).
+  * TESTES: atual() cria o par uma vez só (singleton) e separa priv/pub; o
+    carimbo de sucesso traz assinatura_rsa verificável pela chave PÚBLICA (com
+    cryptography) e o HMAC continua no payload; carimbo adulterado NÃO confere;
+    o comando imprime só a pública (nunca "PRIVATE KEY").
+
 
 ==========================================================================
 168. ÁREA SEGURA DO PAINEL NO APP INSTALADO (PWA standalone no celular)

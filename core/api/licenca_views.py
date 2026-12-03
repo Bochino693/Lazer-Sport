@@ -25,7 +25,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.models import ContatoLicenca, LicencaMaquina
+from core.models import ChaveLicenca, ContatoLicenca, LicencaMaquina
 from core.registro_cadastro import ip_da_requisicao
 
 from .serializer import LicencaValidarSerializer
@@ -75,6 +75,10 @@ def _payload_sucesso(licenca, device, agora):
         "liberado_ate": licenca.liberado_ate.isoformat() if licenca.liberado_ate else None,
         "carimbo": carimbo,
         "assinatura": licenca.assinar(carimbo),
+        # Assinatura assimétrica (RSA): o jogo público confere com a chave
+        # pública, sem embutir segredo nenhum. O HMAC acima fica para o uso
+        # interno. Mesmo carimbo das duas.
+        "assinatura_rsa": ChaveLicenca.atual().assinar(carimbo),
         "validade_seg": _validade_cache(licenca, agora),
     }
 

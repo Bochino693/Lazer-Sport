@@ -6,6 +6,7 @@ assinatura HMAC), o comando `gerar_seriais`, e a API de validação/pulso
 vencido, jogo errado, outro aparelho, token de app).
 """
 
+import base64
 import hashlib
 import hmac
 import re
@@ -314,6 +315,85 @@ class ApiPulsoTests(TestCase):
         self.assertTrue(r.json()["valido"])
         self.lic.refresh_from_db()
         self.assertEqual(self.lic.ultimo_ip, "198.51.100.9")
+
+
+@override_settings(LICENCA_SEGREDO=SEGREDO)
+class AssinaturaRsaTests(TestCase):
+    """A assinatura ASSIMÉTRICA (RSA) do carimbo: o jogo público confere com
+    a chave pública, sem embutir segredo. O HMAC continua no payload."""
+
+    def setUp(self):
+        self.jogo = _jogo()
+        self.url = reverse("api:licenca_validar")
+        self.lic = LicencaMaquina.objects.create(
+            serial=LicencaMaquina.gerar_serial(), jogo=self.jogo, liberado=True,
+        )
+
+    def test_atual_cria_so_uma_vez_e_separa_as_chaves(self):
+        from .models import ChaveLicenca
+
+        a = ChaveLicenca.atual()
+        b = ChaveLicenca.atual()
+        self.assertEqual(a.pk, b.pk)  # singleton
+        self.assertEqual(ChaveLicenca.objects.count(), 1)
+        self.assertIn("PRIVATE KEY", a.priv_pem)
+        self.assertIn("PUBLIC KEY", a.pub_pem)
+        self.assertNotIn("PRIVATE KEY", a.pub_pem)
+
+    def test_carimbo_tem_assinatura_rsa_verificavel_pela_publica(self):
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import padding
+
+        from .models import ChaveLicenca
+
+        r = self.client.post(
+            self.url, data={"serial": self.lic.serial, "device": "aparelho-1"},
+            content_type="application/json",
+        )
+        dados = r.json()
+        self.assertTrue(dados["valido"])
+        # o HMAC (uso interno) continua no payload -- nada quebrou
+        self.assertIn("assinatura", dados)
+        # a assinatura assimétrica confere com a chave PÚBLICA (não lança = ok)
+        self.assertIn("assinatura_rsa", dados)
+        publica = serialization.load_pem_public_key(ChaveLicenca.atual().pub_pem.encode())
+        publica.verify(
+            base64.b64decode(dados["assinatura_rsa"]),
+            dados["carimbo"].encode(),
+            padding.PKCS1v15(),
+            hashes.SHA256(),
+        )
+
+    def test_assinatura_rsa_nao_confere_carimbo_adulterado(self):
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import padding
+
+        from .models import ChaveLicenca
+
+        r = self.client.post(
+            self.url, data={"serial": self.lic.serial, "device": "aparelho-1"},
+            content_type="application/json",
+        )
+        dados = r.json()
+        publica = serialization.load_pem_public_key(ChaveLicenca.atual().pub_pem.encode())
+        with self.assertRaises(InvalidSignature):
+            publica.verify(
+                base64.b64decode(dados["assinatura_rsa"]),
+                (dados["carimbo"] + "x").encode(),  # carimbo mexido
+                padding.PKCS1v15(),
+                hashes.SHA256(),
+            )
+
+    def test_command_imprime_so_a_publica(self):
+        from .models import ChaveLicenca
+
+        saida = StringIO()
+        call_command("licenca_chave_publica", stdout=saida)
+        texto = saida.getvalue()
+        self.assertIn("BEGIN PUBLIC KEY", texto)
+        self.assertNotIn("PRIVATE KEY", texto)  # a privada NUNCA sai no command
+        self.assertIn(ChaveLicenca.atual().pub_pem.strip(), texto)
 
 
 class AdminTests(TestCase):
