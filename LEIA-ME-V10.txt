@@ -13480,7 +13480,8 @@ O QUE MUDOU
     licenças antes), estabelecimento (FK Estabelecimentos, opcional),
     apelido, liberado (a chave do dono; nasce False), liberado_ate (prazo;
     vazio = sem prazo), device (amarrado na 1ª ativação; apague para soltar a
-    licença), ativada_em, ultimo_contato, observacao. Métodos:
+    licença), ativada_em, ultimo_contato, ultimo_ip (o IP do último contato
+    que deu certo -- ver o ACRÉSCIMO no fim desta seção), observacao. Métodos:
       - gerar_serial() -> um serial único (confere no banco); criar_varias()
         -> cria N de uma vez com DUAS consultas só (carrega os existentes e
         grava em bulk_create -- o banco está longe, cada consulta custa caro);
@@ -13494,8 +13495,9 @@ O QUE MUDOU
     -- o histórico que o dono vê e onde se enxerga sondagem de serial.
   * ADMIN (core/admin.py): LicencaMaquinaAdmin com a lista (serial, jogo,
     estabelecimento, liberado, liberado_ate, aparelho, ativada_em,
-    ultimo_contato, ativo), filtros (liberado, ativo, jogo, estabelecimento),
-    busca (serial, device, apelido) e as AÇÕES "Liberar", "Bloquear" e "Gerar
+    ultimo_contato, ultimo_ip, ativo), filtros (liberado, ativo, jogo,
+    estabelecimento), busca (serial, device, apelido, ultimo_ip) e as AÇÕES
+    "Liberar", "Bloquear" e "Gerar
     seriais para um jogo…" (esta abre uma tela pedindo o jogo e a quantidade e
     cria os seriais -- template em core/templates/admin/core/licencamaquina/
     gerar_seriais.html). ContatoLicencaAdmin é só leitura.
@@ -13570,6 +13572,30 @@ o aparelho certo -> valido:true com carimbo e assinatura e validade_seg 604800;
 aparelho diferente -> outro_aparelho; bloqueada -> bloqueado; serial inexistente
 -> nao_encontrado. NÃO conferido: a assinatura do lado do jogo (fora do escopo:
 não se tocou no APK); aparelho de arcade de verdade.
+
+ACRÉSCIMO (ÚLTIMO IP DE CADA MÁQUINA NA FICHA)
+  * O PEDIDO DO DONO: "ponha o ÚLTIMO IP de cada máquina na ficha da licença,
+    pra eu ver de relance no painel".
+  * A CAUSA: o log ContatoLicenca já guarda o ip de cada contato, mas para ver
+    o IP de uma máquina o dono tinha de abrir o histórico e caçar a última
+    linha dela. A ficha da licença não mostrava IP nenhum.
+  * O QUE MUDOU: novo campo LicencaMaquina.ultimo_ip (GenericIPAddressField,
+    null/blank). A API grava ele NO SUCESSO (validação e pulso), junto com o
+    ultimo_contato (no pulso, no MESMO save -- sem consulta a mais; no validar,
+    logo após o validar_para); só quando há IP resolvido (não apaga um bom com
+    None). NÃO grava em serial inexistente (não há licença) nem em validação
+    que dá errado. No admin, ultimo_ip entra no list_display, na busca e no
+    bloco "Aparelho amarrado" (só leitura). O HMAC e o resto da lógica de
+    licença não mudaram.
+  * ARQUIVOS: core/models.py (campo ultimo_ip), core/api/licenca_views.py
+    (grava no sucesso de validar e pulso), core/admin.py (list_display, busca,
+    fieldset), core/migrations/0238_licenca_ultimo_ip.py (novo, só esquema --
+    AddField, sem RunPython), core/tests_licenca_maquina.py (4 casos novos).
+  * TESTES: validar com sucesso grava o ultimo_ip (REMOTE_ADDR conferido);
+    pulso com sucesso grava o ultimo_ip; serial inexistente NÃO grava em
+    nenhuma licença; validação bloqueada NÃO grava. Comando da casa:
+    `DJANGO_SETTINGS_MODULE=lazer.settings_test /home/user/.venv-ls/bin/python
+    manage.py test core sistema_interno contas rh --parallel 1`.
 
 
 ==========================================================================

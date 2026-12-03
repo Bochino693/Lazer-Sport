@@ -1340,12 +1340,12 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
 
     list_display = (
         "serial", "jogo", "estabelecimento", "liberado", "liberado_ate",
-        "device_curto", "ativada_em", "ultimo_contato", "ativo",
+        "device_curto", "ativada_em", "ultimo_contato", "ultimo_ip", "ativo",
     )
     list_display_links = ("serial",)
     list_filter = ("liberado", "ativo", "jogo", "estabelecimento")
-    search_fields = ("serial", "device", "apelido")
-    readonly_fields = ("serial", "ativada_em", "ultimo_contato", "criacao", "atualizado")
+    search_fields = ("serial", "device", "apelido", "ultimo_ip")
+    readonly_fields = ("serial", "ativada_em", "ultimo_contato", "ultimo_ip", "criacao", "atualizado")
     actions = ("acao_liberar", "acao_bloquear", "acao_gerar_seriais")
     fieldsets = (
         ("A máquina", {
@@ -1357,7 +1357,7 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
                            "Prazo vazio = sem prazo.",
         }),
         ("Aparelho amarrado", {
-            "fields": ("device", "ativada_em", "ultimo_contato"),
+            "fields": ("device", "ativada_em", "ultimo_contato", "ultimo_ip"),
             "description": "O aparelho é amarrado na primeira ativação. Apague o campo "
                            "“Aparelho” para soltar a licença e deixar ativar em outra máquina.",
         }),

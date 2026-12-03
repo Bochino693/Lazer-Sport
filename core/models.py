@@ -4596,6 +4596,10 @@ class LicencaMaquina(Prime):
     )
     ativada_em = models.DateTimeField("Ativada em", null=True, blank=True)
     ultimo_contato = models.DateTimeField("Último contato", null=True, blank=True)
+    ultimo_ip = models.GenericIPAddressField(
+        "Último IP", null=True, blank=True,
+        help_text="O IP da última validação/pulso que deu certo.",
+    )
     observacao = models.TextField("Observação", blank=True)
 
     class Meta:

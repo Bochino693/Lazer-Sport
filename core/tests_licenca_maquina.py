@@ -228,6 +228,28 @@ class ApiValidarTests(TestCase):
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.json()["motivo"], "dados_invalidos")
 
+    def test_sucesso_grava_ultimo_ip(self):
+        lic = self._licenca()
+        r = self._post({"serial": lic.serial, "device": "aparelho-1"}, REMOTE_ADDR="203.0.113.7")
+        self.assertTrue(r.json()["valido"])
+        lic.refresh_from_db()
+        self.assertEqual(lic.ultimo_ip, "203.0.113.7")
+
+    def test_serial_inexistente_nao_grava_ip(self):
+        # sem licença não há onde gravar: nenhuma fica com ultimo_ip
+        lic = self._licenca()
+        self._post({"serial": "AAAA-AAAA-AAAA-AAAA", "device": "d1"}, REMOTE_ADDR="203.0.113.7")
+        lic.refresh_from_db()
+        self.assertIsNone(lic.ultimo_ip)
+        self.assertFalse(LicencaMaquina.objects.exclude(ultimo_ip=None).exists())
+
+    def test_falha_nao_grava_ip(self):
+        # validação que não dá certo (bloqueada) não grava o IP
+        lic = self._licenca(liberado=False)
+        self._post({"serial": lic.serial, "device": "d1"}, REMOTE_ADDR="203.0.113.7")
+        lic.refresh_from_db()
+        self.assertIsNone(lic.ultimo_ip)
+
 
 @override_settings(LICENCA_SEGREDO=SEGREDO, LICENCA_APP_TOKEN="token-app")
 class ApiTokenAppTests(TestCase):
@@ -282,6 +304,16 @@ class ApiPulsoTests(TestCase):
         self.lic.validar_para("aparelho-1")
         r = self._post({"serial": self.lic.serial, "device": "aparelho-2"})
         self.assertEqual(r.json()["motivo"], "outro_aparelho")
+
+    def test_pulso_grava_ultimo_ip(self):
+        self.lic.validar_para("aparelho-1")
+        r = self.client.post(
+            self.url, data={"serial": self.lic.serial, "device": "aparelho-1"},
+            content_type="application/json", REMOTE_ADDR="198.51.100.9",
+        )
+        self.assertTrue(r.json()["valido"])
+        self.lic.refresh_from_db()
+        self.assertEqual(self.lic.ultimo_ip, "198.51.100.9")
 
 
 class AdminTests(TestCase):

@@ -129,6 +129,12 @@ class LicencaValidarAPI(APIView):
             _registrar(licenca, serial, device, ip, motivo)
             return Response({"valido": False, "motivo": motivo})
 
+        # Guarda o último IP para o dono ver de relance na ficha (só quando há
+        # IP resolvido, para não apagar um bom com None num acesso sem IP).
+        if ip:
+            licenca.ultimo_ip = ip
+            licenca.save(update_fields=["ultimo_ip"])
+
         _registrar(licenca, serial, device, ip, "ok")
         return Response(_payload_sucesso(licenca, device, django_timezone.now()))
 
@@ -180,6 +186,12 @@ class LicencaPulsoAPI(APIView):
 
         agora = django_timezone.now()
         licenca.ultimo_contato = agora
-        licenca.save(update_fields=["ultimo_contato", "atualizado"])
+        # O último IP vai no mesmo save (sem consulta a mais); só quando há IP
+        # resolvido, para não apagar um bom com None num pulso sem IP.
+        campos = ["ultimo_contato", "atualizado"]
+        if ip:
+            licenca.ultimo_ip = ip
+            campos.append("ultimo_ip")
+        licenca.save(update_fields=campos)
         _registrar(licenca, serial, device, ip, "pulso_ok")
         return Response(_payload_sucesso(licenca, device, agora))
