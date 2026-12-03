@@ -1339,13 +1339,13 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
     """
 
     list_display = (
-        "serial", "jogo", "estabelecimento", "liberado", "liberado_ate",
-        "device_curto", "ativada_em", "ultimo_contato", "ultimo_ip", "ativo",
+        "serial", "apelido", "jogo", "estabelecimento", "liberado", "baixar_apk",
+        "liberado_ate", "device_curto", "ativada_em", "ultimo_contato", "ultimo_ip", "ativo",
     )
     list_display_links = ("serial",)
     list_filter = ("liberado", "ativo", "jogo", "estabelecimento")
     search_fields = ("serial", "device", "apelido", "ultimo_ip")
-    readonly_fields = ("serial", "ativada_em", "ultimo_contato", "ultimo_ip", "criacao", "atualizado")
+    readonly_fields = ("serial", "ativada_em", "ultimo_contato", "ultimo_ip", "apk_enviado_em", "criacao", "atualizado")
     actions = ("acao_liberar", "acao_bloquear", "acao_gerar_seriais")
     fieldsets = (
         ("A máquina", {
@@ -1355,6 +1355,12 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
             "fields": ("liberado", "liberado_ate"),
             "description": "Desmarque “Liberado” para a máquina parar de rodar o jogo. "
                            "Prazo vazio = sem prazo.",
+        }),
+        ("APK desta máquina (com o serial)", {
+            "fields": ("apk", "apk_enviado_em"),
+            "description": "Monte o APK no PC com o serial DESTA máquina "
+                           "(tools\\preparar_licenca.ps1 -Serial <o serial acima>) e envie aqui. "
+                           "Fica guardado e dá para baixar de novo quando precisar reinstalar.",
         }),
         ("Aparelho amarrado", {
             "fields": ("device", "ativada_em", "ultimo_contato", "ultimo_ip"),
@@ -1373,6 +1379,21 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
         if not obj.device:
             return "— (não ativada)"
         return obj.device if len(obj.device) <= 18 else obj.device[:16] + "…"
+
+    @admin.display(description="APK")
+    def baixar_apk(self, obj):
+        url = obj.apk_url
+        if not url:
+            return "—"
+        from django.utils.html import format_html
+        return format_html('<a href="{}" target="_blank" rel="noopener">baixar</a>', url)
+
+    def save_model(self, request, obj, form, change):
+        # carimba a data quando o APK desta máquina é enviado (ou trocado)
+        if "apk" in getattr(form, "changed_data", []):
+            from django.utils import timezone
+            obj.apk_enviado_em = timezone.now() if obj.apk else None
+        super().save_model(request, obj, form, change)
 
     @admin.action(description="Liberar as selecionadas")
     def acao_liberar(self, request, queryset):
