@@ -4668,6 +4668,18 @@ class LicencaMaquina(Prime):
         help_text="O IP da última validação/pulso que deu certo.",
     )
     observacao = models.TextField("Observação", blank=True)
+    # O APK JÁ MONTADO com o serial DESTA máquina (o que saiu do
+    # preparar_licenca.ps1 -Serial <serial> + GERAR_APK). Guardar aqui
+    # amarra a cópia do jogo à máquina: você sabe qual APK é de qual
+    # máquina e pode baixar de novo para reinstalar. Vai para o mesmo
+    # armazenamento dos outros arquivos de jogo (Cloudinary em produção).
+    apk = models.FileField(
+        "APK desta máquina (com o serial)", upload_to="licencas/apks/",
+        storage=_armazenamento_jogo, blank=True, max_length=300,
+        help_text="O APK montado no PC com o serial DESTA máquina. Assim o site sabe "
+                  "qual cópia é de qual máquina e você baixa de novo quando precisar reinstalar.",
+    )
+    apk_enviado_em = models.DateTimeField("APK enviado em", null=True, blank=True)
 
     class Meta:
         verbose_name = "Licença de máquina"
@@ -4676,6 +4688,23 @@ class LicencaMaquina(Prime):
 
     def __str__(self):
         return f"{self.serial} — {self.apelido or self.jogo.nome}"
+
+    @property
+    def apk_url(self):
+        """O endereço do APK desta máquina (vazio se ainda não enviaram)."""
+        if not self.apk:
+            return ""
+        try:
+            return self.apk.url
+        except Exception:
+            return ""
+
+    def clean(self):
+        super().clean()
+        if self.apk and not getattr(self.apk, "_committed", True):
+            if not self.apk.name.lower().endswith(".apk"):
+                from django.core.exceptions import ValidationError
+                raise ValidationError({"apk": "O arquivo precisa ser um .apk."})
 
     # ---- geração de seriais ----
     @staticmethod
