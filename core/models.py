@@ -4655,6 +4655,12 @@ class LicencaMaquina(Prime):
         "Apelido da máquina", max_length=80, blank=True,
         help_text="Um nome seu para achar fácil. Ex.: Fliperama da entrada.",
     )
+    numero_maquina = models.PositiveIntegerField(
+        "Nº da máquina", unique=True, null=True, blank=True, db_index=True,
+        help_text="Número curto e único de cada máquina, para escrever DENTRO "
+                  "dela e achar exatamente qual é (não só pelo estabelecimento). "
+                  "É dado automático ao gerar o serial.",
+    )
     liberado = models.BooleanField(
         "Liberado", default=False,
         help_text="Desmarcado, a máquina NÃO roda o jogo. É a sua chave de liberação.",
@@ -4770,7 +4776,11 @@ class LicencaMaquina(Prime):
         if quantidade < 1:
             return []
         jogo_slug = (jogo_slug or "").strip()
-        existentes = set(cls.objects.values_list("serial", flat=True))
+        # Uma consulta só carrega os seriais que já existem E o maior Nº de
+        # máquina (para continuar a numeração sem uma consulta a mais).
+        pares = list(cls.objects.values_list("serial", "numero_maquina"))
+        existentes = {serial for serial, _ in pares}
+        proximo_numero = max((n for _, n in pares if n is not None), default=0) + 1
         vistos = set()
         novos = []
         while len(novos) < quantidade:
@@ -4780,6 +4790,7 @@ class LicencaMaquina(Prime):
             vistos.add(serial)
             novos.append(cls(
                 serial=serial, jogo=jogo, jogo_slug=jogo_slug,
+                numero_maquina=proximo_numero + len(novos),
                 estabelecimento=estabelecimento, liberado=liberado,
             ))
         cls.objects.bulk_create(novos)

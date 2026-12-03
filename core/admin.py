@@ -1339,19 +1339,20 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
     """
 
     list_display = (
-        "serial", "apelido", "jogo_label", "estabelecimento", "liberado", "baixar_apk",
+        "numero_maquina", "serial", "apelido", "jogo_label", "estabelecimento", "liberado", "baixar_apk",
         "liberado_ate", "device_curto", "ativada_em", "ultimo_contato", "ultimo_ip", "ativo",
     )
-    list_display_links = ("serial",)
+    list_display_links = ("numero_maquina", "serial")
     list_filter = ("liberado", "ativo", "jogo_slug", "jogo", "estabelecimento")
-    search_fields = ("serial", "device", "apelido", "ultimo_ip", "jogo_slug")
+    search_fields = ("serial", "device", "apelido", "ultimo_ip", "jogo_slug", "numero_maquina")
     readonly_fields = ("serial", "ativada_em", "ultimo_contato", "ultimo_ip", "apk_enviado_em", "criacao", "atualizado")
     actions = ("acao_liberar", "acao_bloquear", "acao_gerar_seriais")
     fieldsets = (
         ("A máquina", {
-            "fields": ("serial", "jogo_slug", "jogo", "estabelecimento", "apelido", "ativo"),
-            "description": "Jogo OFICIAL da casa: use “Jogo oficial” (Dragon Bowling, Super "
-                           "Boxing…). O “Jogo do portal” é só o uso antigo.",
+            "fields": ("numero_maquina", "serial", "jogo_slug", "jogo", "estabelecimento", "apelido", "ativo"),
+            "description": "“Nº da máquina” é o número curto para escrever DENTRO da máquina "
+                           "(dado automático ao gerar). Jogo OFICIAL da casa: use “Jogo oficial” "
+                           "(Dragon Bowling, Super Boxing…). O “Jogo do portal” é só o uso antigo.",
         }),
         ("Liberação (a sua chave)", {
             "fields": ("liberado", "liberado_ate"),

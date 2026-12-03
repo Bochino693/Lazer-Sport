@@ -79,6 +79,7 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
         jogos = self._jogos_oficiais(contagem)
         total = len(licencas)
         estab_atendidos = len({lic.estabelecimento_id for lic in licencas if lic.estabelecimento_id})
+        proximo_numero = max((lic.numero_maquina for lic in licencas if lic.numero_maquina), default=0) + 1
         return render(request, self.template_name, {
             "jogos": jogos,
             "licencas": licencas,
@@ -86,6 +87,7 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
             "total": total,
             "jogos_com_serial": sum(1 for j in jogos if j["n_licencas"]),
             "estab_atendidos": estab_atendidos,
+            "proximo_numero": proximo_numero,
         })
 
     def post(self, request):
@@ -125,11 +127,18 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
 
         onde = f" ({estab.nome_estabelecimento})" if estab else ""
         if len(criadas) == 1:
+            lic = criadas[0]
             messages.success(
-                request, f"Serial gerado para “{jogo['titulo']}”{onde}: {criadas[0].serial}"
+                request,
+                f"Máquina Nº {lic.numero_maquina:04d} — serial de “{jogo['titulo']}”"
+                f"{onde}: {lic.serial}. Escreva o Nº {lic.numero_maquina:04d} dentro da máquina.",
             )
         else:
+            n1 = criadas[0].numero_maquina
+            n2 = criadas[-1].numero_maquina
             messages.success(
-                request, f"{len(criadas)} seriais gerados para “{jogo['titulo']}”{onde}."
+                request,
+                f"{len(criadas)} seriais gerados para “{jogo['titulo']}”{onde} — "
+                f"máquinas Nº {n1:04d} a {n2:04d}.",
             )
         return redirect("licencas_inner")
