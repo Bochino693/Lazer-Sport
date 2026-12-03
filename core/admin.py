@@ -1339,17 +1339,19 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
     """
 
     list_display = (
-        "serial", "apelido", "jogo", "estabelecimento", "liberado", "baixar_apk",
+        "serial", "apelido", "jogo_label", "estabelecimento", "liberado", "baixar_apk",
         "liberado_ate", "device_curto", "ativada_em", "ultimo_contato", "ultimo_ip", "ativo",
     )
     list_display_links = ("serial",)
-    list_filter = ("liberado", "ativo", "jogo", "estabelecimento")
-    search_fields = ("serial", "device", "apelido", "ultimo_ip")
+    list_filter = ("liberado", "ativo", "jogo_slug", "jogo", "estabelecimento")
+    search_fields = ("serial", "device", "apelido", "ultimo_ip", "jogo_slug")
     readonly_fields = ("serial", "ativada_em", "ultimo_contato", "ultimo_ip", "apk_enviado_em", "criacao", "atualizado")
     actions = ("acao_liberar", "acao_bloquear", "acao_gerar_seriais")
     fieldsets = (
         ("A máquina", {
-            "fields": ("serial", "jogo", "estabelecimento", "apelido", "ativo"),
+            "fields": ("serial", "jogo_slug", "jogo", "estabelecimento", "apelido", "ativo"),
+            "description": "Jogo OFICIAL da casa: use “Jogo oficial” (Dragon Bowling, Super "
+                           "Boxing…). O “Jogo do portal” é só o uso antigo.",
         }),
         ("Liberação (a sua chave)", {
             "fields": ("liberado", "liberado_ate"),
@@ -1373,6 +1375,10 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
     def get_queryset(self, request):
         # jogo e estabelecimento vêm na mesma consulta: a lista mostra os dois
         return super().get_queryset(request).select_related("jogo", "estabelecimento")
+
+    @admin.display(description="Jogo")
+    def jogo_label(self, obj):
+        return obj.jogo_titulo
 
     @admin.display(description="Aparelho")
     def device_curto(self, obj):
@@ -1410,9 +1416,20 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
         """Abre uma tela pedindo o jogo e a quantidade e cria os seriais."""
         from django.template.response import TemplateResponse
 
+        from core import arena
+
+        opcoes_oficiais = [("", "— escolha o jogo oficial —")] + [
+            (j["slug"], j["titulo"]) for j in arena.JOGOS
+        ]
+
         class _FormGerar(forms.Form):
+            jogo_oficial = forms.ChoiceField(
+                choices=opcoes_oficiais, required=False, label="Jogo oficial (da casa)",
+                help_text="Os jogos da Lazer & Sport (core/arena.JOGOS).",
+            )
             jogo = forms.ModelChoiceField(
-                queryset=JogoCadastrado.objects.order_by("nome"), label="Jogo",
+                queryset=JogoCadastrado.objects.order_by("nome"), required=False,
+                label="Jogo do portal (legado)",
             )
             quantidade = forms.IntegerField(
                 min_value=1, max_value=500, initial=10, label="Quantos seriais",
@@ -1423,26 +1440,42 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
             )
             liberado = forms.BooleanField(required=False, label="Já criar liberadas")
 
+            def clean(self):
+                dados = super().clean()
+                if not dados.get("jogo_oficial") and not dados.get("jogo"):
+                    raise forms.ValidationError(
+                        "Escolha o jogo OFICIAL da casa (ou, no uso antigo, um jogo do portal)."
+                    )
+                return dados
+
         if "aplicar" in request.POST:
             form = _FormGerar(request.POST)
             if form.is_valid():
+                slug = form.cleaned_data.get("jogo_oficial") or ""
+                jogo = form.cleaned_data.get("jogo")
                 criadas = LicencaMaquina.criar_varias(
-                    form.cleaned_data["jogo"],
-                    form.cleaned_data["quantidade"],
+                    jogo=jogo,
+                    quantidade=form.cleaned_data["quantidade"],
                     estabelecimento=form.cleaned_data["estabelecimento"],
                     liberado=form.cleaned_data["liberado"],
+                    jogo_slug=slug,
                 )
+                nome = arena.JOGOS_POR_SLUG.get(slug, {}).get("titulo") if slug else (jogo.nome if jogo else "")
                 self.message_user(
                     request,
-                    f"{len(criadas)} serial(is) gerado(s) para “{form.cleaned_data['jogo'].nome}”.",
+                    f"{len(criadas)} serial(is) gerado(s) para “{nome}”.",
                     messages.SUCCESS,
                 )
                 return None  # volta para a lista
         else:
             inicial = {}
-            jogos = set(queryset.values_list("jogo_id", flat=True))
-            if len(jogos) == 1:
-                inicial["jogo"] = next(iter(jogos))
+            slugs = set(queryset.values_list("jogo_slug", flat=True)) - {""}
+            if len(slugs) == 1:
+                inicial["jogo_oficial"] = next(iter(slugs))
+            else:
+                jogos = set(queryset.values_list("jogo_id", flat=True)) - {None}
+                if len(jogos) == 1:
+                    inicial["jogo"] = next(iter(jogos))
             form = _FormGerar(initial=inicial)
 
         contexto = {

@@ -4636,8 +4636,15 @@ class LicencaMaquina(Prime):
     )
     jogo = models.ForeignKey(
         JogoCadastrado, on_delete=models.PROTECT, related_name="licencas",
-        verbose_name="Jogo",
-        help_text="O jogo que esta máquina tem direito de rodar.",
+        null=True, blank=True,
+        verbose_name="Jogo do portal (legado)",
+        help_text="Uso antigo (jogo cadastrado no portal). Os jogos OFICIAIS "
+                  "da Lazer & Sport usam o campo 'Jogo oficial' abaixo.",
+    )
+    jogo_slug = models.SlugField(
+        "Jogo oficial (Lazer & Sport)", max_length=60, blank=True,
+        help_text="Slug do jogo oficial da casa (core/arena.JOGOS), "
+                  "ex.: dragon-bowling, super-boxing, lazer-shot.",
     )
     estabelecimento = models.ForeignKey(
         Estabelecimentos, null=True, blank=True, on_delete=models.SET_NULL,
@@ -4687,7 +4694,29 @@ class LicencaMaquina(Prime):
         ordering = ["-criacao"]
 
     def __str__(self):
-        return f"{self.serial} — {self.apelido or self.jogo.nome}"
+        return f"{self.serial} — {self.apelido or self.jogo_titulo}"
+
+    @property
+    def slug_do_jogo(self):
+        """O slug do jogo desta licença — o oficial (arena) de preferência,
+        senão o do portal (legado). É o que a API offline devolve ao jogo."""
+        if self.jogo_slug:
+            return self.jogo_slug
+        if self.jogo_id:
+            return self.jogo.slug
+        return ""
+
+    @property
+    def jogo_titulo(self):
+        """Nome legível do jogo — do arena oficial quando o slug é conhecido,
+        senão o do portal (legado)."""
+        if self.jogo_slug:
+            from core.arena import JOGOS_POR_SLUG
+            info = JOGOS_POR_SLUG.get(self.jogo_slug)
+            return info["titulo"] if info else self.jogo_slug
+        if self.jogo_id:
+            return self.jogo.nome
+        return "—"
 
     @property
     def apk_url(self):
@@ -4728,15 +4757,19 @@ class LicencaMaquina(Prime):
         raise RuntimeError("Não foi possível gerar um serial único; tente de novo.")
 
     @classmethod
-    def criar_varias(cls, jogo, quantidade, estabelecimento=None, liberado=False):
+    def criar_varias(cls, jogo=None, quantidade=0, estabelecimento=None,
+                     liberado=False, jogo_slug=""):
         """Cria N licenças com seriais únicos e devolve a lista criada.
 
-        Uma consulta para carregar os seriais que já existem e uma para
-        gravar (bulk_create); o resto é sorteio em memória.
+        Aceita o jogo OFICIAL da casa por `jogo_slug` (core/arena.JOGOS) ou,
+        para o uso antigo, um `jogo` do portal (JogoCadastrado). Uma consulta
+        para carregar os seriais que já existem e uma para gravar
+        (bulk_create); o resto é sorteio em memória.
         """
         quantidade = int(quantidade)
         if quantidade < 1:
             return []
+        jogo_slug = (jogo_slug or "").strip()
         existentes = set(cls.objects.values_list("serial", flat=True))
         vistos = set()
         novos = []
@@ -4746,7 +4779,8 @@ class LicencaMaquina(Prime):
                 continue
             vistos.add(serial)
             novos.append(cls(
-                serial=serial, jogo=jogo, estabelecimento=estabelecimento, liberado=liberado,
+                serial=serial, jogo=jogo, jogo_slug=jogo_slug,
+                estabelecimento=estabelecimento, liberado=liberado,
             ))
         cls.objects.bulk_create(novos)
         return novos

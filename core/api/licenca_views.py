@@ -71,7 +71,7 @@ def _payload_sucesso(licenca, device, agora):
     return {
         "valido": True,
         "serial": licenca.serial,
-        "jogo": licenca.jogo.slug,
+        "jogo": licenca.slug_do_jogo,
         "liberado_ate": licenca.liberado_ate.isoformat() if licenca.liberado_ate else None,
         "carimbo": carimbo,
         "assinatura": licenca.assinar(carimbo),
@@ -116,7 +116,7 @@ class LicencaValidarAPI(APIView):
             _registrar(None, serial, device, ip, "nao_encontrado")
             return Response({"valido": False, "motivo": "nao_encontrado"})
 
-        if slug and licenca.jogo.slug != slug:
+        if slug and licenca.slug_do_jogo != slug:
             _registrar(licenca, serial, device, ip, "jogo_errado")
             return Response({"valido": False, "motivo": "jogo_errado"})
 
