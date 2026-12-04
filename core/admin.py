@@ -34,6 +34,7 @@ from .models import (
     PartidasDoJogo,
     LicencaMaquina,
     ContatoLicenca,
+    ApkGerado,
 )
 from django.utils.html import format_html
 from .models import ImagensSite
@@ -1329,6 +1330,25 @@ from django.contrib import messages
 from django.contrib.admin import helpers as _admin_helpers
 
 
+class ApkGeradoInline(admin.TabularInline):
+    """Os APKs que o Gerador montou para esta máquina (só leitura)."""
+
+    model = ApkGerado
+    extra = 0
+    can_delete = False
+    fields = ("criado", "variante", "criptografado", "commit_curto", "usuario", "computador", "versao_app")
+    readonly_fields = fields
+    verbose_name = "APK gerado pelo Gerador"
+    verbose_name_plural = "APKs gerados pelo Gerador (programa de Windows)"
+
+    @admin.display(description="Commit")
+    def commit_curto(self, obj):
+        return obj.commit[:7] if obj.commit else "—"
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(LicencaMaquina)
 class LicencaMaquinaAdmin(admin.ModelAdmin):
     """Controle dos seriais das máquinas: libera, bloqueia, põe prazo, gera.
@@ -1347,6 +1367,7 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
     search_fields = ("serial", "device", "apelido", "ultimo_ip", "jogo_slug", "numero_maquina")
     readonly_fields = ("serial", "ativada_em", "ultimo_contato", "ultimo_ip", "apk_enviado_em", "criacao", "atualizado")
     actions = ("acao_liberar", "acao_bloquear", "acao_gerar_seriais")
+    inlines = (ApkGeradoInline,)
     fieldsets = (
         ("A máquina", {
             "fields": ("numero_maquina", "serial", "jogo_slug", "jogo", "estabelecimento", "apelido", "ativo"),
@@ -1361,9 +1382,9 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
         }),
         ("APK desta máquina (com o serial)", {
             "fields": ("apk", "apk_enviado_em"),
-            "description": "Monte o APK no PC com o serial DESTA máquina "
-                           "(tools\\preparar_licenca.ps1 -Serial <o serial acima>) e envie aqui. "
-                           "Fica guardado e dá para baixar de novo quando precisar reinstalar.",
+            "description": "Uso antigo (upload manual). Hoje o APK sai pelo Gerador de APK "
+                           "(programa de Windows): ele pede o serial ao site, monta o APK "
+                           "criptografado e registra no histórico logo abaixo.",
         }),
         ("Aparelho amarrado", {
             "fields": ("device", "ativada_em", "ultimo_contato", "ultimo_ip"),
@@ -1488,6 +1509,28 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
             "action_checkbox_name": _admin_helpers.ACTION_CHECKBOX_NAME,
         }
         return TemplateResponse(request, "admin/core/licencamaquina/gerar_seriais.html", contexto)
+
+
+@admin.register(ApkGerado)
+class ApkGeradoAdmin(admin.ModelAdmin):
+    """Histórico do Gerador de APK: qual APK foi montado para qual máquina (só leitura)."""
+
+    list_display = ("criado", "licenca", "variante", "criptografado", "usuario", "computador", "versao_app")
+    list_filter = ("criptografado", "variante")
+    search_fields = ("licenca__serial", "licenca__numero_maquina", "variante", "commit", "sha256_apk", "computador")
+    readonly_fields = (
+        "licenca", "variante", "commit", "criptografado", "digital_chave", "sha256_apk", "tamanho",
+        "usuario", "computador", "versao_app", "criado",
+    )
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("licenca", "usuario")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(ContatoLicenca)

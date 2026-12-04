@@ -5,28 +5,29 @@ dono), como a dos jogos. Ela lista os JOGOS OFICIAIS da Lazer & Sport (os
 da casa, em core/arena.JOGOS -- Dragon Bowling, Super Boxing, Lazer Shot
 e companhia), e NÃO os jogos cadastrados no portal.
 
-O FLUXO é 100% OFFLINE e tem três passos:
+O jogo na máquina roda 100% OFFLINE. Para montar o APK de uma máquina:
 
-  1. aqui no site você GERA o serial (o ativador) do jogo, dizendo para
-     qual ESTABELECIMENTO/máquina é;
-  2. no PC você roda o GRAVAR_SERIAL.bat do jogo, cola o serial: o .bat
-     grava o serial dentro do jogo E JÁ MONTA O APK com ele embutido;
-  3. instala esse APK na TV Box da máquina.
+  * pelo GERADOR DE APK (programa de Windows, pasta gerador_apk/): ele
+    entra com o login do site, gera o serial, baixa o código do GitHub,
+    embute o serial (só o hash), liga a criptografia e monta o APK. É o
+    caminho normal e qualquer funcionário com a permissão consegue;
+  * ou aqui: gera o serial e monta o APK à mão no PC (GRAVAR_SERIAL.bat).
 
 O APK NÃO sobe para o site: o ativador já vai embutido nele. Este site é
-só o CATÁLOGO de qual serial é de qual máquina -- não liga nem derruba
-nada na rua.
+o CATÁLOGO de qual serial é de qual máquina (e o histórico de quais APKs o
+Gerador montou) -- não liga nem derruba nada na rua.
 """
 from __future__ import annotations
 
 from django.contrib import messages
 from django.db import DatabaseError
-from django.db.models import Count
+from django.conf import settings
+from django.db.models import Count, OuterRef, Subquery
 from django.shortcuts import redirect, render
 from django.views import View
 
 from core import arena
-from core.models import Estabelecimentos, LicencaMaquina
+from core.models import ApkGerado, Estabelecimentos, LicencaMaquina
 from core.objetos_3d import tabela_pronta
 
 from .templatetags.interno_extras import estatico
@@ -64,8 +65,15 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
                 .annotate(n=Count("id"))
                 .values_list("jogo_slug", "n")
             )
+            # O último APK que o Gerador montou para cada máquina (data e se
+            # saiu criptografado), nas mesmas consultas da lista.
+            ultimo = ApkGerado.objects.filter(licenca=OuterRef("pk")).order_by("-criado")
             licencas = list(
                 LicencaMaquina.objects.select_related("jogo", "estabelecimento")
+                .annotate(
+                    ultimo_apk=Subquery(ultimo.values("criado")[:1]),
+                    ultimo_apk_cripto=Subquery(ultimo.values("criptografado")[:1]),
+                )
                 .order_by("-criacao")
             )
             estabelecimentos = list(
@@ -88,6 +96,7 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
             "jogos_com_serial": sum(1 for j in jogos if j["n_licencas"]),
             "estab_atendidos": estab_atendidos,
             "proximo_numero": proximo_numero,
+            "link_gerador": getattr(settings, "GERADOR_APP_URL", ""),
         })
 
     def post(self, request):

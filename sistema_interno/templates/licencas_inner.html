@@ -73,7 +73,10 @@
     </div>
     <span class="ls-hero-selo"><i class="bi bi-shield-lock-fill" aria-hidden="true"></i>Só o superadministrador</span>
   </div>
-  <p>Clique num jogo para gerar o <strong>serial (ativador)</strong> de uma máquina. Depois, no PC, rode o <strong>GRAVAR_SERIAL.bat</strong> do jogo e cole o serial: o <code>.bat</code> já grava o serial e <strong>monta o APK com ele embutido</strong>. O APK <strong>não sobe aqui</strong> — este painel é só o catálogo de qual serial é de qual máquina. Tudo roda <strong>100% offline</strong>.</p>
+  <p>O jeito normal é o <strong>Gerador Lazer &amp; Sport</strong> (programa de Windows): entre com o seu login do site, escolha o jogo — <strong>APK</strong> para TV Box ou <strong>EXE</strong> para máquina com Windows — e digite o estabelecimento. Ele <strong>gera o serial aqui</strong>, baixa o código do GitHub, embute o serial, <strong>liga a criptografia</strong> e entrega o jogo pronto da máquina. Pelo painel você também pode só gerar o serial. O APK <strong>não sobe aqui</strong>: o painel guarda qual serial é de qual máquina e quais APKs foram montados. O jogo roda <strong>100% offline</strong>.</p>
+  {% if link_gerador %}
+  <p class="mb-0"><a class="btn btn-sm btn-light" href="{{ link_gerador }}" rel="noopener"><i class="bi bi-windows me-1"></i>Baixar o Gerador (APK e EXE)</a></p>
+  {% endif %}
 </section>
 
 {% if tabela_ausente %}
@@ -153,7 +156,7 @@
   <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
       <thead>
-        <tr><th>Nº</th><th>Serial</th><th>Jogo</th><th>Apelido</th><th>Estabelecimento</th><th>Criado</th></tr>
+        <tr><th>Nº</th><th>Serial</th><th>Jogo</th><th>Apelido</th><th>Estabelecimento</th><th>APK/EXE</th><th>Criado</th></tr>
       </thead>
       <tbody>
         {% for lic in licencas %}
@@ -163,6 +166,7 @@
           <td>{{ lic.jogo_titulo }}</td>
           <td>{{ lic.apelido|default:"—" }}</td>
           <td>{{ lic.estabelecimento.nome_estabelecimento|default:"—" }}</td>
+          <td>{% if lic.ultimo_apk %}<span title="Último APK/EXE montado pelo Gerador">{% if lic.ultimo_apk_cripto %}<i class="bi bi-shield-lock-fill text-success" title="Criptografado"></i>{% else %}<i class="bi bi-unlock text-warning" title="Sem criptografia"></i>{% endif %} {{ lic.ultimo_apk|date:"d/m/Y" }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
           <td>{{ lic.criacao|date:"d/m/Y H:i" }}</td>
         </tr>
         {% endfor %}

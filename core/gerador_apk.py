@@ -1,0 +1,267 @@
+"""O catálogo do GERADOR (APK e EXE): de onde vem o código de cada jogo.
+
+O Gerador é o programa de Windows (pasta gerador_apk/ deste repositório)
+que monta o jogo de UMA máquina -- o APK (TV Box Android) ou o EXE
+(máquina com Windows): pede o serial ao site, baixa o código do jogo do
+GitHub, grava o serial (só o hash) dentro do jogo, liga a criptografia e
+chama o Godot. Ele não tem nada fixo dentro dele:
+tudo o que precisa saber sobre os jogos vem DESTE arquivo, pela API
+(core/api/gerador_views.py). Jogo novo ou repositório que mudou de nome:
+muda aqui e todos os PCs passam a ver, sem atualizar o programa.
+
+Cada jogo da casa (core/arena.JOGOS) tem uma ou mais VARIANTES de montagem
+(ex.: o Dragon Bowling tem a versão de TV Box Android 7 em Godot 3.6 e a
+Pro Ultra 4K em Godot 4.6.1, em repositórios diferentes).
+
+Os dois segredos ficam SÓ no ambiente do servidor (Vercel), nunca no
+código nem nos repositórios dos jogos:
+
+  GERADOR_CHAVE_CRIPTO   a chave AES-256 (64 hex) da criptografia dos
+                         scripts. É a MESMA para todos os jogos e precisa
+                         ser a mesma usada para compilar os templates.
+  GERADOR_GITHUB_TOKEN   token do GitHub só de LEITURA dos repositórios dos
+                         jogos. Com ele os repositórios podem (e devem)
+                         ficar PRIVADOS: o site pede ao GitHub um link
+                         temporário de download e entrega ao Gerador, sem
+                         o token sair do servidor.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+
+import requests
+from django.conf import settings
+
+from core import arena
+
+#: Motores do Godot que o Gerador sabe montar (o Gerador baixa o editor
+#: certo e compila os templates criptografados de cada um).
+MOTORES = ("3.6", "4.6.1")
+
+#: As variantes de montagem. Campos:
+#:   id        identificador único da variante (vai no histórico)
+#:   jogo      slug do jogo (core/arena.JOGOS ou EXTRAS abaixo)
+#:   nome      como aparece no Gerador
+#:   repo      dono/nome no GitHub
+#:   ref       branch de onde sai o APK
+#:   pasta     pasta do projeto Godot dentro do repositório ("" = raiz)
+#:   motor     "3.6" ou "4.6.1"
+#:   preset    nome EXATO do preset no export_presets.cfg
+#:   plataforma "android" (sai .apk) ou "windows" (sai .exe, com o jogo dentro)
+#:   aparelho  para qual aparelho é (só informativo)
+VARIANTES = [
+    {
+        "id": "strike-kids", "jogo": "strike-kids", "nome": "Strike Kids — TV Box",
+        "repo": "Bochino693/beta", "ref": "main", "pasta": "strike-kids-gles2",
+        "motor": "3.6", "preset": "Android TV Box", "plataforma": "android", "aparelho": "TV Box Android (GLES2)",
+    },
+    {
+        "id": "dragon-bowling-tvbox", "jogo": "dragon-bowling", "nome": "Dragon Bowling — TV Box Android 7 (Mali-450)",
+        "repo": "Bochino693/DragonBowling1-android7.1", "ref": "main", "pasta": "",
+        "motor": "3.6", "preset": "Android", "plataforma": "android", "aparelho": "TV Box Android 7.1 (Mali-450)",
+    },
+    {
+        "id": "dragon-bowling-pro-ultra", "jogo": "dragon-bowling", "nome": "Dragon Bowling — Pro Ultra 4K (Android 10)",
+        "repo": "Bochino693/boliche-and-raiz", "ref": "main", "pasta": "",
+        "motor": "4.6.1", "preset": "Pro Ultra 4K Android 10", "plataforma": "android", "aparelho": "TV Box Android 10 (4K)",
+    },
+    {
+        "id": "lazer-shot", "jogo": "lazer-shot", "nome": "Lazer Shot — TV Box (Mali-450)",
+        "repo": "Bochino693/lazer-shot", "ref": "main", "pasta": "",
+        "motor": "3.6", "preset": "Android", "plataforma": "android", "aparelho": "TV Box Android (Mali-450)",
+    },
+    {
+        "id": "super-boxing", "jogo": "super-boxing", "nome": "Super Boxing — TV Box Android 7",
+        "repo": "Bochino693/super-boxing-android7", "ref": "main", "pasta": "",
+        "motor": "3.6", "preset": "Android", "plataforma": "android", "aparelho": "TV Box Android 7 (S905L)",
+    },
+    {
+        "id": "slam-arena", "jogo": "slam-arena", "nome": "Slam Arena — TV Box",
+        "repo": "Bochino693/basquete-vertical", "ref": "main", "pasta": "",
+        "motor": "3.6", "preset": "Android TV Box", "plataforma": "android", "aparelho": "TV Box Android (GLES2)",
+    },
+    {
+        "id": "swish-arena", "jogo": "swish-arena", "nome": "Swish Arena — TV Box",
+        "repo": "Bochino693/basquete-horizontal-android", "ref": "main", "pasta": "",
+        "motor": "3.6", "preset": "Android", "plataforma": "android", "aparelho": "TV Box Android (S905L)",
+    },
+    {
+        "id": "gol-flash-arena", "jogo": "gol-flash-arena", "nome": "Gol Flash Arena (Olho no Lance) — TV Box",
+        "repo": "Bochino693/beta7", "ref": "main", "pasta": "",
+        "motor": "4.6.1", "preset": "Android TV Box", "plataforma": "android", "aparelho": "TV Box Android",
+    },
+    {
+        "id": "craque-de-botao", "jogo": "craque-de-botao", "nome": "Craque de Botão — TV Box",
+        "repo": "Bochino693/button-shot-com", "ref": "main", "pasta": "",
+        "motor": "3.6", "preset": "Android", "plataforma": "android", "aparelho": "TV Box Android",
+    },
+    {
+        "id": "grid-blast", "jogo": "grid-blast", "nome": "GRID BLAST — TV Box",
+        "repo": "Bochino693/beta700", "ref": "main", "pasta": "grid_blast/godot",
+        "motor": "3.6", "preset": "Android (TV Box)", "plataforma": "android", "aparelho": "TV Box Android",
+    },    # ---- Windows (.exe, com o jogo embutido num arquivo só) ----
+    {
+        "id": "strike-kids-windows", "jogo": "strike-kids", "nome": "Strike Kids — Windows (.exe)",
+        "repo": "Bochino693/beta", "ref": "main", "pasta": "strike-kids-gles2",
+        "motor": "3.6", "preset": "Windows Desktop", "plataforma": "windows", "aparelho": "PC Windows 64 bits",
+    },
+    {
+        "id": "slam-arena-windows", "jogo": "slam-arena", "nome": "Slam Arena — Windows (.exe)",
+        "repo": "Bochino693/basquete-vertical", "ref": "main", "pasta": "",
+        "motor": "3.6", "preset": "Windows Desktop", "plataforma": "windows", "aparelho": "PC Windows 64 bits",
+    },
+    {
+        "id": "gol-flash-arena-windows", "jogo": "gol-flash-arena", "nome": "Gol Flash Arena (Olho no Lance) — Windows (.exe)",
+        "repo": "Bochino693/beta7", "ref": "main", "pasta": "",
+        "motor": "4.6.1", "preset": "Olho no Lance - Windows", "plataforma": "windows", "aparelho": "PC Windows 64 bits",
+    },
+    {
+        "id": "dragon-bowling-windows", "jogo": "dragon-bowling", "nome": "Dragon Bowling — Windows (.exe)",
+        "repo": "Bochino693/boliche-and-raiz", "ref": "main", "pasta": "",
+        "motor": "4.6.1", "preset": "Windows Desktop", "plataforma": "windows", "aparelho": "PC Windows 64 bits",
+    },
+    {
+        "id": "hit-music-windows", "jogo": "hit-music", "nome": "Hit Music — Windows (.exe)",
+        "repo": "Bochino693/hit-music-game", "ref": "main", "pasta": "",
+        "motor": "4.6.1", "preset": "Windows Desktop", "plataforma": "windows", "aparelho": "PC Windows 64 bits (quiosque)",
+    },
+]
+
+#: Jogos que ainda não estão no site público (core/arena.JOGOS), mas já
+#: saem pelo Gerador. Quando entrarem no arena, saem daqui.
+EXTRAS = [
+    {"slug": "grid-blast", "titulo": "GRID BLAST", "maquina": "Jogo novo (em teste)", "cor": "#22d3ee"},
+]
+
+#: Plataformas que o Gerador monta.
+PLATAFORMAS = ("android", "windows")
+
+#: Jogos da casa que AINDA NÃO têm montagem nenhuma (o motivo aparece no
+#: Gerador, para ninguém achar que é defeito).
+SEM_MONTAGEM = {}
+
+VARIANTES_POR_ID = {v["id"]: v for v in VARIANTES}
+_EXTRAS_POR_SLUG = {j["slug"]: j for j in EXTRAS}
+
+_HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
+_SHA = re.compile(r"^[0-9a-f]{40}$")
+_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+
+
+def jogo_existe(slug: str) -> bool:
+    """O slug é de um jogo que o Gerador conhece (arena ou extra)?"""
+    return slug in arena.JOGOS_POR_SLUG or slug in _EXTRAS_POR_SLUG
+
+
+def titulo_do_jogo(slug: str) -> str:
+    """Nome legível de um jogo do Gerador (arena primeiro, depois os extras)."""
+    info = arena.JOGOS_POR_SLUG.get(slug) or _EXTRAS_POR_SLUG.get(slug)
+    return info["titulo"] if info else slug
+
+
+def jogos_do_gerador():
+    """A lista que o Gerador mostra: cada jogo com as suas variantes."""
+    jogos = []
+    todos = list(arena.JOGOS) + [j for j in EXTRAS if j["slug"] not in arena.JOGOS_POR_SLUG]
+    for jogo in todos:
+        variantes = [
+            {k: v[k] for k in ("id", "nome", "repo", "ref", "pasta", "motor", "preset", "plataforma", "aparelho")}
+            for v in VARIANTES if v["jogo"] == jogo["slug"]
+        ]
+        jogos.append({
+            "slug": jogo["slug"],
+            "titulo": jogo["titulo"],
+            "maquina": jogo.get("maquina", ""),
+            "cor": jogo.get("cor") or "#ff6b1a",
+            "variantes": variantes,
+            "sem_montagem": "" if variantes else SEM_MONTAGEM.get(jogo["slug"], "Sem montagem cadastrada no Gerador."),
+        })
+    return jogos
+
+
+# ---------------------------------------------------------------- chave
+
+def chave_cripto() -> str:
+    """A chave AES-256 (64 hex, minúscula) do ambiente; "" se não configurada ou inválida."""
+    chave = (getattr(settings, "GERADOR_CHAVE_CRIPTO", "") or "").strip()
+    return chave.lower() if _HEX64.match(chave) else ""
+
+
+def digital_da_chave(chave: str) -> str:
+    """Impressão digital curta da chave (para conferir sem mostrar a chave).
+
+    O Gerador grava a mesma digital junto dos templates que compilou: se a
+    chave do site mudar, ele percebe que os templates ficaram velhos (e não
+    monta APK que não abre).
+    """
+    if not chave:
+        return ""
+    return hashlib.sha256(("lazer-sport-gerador:" + chave.lower()).encode()).hexdigest()[:16]
+
+
+# ---------------------------------------------------------------- GitHub
+
+class ErroFonte(Exception):
+    """Não deu para conseguir o link do código no GitHub."""
+
+
+def _token_github() -> str:
+    return (getattr(settings, "GERADOR_GITHUB_TOKEN", "") or "").strip()
+
+
+def _cabecalhos_github():
+    cab = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "lazer-sport-gerador",
+    }
+    token = _token_github()
+    if token:
+        cab["Authorization"] = f"Bearer {token}"
+    return cab
+
+
+def link_da_fonte(variante: dict, timeout: float = 8.0) -> dict:
+    """O commit atual da branch e um link de download (zip) desse commit.
+
+    Com GERADOR_GITHUB_TOKEN o GitHub devolve um link TEMPORÁRIO (vale
+    poucos minutos) que já leva a autorização dentro: o Gerador baixa sem
+    nunca ver o token, e o repositório pode ser privado. Sem o token só
+    funciona com repositório público.
+    """
+    repo, ref = variante["repo"], variante["ref"]
+    if not _REPO.match(repo):
+        raise ErroFonte("Repositório inválido no catálogo.")
+    base = f"https://api.github.com/repos/{repo}"
+    try:
+        r = requests.get(f"{base}/commits/{ref}", headers={**_cabecalhos_github(), "Accept": "application/vnd.github.sha"},
+                         timeout=timeout)
+    except requests.RequestException as exc:
+        raise ErroFonte(f"GitHub fora do ar ou lento: {exc.__class__.__name__}.") from exc
+    if r.status_code == 404:
+        raise ErroFonte(
+            f"O GitHub não achou {repo} (branch {ref}). Se o repositório é privado, "
+            "configure GERADOR_GITHUB_TOKEN no servidor com acesso de leitura a ele."
+        )
+    if r.status_code in (401, 403):
+        raise ErroFonte(f"O GitHub recusou o acesso a {repo} (HTTP {r.status_code}). Confira o GERADOR_GITHUB_TOKEN.")
+    if r.status_code != 200:
+        raise ErroFonte(f"O GitHub respondeu HTTP {r.status_code} ao procurar o commit de {repo}.")
+    sha = r.text.strip().lower()
+    if not _SHA.match(sha):
+        raise ErroFonte("O GitHub devolveu um commit em formato inesperado.")
+
+    try:
+        z = requests.get(f"{base}/zipball/{sha}", headers=_cabecalhos_github(),
+                         allow_redirects=False, timeout=timeout)
+    except requests.RequestException as exc:
+        raise ErroFonte(f"GitHub fora do ar ou lento: {exc.__class__.__name__}.") from exc
+    url = z.headers.get("Location", "")
+    if z.status_code not in (301, 302, 303, 307, 308) or not url.startswith("https://"):
+        raise ErroFonte(f"O GitHub não entregou o link do zip de {repo} (HTTP {z.status_code}).")
+    return {"repo": repo, "ref": ref, "sha": sha, "url": url}
+
+
+def github_configurado() -> bool:
+    return bool(_token_github())

@@ -3,6 +3,15 @@
 from django.urls import path
 
 from .auth_app_views import AppEntrarSocial, AppTokenSocial
+from .gerador_views import (
+    GeradorApkRegistrarAPI,
+    GeradorChaveAPI,
+    GeradorEuAPI,
+    GeradorFonteAPI,
+    GeradorJogosAPI,
+    GeradorLicencaBuscarAPI,
+    GeradorLicencaCriarAPI,
+)
 from .licenca_views import LicencaPulsoAPI, LicencaValidarAPI
 from .auth_views import LoginAPI, LogoutAPI, PerfilAPI, RegistroAPI
 from .carrinho_views import SincronizarCarrinhoAPI
@@ -72,6 +81,15 @@ urlpatterns = [
     # ---------- Licença das máquinas de arcade (seção 167) ----------
     path("licenca/validar/", LicencaValidarAPI.as_view(), name="licenca_validar"),
     path("licenca/pulso/", LicencaPulsoAPI.as_view(), name="licenca_pulso"),
+
+    # ---------- Gerador de APK (programa de Windows; core/gerador_apk.py) ----------
+    path("gerador/eu/", GeradorEuAPI.as_view(), name="gerador_eu"),
+    path("gerador/jogos/", GeradorJogosAPI.as_view(), name="gerador_jogos"),
+    path("gerador/licencas/", GeradorLicencaCriarAPI.as_view(), name="gerador_licencas"),
+    path("gerador/licencas/buscar/", GeradorLicencaBuscarAPI.as_view(), name="gerador_licencas_buscar"),
+    path("gerador/fonte/", GeradorFonteAPI.as_view(), name="gerador_fonte"),
+    path("gerador/chave/", GeradorChaveAPI.as_view(), name="gerador_chave"),
+    path("gerador/apks/", GeradorApkRegistrarAPI.as_view(), name="gerador_apks"),
 
     # ---------- Institucional (público) ----------
     path("estabelecimentos/", EstabelecimentoListAPI.as_view(), name="estabelecimentos"),

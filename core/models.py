@@ -4698,6 +4698,12 @@ class LicencaMaquina(Prime):
         verbose_name = "Licença de máquina"
         verbose_name_plural = "Licenças de máquinas"
         ordering = ["-criacao"]
+        # Quem pode usar o Gerador de APK (programa de Windows): o
+        # superadministrador sempre; um funcionário, se o dono der esta
+        # permissão no admin (Usuários → Permissões).
+        permissions = [
+            ("gerar_apk", "Pode usar o Gerador de APK (gera serial e monta o APK)"),
+        ]
 
     def __str__(self):
         return f"{self.serial} — {self.apelido or self.jogo_titulo}"
@@ -4717,9 +4723,8 @@ class LicencaMaquina(Prime):
         """Nome legível do jogo — do arena oficial quando o slug é conhecido,
         senão o do portal (legado)."""
         if self.jogo_slug:
-            from core.arena import JOGOS_POR_SLUG
-            info = JOGOS_POR_SLUG.get(self.jogo_slug)
-            return info["titulo"] if info else self.jogo_slug
+            from core.gerador_apk import titulo_do_jogo
+            return titulo_do_jogo(self.jogo_slug)
         if self.jogo_id:
             return self.jogo.nome
         return "—"
@@ -4865,3 +4870,36 @@ class ContatoLicenca(models.Model):
     def __str__(self):
         alvo = self.serial_tentado or (self.licenca and self.licenca.serial) or "—"
         return f"{alvo} · {self.resultado} · {self.quando:%d/%m/%Y %H:%M}"
+
+
+class ApkGerado(models.Model):
+    """Cada APK que o Gerador de APK montou: qual máquina, quem, quando, como.
+
+    O APK em si NÃO sobe para o site (é grande e leva o jogo inteiro):
+    fica só o registro, com o commit do código e a impressão do arquivo
+    (SHA-256), para saber exatamente o que foi instalado em cada máquina.
+    """
+
+    licenca = models.ForeignKey(
+        LicencaMaquina, on_delete=models.CASCADE, related_name="apks", verbose_name="Licença (máquina)",
+    )
+    variante = models.CharField("Variante", max_length=60, help_text="Qual montagem do jogo (core/gerador_apk.VARIANTES).")
+    commit = models.CharField("Commit do código", max_length=40, blank=True)
+    criptografado = models.BooleanField("Criptografado", default=False)
+    digital_chave = models.CharField("Digital da chave", max_length=16, blank=True)
+    sha256_apk = models.CharField("SHA-256 do APK", max_length=64, blank=True)
+    tamanho = models.PositiveBigIntegerField("Tamanho (bytes)", null=True, blank=True)
+    usuario = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="apks_gerados", verbose_name="Quem gerou",
+    )
+    computador = models.CharField("Computador", max_length=120, blank=True)
+    versao_app = models.CharField("Versão do Gerador", max_length=20, blank=True)
+    criado = models.DateTimeField("Gerado em", auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "APK gerado"
+        verbose_name_plural = "APKs gerados"
+        ordering = ["-criado"]
+
+    def __str__(self):
+        return f"{self.licenca.serial} · {self.variante} · {self.criado:%d/%m/%Y %H:%M}"

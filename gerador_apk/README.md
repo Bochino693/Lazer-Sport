@@ -1,0 +1,140 @@
+# Gerador Lazer & Sport
+
+Programa de Windows que monta o jogo de **uma máquina**: o **APK** (TV Box
+Android) ou o **EXE** (PC com Windows), já com o serial daquela máquina e
+com o código do jogo **criptografado**. Qualquer funcionário autorizado
+consegue usar: entra com o login do site, escolhe o jogo e clica em GERAR.
+
+```
+ site (lazersport.com.br)                    Gerador (no seu PC)                    GitHub
+ ───────────────────────                     ───────────────────                    ──────
+ login + permissão  ───────────────────────▶ entra
+ gera serial + Nº da máquina ──────────────▶ grava só o HASH do serial no jogo
+ chave da criptografia (só em memória) ────▶ liga a criptografia
+ link temporário do código ────────────────▶ baixa o commit atual  ◀─────────────── repositório (pode ser privado)
+                                             Godot monta APK/EXE, desfaz tudo,
+                                             confere o arquivo pronto
+ histórico (quem, quando, commit) ◀───────── registra
+```
+
+## Baixar
+
+No painel interno do site, em **Licenças**, botão **“Baixar o Gerador (APK e EXE)”**.
+O arquivo é o `GeradorLazerSport.exe` (não precisa instalar: é só abrir).
+
+> O Windows pode mostrar “O Windows protegeu o computador” (o programa não
+> tem assinatura digital paga). Clique em **Mais informações → Executar assim mesmo**.
+
+## Quem pode usar
+
+O superadministrador, ou quem tiver a permissão **“Pode usar o Gerador de APK”**
+(Admin do Django → Usuários → o funcionário → Permissões do usuário →
+`core | licença de máquina | Pode usar o Gerador de APK ...`).
+
+## Primeira vez em um PC
+
+Tudo fica dentro de `C:\LazerSport\gerador` (nada é instalado no Windows e
+o Godot que você usa para editar os jogos não é tocado).
+
+1. **Aba “Preparar este PC” → “Preparar para montar”** — baixa Java 17,
+   Android SDK e os editores Godot 3.6 e 4.6.1 (~1,2 GB, uma vez só).
+2. **“Compilar a criptografia marcada”** — compila o motor do Godot com a
+   chave da Lazer & Sport (a chave vem do site e nunca fica no código).
+   São 4 itens (Godot 3.6 e 4.6.1, cada um para APK e para EXE); cada um
+   leva de 20 min a 1 h. Precisa de ~15 GB livres. Pode deixar rodando.
+   Se só for montar APK, marque só os dois de Android.
+
+Se um dia a chave do site mudar, o Gerador avisa (“chave antiga”) e é só
+compilar de novo.
+
+## Dia a dia
+
+Aba **Gerar**:
+
+1. Escolha o **jogo** e a **versão**: `[APK]` é para TV Box, `[EXE]` é para PC com Windows.
+2. **Máquina NOVA**: digite o estabelecimento (e um apelido, se quiser). O site
+   cria o serial e o **Nº da máquina**.
+   **Máquina que JÁ EXISTE**: digite o serial ou o Nº (para montar de novo,
+   por exemplo depois de uma atualização do jogo).
+3. Clique em **GERAR APK** / **GERAR EXE**.
+
+O arquivo sai em `Documentos\Jogos Lazer Sport` com o nome do jogo e o Nº
+(ex.: `GRID-BLAST-N0007.apk`). **Escreva o Nº dentro da máquina.**
+
+Antes de entregar o arquivo o Gerador confere se a licença está dentro do
+jogo e se o código saiu mesmo criptografado. Se algo deu errado o arquivo
+sai como `...REPROVADO.apk` e **não deve ser instalado**.
+
+Se a montagem de uma máquina NOVA falhar, o serial já foi criado: tente de
+novo com “Máquina que já existe” e o Nº mostrado, para não criar outro.
+
+### APK: atualizar um jogo já instalado
+
+O Android só aceita atualizar um APK assinado pela **mesma chave**. Cada PC
+com o Gerador tem a sua chave de assinatura (`ferramentas\assinatura-lazersport.keystore`).
+Para atualizar uma TV Box com APK feito em **outro** PC, desinstale o jogo
+antigo primeiro. (Para usar sempre a mesma chave em vários PCs, copie a
+pasta `ferramentas\assinatura-lazersport.keystore` e o campo
+`senha_assinatura` do `config.json` de um PC para o outro.)
+
+## Configuração do site (uma vez, pelo responsável)
+
+Variáveis de ambiente do site (Vercel/Render), **nunca no código**:
+
+| Variável | O que é |
+|---|---|
+| `GERADOR_CHAVE_CRIPTO` | a chave da criptografia: 64 caracteres de `0-9a-f` |
+| `GERADOR_GITHUB_TOKEN` | token *fine-grained* do GitHub, só **Contents: Read-only** nos repositórios dos jogos |
+| `GERADOR_APP_URL` | (opcional) link de download do Gerador; o padrão é a release `gerador` deste repositório |
+
+Com o token configurado os repositórios dos jogos podem (e devem) ser
+**privados**: o código só sai por um link temporário que o site gera para
+quem está logado com a permissão. O token nunca sai do site.
+
+## Segurança — o que protege e o que não protege
+
+- O serial **não entra** no jogo: só o hash (SHA-256 com sal novo a cada montagem).
+- Com criptografia, os scripts do jogo ficam cifrados com AES-256 dentro do APK/EXE.
+- A chave só existe no site e, durante a montagem, na memória do Gerador
+  (Godot 4: variável de ambiente; Godot 3: no `export_presets.cfg` só enquanto
+  o Godot roda — o arquivo original volta no fim, mesmo se der erro).
+- **Limite honesto:** a chave precisa estar dentro do motor do jogo para ele
+  conseguir abrir os próprios scripts. Um especialista em engenharia reversa,
+  com tempo, consegue extraí-la do binário. A criptografia sobe muito a
+  barreira (copiar o APK de uma máquina para outra não funciona, e ler o
+  código deixa de ser trivial), mas não é impossível de quebrar.
+
+## Problemas comuns
+
+| Mensagem | O que fazer |
+|---|---|
+| “Falta preparar este PC” | Aba Preparar este PC → Preparar para montar |
+| “Falta compilar a criptografia…” | Aba Preparar este PC → marque o item e compile |
+| “chave antiga: compile de novo” | A chave do site mudou: compile de novo |
+| “NÃO tem a trava de licença” | Esse jogo/commit ainda não tem o `autoload/Licenca.gd` + `licenca_local.gd` |
+| “O site não tem o token do GitHub” | Configure `GERADOR_GITHUB_TOKEN` no site |
+| A compilação falhou | Veja o arquivo em `C:\LazerSport\gerador\logs\` (o nome aparece no erro) |
+
+## Para quem mexe no código
+
+```bash
+cd gerador_apk
+python -m unittest discover -s tests -v
+```
+
+Os testes usam um site e um Godot de mentira (`tests/godot_falso.py`) e
+montam APK e EXE de Godot 3.6 e 4.6.1 de ponta a ponta. Só biblioteca padrão
+do Python (3.10+).
+
+O `.exe` é montado pelo GitHub Actions (`.github/workflows/gerador.yml`) a
+cada mudança em `gerador_apk/` e publicado na release `gerador`. Para montar
+na mão (no Windows):
+
+```bash
+pip install "pyinstaller>=6.10,<7"
+pyinstaller --onefile --windowed --name GeradorLazerSport GeradorLazerSport.py
+```
+
+Mudou algo que quebra a conversa com o site? Suba a `VERSAO` em
+`lsgerador/__init__.py` e o `VERSAO_MINIMA_APP` em `core/api/gerador_views.py`:
+quem estiver com o Gerador antigo é avisado para baixar o novo.
