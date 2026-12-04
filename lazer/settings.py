@@ -65,7 +65,7 @@ GERADOR_CHAVE_CRIPTO = os.getenv("GERADOR_CHAVE_CRIPTO", "").strip()
 GERADOR_GITHUB_TOKEN = os.getenv("GERADOR_GITHUB_TOKEN", "").strip()
 GERADOR_APP_URL = os.getenv(
     "GERADOR_APP_URL",
-    "https://github.com/Bochino693/lazer-sport/releases/download/gerador/GeradorLazerSport.exe",
+    "https://github.com/Bochino693/app-generator/releases/latest/download/GeradorLazerSport.exe",
 ).strip()
 
 
