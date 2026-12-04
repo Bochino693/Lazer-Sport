@@ -17,22 +17,17 @@ Windows: x86_64, com o llvm-mingw (não precisa do Visual Studio).
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import time
 from pathlib import Path
 
+from .chaves import chave_valida, digital_da_chave, pool_de
 from .ferramentas import GODOT, versoes_gradle
-from .util import ErroGerador, apagar_pasta, baixar, extrair_zip, rodar
+from .util import Cancelado, ErroGerador, apagar_pasta, baixar, extrair_zip, rodar
 
 URL_FONTE_GODOT = "https://github.com/godotengine/godot/archive/refs/tags/{tag}.zip"
 MARCA_OK = ".lsgerador_extraido"
-
-
-def digital_da_chave(chave: str) -> str:
-    """Igual a core/gerador_apk.digital_da_chave no site."""
-    return hashlib.sha256(("lazer-sport-gerador:" + chave.lower()).encode()).hexdigest()[:16]
 
 
 def _codigo_godot(fer, motor: str) -> Path:
@@ -85,16 +80,14 @@ def _achar_saida(pasta: Path, padrao: str) -> Path:
     return max(candidatos, key=lambda p: p.stat().st_mtime)
 
 
-def compilar_template(fer, motor: str, plataforma: str, chave: str, digital_site: str = "") -> Path:
-    """Compila e instala o template criptografado de (motor, plataforma)."""
+def compilar_template(fer, motor: str, plataforma: str, chave: str) -> Path:
+    """Compila e instala UM template criptografado com `chave` (derivada da mestra)."""
     if motor not in GODOT or plataforma not in ("android", "windows"):
         raise ErroGerador(f"Não sei compilar {motor}/{plataforma}.")
     chave = (chave or "").lower()
-    if len(chave) != 64 or any(c not in "0123456789abcdef" for c in chave):
-        raise ErroGerador("A chave da criptografia que veio do site é inválida.")
+    if not chave_valida(chave):
+        raise ErroGerador("A chave da criptografia é inválida (precisa de 64 caracteres 0-9 a-f).")
     digital = digital_da_chave(chave)
-    if digital_site and digital_site != digital:
-        raise ErroGerador("A chave recebida não bate com a digital do site. Tente de novo.")
 
     godot3 = motor.startswith("3.")
     py = fer.garantir_python_scons()
@@ -153,7 +146,22 @@ def compilar_template(fer, motor: str, plataforma: str, chave: str, digital_site
                 saida = _achar_saida(fonte / "bin", "godot.windows.template_release.x86_64*.exe")
 
     fer.instalar_template(saida, motor, plataforma, digital)
-    meta = fer.template_compilado(motor, plataforma).with_suffix(".json")
+    destino = fer.template_por_digital(motor, plataforma, digital)
+    meta = destino.with_suffix(destino.suffix + ".json")
     meta.write_text(json.dumps({"motor": motor, "plataforma": plataforma, "digital": digital,
                                 "compilado_em": time.strftime("%Y-%m-%d %H:%M:%S")}, indent=2), encoding="utf-8")
-    return fer.template_compilado(motor, plataforma)
+    return destino
+
+
+def compilar_pool(fer, motor: str, plataforma: str, mestra: str, tamanho: int) -> list:
+    """Compila os templates do POOL que ainda faltam (um por chave). Devolve os índices feitos."""
+    feitos = []
+    for indice, chave, digital in pool_de(mestra, tamanho):
+        if fer.tem_template(motor, plataforma, digital):
+            continue
+        if fer.cancelar is not None and fer.cancelar.is_set():
+            raise Cancelado()
+        fer.log(f"### Pool {indice + 1}/{tamanho} — Godot {motor} {plataforma}")
+        compilar_template(fer, motor, plataforma, chave)
+        feitos.append(indice)
+    return feitos

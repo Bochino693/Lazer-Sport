@@ -128,15 +128,23 @@ class Ferramentas:
         py = self.python()
         return bool(py) and any((py.parent / "Lib" / "site-packages").glob("SCons*"))
 
-    def template_compilado(self, motor: str, plataforma: str) -> Path:
-        return self.p.templates / motor / NOME_TEMPLATE[(motor, plataforma)]
+    def pasta_cripto(self, motor: str, plataforma: str) -> Path:
+        """Onde ficam os templates criptografados de (motor, plataforma), um por digital."""
+        return self.p.templates / motor / plataforma
 
-    def digital_do_template(self, motor: str, plataforma: str) -> str:
-        arq = self.p.templates / motor / f"{plataforma}.digital"
-        try:
-            return arq.read_text(encoding="utf-8").strip()
-        except OSError:
-            return ""
+    def template_por_digital(self, motor: str, plataforma: str, digital: str) -> Path:
+        return self.pasta_cripto(motor, plataforma) / digital / NOME_TEMPLATE[(motor, plataforma)]
+
+    def tem_template(self, motor: str, plataforma: str, digital: str) -> bool:
+        return bool(digital) and self.template_por_digital(motor, plataforma, digital).exists()
+
+    def digitais_compiladas(self, motor: str, plataforma: str) -> list:
+        """As digitais das chaves que já têm template compilado neste PC."""
+        base = self.pasta_cripto(motor, plataforma)
+        if not base.exists():
+            return []
+        nome = NOME_TEMPLATE[(motor, plataforma)]
+        return sorted(d.name for d in base.iterdir() if d.is_dir() and (d / nome).exists())
 
     def template_oficial(self, motor: str, plataforma: str) -> Path | None:
         """O template padrão do Godot instalado no PC (sem criptografia), se houver."""
@@ -334,13 +342,12 @@ class Ferramentas:
         arquivo.write_text(conf.texto(), encoding="utf-8")
 
     def instalar_template(self, origem: Path, motor: str, plataforma: str, digital: str):
-        destino = self.template_compilado(motor, plataforma)
+        destino = self.template_por_digital(motor, plataforma, digital)
         destino.parent.mkdir(parents=True, exist_ok=True)
         tmp = destino.with_suffix(destino.suffix + ".novo")
         shutil.copy2(origem, tmp)
         os.replace(tmp, destino)
-        (destino.parent / f"{plataforma}.digital").write_text(digital, encoding="utf-8")
-        self.log(f"Template criptografado instalado: {destino}")
+        self.log(f"Template criptografado instalado ({digital}): {destino}")
 
 
 def versoes_gradle(texto: str) -> dict:

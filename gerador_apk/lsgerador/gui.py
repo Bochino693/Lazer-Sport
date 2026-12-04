@@ -24,7 +24,7 @@ import tkinter as tk
 
 from . import NOME, VERSAO
 from . import brand as B
-from .compilar import compilar_template
+from .compilar import compilar_pool
 from .config import Config, Pastas, caminho_problematico, pasta_raiz
 from .ferramentas import Ferramentas
 from .montar import Montador, Pedido, ler_historico
@@ -626,6 +626,16 @@ class PaginaGerar(_Pagina):
         self.lbl_cripto = tk.Label(texto_c, text="", bg=B.CARTAO, fg=B.SUAVE, font=B.fonte(9),
                                    wraplength=560, justify="left")
         self.lbl_cripto.pack(anchor="w")
+
+        linha_modo = tk.Frame(wrap3, bg=B.CARTAO)
+        linha_modo.pack(fill="x", pady=(14, 0))
+        tk.Label(linha_modo, text="Chave de criptografia", bg=B.CARTAO, fg=B.SUAVE,
+                 font=B.fonte(9)).pack(anchor="w")
+        modo_ini = self.app.conf["modo_chave"] if self.app.conf["modo_chave"] in ("pool", "unica") else "pool"
+        self.seg_modo = B.Segmentado(linha_modo, [("pool", "Rápida (pool)"), ("unica", "Única (recompila)")],
+                                     comando=lambda c: self._atualizar_cripto(), valor=modo_ini)
+        self.seg_modo.pack(fill="x", pady=(4, 0))
+
         linha_saida = tk.Frame(wrap3, bg=B.CARTAO)
         linha_saida.pack(fill="x", pady=(14, 0))
         tk.Label(linha_saida, text="Salvar em", bg=B.CARTAO, fg=B.SUAVE, font=B.fonte(9)).pack(side="left")
@@ -723,16 +733,18 @@ class PaginaGerar(_Pagina):
             self.lbl_cripto.configure(text="⚠ Sem criptografia o código do jogo pode ser lido por quem abrir o arquivo.",
                                       fg=B.AMARELO)
             return
+        if self.seg_modo.valor == "unica":
+            self.lbl_cripto.configure(text="🔒 Chave ÚNICA desta máquina: o motor é recompilado nesta montagem "
+                                           "(mais seguro, demora alguns minutos).", fg=B.CIANO)
+            return
         fer = Ferramentas(self.app.pastas, self.app.conf)
-        digital_site = (self.app.eu or {}).get("digital_chave", "")
-        if not fer.template_compilado(v["motor"], v["plataforma"]).exists():
-            self.lbl_cripto.configure(text=f"✖ Falta compilar a criptografia do Godot {v['motor']} — "
+        n = len(fer.digitais_compiladas(v["motor"], v["plataforma"]))
+        if n == 0:
+            self.lbl_cripto.configure(text=f"✖ Falta compilar o pool de criptografia do Godot {v['motor']} — "
                                            f"{_curto(v['plataforma'])} (aba Preparar este PC).", fg=B.VERMELHO)
-        elif digital_site and fer.digital_do_template(v["motor"], v["plataforma"]) != digital_site:
-            self.lbl_cripto.configure(text="✖ A criptografia deste PC é de uma chave antiga: compile de novo.",
-                                      fg=B.VERMELHO)
         else:
-            self.lbl_cripto.configure(text="✔ Criptografia pronta neste PC.", fg=B.VERDE)
+            self.lbl_cripto.configure(text=f"✔ Pool pronto ({n} chave(s)). Cada máquina usa uma chave diferente.",
+                                      fg=B.VERDE)
 
     def _escolher_saida(self):
         pasta = filedialog.askdirectory(initialdir=self.ent_saida.get() or str(Path.home()))
@@ -762,20 +774,27 @@ class PaginaGerar(_Pagina):
             messagebox.showwarning(NOME, "Digite o serial ou o Nº da máquina.")
             return
         cripto = self.alt_cripto.valor()
+        modo_chave = self.seg_modo.valor
         if not cripto and not messagebox.askyesno(NOME, "Montar SEM criptografia? O código do jogo fica legível. "
                                                         "Use só em emergência."):
+            return
+        if cripto and modo_chave == "unica" and not messagebox.askyesno(
+                NOME, "Chave ÚNICA desta máquina: o motor do Godot será RECOMPILADO só para ela "
+                      "(mais seguro, mas leva alguns minutos). Continuar?"):
             return
         if nova and not messagebox.askyesno(NOME, f"Criar máquina NOVA de “{jogo['titulo']}” em “{estab}” e montar o "
                                                   f"{_curto(v['plataforma'])}?"):
             return
         self.app.conf["ultimo_jogo"] = jogo["slug"]
         self.app.conf["ultima_variante"] = v["id"]
+        self.app.conf["modo_chave"] = modo_chave
         if nova:
             self.app.conf["ultimo_estabelecimento"] = estab
         self.app.conf["pasta_saida"] = self.ent_saida.get().strip()
         self.app.conf.salvar()
         pedido = Pedido(variante=v, jogo=jogo["slug"], nova=nova, estabelecimento=estab,
                         apelido=self.ent_apelido.get().strip() if nova else "", busca=busca, criptografar=cripto,
+                        modo_chave=modo_chave,
                         pasta_saida=Path(self.ent_saida.get().strip()) if self.ent_saida.get().strip() else None)
         self._mostrar_result(None)
 
@@ -924,9 +943,11 @@ class PaginaPreparar(_Pagina):
                     tipo="secundario", fundo=B.CARTAO).pack(side="left", padx=8)
         B.BotaoPill(linha, "Atualizar", comando=self.atualizar, tipo="secundario", fundo=B.CARTAO).pack(side="left")
 
-        c2 = B.Cartao(corpo, "2. Criptografia (compilar uma vez por PC)",
-                      "Compila o motor do Godot com a chave da Lazer & Sport (vem do site, nunca fica no código). "
-                      "Cada item: 20 min a 1 h, precisa de ~15 GB livres. Se a chave do site mudar, compile de novo.")
+        c2 = B.Cartao(corpo, "2. Criptografia — o POOL de chaves (compilar uma vez por PC)",
+                      "Compila um conjunto de motores do Godot, cada um com uma chave diferente (derivadas da "
+                      "chave-mestra do site; a mestra nunca fica no código). No dia a dia cada máquina usa uma "
+                      "dessas chaves — rápido. Cada motor: 20 min a 1 h, ~15 GB livres. Se a chave-mestra do site "
+                      "mudar, compile de novo.")
         c2.pack(fill="x", pady=(12, 12))
         wrap2 = tk.Frame(c2, bg=B.CARTAO)
         wrap2.pack(fill="x", padx=18, pady=14)
@@ -945,7 +966,7 @@ class PaginaPreparar(_Pagina):
             lbl = tk.Label(linha, text="", bg=B.CARTAO, fg=B.SUAVE, font=B.fonte(9))
             lbl.pack(side="left", padx=8)
             self.lbl_comb[(motor, plat)] = lbl
-        self.btn_compilar = B.BotaoPill(wrap2, "Compilar a criptografia marcada", comando=self._compilar,
+        self.btn_compilar = B.BotaoPill(wrap2, "Compilar o pool marcado", comando=self._compilar,
                                         tipo="primario", fundo=B.CARTAO)
         self.btn_compilar.pack(anchor="w", pady=(12, 0))
 
@@ -954,17 +975,18 @@ class PaginaPreparar(_Pagina):
 
     def atualizar(self):
         fer = Ferramentas(self.app.pastas, self.app.conf)
+        n_pool = int(self.app.conf["tamanho_pool"])
         self.tree_estado.delete(*self.tree_estado.get_children())
         for item, ok in fer.estado().items():
             self.tree_estado.insert("", "end", text=item, values=("✔ pronto" if ok else "— falta",))
-        digital_site = (self.app.eu or {}).get("digital_chave", "")
         for (motor, plat), lbl in self.lbl_comb.items():
-            if not fer.template_compilado(motor, plat).exists():
+            n = len(fer.digitais_compiladas(motor, plat))
+            if n == 0:
                 lbl.configure(text="— falta compilar", fg=B.SUAVE)
-            elif digital_site and fer.digital_do_template(motor, plat) != digital_site:
-                lbl.configure(text="✖ chave antiga", fg=B.VERMELHO)
+            elif n < n_pool:
+                lbl.configure(text=f"● {n}/{n_pool} chaves", fg=B.AMARELO)
             else:
-                lbl.configure(text="✔ pronto", fg=B.VERDE)
+                lbl.configure(text=f"✔ {n}/{n_pool} chaves", fg=B.VERDE)
 
     def _preparar(self):
         if not eh_windows():
@@ -985,8 +1007,10 @@ class PaginaPreparar(_Pagina):
         if not escolhidas:
             messagebox.showwarning(NOME, "Marque pelo menos um item.")
             return
-        if not messagebox.askyesno(NOME, f"Compilar {len(escolhidas)} item(ns)? Pode levar horas. O PC precisa "
-                                         "ficar ligado e com internet."):
+        n_pool = int(self.app.conf["tamanho_pool"])
+        if not messagebox.askyesno(NOME, f"Compilar o pool ({n_pool} chaves) de {len(escolhidas)} item(ns)? "
+                                         f"São até {n_pool * len(escolhidas)} motores — pode levar muitas horas. "
+                                         "O PC precisa ficar ligado e com internet. (Já feito é pulado.)"):
             return
 
         def _tarefa():
@@ -995,14 +1019,14 @@ class PaginaPreparar(_Pagina):
             fer.preparar_para_montar()
             feitos = []
             for motor, plat in escolhidas:
-                self.app.log(f"### Compilando: Godot {motor} — {_rotulo_plataforma(plat)}")
-                compilar_template(fer, motor, plat, resp["chave"], resp.get("digital", ""))
+                self.app.log(f"### Pool de criptografia: Godot {motor} — {_rotulo_plataforma(plat)}")
+                compilar_pool(fer, motor, plat, resp["chave"], n_pool)
                 feitos.append(f"Godot {motor} — {_rotulo_plataforma(plat)}")
             return feitos
 
-        self.app.executar("Compilando a criptografia", _tarefa,
+        self.app.executar("Compilando o pool de criptografia", _tarefa,
                           ao_terminar=lambda feitos: (self.atualizar(),
-                                                      messagebox.showinfo(NOME, "Pronto:\n\n" + "\n".join(feitos))),
+                                                      messagebox.showinfo(NOME, "Pool pronto:\n\n" + "\n".join(feitos))),
                           durante=lambda o: self.btn_compilar.ativar(not o))
 
 

@@ -63,8 +63,6 @@ class TestChave(unittest.TestCase):
             with self.assertRaises(ErroGerador):
                 compilar_template(None, "3.6", "android", ruim)
         with self.assertRaises(ErroGerador):
-            compilar_template(None, "3.6", "android", CHAVE, digital_site="0000000000000000")
-        with self.assertRaises(ErroGerador):
             compilar_template(None, "9.9", "android", CHAVE)
 
     def test_versoes_gradle(self):

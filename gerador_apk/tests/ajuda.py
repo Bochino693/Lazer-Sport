@@ -11,15 +11,37 @@ RAIZ_APP = AQUI.parent
 if str(RAIZ_APP) not in sys.path:
     sys.path.insert(0, str(RAIZ_APP))
 
-from lsgerador.compilar import digital_da_chave  # noqa: E402
+from lsgerador.chaves import (chave_do_serial, chave_pool, digital_da_chave,  # noqa: E402
+                              indice_pool, pool_de)
 from lsgerador.config import Config, Pastas  # noqa: E402
 from lsgerador.site import ErroSite  # noqa: E402
 
 FIXTURES = AQUI / "fixtures"
 GODOT_FALSO = AQUI / "godot_falso.py"
 CHAVE = "0f1e2d3c4b5a69788796a5b4c3d2e1f000112233445566778899aabbccddeeff"
-assert len(CHAVE) == 64
+OUTRA_CHAVE = "ffeeddccbbaa99887766554433221100f0e1d2c3b4a5968778695a4b3c2d1e0f"
+assert len(CHAVE) == 64 and len(OUTRA_CHAVE) == 64
 SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+
+
+def instalar_pool_falso(fer, motor, plataforma, mestra=CHAVE, tamanho=8):
+    """Escreve templates de mentira para cada chave do pool (como se tivessem sido compilados)."""
+    for _, chave, digital in pool_de(mestra, tamanho):
+        instalar_template_falso(fer, motor, plataforma, digital)
+
+
+def instalar_template_falso(fer, motor, plataforma, digital):
+    tpl = fer.template_por_digital(motor, plataforma, digital)
+    tpl.parent.mkdir(parents=True, exist_ok=True)
+    tpl.write_bytes(b"template de mentira " + digital.encode())
+    return tpl
+
+
+def chave_do_build(mestra, serial, tamanho=8, modo="pool"):
+    """A chave que o Montador deve usar para este serial (com o pool TODO instalado)."""
+    if modo == "unica":
+        return chave_do_serial(mestra, serial)
+    return chave_pool(mestra, indice_pool(serial, tamanho))
 
 PROJECT_GODOT_COM_TRAVA = """config_version=4
 

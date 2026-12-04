@@ -24,7 +24,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import VERSAO
-from .compilar import digital_da_chave
+from .chaves import (TAMANHO_POOL_PADRAO, chave_do_serial, digital_da_chave, indice_pool, pool_de)
+from .compilar import compilar_template
 from .fonte import preparar_fonte
 from .ferramentas import ALIAS_ASSINATURA
 from .licenca import conteudo_licenca_local, hash_serial, novo_sal, validar
@@ -45,6 +46,7 @@ class Pedido:
     apelido: str = ""
     busca: str = ""                # serial ou Nº (máquina que já existe)
     criptografar: bool = True
+    modo_chave: str = "pool"       # "pool": rápido (chaves pré-compiladas); "unica": recompila por máquina
     pasta_saida: Path | None = None
 
 
@@ -92,7 +94,8 @@ def ler_historico(pastas, limite=500):
 
 
 class Montador:
-    def __init__(self, site, ferramentas, pastas, config, log=print, progresso=None, cancelar=None, godot_cmd=None):
+    def __init__(self, site, ferramentas, pastas, config, log=print, progresso=None, cancelar=None,
+                 godot_cmd=None, compilar_fn=None):
         self.site = site
         self.fer = ferramentas
         self.p = pastas
@@ -101,11 +104,44 @@ class Montador:
         self.progresso = progresso
         self.cancelar = cancelar
         self._godot_cmd = godot_cmd  # testes: um "Godot" de mentira
+        self._compilar_fn = compilar_fn or compilar_template  # testes: compilação de mentira
 
     def _etapa(self, texto):
         self.log(f"── {texto}")
         if self.progresso:
             self.progresso(texto, 0, 0)
+
+    def _tamanho_pool(self) -> int:
+        bruto = str(self.config["tamanho_pool"]).strip()
+        try:
+            n = int(bruto)
+        except (TypeError, ValueError):
+            n = 0
+        return n if n > 0 else TAMANHO_POOL_PADRAO
+
+    def _pool_compilado(self, mestra: str, motor: str, plataforma: str) -> list:
+        """Pares (chave, digital) do pool da chave-mestra ATUAL que já têm template neste PC."""
+        return [(chave, digital) for (_, chave, digital) in pool_de(mestra, self._tamanho_pool())
+                if self.fer.tem_template(motor, plataforma, digital)]
+
+    def _resolver_cripto(self, mestra: str, serial: str, pedido, motor: str, plataforma: str):
+        """Depois do serial: escolhe a chave do build e garante o template dela."""
+        if pedido.modo_chave == "unica":
+            chave = chave_do_serial(mestra, serial)
+            digital = digital_da_chave(chave)
+            if not self.fer.tem_template(motor, plataforma, digital):
+                self._etapa("Compilando o motor com a chave única desta máquina (pode demorar)")
+                self._compilar_fn(self.fer, motor, plataforma, chave)
+        else:
+            pares = self._pool_compilado(mestra, motor, plataforma)
+            if not pares:
+                raise ErroGerador("O pool de criptografia sumiu deste PC. Compile em “Preparar este PC”.")
+            chave, digital = pares[indice_pool(serial, len(pares))]
+        template = self.fer.template_por_digital(motor, plataforma, digital)
+        if not template.exists():
+            raise ErroGerador("O template da criptografia não está onde devia. "
+                              "Compile de novo em “Preparar este PC”.")
+        return chave, digital, template
 
     def montar(self, pedido: Pedido) -> Resultado:
         v = pedido.variante
@@ -123,32 +159,31 @@ class Montador:
         else:
             godot_cmd = list(self._godot_cmd)
 
-        # 2. criptografia: chave do site + template compilado com ela
-        chave = ""
-        digital = ""
-        template_so_arm = False
+        # 2. criptografia: confere a chave-mestra do site ANTES de gastar um serial.
+        #    A chave que cifra cada máquina é DERIVADA da mestra (pool ou única); o
+        #    template dela é resolvido só depois do serial (passo 3b).
+        mestra = ""
+        template_oficial = None
         if pedido.criptografar:
             self._etapa("Conferindo a criptografia")
             resp = self.site.chave()
-            chave = (resp.get("chave") or "").lower()
-            if not re.fullmatch(r"[0-9a-f]{64}", chave):
+            mestra = (resp.get("chave") or "").lower()
+            if not re.fullmatch(r"[0-9a-f]{64}", mestra):
                 raise ErroGerador("A chave da criptografia que veio do site é inválida (confira o "
                                   "GERADOR_CHAVE_CRIPTO no site: 64 caracteres de 0-9 e a-f).")
-            digital = digital_da_chave(chave)
-            if resp.get("digital") and resp["digital"] != digital:
+            if resp.get("digital") and resp["digital"] != digital_da_chave(mestra):
                 raise ErroGerador("A chave recebida do site não confere com a digital dele.")
-            template = self.fer.template_compilado(motor, plataforma)
-            if not template.exists():
-                raise ErroGerador(f"Este PC ainda não tem a criptografia do Godot {motor} para "
-                                  f"{'Android' if plataforma == 'android' else 'Windows'}. Vá em “Preparar este PC” "
-                                  "e clique em “Compilar a criptografia” (uma vez só).")
-            if self.fer.digital_do_template(motor, plataforma) != digital:
-                raise ErroGerador("A criptografia deste PC foi compilada com OUTRA chave (a do site mudou). "
-                                  "Compile de novo em “Preparar este PC”.")
-            template_so_arm = plataforma == "android"
+            # no modo pool, o PC precisa já ter o pool compilado PARA ESTA chave-mestra
+            # (se o pool está vazio é porque não compilou ou a chave do site mudou)
+            if pedido.modo_chave != "unica" and not self._pool_compilado(mestra, motor, plataforma):
+                raise ErroGerador(
+                    f"Este PC ainda não tem o pool de criptografia do Godot {motor} para "
+                    f"{'Android' if plataforma == 'android' else 'Windows'} (ou a chave do site mudou). "
+                    "Vá em “Preparar este PC” e clique em “Compilar a criptografia” (uma vez só). "
+                    "Ou marque “chave única” nesta montagem.")
         else:
-            template = self.fer.template_oficial(motor, plataforma)
-            if template is None:
+            template_oficial = self.fer.template_oficial(motor, plataforma)
+            if template_oficial is None:
                 raise ErroGerador(f"Sem criptografia, preciso do template oficial do Godot {motor} instalado "
                                   "(Editor → Gerenciar modelos de exportação). Melhor: compile a criptografia.")
             avisos.append("APK/EXE SEM criptografia: o serial fica protegido pelo hash, mas o código do jogo pode ser lido.")
@@ -169,6 +204,12 @@ class Montador:
         numero = lic.get("numero_maquina")
         self.log(f"Máquina Nº {int(numero):04d} — serial {serial}" if numero else f"Serial {serial}")
         try:
+            # 3b. a chave desta máquina (derivada da mestra) e o template dela
+            if pedido.criptografar:
+                chave, digital, template = self._resolver_cripto(mestra, serial, pedido, motor, plataforma)
+                template_so_arm = plataforma == "android"
+            else:
+                chave, digital, template, template_so_arm = "", "", template_oficial, False
             return self._montar_maquina(pedido, lic, chave, digital, template, template_so_arm, godot_cmd, avisos)
         except ErroGerador as exc:
             if pedido.nova:

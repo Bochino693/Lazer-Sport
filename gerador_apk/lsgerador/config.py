@@ -99,6 +99,8 @@ class Config:
         "ultimo_jogo": "",
         "ultima_variante": "",
         "ultimo_estabelecimento": "",
+        "tamanho_pool": 8,          # quantas chaves no pool de criptografia
+        "modo_chave": "pool",       # "pool" (rápido) ou "unica" (recompila por máquina)
     }
 
     def __init__(self, arquivo: Path):

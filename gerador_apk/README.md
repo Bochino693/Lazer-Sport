@@ -38,14 +38,28 @@ o Godot que você usa para editar os jogos não é tocado).
 
 1. **Aba “Preparar este PC” → “Preparar para montar”** — baixa Java 17,
    Android SDK e os editores Godot 3.6 e 4.6.1 (~1,2 GB, uma vez só).
-2. **“Compilar a criptografia marcada”** — compila o motor do Godot com a
-   chave da Lazer & Sport (a chave vem do site e nunca fica no código).
-   São 4 itens (Godot 3.6 e 4.6.1, cada um para APK e para EXE); cada um
-   leva de 20 min a 1 h. Precisa de ~15 GB livres. Pode deixar rodando.
+2. **“Compilar o pool marcado”** — compila um **conjunto** de motores do
+   Godot, cada um com uma **chave diferente** (todas derivadas da
+   chave-mestra do site; a mestra nunca fica no código). No dia a dia cada
+   máquina usa uma dessas chaves, então quem extrair a chave de uma máquina
+   não abre o código das outras — e a montagem é **instantânea**. São 4
+   itens (Godot 3.6 e 4.6.1, cada um para APK e EXE); cada motor leva de 20
+   min a 1 h e precisa de ~15 GB livres. O que já estiver pronto é pulado.
    Se só for montar APK, marque só os dois de Android.
 
-Se um dia a chave do site mudar, o Gerador avisa (“chave antiga”) e é só
-compilar de novo.
+A quantidade de chaves do pool fica em `config.json` (`tamanho_pool`,
+padrão 8). Se um dia a chave-mestra do site mudar, o Gerador avisa e é só
+compilar o pool de novo.
+
+### Chave única por máquina (mais segurança)
+
+Na aba **Gerar**, em “Chave de criptografia”, dá para trocar de **Rápida
+(pool)** para **Única (recompila)**. Nesse modo o motor do Godot é
+recompilado **só para aquela máquina**, com uma chave exclusiva dela
+(derivada do serial). É o máximo de proteção (cada máquina tem a sua
+chave), mas cada montagem leva alguns minutos a mais por causa da
+recompilação. A chave é a mesma toda vez que você remonta a MESMA máquina,
+então remontar não recompila de novo.
 
 ## Dia a dia
 
@@ -111,9 +125,14 @@ quem está logado com a permissão. O token nunca sai do site.
 
 - O serial **não entra** no jogo: só o hash (SHA-256 com sal novo a cada montagem).
 - Com criptografia, os scripts do jogo ficam cifrados com AES-256 dentro do APK/EXE.
-- A chave só existe no site e, durante a montagem, na memória do Gerador
-  (Godot 4: variável de ambiente; Godot 3: no `export_presets.cfg` só enquanto
-  o Godot roda — o arquivo original volta no fim, mesmo se der erro).
+- **Cada máquina tem uma chave diferente.** O site guarda só a chave-mestra;
+  a chave que cifra cada máquina é **derivada** dela (HMAC) — no modo pool,
+  da mestra + um índice; no modo única, da mestra + o serial. A chave-mestra
+  nunca sai derivada e nunca fica no código. Quem extrair a chave de uma
+  máquina não abre o código das outras.
+- A chave-mestra só existe no site e, durante a montagem, na memória do
+  Gerador (Godot 4: variável de ambiente; Godot 3: no `export_presets.cfg` só
+  enquanto o Godot roda — o arquivo original volta no fim, mesmo se der erro).
 - **Limite honesto:** a chave precisa estar dentro do motor do jogo para ele
   conseguir abrir os próprios scripts. Um especialista em engenharia reversa,
   com tempo, consegue extraí-la do binário. A criptografia sobe muito a
@@ -125,8 +144,8 @@ quem está logado com a permissão. O token nunca sai do site.
 | Mensagem | O que fazer |
 |---|---|
 | “Falta preparar este PC” | Aba Preparar este PC → Preparar para montar |
-| “Falta compilar a criptografia…” | Aba Preparar este PC → marque o item e compile |
-| “chave antiga: compile de novo” | A chave do site mudou: compile de novo |
+| “Falta compilar o pool…” | Aba Preparar este PC → marque o item e compile o pool |
+| “…ou a chave do site mudou” | A chave-mestra do site mudou: compile o pool de novo |
 | “NÃO tem a trava de licença” | Esse jogo/commit ainda não tem o `autoload/Licenca.gd` + `licenca_local.gd` |
 | “O site não tem o token do GitHub” | Configure `GERADOR_GITHUB_TOKEN` no site |
 | A compilação falhou | Veja o arquivo em `C:\LazerSport\gerador\logs\` (o nome aparece no erro) |
