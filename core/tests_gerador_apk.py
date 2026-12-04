@@ -43,14 +43,20 @@ class PermissaoTests(_Base):
         func = User.objects.create_user("func", "f@exemplo.com", "senha-forte-2")
         r = self.get("gerador_jogos", token=Token.objects.create(user=func))
         self.assertEqual(r.status_code, 403)
-        self.assertIn("Gerador de APK", r.json()["detail"])
+        self.assertIn("superadministrador", r.json()["detail"])
 
-    def test_funcionario_com_permissao_entra(self):
+    def test_funcionario_com_permissao_tambem_recusa_por_enquanto(self):
+        # Por enquanto SÓ superusuário entra; a permissão gerar_apk ainda não basta.
         func = User.objects.create_user("func", "f@exemplo.com", "senha-forte-2")
         func.user_permissions.add(Permission.objects.get(codename="gerar_apk"))
         r = self.get("gerador_eu", token=Token.objects.create(user=func))
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("superadministrador", r.json()["detail"])
+
+    def test_superusuario_entra(self):
+        r = self.get("gerador_eu")
         self.assertEqual(r.status_code, 200)
-        self.assertFalse(r.json()["superusuario"])
+        self.assertTrue(r.json()["superusuario"])
 
     def test_inativo_recusa(self):
         self.dono.is_active = False

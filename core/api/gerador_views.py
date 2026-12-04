@@ -4,8 +4,9 @@
 #
 # O Gerador entra com o mesmo login do site (POST /api/v1/auth/login/, que
 # já tem o freio de senha errada) e recebe o token. Daí para frente, tudo
-# aqui exige esse token E a permissão de usar o Gerador: superadministrador
-# ou quem o dono liberou ("Pode usar o Gerador de APK", core.gerar_apk).
+# aqui exige esse token E ser SUPERADMINISTRADOR (por enquanto só o dono do
+# site usa o Gerador; a permissão "Pode usar o Gerador de APK" fica pronta
+# para liberar outros depois).
 #
 #   GET  /api/v1/gerador/eu/               quem sou e o que o site já tem configurado
 #   GET  /api/v1/gerador/jogos/            os jogos e as variantes de montagem
@@ -32,16 +33,19 @@ VERSAO_MINIMA_APP = "1.0.0"
 
 
 class PodeGerarAPK(BasePermission):
+    # Por enquanto SÓ o superadministrador entra no Gerador. (A permissão
+    # "Pode usar o Gerador de APK" fica pronta para liberar outros depois,
+    # mas hoje não basta: exigimos is_superuser.)
     message = (
-        "Sua conta não tem permissão para usar o Gerador de APK. Peça ao dono para "
-        "liberar a permissão “Pode usar o Gerador de APK” no seu usuário."
+        "Por enquanto só o superadministrador pode usar o Gerador. "
+        "Entre com a conta de dono do site."
     )
 
     def has_permission(self, request, view):
         user = request.user
         if user is None or not user.is_authenticated or not user.is_active:
             return False
-        return user.is_superuser or user.has_perm("core.gerar_apk")
+        return bool(user.is_superuser)
 
 
 class _GeradorAPI(APIView):
