@@ -79,13 +79,29 @@ pasta `ferramentas\assinatura-lazersport.keystore` e o campo
 
 ## Configuração do site (uma vez, pelo responsável)
 
-Variáveis de ambiente do site (Vercel/Render), **nunca no código**:
+No **Render**: painel → o **serviço web** do site → **Environment** →
+**Add Environment Variable** (ou no *Environment Group* que o serviço web
+usa, se houver um). **Nunca no código.** Salve com **Save, rebuild, and
+deploy**. O processo `worker` do Procfile não precisa delas.
 
 | Variável | O que é |
 |---|---|
 | `GERADOR_CHAVE_CRIPTO` | a chave da criptografia: 64 caracteres de `0-9a-f` |
 | `GERADOR_GITHUB_TOKEN` | token *fine-grained* do GitHub, só **Contents: Read-only** nos repositórios dos jogos |
 | `GERADOR_APP_URL` | (opcional) link de download do Gerador; o padrão é a release `gerador` deste repositório |
+
+A tabela nova (`core/migrations/0243_gerador_apk.py`) precisa do
+`migrate`. O Build Command do Render não roda migração: use o **Shell** do
+serviço web no Render (ou o **Pre-Deploy Command**, se já estiver
+configurado com ele):
+
+```bash
+python manage.py migrate core
+```
+
+Sem Shell no plano do Render? Rode o mesmo comando no seu PC, na pasta do
+site, com o `.env` apontando para o Supabase (`SUPABASE_DATABASE_URL`): o
+banco é o mesmo do Render.
 
 Com o token configurado os repositórios dos jogos podem (e devem) ser
 **privados**: o código só sai por um link temporário que o site gera para

@@ -13,7 +13,7 @@ Cada jogo da casa (core/arena.JOGOS) tem uma ou mais VARIANTES de montagem
 (ex.: o Dragon Bowling tem a versão de TV Box Android 7 em Godot 3.6 e a
 Pro Ultra 4K em Godot 4.6.1, em repositórios diferentes).
 
-Os dois segredos ficam SÓ no ambiente do servidor (Vercel), nunca no
+Os dois segredos ficam SÓ no ambiente do servidor (Render), nunca no
 código nem nos repositórios dos jogos:
 
   GERADOR_CHAVE_CRIPTO   a chave AES-256 (64 hex) da criptografia dos
