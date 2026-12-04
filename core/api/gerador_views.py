@@ -100,7 +100,49 @@ class GeradorJogosAPI(_GeradorAPI):
 
 
 class GeradorLicencaCriarAPI(_GeradorAPI):
-    """Gera o serial de UMA máquina nova (o mesmo que o modal do painel faz)."""
+    """Lista as máquinas (GET) e gera o serial de UMA máquina nova (POST)."""
+
+    def get(self, request):
+        """A tabela de máquinas/seriais (para o app mostrar e para o painel).
+
+        ?jogo= filtra por jogo; ?q= acha por serial, Nº, apelido ou
+        estabelecimento; ?limite= (padrão 300, teto 1000). Traz a data do
+        último APK/EXE montado de cada máquina, para o app mostrar certinho.
+        """
+        from django.db.models import OuterRef, Q, Subquery
+
+        qs = LicencaMaquina.objects.select_related("estabelecimento").order_by("-criacao", "-id")
+        jogo = (request.query_params.get("jogo") or "").strip()
+        if jogo:
+            qs = qs.filter(jogo_slug=jogo)
+        q = (request.query_params.get("q") or "").strip()
+        if q:
+            serial = _serial_formatado(q)
+            filtro = Q(apelido__icontains=q) | Q(estabelecimento__nome_estabelecimento__icontains=q)
+            if serial:
+                filtro |= Q(serial=serial)
+            if q.isdigit() and len(q) <= 9:
+                filtro |= Q(numero_maquina=int(q))
+            qs = qs.filter(filtro)
+        try:
+            limite = min(max(int(request.query_params.get("limite", 300)), 1), 1000)
+        except (TypeError, ValueError):
+            limite = 300
+        total = qs.count()
+        ultimo = ApkGerado.objects.filter(licenca=OuterRef("pk")).order_by("-criado")
+        qs = qs.annotate(
+            _ultimo_apk=Subquery(ultimo.values("criado")[:1]),
+            _ultimo_cripto=Subquery(ultimo.values("criptografado")[:1]),
+            _ultima_variante=Subquery(ultimo.values("variante")[:1]),
+        )[:limite]
+        linhas = []
+        for lic in qs:
+            dado = _licenca_json(lic)
+            dado["ultimo_apk"] = lic._ultimo_apk.isoformat() if lic._ultimo_apk else None
+            dado["ultimo_apk_criptografado"] = bool(lic._ultimo_cripto)
+            dado["ultima_variante"] = lic._ultima_variante or ""
+            linhas.append(dado)
+        return Response({"licencas": linhas, "total": total, "mostrando": len(linhas)})
 
     def post(self, request):
         slug = (request.data.get("jogo") or "").strip()

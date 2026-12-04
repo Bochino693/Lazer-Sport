@@ -93,6 +93,14 @@ class Site:
     def buscar_licenca(self, texto: str) -> dict:
         return self._req("GET", "gerador/licencas/buscar/", params={"q": texto.strip()})
 
+    def listar_licencas(self, jogo: str = "", q: str = "", limite: int = 300) -> dict:
+        params = {"limite": limite}
+        if jogo:
+            params["jogo"] = jogo
+        if q:
+            params["q"] = q
+        return self._req("GET", "gerador/licencas/", params=params)
+
     def fonte(self, variante_id: str) -> dict:
         return self._req("POST", "gerador/fonte/", {"variante": variante_id})
 

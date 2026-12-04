@@ -123,6 +123,37 @@ class LicencaTests(_Base):
         self.assertEqual(self.get("gerador_licencas_buscar", q="AAAA-AAAA-AAAA-AAAA").status_code, 404)
         self.assertEqual(self.get("gerador_licencas_buscar", q="").status_code, 404)
 
+    def test_cada_maquina_tem_serial_diferente(self):
+        # mesma coisa, mesmo jogo: seriais e Nº sempre diferentes
+        lics = LicencaMaquina.criar_varias(quantidade=25, jogo_slug="lazer-shot")
+        seriais = {l.serial for l in lics}
+        numeros = {l.numero_maquina for l in lics}
+        self.assertEqual(len(seriais), 25)
+        self.assertEqual(len(numeros), 25)
+        for s in seriais:
+            self.assertRegex(s, r"^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$")
+            self.assertFalse(set(s) & set("O0I1"))  # alfabeto sem o que confunde
+
+    def test_listar_maquinas_para_a_tabela(self):
+        est = Estabelecimentos.objects.create(nome_estabelecimento="Buffet Alegria")
+        LicencaMaquina.criar_varias(quantidade=3, jogo_slug="lazer-shot", estabelecimento=est)
+        LicencaMaquina.criar_varias(quantidade=2, jogo_slug="super-boxing", estabelecimento=est)
+        r = self.get("gerador_licencas")
+        self.assertEqual(r.status_code, 200)
+        corpo = r.json()
+        self.assertEqual(corpo["total"], 5)
+        self.assertEqual(len(corpo["licencas"]), 5)
+        primeira = corpo["licencas"][0]
+        for campo in ("serial", "numero_maquina", "jogo", "jogo_titulo", "estabelecimento",
+                      "ultimo_apk", "ultimo_apk_criptografado"):
+            self.assertIn(campo, primeira)
+        # filtra por jogo
+        so_shot = self.get("gerador_licencas", jogo="lazer-shot").json()
+        self.assertEqual(so_shot["total"], 3)
+        self.assertTrue(all(l["jogo"] == "lazer-shot" for l in so_shot["licencas"]))
+        # acha pelo nome do estabelecimento
+        self.assertEqual(self.get("gerador_licencas", q="alegria").json()["total"], 5)
+
 
 class ChaveTests(_Base):
     @override_settings(GERADOR_CHAVE_CRIPTO="")
