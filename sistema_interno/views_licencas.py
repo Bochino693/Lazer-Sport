@@ -7,10 +7,10 @@ e companhia), e NÃO os jogos cadastrados no portal.
 
 O jogo na máquina roda 100% OFFLINE. Para montar o APK de uma máquina:
 
-  * pelo GERADOR DE APK (programa de Windows, pasta gerador_apk/): ele
-    entra com o login do site, gera o serial, baixa o código do GitHub,
+  * pelo GERADOR DE APK (programa de Windows, repositório app-generator):
+    ele entra com o login do site, gera o serial, baixa o código do GitHub,
     embute o serial (só o hash), liga a criptografia e monta o APK. É o
-    caminho normal e qualquer funcionário com a permissão consegue;
+    caminho normal (por enquanto só o superadministrador usa o Gerador);
   * ou aqui: gera o serial e monta o APK à mão no PC (GRAVAR_SERIAL.bat).
 
 O APK NÃO sobe para o site: o ativador já vai embutido nele. Este site é

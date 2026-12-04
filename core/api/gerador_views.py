@@ -1,6 +1,6 @@
 # core/api/gerador_views.py
 #
-# A API do GERADOR DE APK (o programa de Windows da pasta gerador_apk/).
+# A API do GERADOR DE APK (o programa de Windows do repositório app-generator).
 #
 # O Gerador entra com o mesmo login do site (POST /api/v1/auth/login/, que
 # já tem o freio de senha errada) e recebe o token. Daí para frente, tudo

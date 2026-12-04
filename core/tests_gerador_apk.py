@@ -186,33 +186,30 @@ class ChaveTests(_Base):
         self.assertNotIn(CHAVE.lower(), str(eu))
 
 
-def _app_gerador(modulo):
-    """Importa um módulo do app (gerador_apk/lsgerador), que é só biblioteca padrão."""
-    import importlib
-    import sys
-    from pathlib import Path
+# Vetor fixo da digital da chave. O app (repositório Bochino693/app-generator,
+# lsgerador/chaves.py) usa EXATAMENTE a mesma fórmula e os MESMOS valores no
+# teste dele. Se um lado mudar o jeito de calcular, o teste daquele lado quebra
+# — é assim que o site e o app continuam "falando a mesma língua" sem um precisar
+# importar o outro (o app virou um repositório separado).
+DIGITAIS_ESPERADAS = {
+    "AB" * 32: "3b0762f1194cf0cd",
+    "f" * 64: "395f0c30636f7130",
+}
 
-    pasta = str(Path(__file__).resolve().parent.parent / "gerador_apk")
-    if pasta not in sys.path:
-        sys.path.insert(0, pasta)
-    return importlib.import_module(f"lsgerador.{modulo}")
 
+class DigitalDaChaveTests(TestCase):
+    """A digital da chave não pode mudar sem que o app mude junto."""
 
-class SiteEAppCombinamTests(TestCase):
-    """O site e o app do Gerador precisam falar a mesma língua."""
+    def test_vetor_fixo(self):
+        for chave, esperada in DIGITAIS_ESPERADAS.items():
+            self.assertEqual(gerador_apk.digital_da_chave(chave), esperada)
 
-    def test_mesma_digital_da_chave(self):
-        compilar = _app_gerador("compilar")
-        for chave in (CHAVE, CHAVE.upper(), "f" * 64):
-            self.assertEqual(compilar.digital_da_chave(chave), gerador_apk.digital_da_chave(chave))
+    def test_nao_diferencia_maiusculas(self):
+        self.assertEqual(gerador_apk.digital_da_chave(CHAVE.upper()),
+                         gerador_apk.digital_da_chave(CHAVE.lower()))
 
-    def test_app_sabe_montar_toda_variante_do_catalogo(self):
-        ferramentas = _app_gerador("ferramentas")
-        presets = _app_gerador("presets")
-        for v in gerador_apk.VARIANTES:
-            self.assertIn((v["motor"], v["plataforma"]), ferramentas.NOME_TEMPLATE, v["id"])
-            self.assertIn(v["motor"], ferramentas.GODOT, v["id"])
-            self.assertIn(v["plataforma"], presets.PLATAFORMA_NO_GODOT, v["id"])
+    def test_chave_vazia_sem_digital(self):
+        self.assertEqual(gerador_apk.digital_da_chave(""), "")
 
 
 class _Resp:

@@ -10,8 +10,3 @@ ferramentas/exe/jogo-linux
 
 # Documentos dos colaboradores em desenvolvimento (rh/armazenamento.py): dado pessoal, nunca no git
 privado/
-
-# Gerador (gerador_apk/): o que o PyInstaller cria ao montar o .exe
-gerador_apk/build/
-gerador_apk/dist/
-gerador_apk/*.spec

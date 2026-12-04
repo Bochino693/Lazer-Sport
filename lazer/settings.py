@@ -53,7 +53,7 @@ if not SECRET_KEY:
 LICENCA_SEGREDO = os.getenv("LICENCA_SEGREDO", "").strip()
 LICENCA_APP_TOKEN = os.getenv("LICENCA_APP_TOKEN", "").strip()
 
-# GERADOR (APK e EXE; programa de Windows, pasta gerador_apk/ -- core/gerador_apk.py)
+# GERADOR (APK e EXE; programa de Windows do repositório app-generator -- catálogo em core/gerador_apk.py)
 # GERADOR_CHAVE_CRIPTO: chave AES-256 (64 hex) que criptografa os scripts
 #   dos jogos. A MESMA para todos os jogos; o Gerador compila os templates
 #   do Godot com ela. NUNCA no código: só no Render (serviço web →

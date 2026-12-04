@@ -1,6 +1,6 @@
 """O catálogo do GERADOR (APK e EXE): de onde vem o código de cada jogo.
 
-O Gerador é o programa de Windows (pasta gerador_apk/ deste repositório)
+O Gerador é o programa de Windows (repositório Bochino693/app-generator)
 que monta o jogo de UMA máquina -- o APK (TV Box Android) ou o EXE
 (máquina com Windows): pede o serial ao site, baixa o código do jogo do
 GitHub, grava o serial (só o hash) dentro do jogo, liga a criptografia e
