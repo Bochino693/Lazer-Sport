@@ -23,7 +23,9 @@ código nem nos repositórios dos jogos:
                          jogos. Com ele os repositórios podem (e devem)
                          ficar PRIVADOS: o site pede ao GitHub um link
                          temporário de download e entrega ao Gerador, sem
-                         o token sair do servidor.
+                         o token sair do servidor. É com ele também que o
+                         site busca o PRÓPRIO Gerador para quem está logado
+                         no painel (link_do_app, no fim deste arquivo).
 """
 from __future__ import annotations
 
@@ -265,3 +267,85 @@ def link_da_fonte(variante: dict, timeout: float = 8.0) -> dict:
 
 def github_configurado() -> bool:
     return bool(_token_github())
+
+
+# ---------------------------------------------------------------- o próprio Gerador
+
+#: Os arquivos do Gerador que o site entrega: nome curto -> nome na release.
+ARQUIVOS_DO_APP = {
+    "exe": "GeradorLazerSport.exe",
+    "zip": "GeradorLazerSport.zip",
+}
+
+_TAG = re.compile(r"^[A-Za-z0-9_.-]+$")
+
+
+def _pedir_ao_github(url: str, timeout: float, **extra):
+    try:
+        return requests.get(url, timeout=timeout, **extra)
+    except requests.RequestException as exc:
+        raise ErroFonte(f"GitHub fora do ar ou lento: {exc.__class__.__name__}.") from exc
+
+
+def link_do_app(arquivo: str = "exe", timeout: float = 8.0) -> dict:
+    """Um link TEMPORÁRIO para baixar o próprio Gerador (o .exe ou o .zip).
+
+    O programa mora na release do app-generator (GERADOR_APP_REPO e
+    GERADOR_APP_TAG), que o GitHub monta a cada versão. O site pede com o
+    GERADOR_GITHUB_TOKEN e o GitHub devolve um endereço que vale poucos
+    minutos e já leva a autorização dentro -- o mesmo esquema do código dos
+    jogos (link_da_fonte). Assim o repositório do Gerador pode ser PRIVADO e
+    o token não sai do servidor.
+
+    QUEM pode baixar não é decidido aqui: é a view do painel interno
+    (sistema_interno/views_licencas.GeradorBaixarInnerView) que exige o
+    superadministrador logado antes de chamar esta função.
+    """
+    nome = ARQUIVOS_DO_APP.get(arquivo)
+    if not nome:
+        raise ErroFonte("Arquivo do Gerador desconhecido.")
+    repo = (getattr(settings, "GERADOR_APP_REPO", "") or "").strip()
+    tag = (getattr(settings, "GERADOR_APP_TAG", "") or "").strip()
+    if not _REPO.match(repo) or not _TAG.match(tag):
+        raise ErroFonte("GERADOR_APP_REPO ou GERADOR_APP_TAG inválido no servidor.")
+
+    base = f"https://api.github.com/repos/{repo}"
+    r = _pedir_ao_github(f"{base}/releases/tags/{tag}", timeout, headers=_cabecalhos_github())
+    if r.status_code == 404:
+        raise ErroFonte(
+            f"O GitHub não achou a versão publicada do Gerador ({repo}, release “{tag}”). "
+            "Se o repositório é privado, dê ao GERADOR_GITHUB_TOKEN do servidor acesso de leitura a ele."
+        )
+    if r.status_code in (401, 403):
+        raise ErroFonte(f"O GitHub recusou o acesso a {repo} (HTTP {r.status_code}). Confira o GERADOR_GITHUB_TOKEN.")
+    if r.status_code != 200:
+        raise ErroFonte(f"O GitHub respondeu HTTP {r.status_code} ao procurar a versão publicada do Gerador.")
+    try:
+        anexos = r.json().get("assets") or []
+    except (ValueError, AttributeError) as exc:
+        raise ErroFonte("O GitHub devolveu a versão do Gerador em formato inesperado.") from exc
+    anexo = next((a for a in anexos if isinstance(a, dict) and a.get("name") == nome), None)
+    if not anexo or not isinstance(anexo.get("id"), int):
+        raise ErroFonte(
+            f"A versão publicada do Gerador está sem o arquivo {nome}. "
+            "Rode o build “Gerador (Windows .exe + .zip)” nas Actions do repositório do Gerador."
+        )
+
+    # Com Accept: application/octet-stream o GitHub responde com um
+    # redirecionamento para o arquivo. Não seguimos: o link é o que interessa.
+    z = _pedir_ao_github(
+        f"{base}/releases/assets/{anexo['id']}", timeout,
+        headers={**_cabecalhos_github(), "Accept": "application/octet-stream"},
+        allow_redirects=False,
+    )
+    url = z.headers.get("Location", "")
+    if z.status_code not in (301, 302, 303, 307, 308) or not url.startswith("https://"):
+        raise ErroFonte(f"O GitHub não entregou o link do {nome} (HTTP {z.status_code}).")
+    digital = str(anexo.get("digest") or "")
+    return {
+        "nome": nome,
+        "url": url,
+        "tamanho": anexo.get("size") or 0,
+        "atualizado": anexo.get("updated_at") or "",
+        "sha256": digital[7:] if digital.startswith("sha256:") else "",
+    }

@@ -106,7 +106,7 @@ from .views_importacao import (
 )
 from .views_jogos import JogoGerarApkView, JogoGerarExeView, JogosInnerView
 from .views_jogos_vivo import JogosAoVivoView
-from .views_licencas import LicencasInnerView
+from .views_licencas import GeradorBaixarInnerView, LicencasInnerView
 from .views_recompensas_jogos import RecompensasJogosView
 from .views_objetos_3d import Objetos3DInnerView
 from .views_montar_3d import MontarTresDView
@@ -209,6 +209,13 @@ urlpatterns = [
     # Licenças das máquinas (o serial e o APK de cada máquina): só o
     # superadministrador (a view já exige; a rota não passa por por_funcoes).
     path('site/licencas/', LicencasInnerView.as_view(), name='licencas_inner'),
+    # O download do próprio Gerador (o programa de Windows): só o
+    # superadministrador logado; o arquivo vem da release do app-generator
+    # no GitHub (que pode ser privada) por link temporário
+    # (views_licencas.GeradorBaixarInnerView).
+    path('site/licencas/gerador/', GeradorBaixarInnerView.as_view(), name='gerador_baixar_inner'),
+    path('site/licencas/gerador/zip/', GeradorBaixarInnerView.as_view(), {'arquivo': 'zip'},
+         name='gerador_baixar_zip_inner'),
     path('site/jogos/ao-vivo/', JogosAoVivoView.as_view(), name='jogos_ao_vivo'),
     # anúncios e presentes dos jogos (LEIA-ME-V10, seção 153): a Gestão e o dono (a view cobra a função)
     path('site/recompensas-jogos/', RecompensasJogosView.as_view(), name='recompensas_jogos'),
