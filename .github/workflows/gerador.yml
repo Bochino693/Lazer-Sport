@@ -1,9 +1,13 @@
-# Monta o GeradorLazerSport.exe (o programa que gera APK/EXE de cada máquina)
-# e publica na release "gerador" deste repositório. O link fixo de download é
-#   https://github.com/<dono>/<repo>/releases/download/gerador/GeradorLazerSport.exe
-# (é o GERADOR_APP_URL padrão do site). O .exe não leva segredo nenhum: a
-# chave da criptografia e o acesso ao GitHub ficam só no site.
-name: Gerador (Windows .exe)
+# Testes do Gerador (pasta gerador_apk/, ESPELHO do repositório
+# Bochino693/app-generator -- LEIA-ME-V10, seção 169).
+#
+# Aqui SÓ TESTA. Quem monta e publica o GeradorLazerSport.exe é o workflow do
+# app-generator (release "app", a que o botão "Baixar o Gerador" do painel
+# abre: GERADOR_APP_URL). Antes este arquivo também montava um .exe com o
+# PyInstaller e publicava na release "gerador" DESTE repositório -- uma
+# segunda cópia, que ninguém baixava e que ficaria quebrada com a tela nova
+# (a 2.0 precisa da pasta lsgerador/web dentro do .exe).
+name: Gerador (testes)
 
 on:
   push:
@@ -11,65 +15,30 @@ on:
     paths:
       - "gerador_apk/**"
       - ".github/workflows/gerador.yml"
+  pull_request:
+    paths:
+      - "gerador_apk/**"
+      - ".github/workflows/gerador.yml"
   workflow_dispatch:
 
 permissions:
-  contents: write
-
-concurrency:
-  group: gerador-exe
-  cancel-in-progress: true
+  contents: read
 
 jobs:
-  exe:
-    runs-on: windows-latest
-    timeout-minutes: 30
+  testes:
+    runs-on: ${{ matrix.so }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        so: [windows-latest, ubuntu-latest]
     defaults:
       run:
-        shell: pwsh
         working-directory: gerador_apk
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Testes do Gerador
+      - name: Testes do Gerador (só biblioteca padrão)
         run: python -m unittest discover -s tests -v
-
-      - name: Montar o .exe
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install "pyinstaller>=6.10,<7"
-          python -m PyInstaller --onefile --windowed --clean --noconfirm --name GeradorLazerSport GeradorLazerSport.py
-
-      - name: Conferir o .exe
-        run: |
-          $exe = "dist/GeradorLazerSport.exe"
-          if (-not (Test-Path $exe)) { throw "o .exe nao foi gerado" }
-          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  GeradorLazerSport.exe" | Out-File dist/GeradorLazerSport.exe.sha256 -Encoding ascii
-          "Tamanho: {0:N1} MB  SHA-256: {1}" -f ((Get-Item $exe).Length / 1MB), $hash
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: GeradorLazerSport
-          path: |
-            gerador_apk/dist/GeradorLazerSport.exe
-            gerador_apk/dist/GeradorLazerSport.exe.sha256
-
-      - name: Publicar na release "gerador"
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view gerador *> $null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create gerador --target "${{ github.sha }}" --title "Gerador Lazer & Sport" --latest=false `
-              --notes "Programa interno que monta o APK (TV Box) e o EXE (Windows) de cada máquina, com serial e criptografia. Baixe o GeradorLazerSport.exe. Precisa de login do site com a permissão 'Pode usar o Gerador de APK'."
-            if ($LASTEXITCODE -ne 0) { throw "nao consegui criar a release" }
-          }
-          gh release upload gerador dist/GeradorLazerSport.exe dist/GeradorLazerSport.exe.sha256 --clobber
-          if ($LASTEXITCODE -ne 0) { throw "nao consegui publicar o .exe" }
-          "Publicado (commit ${{ github.sha }})."

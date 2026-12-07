@@ -7359,3 +7359,159 @@ body.modal-open .ls-folha-veu{display:none!important}
 @media (max-width:760px){
   .ls-content{ padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* ======================================================================
+   LICENÇAS DAS MÁQUINAS (LEIA-ME-V10, seção 169)
+
+   A tela trazia um <style> próprio com 13 cores em hex (escuro fixo: no
+   tema sol a janela de gerar ficava preta) e o topo sem a folha dos jogos.
+   Aqui: só variáveis do tema; no máximo 4 cards por fileira; toque de 44px;
+   a janela de gerar vira folha que sobe de baixo no celular. A cor de cada
+   jogo chega pelo `--cor` do próprio card (dado do catálogo, não do CSS).
+   A folha de gerar segue o contrato das janelas do painel: z-index do modal
+   (1055) e `body.modal-open` enquanto aberta, que esconde a barra de abas do
+   celular -- antes o botão "Gerar serial" ficava debaixo dela e não recebia
+   o toque. A altura usa --ls-vh (a que desconta o teclado), não 100dvh.
+   ====================================================================== */
+.ls-lic-titulo{display:flex;align-items:center;gap:8px;margin:0;color:var(--text);font-size:1.08rem;font-weight:900}
+.ls-lic-titulo i{color:var(--acento-texto)}
+.ls-lic-sub{margin:4px 0 14px;color:var(--muted);font-size:.86rem}
+
+/* o recado honesto: a trava é offline */
+.ls-lic-aviso{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-radius:var(--radius-lg);
+  border:1px solid rgba(var(--info-rgb),.38);background:rgba(var(--info-rgb),.09);color:var(--text-2);font-size:.88rem;line-height:1.45}
+.ls-lic-aviso strong{display:block;color:var(--text);margin-bottom:2px}
+.ls-lic-aviso b{color:var(--text)}
+.ls-lic-aviso-icone{flex:0 0 auto;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;
+  background:rgba(var(--info-rgb),.18);color:var(--info-texto);font-size:1.1rem}
+
+/* ---- os jogos da casa (no máximo 4 por fileira) ---- */
+.ls-lic-jogos{display:grid;gap:16px;grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:1180px){.ls-lic-jogos{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:860px){.ls-lic-jogos{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+.ls-lic-jogo{--cor:var(--acento);position:relative;display:flex;flex-direction:column;width:100%;min-width:0;margin:0;padding:0;text-align:left;
+  border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden;background:var(--panel);color:var(--text);cursor:pointer;
+  box-shadow:var(--shadow-soft);transition:transform .18s ease,border-color .18s ease}
+.ls-lic-jogo:hover,.ls-lic-jogo:focus-visible{transform:translateY(-3px);border-color:var(--cor);outline:none}
+.ls-lic-jogo:focus-visible{box-shadow:0 0 0 3px rgba(var(--acento-rgb),.45)}
+.ls-lic-jogo-capa{position:relative;display:block;aspect-ratio:16/10;background:var(--panel-soft) center/cover no-repeat}
+.ls-lic-jogo-capa::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 38%,rgba(var(--sombra-rgb),.9) 100%)}
+.ls-lic-sem-capa{position:absolute;inset:0;display:grid;place-items:center;font-size:2.2rem;color:var(--muted);
+  background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--cor) 40%,var(--panel)) 0%,var(--panel-soft) 75%)}
+.ls-lic-jogo-faixa{position:absolute;left:0;top:0;z-index:2;width:100%;height:5px;background:var(--cor)}
+.ls-lic-jogo-selo{position:absolute;top:10px;right:10px;z-index:2;display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;
+  font-size:.72rem;font-weight:800;color:var(--verniz-solido);background:rgba(var(--sombra-rgb),.72);border:1px solid var(--cor)}
+.ls-lic-jogo-nome{position:absolute;left:12px;right:12px;bottom:9px;z-index:2;min-width:0}
+.ls-lic-jogo-nome b{display:block;color:var(--verniz-solido);font-size:1.04rem;font-weight:900;line-height:1.15;
+  text-shadow:0 2px 10px rgba(var(--sombra-rgb),.7);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ls-lic-jogo-nome small{display:block;margin-top:2px;color:rgba(var(--verniz-rgb),.78);font-size:.76rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ls-lic-jogo-rodape{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 14px;color:var(--muted);font-size:.82rem}
+.ls-lic-jogo-rodape b{color:var(--text);font-size:1rem}
+.ls-lic-escolher{display:inline-flex;align-items:center;gap:5px;font-weight:800;color:var(--acento-texto);white-space:nowrap}
+@media (max-width:480px){
+  .ls-lic-jogo-nome b{font-size:.92rem}
+  .ls-lic-jogo-nome small{display:none}
+  .ls-lic-jogo-rodape{padding:8px 10px}
+  .ls-lic-rotulo-longo{display:none}
+}
+
+/* ---- máquinas: busca, chips, cards e páginas ---- */
+.ls-lic-cabeca-maquinas{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ls-lic-cabeca-maquinas .ls-lic-sub{margin-bottom:0}
+.ls-lic-busca{position:relative;display:flex;align-items:center;gap:8px;flex:1 1 320px;max-width:460px;min-width:0}
+.ls-lic-busca>i{position:absolute;left:14px;color:var(--muted);pointer-events:none}
+.ls-lic-busca input{flex:1;min-width:0;min-height:44px;padding:0 12px 0 38px;border-radius:12px;border:1px solid var(--line);
+  background:var(--panel-soft);color:var(--text);font-size:.92rem}
+.ls-lic-busca input:focus{outline:none;border-color:var(--acento);box-shadow:0 0 0 3px rgba(var(--acento-rgb),.25)}
+.ls-lic-busca-botao{flex:0 0 auto;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line-forte);
+  background:rgba(var(--acento-rgb),.14);color:var(--text);font-weight:800}
+.ls-lic-chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 16px}
+.ls-lic-chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);
+  background:rgba(var(--verniz-rgb),.035);color:var(--text-2);font-size:.84rem;font-weight:800;text-decoration:none;white-space:nowrap}
+.ls-lic-chip b{color:var(--muted);font-weight:900}
+.ls-lic-chip:hover{border-color:var(--line-forte);color:var(--text)}
+.ls-lic-chip.ativo{border-color:var(--acento);background:rgba(var(--acento-rgb),.16);color:var(--acento-texto)}
+.ls-lic-chip.ativo b{color:var(--acento-texto)}
+
+.ls-lic-maquinas{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:1280px){.ls-lic-maquinas{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:980px){.ls-lic-maquinas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:620px){.ls-lic-maquinas{grid-template-columns:minmax(0,1fr)}}
+.ls-lic-maquina{display:flex;flex-direction:column;gap:8px;min-width:0;padding:14px;border-radius:var(--radius-lg);
+  border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow-soft);color:var(--text)}
+.ls-lic-maquina-topo{display:flex;align-items:center;gap:10px;min-width:0}
+.ls-lic-num{flex:0 0 auto;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:56px;min-height:44px;padding:4px 8px;
+  border-radius:12px;border:1px solid var(--line-forte);background:var(--panel-soft);line-height:1}
+.ls-lic-num small{font-size:.56rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.ls-lic-num b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1.18rem;font-weight:900;color:var(--text)}
+/* o serial numa linha própria, inteiro (antes quebrava no meio com 4 por fileira) */
+.ls-lic-serial{padding:8px 10px;border-radius:10px;border:1px dashed var(--line);background:var(--panel-soft);text-align:center;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800;font-size:.92rem;letter-spacing:.04em;
+  color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:all}
+.ls-lic-copiar{flex:0 0 auto;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);
+  background:rgba(var(--verniz-rgb),.04);color:var(--text-2);cursor:pointer}
+.ls-lic-copiar:hover,.ls-lic-copiar:focus-visible{border-color:var(--acento);color:var(--acento-texto);outline:none}
+.ls-lic-maquina-jogo{flex:1 1 auto;display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.ls-lic-maquina-jogo b{font-size:.95rem;font-weight:900;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ls-lic-maquina-jogo span{font-size:.78rem;font-weight:600;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ls-lic-maquina-onde{display:flex;align-items:baseline;gap:6px;min-width:0;font-size:.86rem;color:var(--muted);overflow-wrap:anywhere}
+.ls-lic-estado{display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:10px;font-size:.8rem;font-weight:800;line-height:1.25}
+.ls-lic-estado.ok{background:rgba(var(--green-rgb),.13);color:var(--green-texto)}
+.ls-lic-estado.alerta{background:rgba(var(--yellow-rgb),.15);color:var(--yellow-texto)}
+.ls-lic-estado.espera{background:rgba(var(--muted-rgb),.12);color:var(--muted)}
+.ls-lic-maquina-rodape{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:4px;color:var(--muted);font-size:.78rem}
+.ls-lic-ficha{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 12px;border-radius:10px;font-weight:800;color:var(--acento-texto);text-decoration:none}
+.ls-lic-ficha:hover{background:rgba(var(--acento-rgb),.1);color:var(--acento-texto)}
+
+.ls-lic-paginas{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:18px}
+.ls-lic-pagina{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);
+  background:var(--panel);color:var(--text);font-weight:800;text-decoration:none}
+.ls-lic-pagina:hover{border-color:var(--acento);color:var(--acento-texto)}
+.ls-lic-pagina-atual{color:var(--muted);font-size:.86rem;font-weight:700}
+.ls-lic-vazio{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 16px;border-radius:var(--radius-lg);
+  border:1px dashed var(--line);background:rgba(var(--verniz-rgb),.02);color:var(--muted);text-align:center}
+.ls-lic-vazio>i{font-size:1.6rem}
+.ls-lic-vazio p{margin:0}
+
+/* ---- a janela de gerar serial (folha que sobe de baixo no celular) ---- */
+.ls-lic-travado{overflow:hidden}
+.ls-lic-fundo{position:fixed;inset:0;z-index:1055;display:none;align-items:center;justify-content:center;padding:18px;
+  background:rgba(var(--sombra-rgb),.62);backdrop-filter:blur(6px)}
+.ls-lic-fundo.aberto{display:flex}
+.ls-lic-janela{--cor:var(--acento);width:100%;max-width:480px;max-height:calc(var(--ls-vh) - 36px);overflow:auto;border-radius:22px;
+  border:1px solid var(--line);background:var(--panel);color:var(--text);box-shadow:var(--shadow);animation:ls-lic-sobe .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes ls-lic-sobe{from{transform:translateY(16px);opacity:.4}to{transform:none;opacity:1}}
+.ls-lic-janela-topo{position:relative;display:flex;align-items:center;gap:14px;padding:18px 64px 18px 20px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--cor) 30%,var(--panel)),var(--panel-soft));border-bottom:1px solid var(--line)}
+.ls-lic-janela-capa{flex:0 0 auto;width:56px;height:56px;border-radius:14px;border:1px solid var(--line);background:var(--panel-soft) center/cover no-repeat}
+.ls-lic-janela-nome{min-width:0}
+.ls-lic-janela-nome h3{margin:0;font-size:1.15rem;font-weight:900;color:var(--text);line-height:1.15;overflow-wrap:anywhere}
+.ls-lic-janela-nome span{font-size:.82rem;color:var(--text-2)}
+.ls-lic-fechar{position:absolute;top:10px;right:10px;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;border:0;
+  background:rgba(var(--sombra-rgb),.18);color:var(--text);font-size:1.05rem;cursor:pointer}
+.ls-lic-fechar:hover{background:rgba(var(--sombra-rgb),.3)}
+.ls-lic-janela-corpo{display:flex;flex-direction:column;gap:14px;padding:18px 20px}
+.ls-lic-campo{min-width:0}
+.ls-lic-campo label,.ls-lic-rotulo{display:block;margin-bottom:6px;color:var(--text-2);font-size:.8rem;font-weight:800}
+.ls-lic-campo label span{color:var(--muted);font-weight:600}
+.ls-lic-campo .form-control{min-height:44px;border-radius:12px}
+.ls-lic-campo .form-control.is-invalid{border-color:var(--red);box-shadow:0 0 0 3px rgba(var(--red-rgb),.25)}
+.ls-lic-linha{display:flex;gap:12px}
+.ls-lic-linha>.ls-lic-campo{flex:1}
+.ls-lic-linha>.ls-lic-campo--qtd{flex:0 0 110px}
+.ls-lic-num-caixa{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:12px;white-space:nowrap;
+  border:1px solid color-mix(in srgb,var(--cor) 45%,var(--line));background:var(--panel-soft);color:var(--muted);font-size:.86rem}
+.ls-lic-num-caixa b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1.1rem;color:var(--text)}
+.ls-lic-dica{display:flex;gap:8px;margin:0;color:var(--muted);font-size:.8rem;line-height:1.4}
+.ls-lic-janela-rodape{display:flex;gap:10px;padding:14px 20px calc(18px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line-soft)}
+.ls-lic-botao{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border-radius:12px;font-weight:900;cursor:pointer}
+.ls-lic-botao--neutro{border:1px solid var(--line);background:transparent;color:var(--text)}
+.ls-lic-botao--neutro:hover{background:rgba(var(--verniz-rgb),.06)}
+.ls-lic-botao--principal{border:0;background:var(--acento);color:var(--acento-tinta)}
+.ls-lic-botao--principal:hover{filter:brightness(1.06)}
+.ls-lic-botao:disabled{opacity:.6;cursor:progress}
+@media (max-width:640px){
+  .ls-lic-fundo{align-items:flex-end;padding:0}
+  .ls-lic-janela{max-width:none;max-height:calc(var(--ls-vh) * .92);border-radius:22px 22px 0 0;border-bottom:0}
+}
+@media (prefers-reduced-motion:reduce){.ls-lic-jogo,.ls-lic-janela{transition:none;animation:none}}

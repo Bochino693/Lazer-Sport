@@ -13700,3 +13700,158 @@ recorte simulado com Emulation.setSafeAreaInsetsOverride, topo 47px / base
     barra), não itens inacessíveis.
   NÃO conferido: recorte de aparelho real (iPhone/Android físico) e Safari de
   verdade — a emulação cobre a regra CSS, não o pixel do aparelho.
+
+
+==========================================================================
+169. GERADOR E LICENÇAS DAS MÁQUINAS: A CADEIA INTEIRA REVISADA E PROVADA
+==========================================================================
+
+O PEDIDO DO DONO
+"veja o que fiz no site, o novo gerador, e arrume todos os templates,
+posicionamentos, enquadre eles melhores em todas as telas, veja se realmente
+o meu gerador consegue gerar o serial e postar na API e ainda mostrar no app;
+você deve revisar tudo e ver a interligação para ver se não tem nada
+fictício, entende?"
+
+A CADEIA DE VERDADE (quem chama quem)
+  1. O dono gera o serial: no painel (sistema_interno/views_licencas.py,
+     LicencasInnerView.post -> LicencaMaquina.criar_varias) OU no Gerador
+     (POST /api/v1/gerador/licencas/ -> core/api/gerador_views.py,
+     GeradorLicencaCriarAPI.post -> criar_varias). Serial + Nº curto.
+  2. O Gerador (programa de Windows; o que se baixa é o do repositório
+     Bochino693/app-generator, versão 2.0.0; gerador_apk/ aqui é o ESPELHO
+     dele) entra com POST /api/v1/auth/login/ (token), confere GET
+     /gerador/eu/ (superusuario, chave_configurada, digital_chave), pega GET
+     /gerador/jogos/ (catálogo de core/gerador_apk.py), GET /gerador/chave/
+     (a chave-mestra GERADOR_CHAVE_CRIPTO) e POST /gerador/fonte/ (o site
+     pede ao GitHub o commit e um link temporário do zip). Núcleo:
+     lsgerador/nucleo.py (Nucleo.entrar/gerar) -> montar.py (Montador).
+  3. Ele grava no projeto só o HASH do serial (licenca_local.gd: SHA-256 de
+     sal + ":" + serial normalizado), deriva a chave da máquina (pool ou
+     única, HMAC da mestra -- SÓ no Gerador), roda o Godot, desfaz tudo,
+     confere o arquivo (verificar.py) e POSTA de volta POST /gerador/apks/
+     (ApkGerado: variante, commit, sha256 do arquivo, tamanho, digital da
+     chave derivada, quem, computador, versão).
+  4. Quem MOSTRA: (a) a página "Máquinas" do próprio Gerador (GET
+     /gerador/licencas/, com ultimo_apk); (b) o painel "Licenças das
+     máquinas" e a ficha no admin (/system/core/licencamaquina/<id>/change/,
+     com os APKs gerados); (c) O JOGO NA MÁQUINA: a tela "ATIVAÇÃO" do
+     autoload/Licenca.gd confere o serial digitado contra o hash, OFFLINE.
+  O "carimbo RSA" (POST /api/v1/licenca/validar/ e /pulso/) funciona, mas
+  NENHUM jogo o chama hoje: o Licenca.gd dos jogos diz "o jogo não fala com
+  a internet NUNCA". Liberar/Bloquear/prazo/aparelho/último IP só valem para
+  um jogo que um dia validar online.
+
+O QUE ERA FICTÍCIO OU QUEBRADO, E O QUE MUDOU
+  * A SUÍTE DO MAIN ESTAVA VERMELHA: licencas_inner.html tinha um <style>
+    com 13 cores em hex (tests_temas reprovava). A tela foi refeita com CSS
+    só de variáveis do tema, numa seção nova do interno_modern.css.
+  * O topo da tela usava ls-games-hero SEM carregar interno/games.css:
+    saía sem estilo nenhum. Agora carrega (como as outras telas de jogos).
+  * Números inventados: "Seriais gerados -> Máquinas ativadas" e
+    "Estabelecimentos -> Com máquina ativada" (gerar serial não ativa nada).
+    Agora: Máquinas com serial, Com APK/EXE montado (ApkGerado de verdade),
+    Jogos com serial, Estabelecimentos com máquina cadastrada -- numa
+    consulta só (aggregate).
+  * A lista mostrava TODAS as máquinas duas vezes (cards + tabela), sem
+    busca. Agora: cards (no máx. 4 por fileira), 24 por página, busca por
+    serial/Nº/estabelecimento/apelido ("7", "0007", "Nº 7" e "#7" acham só
+    a Nº 0007), chips Todas / Com APK/EXE / Ainda sem APK/EXE, o estado do
+    último APK/EXE de cada máquina e o link da Ficha (admin).
+  * A janela de gerar: escura fixa (preta no tema sol), botão de fechar de
+    32px, e no CELULAR o botão "Gerar serial" ficava DEBAIXO da barra de abas
+    (z-index 1100) e não recebia o toque. Agora é folha que sobe de baixo,
+    no contrato das janelas do painel (z-index do modal + body.modal-open,
+    que esconde a barra; altura por --ls-vh), com a área segura do app
+    instalado; quantidade fora de
+    1..500 destaca o campo e avisa (LSAviso), e o botão trava depois do
+    toque (nada de seriais em dobro).
+  * O JS da tela ligava ouvintes no documento a cada visita (a navegação
+    suave roda o script de novo): avisos em dobro. Foi para
+    interno/licencas.js, com guarda e elementos buscados na hora.
+  * Admin: "Desmarque Liberado para a máquina parar de rodar o jogo" era
+    FALSO para os jogos do Gerador (offline). Os textos agora dizem o que
+    vale; a lista ganhou "Último APK/EXE (Gerador)" e perdeu 4 colunas que
+    só servem à validação online (ficam na ficha); serial sem quebrar
+    (core/static/admin/licenca_maquina.css). "Adicionar licença" no admin
+    criava licença com serial VAZIO (e a 2ª dava erro): LicencaMaquina.save
+    agora gera serial e Nº quando faltam.
+  * Duas gerações ao mesmo tempo podiam sortear o mesmo Nº -> erro 500.
+    criar_varias relê e tenta de novo (até 3 vezes), sem consulta a mais
+    numa requisição normal.
+  * Migração 0242 misturava AddField e RunPython (regra da casa) e o
+    RunPython RENUMERAVA tudo. Agora a 0242 é só esquema e a 0244 só
+    preenche quem está SEM Nº, depois do maior (no banco de produção, onde a
+    0242 antiga já rodou, ela não muda nada).
+  * gerador_apk/ era a versão 1.0 (tela Tk antiga) enquanto o botão "Baixar
+    o Gerador" abre a 2.0 do app-generator; e o workflow gerador.yml montava
+    um .exe 1.0 e publicava numa release "gerador" deste repositório que
+    ninguém baixava (e quebraria com a 2.0, que precisa de lsgerador/web).
+    gerador_apk/ virou espelho do app-generator@38bd3a4 e o workflow só
+    roda os testes (Windows e Linux), sem montar nem publicar.
+  * Comentários e README falsos: chaves.py dizia que a derivação da chave
+    era "IDÊNTICA no site" (o site não deriva nada; só a digital é igual);
+    o README mandava rodar o migrate à mão (o gunicorn.conf.py já aplica as
+    migrações ao subir no Render). Corrigidos no espelho.
+
+ARQUIVOS: sistema_interno/views_licencas.py, templates/licencas_inner.html,
+static/interno/licencas.js (novo), static/interno/interno_modern.css (seção
+nova no fim), tests_licencas_inner.py (novo); core/models.py (criar_varias,
+save), core/admin.py, core/static/admin/licenca_maquina.css (novo),
+core/migrations/0242 (só esquema) e 0244 (novo), core/tests_licenca_maquina.py,
+core/tests_gerador_cadeia.py (novo); gerador_apk/ (espelho 2.0.0);
+.github/workflows/gerador.yml.
+
+TESTES
+  * core/tests_gerador_cadeia.py: o site num LiveServer e o NÚCLEO do
+    Gerador por HTTP de verdade (classe Site): login -> serial novo -> zip
+    -> hash -> Godot de mentira -> conferência -> POST do registro -> a
+    lista do Gerador e o painel mostram "APK montado". Confere o hash no
+    cálculo do Licenca.gd, que a mestra não vai para a máquina, sha256 e
+    tamanho do arquivo, montar de novo sem criar serial, e que funcionário
+    não passa (403).
+  * sistema_interno/tests_licencas_inner.py: números reais, 24 por página,
+    busca pelo Nº, filtro de APK, link da ficha, gerar pelo painel, Nº
+    repetido tenta de novo, criar uma a uma ganha serial, admin "Adicionar",
+    textos honestos do admin, e a 0244 que não renumera.
+  * Suíte da casa: DJANGO_SETTINGS_MODULE=lazer.settings_test
+    /home/user/.venv-ls/bin/python manage.py test core sistema_interno
+    contas rh --parallel 1. Gerador: cd gerador_apk && python -m unittest
+    discover -s tests (130 testes).
+
+PROVA PONTA A PONTA (site local, SQLite novo, chave-mestra gerada na hora)
+  Rodou DE VERDADE: o site (runserver), o Gerador 2.0 (núcleo + servidor
+  local + tela HTML) no Chrome (Playwright): funcionário recusado; o dono
+  entra, escolhe GRID BLAST / TV Box, máquina nova -> o site criou o serial
+  e o Nº 0001, o Gerador baixou o código REAL do Bochino693/beta700 (commit
+  cad13d8, zip montado com git archive porque api.github.com é bloqueado
+  nesta máquina), gravou o hash, "montou", conferiu, registrou
+  (ApkGerado com o sha256 do arquivo) e a página Máquinas mostrou a data do
+  APK com o cadeado. O painel mostrou o mesmo. O Licenca.gd REAL do jogo
+  rodou no Godot 3.6 (headless oficial): serial certo -> liberado; digitado
+  em minúsculas e sem traço -> liberado; serial errado -> recusado; o
+  licenca_local.gd do repositório depois da montagem voltou ao exemplo
+  (config_ok=False: o Gerador desfez). A API de validação online devolveu o
+  carimbo e a assinatura RSA conferiu com a chave pública
+  (licenca_chave_publica); carimbo adulterado foi recusado.
+  NÃO rodou: o Godot exportando APK/EXE de verdade (precisa de Windows,
+  Java 17, Android SDK e a compilação do motor criptografado: 30-60 min por
+  motor) -- no lugar, o godot_falso dos testes; o GitHub de verdade (link
+  temporário com GERADOR_GITHUB_TOKEN); aparelho de verdade.
+
+O QUE DEPENDE DO DONO
+  1. No Render (serviço web -> Environment): GERADOR_CHAVE_CRIPTO (64 hex:
+     python -c "import secrets;print(secrets.token_hex(32))"),
+     GERADOR_GITHUB_TOKEN (token fine-grained só Contents: Read-only nos
+     repositórios dos jogos), LICENCA_SEGREDO (obrigatório em produção para
+     a API de validação) e, se quiser, LICENCA_APP_TOKEN. Save, rebuild and
+     deploy. Nunca no código.
+  2. No PC Windows do Gerador: nada a instalar à mão (o Gerador baixa Java,
+     SDK e Godot), mas ~15 GB livres e 30-60 min na 1ª montagem de cada
+     motor (compila a criptografia).
+  3. Em cada repositório de jogo: o autoload/Licenca.gd + licenca_local.gd
+     (o Gerador recusa montar jogo sem a trava).
+  4. Se um dia quiser bloquear máquina pela internet: o jogo tem de chamar
+     /api/v1/licenca/validar/ e conferir a assinatura_rsa com a chave
+     pública (rode `python manage.py licenca_chave_publica` NO RENDER).
+  5. Apagar a release "gerador" antiga deste repositório (tem o .exe 1.0).

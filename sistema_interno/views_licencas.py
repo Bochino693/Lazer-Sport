@@ -11,7 +11,8 @@ O jogo na máquina roda 100% OFFLINE. Para montar o APK de uma máquina:
     entra com o login do site, gera o serial, baixa o código do GitHub,
     embute o serial (só o hash), liga a criptografia e monta o APK. É o
     caminho normal e qualquer funcionário com a permissão consegue;
-  * ou aqui: gera o serial e monta o APK à mão no PC (GRAVAR_SERIAL.bat).
+  * ou aqui: só gera o serial (o APK/EXE dessa máquina sai depois pelo
+    Gerador, em "Máquina que já existe", com o serial ou o Nº).
 
 O APK NÃO sobe para o site: o ativador já vai embutido nele. Este site é
 o CATÁLOGO de qual serial é de qual máquina (e o histórico de quais APKs o
@@ -19,19 +20,26 @@ Gerador montou) -- não liga nem derruba nada na rua.
 """
 from __future__ import annotations
 
+import re
+
 from django.contrib import messages
 from django.db import DatabaseError
 from django.conf import settings
-from django.db.models import Count, OuterRef, Subquery
+from django.core.paginator import Paginator
+from django.db.models import Count, Max, OuterRef, Q, Subquery
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views import View
 
-from core import arena
+from core import arena, gerador_apk
 from core.models import ApkGerado, Estabelecimentos, LicencaMaquina
 from core.objetos_3d import tabela_pronta
 
 from .templatetags.interno_extras import estatico
 from .views import SuperusuarioInternoRequiredMixin
+
+
+_NUMERO = re.compile(r"^(?:n[º°o.]?|#)?\s*(\d{1,9})$", re.IGNORECASE)
 
 
 class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
@@ -55,48 +63,91 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
             })
         return jogos
 
+    #: Máquinas por página: múltiplo de 12, para a última fileira de uma
+    #: página que continua nunca sair pela metade (4, 3, 2 ou 1 por fileira).
+    POR_PAGINA = 24
+
     def get(self, request):
         # Antes do migrate a tela explica em vez de cair (como a de jogos).
         if not tabela_pronta(LicencaMaquina):
             return render(request, self.template_name, {"tabela_ausente": True})
+        q = (request.GET.get("q") or "").strip()[:60]
+        filtro_apk = request.GET.get("apk") or ""
+        if filtro_apk not in ("com", "sem"):
+            filtro_apk = ""
         try:
             contagem = dict(
                 LicencaMaquina.objects.values_list("jogo_slug")
                 .annotate(n=Count("id"))
                 .values_list("jogo_slug", "n")
             )
+            # Os números de cima numa consulta só (o banco está longe).
+            resumo = LicencaMaquina.objects.aggregate(
+                total=Count("id"),
+                com_apk=Count("id", filter=Q(apks__isnull=False), distinct=True),
+                estab=Count("estabelecimento", distinct=True),
+                maior_numero=Max("numero_maquina"),
+            )
             # O último APK que o Gerador montou para cada máquina (data e se
-            # saiu criptografado), nas mesmas consultas da lista.
+            # saiu criptografado), na mesma consulta da lista.
             ultimo = ApkGerado.objects.filter(licenca=OuterRef("pk")).order_by("-criado")
-            licencas = list(
-                LicencaMaquina.objects.select_related("jogo", "estabelecimento")
+            qs = (
+                LicencaMaquina.objects.select_related("estabelecimento")
                 .annotate(
                     ultimo_apk=Subquery(ultimo.values("criado")[:1]),
                     ultimo_apk_cripto=Subquery(ultimo.values("criptografado")[:1]),
+                    ultimo_apk_variante=Subquery(ultimo.values("variante")[:1]),
                 )
-                .order_by("-criacao")
+                .order_by("-criacao", "-id")
             )
+            if q:
+                # "7", "0007", "Nº 7", "N0007" ou "#7" acham SÓ a máquina Nº 0007
+                # (senão "7" pegaria todo serial que tem um 7 no meio)
+                numero = _NUMERO.match(q)
+                if numero:
+                    qs = qs.filter(numero_maquina=int(numero.group(1)))
+                else:
+                    qs = qs.filter(Q(serial__icontains=q) | Q(apelido__icontains=q)
+                                   | Q(estabelecimento__nome_estabelecimento__icontains=q)
+                                   | Q(jogo_slug__icontains=q))
+            if filtro_apk == "com":
+                qs = qs.filter(ultimo_apk__isnull=False)
+            elif filtro_apk == "sem":
+                qs = qs.filter(ultimo_apk__isnull=True)
+            pagina = Paginator(qs, self.POR_PAGINA).get_page(request.GET.get("pagina"))
+            licencas = list(pagina.object_list)
             estabelecimentos = list(
                 Estabelecimentos.objects.order_by("nome_estabelecimento")
-                .only("id", "nome_estabelecimento")
+                .values_list("nome_estabelecimento", flat=True)[:500]
             )
         except DatabaseError:
             # deploy antes do migrate (a coluna ainda não existe)
             return render(request, self.template_name, {"tabela_ausente": True})
 
+        ficha = reverse("admin:core_licencamaquina_changelist", urlconf=settings.ROOT_URLCONF)
+        for lic in licencas:
+            lic.ficha_url = f"{ficha}{lic.pk}/change/"
+            lic.variante_nome = gerador_apk.VARIANTES_POR_ID.get(lic.ultimo_apk_variante or "", {}).get("nome", "")
+
         jogos = self._jogos_oficiais(contagem)
-        total = len(licencas)
-        estab_atendidos = len({lic.estabelecimento_id for lic in licencas if lic.estabelecimento_id})
-        proximo_numero = max((lic.numero_maquina for lic in licencas if lic.numero_maquina), default=0) + 1
+        total = resumo["total"] or 0
+        com_apk = resumo["com_apk"] or 0
         return render(request, self.template_name, {
             "jogos": jogos,
             "licencas": licencas,
+            "pagina": pagina,
+            "q": q,
+            "filtro_apk": filtro_apk,
+            "filtrando": bool(q or filtro_apk),
             "estabelecimentos": estabelecimentos,
             "total": total,
+            "com_apk": com_apk,
+            "sem_apk": total - com_apk,
             "jogos_com_serial": sum(1 for j in jogos if j["n_licencas"]),
-            "estab_atendidos": estab_atendidos,
-            "proximo_numero": proximo_numero,
+            "estab_atendidos": resumo["estab"] or 0,
+            "proximo_numero": (resumo["maior_numero"] or 0) + 1,
             "link_gerador": getattr(settings, "GERADOR_APP_URL", ""),
+            "lista_admin": ficha,
         })
 
     def post(self, request):

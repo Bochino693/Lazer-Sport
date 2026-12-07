@@ -4708,6 +4708,20 @@ class LicencaMaquina(Prime):
     def __str__(self):
         return f"{self.serial} — {self.apelido or self.jogo_titulo}"
 
+    def save(self, *args, **kwargs):
+        # Criada uma a uma (o "Adicionar" do admin): o serial é do sistema e
+        # nunca se digita (editable=False) -- sem isto ela nascia com serial
+        # VAZIO e sem Nº, e a segunda dava erro de serial repetido. As que
+        # nascem em lote (criar_varias) já vêm com os dois.
+        if not self.serial:
+            self.serial = self.gerar_serial()
+        if self._state.adding and self.numero_maquina is None:
+            from django.db.models import Max
+
+            maior = type(self).objects.aggregate(m=Max("numero_maquina"))["m"] or 0
+            self.numero_maquina = maior + 1
+        super().save(*args, **kwargs)
+
     @property
     def slug_do_jogo(self):
         """O slug do jogo desta licença — o oficial (arena) de preferência,
@@ -4777,29 +4791,48 @@ class LicencaMaquina(Prime):
         para carregar os seriais que já existem e uma para gravar
         (bulk_create); o resto é sorteio em memória.
         """
+        from django.db import IntegrityError, connection, transaction
+
         quantidade = int(quantidade)
         if quantidade < 1:
             return []
         jogo_slug = (jogo_slug or "").strip()
-        # Uma consulta só carrega os seriais que já existem E o maior Nº de
-        # máquina (para continuar a numeração sem uma consulta a mais).
-        pares = list(cls.objects.values_list("serial", "numero_maquina"))
-        existentes = {serial for serial, _ in pares}
-        proximo_numero = max((n for _, n in pares if n is not None), default=0) + 1
-        vistos = set()
-        novos = []
-        while len(novos) < quantidade:
-            serial = cls._sortear_serial()
-            if serial in existentes or serial in vistos:
-                continue
-            vistos.add(serial)
-            novos.append(cls(
-                serial=serial, jogo=jogo, jogo_slug=jogo_slug,
-                numero_maquina=proximo_numero + len(novos),
-                estabelecimento=estabelecimento, liberado=liberado,
-            ))
-        cls.objects.bulk_create(novos)
-        return novos
+        # Duas gerações ao mesmo tempo (o painel e o Gerador, por exemplo)
+        # podem sortear o MESMO Nº de máquina: o banco recusa (unique) e a
+        # gente relê e tenta de novo, em vez de devolver erro 500.
+        for tentativa in range(3):
+            # Uma consulta só carrega os seriais que já existem E o maior Nº de
+            # máquina (para continuar a numeração sem uma consulta a mais).
+            pares = list(cls.objects.values_list("serial", "numero_maquina"))
+            existentes = {serial for serial, _ in pares}
+            proximo_numero = max((n for _, n in pares if n is not None), default=0) + 1
+            vistos = set()
+            novos = []
+            while len(novos) < quantidade:
+                serial = cls._sortear_serial()
+                if serial in existentes or serial in vistos:
+                    continue
+                vistos.add(serial)
+                novos.append(cls(
+                    serial=serial, jogo=jogo, jogo_slug=jogo_slug,
+                    numero_maquina=proximo_numero + len(novos),
+                    estabelecimento=estabelecimento, liberado=liberado,
+                ))
+            try:
+                if connection.in_atomic_block:
+                    # dentro de uma transação de quem chamou: o savepoint deixa
+                    # tentar de novo sem estragar a transação de fora
+                    with transaction.atomic():
+                        cls.objects.bulk_create(novos)
+                else:
+                    # sem transação aberta (o normal numa requisição): um INSERT
+                    # só, sem ida e volta a mais ao banco (que está longe)
+                    cls.objects.bulk_create(novos)
+                return novos
+            except IntegrityError:
+                if tentativa == 2:
+                    raise
+        return []
 
     # ---- validação ----
     def esta_valida(self):

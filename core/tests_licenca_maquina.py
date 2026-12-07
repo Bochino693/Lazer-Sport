@@ -54,9 +54,18 @@ class SerialTests(TestCase):
 
     def test_criar_varias_cria_n_unicas_em_poucas_consultas(self):
         jogo = _jogo()
-        # 1 consulta para carregar os seriais que existem + 1 para o bulk_create
-        with self.assertNumQueries(2):
+        # 1 consulta para carregar os seriais que existem + 1 para o bulk_create.
+        # (O TestCase roda dentro de uma transação: o SAVEPOINT que protege a
+        # nova tentativa em caso de Nº repetido não é consulta ao banco de
+        # verdade -- numa requisição normal ele nem existe.)
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        with CaptureQueriesContext(connection) as feitas:
             criadas = LicencaMaquina.criar_varias(jogo, 5)
+        reais = [c["sql"] for c in feitas.captured_queries
+                 if not c["sql"].upper().startswith(("SAVEPOINT", "RELEASE SAVEPOINT"))]
+        self.assertEqual(len(reais), 2, reais)
         self.assertEqual(len(criadas), 5)
         self.assertEqual(LicencaMaquina.objects.count(), 5)
         self.assertEqual(len({c.serial for c in criadas}), 5)

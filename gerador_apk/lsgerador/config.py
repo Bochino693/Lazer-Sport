@@ -101,6 +101,8 @@ class Config:
         "ultimo_estabelecimento": "",
         "tamanho_pool": 8,          # quantas chaves no pool de criptografia
         "modo_chave": "pool",       # "pool" (rápido) ou "unica" (recompila por máquina)
+        "cache_eu": {},             # última conta vista (pro app abrir offline)
+        "cache_jogos": [],          # últimos jogos vistos (pro app abrir offline)
     }
 
     def __init__(self, arquivo: Path):
