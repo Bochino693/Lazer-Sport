@@ -6,6 +6,7 @@
 {% block body_class %}ls-licencas-body{% endblock %}
 
 {% block extra_css %}
+<link rel="stylesheet" data-ls-tela="1" href="{% estatico 'interno/games.css' %}">
 <style>
   .ls-serial-chip{display:inline-flex;align-items:center;gap:.45rem;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700;letter-spacing:.05em}
   .ls-serial-chip button{border:0;background:transparent;color:inherit;cursor:pointer;opacity:.6;padding:0;line-height:1}
@@ -75,7 +76,12 @@
   </div>
   <p>O jeito normal é o <strong>Gerador Lazer &amp; Sport</strong> (programa de Windows): entre com o seu login do site, escolha o jogo — <strong>APK</strong> para TV Box ou <strong>EXE</strong> para máquina com Windows — e digite o estabelecimento. Ele <strong>gera o serial aqui</strong>, baixa o código do GitHub, embute o serial, <strong>liga a criptografia</strong> e entrega o jogo pronto da máquina. Pelo painel você também pode só gerar o serial. O APK <strong>não sobe aqui</strong>: o painel guarda qual serial é de qual máquina e quais APKs foram montados. O jogo roda <strong>100% offline</strong>.</p>
   {% if link_gerador %}
-  <p class="mb-0"><a class="btn btn-sm btn-light" href="{{ link_gerador }}" rel="noopener"><i class="bi bi-windows me-1"></i>Baixar o Gerador (APK e EXE)</a></p>
+  {# data-no-soft-nav: é um download (o site redireciona para o arquivo), não uma tela do painel. #}
+  <div class="ls-hero-acoes">
+    <a class="ls-hero-botao ls-hero-botao--principal" href="{{ link_gerador }}" rel="noopener" data-no-soft-nav="true"><i class="bi bi-windows" aria-hidden="true"></i> Baixar o Gerador (APK e EXE)</a>
+    {% if link_gerador_zip %}<a class="ls-hero-botao" href="{{ link_gerador_zip }}" rel="noopener" data-no-soft-nav="true"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i> Baixar em .zip</a>{% endif %}
+    {% if gerador_protegido %}<span class="ls-hero-nota"><i class="bi bi-lock-fill" aria-hidden="true"></i> Download protegido: só sai com o seu login daqui do painel.</span>{% endif %}
+  </div>
   {% endif %}
 </section>
 

@@ -39,6 +39,8 @@
 .ls-hero-botao:hover{background:rgba(255,255,255,.16);color:#fff}
 .ls-hero-botao--principal{border-color:transparent;background:linear-gradient(135deg,#ffd23f,#ffb703);color:#1b1300}
 .ls-hero-botao--principal:hover{filter:brightness(1.06);color:#1b1300}
+/* um recado curto ao lado dos botões do topo (ex.: "download protegido", nas licenças) */
+.ls-hero-nota{display:inline-flex;align-items:center;gap:6px;color:#a9c6e4;font-size:.8rem}
 
 /* O ESTÚDIO 3D: a mesma estrutura, com cara de prancheta (verde-água e anil), não de fliperama */
 .ls-games-hero--estudio{border-color:rgba(45,212,191,.28);

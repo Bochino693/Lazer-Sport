@@ -59,14 +59,24 @@ LICENCA_APP_TOKEN = os.getenv("LICENCA_APP_TOKEN", "").strip()
 #   do Godot com ela. NUNCA no código: só no Render (serviço web →
 #   Environment).
 # GERADOR_GITHUB_TOKEN: token do GitHub (só leitura) dos repositórios dos
-#   jogos, para eles poderem ser PRIVADOS. Fica só no servidor.
-# GERADOR_APP_URL: de onde se baixa o Gerador (o .exe que o GitHub monta).
+#   jogos, para eles poderem ser PRIVADOS. Fica só no servidor. É com ele
+#   também que o site busca o próprio Gerador (abaixo): precisa de leitura
+#   no repositório do Gerador quando esse repositório for privado.
+# O DOWNLOAD DO GERADOR É PELO SITE, COM LOGIN (sistema_interno/
+#   views_licencas.GeradorBaixarInnerView): o painel interno confere que é
+#   o superadministrador, pega com o token um link TEMPORÁRIO do arquivo
+#   na release do GitHub e manda o navegador para ele. Ninguém precisa de
+#   link público, e o repositório do Gerador pode ser privado.
+# GERADOR_APP_REPO / GERADOR_APP_TAG: em qual repositório e em qual
+#   release o GitHub publica o .exe (o build.yml do app-generator).
+# GERADOR_APP_URL: SAÍDA DE EMERGÊNCIA. Vazio (o normal) = o download
+#   protegido acima. Preenchido = o botão do painel e o aviso de versão
+#   nova do Gerador apontam direto para esse endereço (sem login).
 GERADOR_CHAVE_CRIPTO = os.getenv("GERADOR_CHAVE_CRIPTO", "").strip()
 GERADOR_GITHUB_TOKEN = os.getenv("GERADOR_GITHUB_TOKEN", "").strip()
-GERADOR_APP_URL = os.getenv(
-    "GERADOR_APP_URL",
-    "https://github.com/Bochino693/app-generator/releases/latest/download/GeradorLazerSport.exe",
-).strip()
+GERADOR_APP_REPO = os.getenv("GERADOR_APP_REPO", "Bochino693/app-generator").strip()
+GERADOR_APP_TAG = os.getenv("GERADOR_APP_TAG", "app").strip()
+GERADOR_APP_URL = os.getenv("GERADOR_APP_URL", "").strip()
 
 
 # ============================================================
