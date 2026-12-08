@@ -7515,3 +7515,70 @@ body.modal-open .ls-folha-veu{display:none!important}
   .ls-lic-janela{max-width:none;max-height:calc(var(--ls-vh) * .92);border-radius:22px 22px 0 0;border-bottom:0}
 }
 @media (prefers-reduced-motion:reduce){.ls-lic-jogo,.ls-lic-janela{transition:none;animation:none}}
+
+/* ======================================================================
+   A FICHA DE UMA MÁQUINA (LEIA-ME-V10, seção 171)
+
+   O link "Ficha" abria o admin do Django; agora é uma tela do painel
+   (licenca_ficha_inner.html). Reaproveita o vocabulário das licenças
+   (ls-lic-num, ls-lic-serial, ls-lic-estado, ls-lic-campo, ls-lic-botao) e
+   acrescenta só o que é dela: os dois cartões lado a lado, a lista de
+   dados (dl) e os cards das montagens. Só variáveis do tema; toque de 44px;
+   no tablet e no celular tudo vira uma coluna.
+   ====================================================================== */
+.ls-fic-grade{display:grid;gap:16px;grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:stretch;margin-bottom:24px}
+@media (max-width:980px){.ls-fic-grade{grid-template-columns:minmax(0,1fr)}}
+.ls-fic-cartao{--cor:var(--acento);position:relative;display:flex;flex-direction:column;gap:14px;min-width:0;padding:18px;overflow:hidden;
+  border-radius:var(--radius-lg);border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow-soft);color:var(--text)}
+.ls-fic-cartao>.ls-lic-sub{margin:-8px 0 0}
+.ls-fic-faixa{position:absolute;left:0;top:0;width:100%;height:5px;background:var(--cor)}
+.ls-fic-id{display:flex;align-items:center;gap:12px;min-width:0}
+.ls-fic-id .ls-lic-num{min-width:78px;min-height:60px}
+.ls-fic-id .ls-lic-num b{font-size:1.6rem}
+.ls-fic-capa{flex:0 0 auto;width:60px;height:60px;border-radius:14px;border:1px solid var(--line);background:var(--panel-soft) center/cover no-repeat}
+.ls-fic-jogo{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.ls-fic-jogo b{font-size:1.08rem;font-weight:900;color:var(--text);overflow-wrap:anywhere}
+.ls-fic-jogo span{font-size:.82rem;color:var(--muted)}
+.ls-fic-serial-linha{display:flex;align-items:center;gap:8px;min-width:0}
+.ls-fic-serial-linha .ls-lic-serial{flex:1 1 auto;min-width:0;padding:11px 10px;font-size:1.02rem}
+
+/* os dados em pares rótulo/valor: cabem lado a lado e quebram sozinhos */
+.ls-fic-dados{display:grid;gap:12px 16px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:0}
+.ls-fic-dados>div{min-width:0}
+/* os dois cartões de cima têm a mesma altura: as datas descem para o pé do cartão */
+.ls-fic-grade .ls-fic-dados{margin-top:auto}
+.ls-fic-dados>.ls-fic-largo{grid-column:1/-1}
+.ls-fic-dados dt{color:var(--muted);font-size:.7rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+.ls-fic-dados dd{margin:2px 0 0;color:var(--text);font-size:.9rem;font-weight:700;overflow-wrap:anywhere}
+.ls-fic-dados dd.ls-fic-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.8rem;font-weight:600;user-select:all}
+.ls-fic-dados dd a{color:var(--acento-texto);font-weight:800}
+
+/* o que se corrige à mão */
+.ls-fic-form{display:flex;flex-direction:column;gap:14px}
+.ls-fic-form textarea.form-control{min-height:104px;resize:vertical}
+.ls-fic-ajuda{display:block;margin-top:6px;color:var(--muted);font-size:.76rem;line-height:1.35}
+.ls-fic-form-rodape{display:flex;justify-content:flex-end}
+.ls-fic-form-rodape .ls-lic-botao{flex:0 1 220px;padding:0 20px}
+@media (max-width:640px){.ls-fic-form-rodape .ls-lic-botao{flex:1 1 auto}}
+
+/* o histórico do Gerador: um card por APK/EXE montado */
+.ls-fic-montagens{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:980px){.ls-fic-montagens{grid-template-columns:minmax(0,1fr)}}
+.ls-fic-montagem{display:flex;flex-direction:column;gap:14px;min-width:0;padding:16px;border-radius:var(--radius-lg);
+  border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow-soft);color:var(--text)}
+.ls-fic-montagem-topo{display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-width:0}
+.ls-fic-tipo{flex:0 0 auto;display:grid;place-items:center;min-width:54px;min-height:44px;padding:0 10px;border-radius:12px;
+  border:1px solid var(--line-forte);background:var(--panel-soft);color:var(--text);font-size:.86rem;font-weight:900;letter-spacing:.06em}
+.ls-fic-montagem-nome{flex:1 1 180px;display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.ls-fic-montagem-nome b{font-size:.94rem;font-weight:900;color:var(--text);overflow-wrap:anywhere}
+.ls-fic-montagem-nome span{font-size:.8rem;color:var(--muted)}
+
+/* excluir: separado do resto e com a cara de perigo do painel */
+.ls-fic-perigo{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;border-color:rgba(var(--red-rgb),.4)}
+.ls-fic-perigo>div{flex:1 1 320px;min-width:0}
+.ls-fic-perigo .ls-lic-titulo i{color:var(--red-texto)}
+.ls-fic-perigo .ls-lic-sub{margin:6px 0 0}
+.ls-fic-perigo form{flex:0 0 auto;display:flex}
+.ls-fic-botao-perigo{flex:0 0 auto;padding:0 18px;border:1px solid rgba(var(--red-rgb),.55);background:rgba(var(--red-rgb),.12);color:var(--red-texto)}
+.ls-fic-botao-perigo:hover{background:rgba(var(--red-rgb),.22)}
+@media (max-width:640px){.ls-fic-perigo form,.ls-fic-botao-perigo{flex:1 1 auto}}

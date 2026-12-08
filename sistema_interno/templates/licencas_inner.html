@@ -25,7 +25,6 @@
     {# Os dois de baixar ficam fora da navegação suave: é download (o site redireciona para o arquivo), não tela do painel. #}
     {% if link_gerador %}<a class="ls-hero-botao ls-hero-botao--principal" href="{{ link_gerador }}" rel="noopener" data-no-soft-nav="true"><i class="bi bi-windows"></i> Baixar o Gerador</a>{% endif %}
     {% if link_gerador_zip %}<a class="ls-hero-botao" href="{{ link_gerador_zip }}" rel="noopener" data-no-soft-nav="true"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i> Baixar em .zip</a>{% endif %}
-    {% if lista_admin %}<a class="ls-hero-botao" href="{{ lista_admin }}" data-no-soft-nav="true"><i class="bi bi-card-list"></i> Fichas completas</a>{% endif %}
     {% if gerador_protegido %}<span class="ls-hero-nota"><i class="bi bi-lock-fill" aria-hidden="true"></i> Download protegido: só sai com o seu login daqui do painel.</span>{% endif %}
   </div>
 </section>
@@ -130,14 +129,14 @@
       {% if lic.ultimo_apk %}
         <div class="ls-lic-estado {% if lic.ultimo_apk_cripto %}ok{% else %}alerta{% endif %}" title="{{ lic.variante_nome }}">
           <i class="bi {% if lic.ultimo_apk_cripto %}bi-shield-lock-fill{% else %}bi-unlock{% endif %}"></i>
-          <span>{% if 'windows' in lic.ultimo_apk_variante %}EXE{% else %}APK{% endif %} montado em {{ lic.ultimo_apk|date:"d/m/Y" }} · {% if lic.ultimo_apk_cripto %}criptografado{% else %}sem criptografia{% endif %}</span>
+          <span>{% if lic.ultimo_e_exe %}EXE{% else %}APK{% endif %} montado em {{ lic.ultimo_apk|date:"d/m/Y" }} · {% if lic.ultimo_apk_cripto %}criptografado{% else %}sem criptografia{% endif %}</span>
         </div>
       {% else %}
         <div class="ls-lic-estado espera"><i class="bi bi-hourglass"></i><span>Ainda não montado pelo Gerador</span></div>
       {% endif %}
       <div class="ls-lic-maquina-rodape">
         <span>Criado em {{ lic.criacao|date:"d/m/Y" }}</span>
-        <a class="ls-lic-ficha" href="{{ lic.ficha_url }}" data-no-soft-nav="true">Ficha <i class="bi bi-chevron-right"></i></a>
+        <a class="ls-lic-ficha" href="{{ lic.ficha_url }}" aria-label="Abrir a ficha da máquina {% if lic.numero_maquina %}Nº {{ lic.numero_maquina|stringformat:"04d" }}{% else %}{{ lic.serial }}{% endif %}">Ficha <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
       </div>
     </article>
     {% endfor %}

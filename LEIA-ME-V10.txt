@@ -13900,3 +13900,50 @@ PARA A PROTEÇÃO VALER DE VERDADE (do lado do dono, nesta ordem):
   2. Deixar o app-generator PRIVADO. Enquanto ele for aberto, a release tem
      endereço público e o login do painel não protege nada.
   3. Se existir GERADOR_APP_URL no Render, apagar.
+
+==========================================================================
+171. A FICHA DA MÁQUINA É DO PAINEL (NADA DAS LICENÇAS ABRE O ADMIN DO DJANGO)
+==========================================================================
+
+O PEDIDO. "Quando abro a ficha, ele me redireciona ao admin do Django.
+Deve ser tudo pela GUI do interno, nada de Django."
+
+O QUE ERA. Na tela das licenças, o link "Ficha" de cada máquina e o botão
+"Fichas completas" do topo abriam o /system/ (o admin). Eram os únicos
+pontos do painel inteiro que levavam para lá.
+
+O QUE MUDOU.
+  * sistema_interno/views_licencas.py -- LicencaFichaInnerView, na rota
+    /site/licencas/<id>/ (licenca_ficha_inner). Só o superadministrador,
+    só no painel interno. Mostra a identificação (Nº, serial, jogo), deixa
+    corrigir estabelecimento, apelido e observação, lista o que o Gerador
+    montou para a máquina (APK/EXE, criptografia, quem, computador, versão,
+    tamanho, commit e SHA-256) e exclui a máquina do catálogo.
+  * sistema_interno/templates/licenca_ficha_inner.html -- a tela. O estilo
+    (ls-fic-*) está em interno_modern.css, só com variáveis do tema.
+  * licencas_inner.html -- "Ficha" aponta para a tela nova; o botão
+    "Fichas completas" saiu (a lista da própria tela, com busca e páginas,
+    é a lista completa).
+  * sistema_interno/menu.py -- o item "Licenças das máquinas" fica aceso
+    também na ficha.
+
+O QUE A FICHA NÃO TEM, DE PROPÓSITO. Os campos "liberado", "liberado até" e
+"ativo" do admin: os jogos da casa rodam 100% offline e nunca consultam o
+site, então esses campos não ligam nem desligam máquina nenhuma. O Nº e o
+serial também não se editam (estão escritos dentro da máquina). Dado do uso
+antigo (validação online, APK enviado à mão) aparece só para leitura, e só
+quando a máquina tem algum.
+
+EXCLUIR. Usa a confirmação padrão do painel (data-ls-confirmar) e o
+servidor confere a palavra (exigir_confirmacao_exclusao). O aviso diz o que
+some (o registro e as montagens) e o que NÃO acontece: a máquina na rua não
+desliga. Se a máquina é a de Nº mais alto, o aviso conta que o próximo
+serial gerado recebe o mesmo Nº de novo (a numeração continua do maior).
+
+O ADMIN CONTINUA EXISTINDO (core/admin.py, LicencaMaquinaAdmin) para
+manutenção; só não há mais caminho do painel até ele.
+
+TESTES. sistema_interno/tests_licencas_inner.py -- FichaDaMaquinaTests
+(quem abre, o que mostra, salvar, o Gerador recebe o que a ficha corrigiu,
+excluir com e sem a confirmação, o aviso do Nº) e
+NadaDasLicencasLevaAoAdminTests.
