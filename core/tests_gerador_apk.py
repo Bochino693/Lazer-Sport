@@ -2,10 +2,15 @@
 
 Confere quem pode usar (token + permissão), o catálogo dos jogos, gerar e
 achar a máquina, o link do código no GitHub (com o GitHub simulado), a
-chave e o histórico dos APKs montados.
+chave, o histórico dos APKs montados e o link temporário do PRÓPRIO Gerador
+(a porta com login que usa esse link está em
+sistema_interno/tests_gerador_baixar.py).
 """
 
+import json
 from unittest import mock
+
+import requests
 
 from django.contrib.auth.models import Permission, User
 from django.test import TestCase, override_settings
@@ -221,6 +226,9 @@ class _Resp:
         self.text = text
         self.headers = headers or {}
 
+    def json(self):
+        return json.loads(self.text)
+
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
 
@@ -255,6 +263,138 @@ class FonteTests(_Base):
 
     def test_variante_desconhecida(self):
         self.assertEqual(self.post("gerador_fonte", {"variante": "nada"}).status_code, 400)
+
+
+#: A release do Gerador como o GitHub a devolve (só o que interessa).
+RELEASE_DO_APP = json.dumps({
+    "tag_name": "app",
+    "assets": [
+        {"id": 101, "name": "GeradorLazerSport.exe", "size": 16686429,
+         "updated_at": "2026-12-04T17:45:40Z", "digest": "sha256:" + "ab" * 32},
+        {"id": 102, "name": "GeradorLazerSport.exe.sha256", "size": 89},
+        {"id": 103, "name": "GeradorLazerSport.zip", "size": 16419517,
+         "updated_at": "2026-12-04T17:45:40Z"},
+    ],
+})
+LINK_TEMPORARIO = "https://release-assets.githubusercontent.com/github-production-release-asset/1/abc?sig=TEMP"
+
+
+def github_com_o_app(chamadas=None, release=RELEASE_DO_APP):
+    """Um requests.get de mentira: a release do Gerador e o link temporário do anexo."""
+    def falso_get(url, headers=None, timeout=None, allow_redirects=True):
+        if chamadas is not None:
+            chamadas.append((url, headers or {}, allow_redirects))
+        if "/releases/tags/" in url:
+            return _Resp(200, release)
+        return _Resp(302, headers={"Location": LINK_TEMPORARIO})
+    return falso_get
+
+
+class LinkDoAppTests(TestCase):
+    """core.gerador_apk.link_do_app: o link temporário do próprio Gerador."""
+
+    @override_settings(GERADOR_GITHUB_TOKEN="tok-secreto")
+    def test_exe_vem_da_release_com_o_token_do_servidor(self):
+        chamadas = []
+        with mock.patch("core.gerador_apk.requests.get", side_effect=github_com_o_app(chamadas)):
+            link = gerador_apk.link_do_app("exe")
+        self.assertEqual(link["url"], LINK_TEMPORARIO)
+        self.assertEqual(link["nome"], "GeradorLazerSport.exe")
+        self.assertEqual(link["tamanho"], 16686429)
+        self.assertEqual(link["sha256"], "ab" * 32)
+        self.assertNotIn("tok-secreto", json.dumps(link))
+        self.assertEqual(chamadas[0][0], "https://api.github.com/repos/Bochino693/app-generator/releases/tags/app")
+        self.assertEqual(chamadas[1][0], "https://api.github.com/repos/Bochino693/app-generator/releases/assets/101")
+        for _url, cabecalhos, _segue in chamadas:
+            self.assertEqual(cabecalhos["Authorization"], "Bearer tok-secreto")
+        self.assertEqual(chamadas[1][1]["Accept"], "application/octet-stream")
+        self.assertFalse(chamadas[1][2], "não pode seguir o redirecionamento (o link é o que interessa)")
+
+    def test_zip_e_outro_anexo(self):
+        chamadas = []
+        with mock.patch("core.gerador_apk.requests.get", side_effect=github_com_o_app(chamadas)):
+            link = gerador_apk.link_do_app("zip")
+        self.assertEqual(link["nome"], "GeradorLazerSport.zip")
+        self.assertTrue(chamadas[1][0].endswith("/releases/assets/103"))
+        self.assertEqual(link["sha256"], "", "sem digest o campo vem vazio, não quebra")
+
+    @override_settings(GERADOR_APP_REPO="Outro/repo-do-gerador", GERADOR_APP_TAG="estavel")
+    def test_repositorio_e_release_vem_da_configuracao(self):
+        chamadas = []
+        with mock.patch("core.gerador_apk.requests.get", side_effect=github_com_o_app(chamadas)):
+            gerador_apk.link_do_app()
+        self.assertEqual(chamadas[0][0], "https://api.github.com/repos/Outro/repo-do-gerador/releases/tags/estavel")
+
+    def test_arquivo_desconhecido_nem_chama_o_github(self):
+        with mock.patch("core.gerador_apk.requests.get") as get:
+            with self.assertRaises(gerador_apk.ErroFonte):
+                gerador_apk.link_do_app("../../etc/passwd")
+        get.assert_not_called()
+
+    @override_settings(GERADOR_APP_REPO="repo sem barra")
+    def test_configuracao_torta_nem_chama_o_github(self):
+        with mock.patch("core.gerador_apk.requests.get") as get:
+            with self.assertRaises(gerador_apk.ErroFonte):
+                gerador_apk.link_do_app()
+        get.assert_not_called()
+
+    def test_repositorio_privado_sem_acesso_explica_o_token(self):
+        with mock.patch("core.gerador_apk.requests.get", return_value=_Resp(404)):
+            with self.assertRaises(gerador_apk.ErroFonte) as erro:
+                gerador_apk.link_do_app()
+        self.assertIn("GERADOR_GITHUB_TOKEN", str(erro.exception))
+
+    def test_token_recusado(self):
+        with mock.patch("core.gerador_apk.requests.get", return_value=_Resp(401)):
+            with self.assertRaises(gerador_apk.ErroFonte) as erro:
+                gerador_apk.link_do_app()
+        self.assertIn("GERADOR_GITHUB_TOKEN", str(erro.exception))
+
+    def test_release_sem_o_arquivo(self):
+        so_o_zip = json.dumps({"assets": [{"id": 103, "name": "GeradorLazerSport.zip"}]})
+        with mock.patch("core.gerador_apk.requests.get", side_effect=github_com_o_app(release=so_o_zip)):
+            with self.assertRaises(gerador_apk.ErroFonte) as erro:
+                gerador_apk.link_do_app("exe")
+        self.assertIn("GeradorLazerSport.exe", str(erro.exception))
+
+    def test_resposta_que_nao_e_json(self):
+        with mock.patch("core.gerador_apk.requests.get", return_value=_Resp(200, "<html>manutenção</html>")):
+            with self.assertRaises(gerador_apk.ErroFonte):
+                gerador_apk.link_do_app()
+
+    def test_github_fora_do_ar(self):
+        with mock.patch("core.gerador_apk.requests.get", side_effect=requests.ConnectionError("caiu")):
+            with self.assertRaises(gerador_apk.ErroFonte) as erro:
+                gerador_apk.link_do_app()
+        self.assertIn("GitHub", str(erro.exception))
+
+    def test_so_aceita_link_https(self):
+        def falso_get(url, headers=None, timeout=None, allow_redirects=True):
+            if "/releases/tags/" in url:
+                return _Resp(200, RELEASE_DO_APP)
+            return _Resp(302, headers={"Location": "http://sem-cadeado.exemplo/gerador.exe"})
+
+        with mock.patch("core.gerador_apk.requests.get", side_effect=falso_get):
+            with self.assertRaises(gerador_apk.ErroFonte):
+                gerador_apk.link_do_app()
+
+
+class LinkQueOGeradorRecebeTests(_Base):
+    """O "link_app" de /gerador/eu/: é o download com login do painel, não link público."""
+
+    def test_aponta_para_o_download_protegido_do_painel(self):
+        link = self.get("gerador_eu").json()["link_app"]
+        self.assertEqual(link, "https://interno.lazersport.com.br/site/licencas/gerador/")
+        self.assertNotIn("github", link)
+
+    def test_acompanha_o_dominio_por_onde_o_gerador_chegou(self):
+        with self.settings(ALLOWED_HOSTS=["www.lazersport.com"]):
+            r = self.client.get(reverse("api:gerador_eu"), HTTP_HOST="www.lazersport.com", **self._auth())
+        self.assertEqual(r.json()["link_app"], "https://interno.lazersport.com/site/licencas/gerador/")
+
+    @override_settings(GERADOR_APP_URL="https://exemplo.com/emergencia/Gerador.exe")
+    def test_saida_de_emergencia_pela_variavel(self):
+        self.assertEqual(self.get("gerador_eu").json()["link_app"], "https://exemplo.com/emergencia/Gerador.exe")
 
 
 class HistoricoTests(_Base):

@@ -2,11 +2,11 @@
 # Bochino693/app-generator -- LEIA-ME-V10, seção 169).
 #
 # Aqui SÓ TESTA. Quem monta e publica o GeradorLazerSport.exe é o workflow do
-# app-generator (release "app", a que o botão "Baixar o Gerador" do painel
-# abre: GERADOR_APP_URL). Antes este arquivo também montava um .exe com o
-# PyInstaller e publicava na release "gerador" DESTE repositório -- uma
-# segunda cópia, que ninguém baixava e que ficaria quebrada com a tela nova
-# (a 2.0 precisa da pasta lsgerador/web dentro do .exe).
+# app-generator (release "app", de onde o botão "Baixar o Gerador" do painel
+# busca o arquivo, com login -- LEIA-ME-V10, seção 170). Antes este arquivo
+# também montava um .exe com o PyInstaller e publicava na release "gerador"
+# DESTE repositório -- uma segunda cópia, que ninguém baixava e que ficaria
+# quebrada com a tela nova (a 2.0 precisa da pasta lsgerador/web dentro do .exe).
 name: Gerador (testes)
 
 on:

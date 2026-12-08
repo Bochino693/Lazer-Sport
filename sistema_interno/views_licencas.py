@@ -17,9 +17,13 @@ O jogo na máquina roda 100% OFFLINE. Para montar o APK de uma máquina:
 O APK NÃO sobe para o site: o ativador já vai embutido nele. Este site é
 o CATÁLOGO de qual serial é de qual máquina (e o histórico de quais APKs o
 Gerador montou) -- não liga nem derruba nada na rua.
+
+O PRÓPRIO GERADOR SE BAIXA AQUI, COM LOGIN (GeradorBaixarInnerView, no fim
+do arquivo): o botão desta tela não aponta para link público nenhum.
 """
 from __future__ import annotations
 
+import logging
 import re
 
 from django.contrib import messages
@@ -27,6 +31,7 @@ from django.db import DatabaseError
 from django.conf import settings
 from django.core.paginator import Paginator
 from django.db.models import Count, Max, OuterRef, Q, Subquery
+from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views import View
@@ -36,7 +41,25 @@ from core.models import ApkGerado, Estabelecimentos, LicencaMaquina
 from core.objetos_3d import tabela_pronta
 
 from .templatetags.interno_extras import estatico
-from .views import SuperusuarioInternoRequiredMixin
+from .views import SESSAO_QUER_O_GERADOR, SuperusuarioInternoRequiredMixin
+
+log = logging.getLogger(__name__)
+
+
+def links_do_gerador() -> dict:
+    """De onde o botão “Baixar o Gerador” baixa: daqui mesmo, com login.
+
+    GERADOR_APP_URL preenchida é a saída de emergência (um endereço fixo,
+    sem passar pelo painel); aí não há .zip separado para oferecer.
+    """
+    fixo = (getattr(settings, "GERADOR_APP_URL", "") or "").strip()
+    if fixo:
+        return {"link_gerador": fixo, "link_gerador_zip": "", "gerador_protegido": False}
+    return {
+        "link_gerador": reverse("gerador_baixar_inner"),
+        "link_gerador_zip": reverse("gerador_baixar_zip_inner"),
+        "gerador_protegido": True,
+    }
 
 
 _NUMERO = re.compile(r"^(?:n[º°o.]?|#)?\s*(\d{1,9})$", re.IGNORECASE)
@@ -146,7 +169,7 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
             "jogos_com_serial": sum(1 for j in jogos if j["n_licencas"]),
             "estab_atendidos": resumo["estab"] or 0,
             "proximo_numero": (resumo["maior_numero"] or 0) + 1,
-            "link_gerador": getattr(settings, "GERADOR_APP_URL", ""),
+            **links_do_gerador(),
             "lista_admin": ficha,
         })
 
@@ -207,3 +230,39 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
                 f"máquinas Nº {n1:04d} a {n2:04d}.",
             )
         return redirect("licencas_inner")
+
+
+class GeradorBaixarInnerView(SuperusuarioInternoRequiredMixin, View):
+    """Entrega o GERADOR (o programa de Windows) só para o superadministrador logado.
+
+    É a "pasta com senha" do Gerador. O arquivo NÃO mora neste repositório
+    (o que está no repositório do site qualquer um com acesso ao código
+    baixa, sem senha): ele mora na release do app-generator, que pode ser
+    privada. A senha é o login do painel: esta view só roda no subdomínio
+    interno e só para o superadministrador (os mixins barram o resto antes
+    de chegar aqui). Passou, o site pede ao GitHub -- com o token que só o
+    servidor tem -- um link que vale poucos minutos e manda o navegador
+    para ele. O link público fixo deixa de existir.
+    """
+
+    def dispatch(self, request, *args, **kwargs):
+        # Quem veio do aviso "baixe a versão nova" do Gerador pode não
+        # estar logado no painel neste navegador: o login devolve a pessoa
+        # para a tela das licenças (onde está o botão) em vez da home.
+        if getattr(request, "is_interno", False) and not request.user.is_authenticated:
+            request.session[SESSAO_QUER_O_GERADOR] = True
+        return super().dispatch(request, *args, **kwargs)
+
+    def get(self, request, arquivo="exe"):
+        try:
+            link = gerador_apk.link_do_app(arquivo)
+        except gerador_apk.ErroFonte as exc:
+            log.warning("Download do Gerador (%s) falhou para %s: %s", arquivo, request.user.get_username(), exc)
+            messages.error(request, f"Não deu para baixar o Gerador agora. {exc}")
+            return redirect("licencas_inner")
+        resposta = HttpResponseRedirect(link["url"])
+        # O link é temporário e leva a autorização dentro: nada de guardar
+        # em cache nem de mandá-lo adiante como "de onde vim".
+        resposta["Cache-Control"] = "no-store"
+        resposta["Referrer-Policy"] = "no-referrer"
+        return resposta

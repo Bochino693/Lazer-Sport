@@ -17,6 +17,7 @@
 #   POST /api/v1/gerador/apks/             registra o APK montado (histórico)
 
 from django.conf import settings
+from django.urls import reverse
 from rest_framework import status
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.permissions import BasePermission
@@ -25,6 +26,7 @@ from rest_framework.views import APIView
 
 from core import gerador_apk
 from core.models import ApkGerado, Estabelecimentos, LicencaMaquina
+from core.views_redirects import _origem_interna
 
 #: A versão mais velha do Gerador que ainda conversa com esta API. Quando
 #: a API mudar de um jeito incompatível, sobe aqui e o Gerador avisa para
@@ -51,6 +53,19 @@ class PodeGerarAPK(BasePermission):
 class _GeradorAPI(APIView):
     authentication_classes = [TokenAuthentication]
     permission_classes = [PodeGerarAPK]
+
+
+def _link_do_app(request) -> str:
+    """Onde o Gerador manda buscar a versão nova: o download PROTEGIDO do painel.
+
+    É o endereço do painel interno (pede o login de superadministrador e
+    entrega o arquivo -- sistema_interno/views_licencas.GeradorBaixarInnerView),
+    não um link público. GERADOR_APP_URL preenchida é a saída de emergência.
+    """
+    fixo = (getattr(settings, "GERADOR_APP_URL", "") or "").strip()
+    if fixo:
+        return fixo
+    return _origem_interna(request) + reverse("gerador_baixar_inner", urlconf="sistema_interno.urls")
 
 
 def _normalizar_serial(texto: str) -> str:
@@ -93,7 +108,7 @@ class GeradorEuAPI(_GeradorAPI):
             "digital_chave": gerador_apk.digital_da_chave(chave),
             "github_configurado": gerador_apk.github_configurado(),
             "versao_minima_app": VERSAO_MINIMA_APP,
-            "link_app": getattr(settings, "GERADOR_APP_URL", ""),
+            "link_app": _link_do_app(request),
             "motores": list(gerador_apk.MOTORES),
         })
 

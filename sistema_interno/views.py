@@ -86,6 +86,13 @@ VALOR_DA_COMPRA = Coalesce(
 )
 
 
+#: Marca na sessão de quem chegou pelo link de baixar o Gerador SEM estar
+#: logado (views_licencas.GeradorBaixarInnerView): depois de entrar, o
+#: login leva para a tela das licenças, onde está o botão, e não para a
+#: home. É só essa tela -- não é um "next" livre, que abriria redirecionamento.
+SESSAO_QUER_O_GERADOR = "interno_quer_o_gerador"
+
+
 class InternoRequiredMixin(View):
     """Só entra pelo subdomínio interno e só com conta de equipe."""
 
@@ -363,6 +370,9 @@ class LoginInternoView(View):
             })
 
         login(request, user)
+        if request.session.pop(SESSAO_QUER_O_GERADOR, False) and user.is_superuser:
+            messages.info(request, "Pronto, você entrou. Agora é só clicar em “Baixar o Gerador”.")
+            return redirect("licencas_inner")
         return redirect(InternoRequiredMixin.destino_do_usuario(user))
 
 
