@@ -13855,3 +13855,48 @@ O QUE DEPENDE DO DONO
      /api/v1/licenca/validar/ e conferir a assinatura_rsa com a chave
      pública (rode `python manage.py licenca_chave_publica` NO RENDER).
   5. Apagar a release "gerador" antiga deste repositório (tem o .exe 1.0).
+
+==========================================================================
+170. O GERADOR SE BAIXA PELO PAINEL, COM LOGIN (NÃO HÁ MAIS LINK PÚBLICO)
+==========================================================================
+
+O PEDIDO. O dono quer o download do Gerador "numa pasta escondida com
+senha", junto do site, para ninguém de fora baixar.
+
+POR QUE NÃO É UMA PASTA COM O .EXE AQUI. O que entra neste repositório,
+quem tem acesso ao código baixa sem senha nenhuma. Então o arquivo continua
+onde o GitHub o monta (a release "app" do app-generator) e o SITE é a porta
+com senha.
+
+O QUE MUDOU.
+  * sistema_interno/views_licencas.py -- GeradorBaixarInnerView, nas rotas
+    /site/licencas/gerador/ (o .exe) e /site/licencas/gerador/zip/. Só o
+    superadministrador logado no painel interno. Passou, o site pede ao
+    GitHub (com o GERADOR_GITHUB_TOKEN) um link TEMPORÁRIO do arquivo e
+    manda o navegador para ele. O token não sai do servidor.
+  * core/gerador_apk.py -- link_do_app(): acha o arquivo na release e pega
+    o link temporário (o mesmo esquema do código dos jogos, link_da_fonte).
+  * core/api/gerador_views.py -- o "link_app" do /gerador/eu/ (o que o
+    Gerador abre no aviso de versão nova) é essa rota protegida. Quem chega
+    nela sem estar logado entra e cai na tela das licenças
+    (sistema_interno/views.py, SESSAO_QUER_O_GERADOR -- não é "next" livre).
+  * Tela das licenças: o botão "Baixar o Gerador" aponta para a rota, com o
+    "Baixar em .zip" ao lado. Os dois ficam fora da navegação suave
+    (data-no-soft-nav): é download, não tela.
+  * lazer/settings.py -- GERADOR_APP_URL agora é VAZIA por padrão (saída de
+    emergência: preenchida, o botão vai direto para ela, sem login).
+    GERADOR_APP_REPO e GERADOR_APP_TAG dizem de onde vem o arquivo.
+  * gerador_apk/ -- o espelho acompanha o app-generator 2.0.1 (o servidor
+    local fecha com calma ao recusar um pedido; era o que deixava vermelho,
+    de vez em quando, o test_pedido_grande_demais no Windows).
+
+TESTES. sistema_interno/tests_gerador_baixar.py (quem passa, quem é barrado
+antes de o site falar com o GitHub, falha do GitHub, o botão) e
+core/tests_gerador_apk.py (LinkDoAppTests, LinkQueOGeradorRecebeTests).
+
+PARA A PROTEÇÃO VALER DE VERDADE (do lado do dono, nesta ordem):
+  1. Dar ao GERADOR_GITHUB_TOKEN leitura (Contents: Read-only) também no
+     repositório app-generator.
+  2. Deixar o app-generator PRIVADO. Enquanto ele for aberto, a release tem
+     endereço público e o login do painel não protege nada.
+  3. Se existir GERADOR_APP_URL no Render, apagar.
