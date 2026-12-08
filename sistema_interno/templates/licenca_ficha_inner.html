@@ -1,0 +1,157 @@
+{% extends "base_inner.html" %}
+{% load interno_extras %}
+
+{% block title %}Máquina {{ rotulo }} | Licenças das máquinas | Lazer & Sport{% endblock %}
+{% block top_title %}Ficha da máquina{% endblock %}
+{% block body_class %}ls-licencas-body{% endblock %}
+
+{% block extra_css %}
+  {# O topo (ls-games-hero) é o das outras telas de jogos, como na lista das licenças. #}
+  <link rel="stylesheet" data-ls-tela="1" href="{% estatico 'interno/games.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="ls-games-hero ls-lic-hero">
+  <div class="ls-hero-cabeca">
+    <span class="ls-hero-icone ls-hero-icone--games" aria-hidden="true"><i class="bi bi-key-fill"></i></span>
+    <div class="ls-hero-nome">
+      <span class="ls-eyebrow">Ficha da máquina {{ rotulo }}</span>
+      <h1>{{ lic.jogo_titulo }}</h1>
+    </div>
+    <span class="ls-hero-selo"><i class="bi bi-shield-lock-fill" aria-hidden="true"></i>Só o superadministrador</span>
+  </div>
+  <p>{% if lic.apelido %}<strong>{{ lic.apelido }}</strong> · {% endif %}{{ lic.estabelecimento.nome_estabelecimento|default:"sem estabelecimento" }}. O Nº e o serial estão escritos dentro da máquina e não mudam; o resto você corrige aqui mesmo.</p>
+  <div class="ls-hero-acoes">
+    <a class="ls-hero-botao" href="{% url 'licencas_inner' %}#maquinas"><i class="bi bi-arrow-left" aria-hidden="true"></i> Todas as máquinas</a>
+    <button type="button" class="ls-hero-botao ls-hero-botao--principal js-copiar" data-serial="{{ lic.serial }}"><i class="bi bi-clipboard" aria-hidden="true"></i> Copiar o serial</button>
+  </div>
+</section>
+
+<section class="ls-fic-grade">
+  <article class="ls-fic-cartao"{% if jogo_cor %} style="--cor: {{ jogo_cor }}"{% endif %}>
+    <span class="ls-fic-faixa" aria-hidden="true"></span>
+    <h2 class="ls-lic-titulo"><i class="bi bi-upc-scan" aria-hidden="true"></i> Identificação</h2>
+    <div class="ls-fic-id">
+      <span class="ls-lic-num"><small>Nº</small><b>{% if lic.numero_maquina %}{{ lic.numero_maquina|stringformat:"04d" }}{% else %}—{% endif %}</b></span>
+      {% if jogo_capa %}<span class="ls-fic-capa" style="background-image:url('{{ jogo_capa }}')" aria-hidden="true"></span>{% endif %}
+      <div class="ls-fic-jogo"><b>{{ lic.jogo_titulo }}</b>{% if jogo_maquina %}<span>{{ jogo_maquina }}</span>{% endif %}</div>
+    </div>
+    <div class="ls-fic-serial-linha">
+      <div class="ls-lic-serial">{{ lic.serial }}</div>
+      <button type="button" class="ls-lic-copiar js-copiar" data-serial="{{ lic.serial }}" title="Copiar serial" aria-label="Copiar o serial {{ lic.serial }}"><i class="bi bi-clipboard"></i></button>
+    </div>
+    {% if ultima %}
+      <div class="ls-lic-estado {% if ultima.criptografado %}ok{% else %}alerta{% endif %}">
+        <i class="bi {% if ultima.criptografado %}bi-shield-lock-fill{% else %}bi-unlock{% endif %}" aria-hidden="true"></i>
+        <span>{% if ultima.e_exe %}EXE{% else %}APK{% endif %} montado em {{ ultima.criado|date:"d/m/Y" }} · {% if ultima.criptografado %}criptografado{% else %}sem criptografia{% endif %}</span>
+      </div>
+    {% else %}
+      <div class="ls-lic-estado espera"><i class="bi bi-hourglass" aria-hidden="true"></i><span>Ainda não montado pelo Gerador</span></div>
+    {% endif %}
+    <p class="ls-lic-dica"><i class="bi bi-info-circle" aria-hidden="true"></i> Para montar o APK/EXE desta máquina, abra o Gerador, escolha “Máquina que já existe” e digite {% if lic.numero_maquina %}o Nº {{ lic.numero_maquina|stringformat:"04d" }}{% else %}o serial{% endif %}.</p>
+    <dl class="ls-fic-dados">
+      <div><dt>Serial gerado em</dt><dd>{{ lic.criacao|date:"d/m/Y" }} às {{ lic.criacao|date:"H:i" }}</dd></div>
+      <div><dt>Última alteração</dt><dd>{% if lic.atualizado %}{{ lic.atualizado|date:"d/m/Y" }} às {{ lic.atualizado|date:"H:i" }}{% else %}—{% endif %}</dd></div>
+      <div><dt>Montagens pelo Gerador</dt><dd>{{ n_montagens }}</dd></div>
+    </dl>
+  </article>
+
+  <article class="ls-fic-cartao">
+    <h2 class="ls-lic-titulo"><i class="bi bi-pencil-square" aria-hidden="true"></i> Dados da máquina</h2>
+    <form method="post" class="ls-fic-form" id="ls-fic-form">
+      {% csrf_token %}
+      <input type="hidden" name="acao" value="salvar">
+      <div class="ls-lic-campo">
+        <label for="ls-fic-estab">Nome do estabelecimento</label>
+        <input class="form-control" id="ls-fic-estab" type="text" name="estabelecimento_nome"
+               list="lista-estabelecimentos" maxlength="180" autocomplete="off"
+               value="{{ lic.estabelecimento.nome_estabelecimento|default:'' }}" placeholder="Ex.: Shopping Centro">
+        <small class="ls-fic-ajuda">Vazio fica “sem estabelecimento”. Um nome que ainda não existe é cadastrado na hora.</small>
+      </div>
+      <div class="ls-lic-campo">
+        <label for="ls-fic-apelido">Apelido da máquina <span>(opcional)</span></label>
+        <input class="form-control" id="ls-fic-apelido" type="text" name="apelido" maxlength="80"
+               value="{{ lic.apelido }}" placeholder="Ex.: Fliperama da entrada">
+      </div>
+      <div class="ls-lic-campo">
+        <label for="ls-fic-obs">Observação <span>(opcional)</span></label>
+        <textarea class="form-control" id="ls-fic-obs" name="observacao" rows="4" maxlength="4000"
+                  placeholder="Ex.: trocou de TV Box em março; fica no segundo andar.">{{ lic.observacao }}</textarea>
+      </div>
+      <div class="ls-fic-form-rodape">
+        <button type="submit" class="ls-lic-botao ls-lic-botao--principal"><i class="bi bi-check2" aria-hidden="true"></i> Salvar</button>
+      </div>
+    </form>
+  </article>
+</section>
+
+<section class="mb-4" id="montagens">
+  <h2 class="ls-lic-titulo"><i class="bi bi-box-seam" aria-hidden="true"></i> O que o Gerador montou para esta máquina</h2>
+  <p class="ls-lic-sub">{% if n_montagens %}{{ n_montagens }} montage{{ n_montagens|pluralize:"m,ns" }} · a mais nova primeiro. {% endif %}O arquivo não sobe para o site: aqui fica o registro de cada APK/EXE.</p>
+  {% if montagens %}
+  <div class="ls-fic-montagens">
+    {% for m in montagens %}
+    <article class="ls-fic-montagem">
+      <div class="ls-fic-montagem-topo">
+        <span class="ls-fic-tipo">{% if m.e_exe %}EXE{% else %}APK{% endif %}</span>
+        <div class="ls-fic-montagem-nome"><b>{{ m.variante_nome }}</b><span>{{ m.criado|date:"d/m/Y" }} às {{ m.criado|date:"H:i" }}</span></div>
+        <span class="ls-lic-estado {% if m.criptografado %}ok{% else %}alerta{% endif %}"><i class="bi {% if m.criptografado %}bi-shield-lock-fill{% else %}bi-unlock{% endif %}" aria-hidden="true"></i><span>{% if m.criptografado %}Criptografado{% else %}Sem criptografia{% endif %}</span></span>
+      </div>
+      <dl class="ls-fic-dados">
+        <div><dt>Quem montou</dt><dd>{{ m.quem|default:"—" }}</dd></div>
+        <div><dt>Computador</dt><dd>{{ m.computador|default:"—" }}</dd></div>
+        <div><dt>Versão do Gerador</dt><dd>{{ m.versao_app|default:"—" }}</dd></div>
+        <div><dt>Tamanho</dt><dd>{{ m.tamanho_legivel|default:"—" }}</dd></div>
+        <div><dt>Código do jogo (commit)</dt><dd class="ls-fic-mono">{{ m.commit_curto|default:"—" }}</dd></div>
+        {% if m.sha256_apk %}<div class="ls-fic-largo"><dt>Impressão do arquivo (SHA-256)</dt><dd class="ls-fic-mono">{{ m.sha256_apk }}</dd></div>{% endif %}
+      </dl>
+    </article>
+    {% endfor %}
+  </div>
+  {% if ha_mais_montagens %}<p class="ls-lic-sub mt-3 mb-0">Aparecem as {{ montagens|length }} mais novas, de {{ n_montagens }}.</p>{% endif %}
+  {% else %}
+  <div class="ls-lic-vazio">
+    <i class="bi bi-hourglass" aria-hidden="true"></i>
+    <p>Nenhuma montagem registrada para esta máquina ainda.</p>
+  </div>
+  {% endif %}
+</section>
+
+{% if uso_antigo %}
+<section class="ls-fic-cartao mb-4">
+  <h2 class="ls-lic-titulo"><i class="bi bi-clock-history" aria-hidden="true"></i> Do uso antigo</h2>
+  <p class="ls-lic-sub">Só para consulta. Os jogos montados pelo Gerador rodam offline e não preenchem nada disto.</p>
+  <dl class="ls-fic-dados">
+    {% if lic.apk %}<div><dt>APK enviado à mão</dt><dd>{% if lic.apk_url %}<a href="{{ lic.apk_url }}" target="_blank" rel="noopener" data-no-soft-nav="true">Baixar o arquivo</a>{% else %}guardado{% endif %}{% if lic.apk_enviado_em %} · {{ lic.apk_enviado_em|date:"d/m/Y" }}{% endif %}</dd></div>{% endif %}
+    {% if lic.device %}<div class="ls-fic-largo"><dt>Aparelho que validou pela internet</dt><dd class="ls-fic-mono">{{ lic.device }}</dd></div>{% endif %}
+    {% if lic.ativada_em %}<div><dt>Primeira validação</dt><dd>{{ lic.ativada_em|date:"d/m/Y" }} às {{ lic.ativada_em|date:"H:i" }}</dd></div>{% endif %}
+    {% if lic.ultimo_contato %}<div><dt>Último contato</dt><dd>{{ lic.ultimo_contato|date:"d/m/Y" }} às {{ lic.ultimo_contato|date:"H:i" }}{% if lic.ultimo_ip %} · {{ lic.ultimo_ip }}{% endif %}</dd></div>{% endif %}
+  </dl>
+</section>
+{% endif %}
+
+<section class="ls-fic-cartao ls-fic-perigo mb-4">
+  <div>
+    <h2 class="ls-lic-titulo"><i class="bi bi-trash3" aria-hidden="true"></i> Excluir esta máquina</h2>
+    <p class="ls-lic-sub">Para serial gerado por engano ou máquina que saiu de linha. {{ texto_excluir }}</p>
+  </div>
+  <form method="post"
+        data-ls-confirmar="{{ texto_excluir }}"
+        data-ls-confirmar-titulo="Excluir a máquina {{ rotulo }}?"
+        data-ls-confirmar-botao="Excluir" data-ls-perigo>
+    {% csrf_token %}
+    <input type="hidden" name="acao" value="excluir">
+    <input type="hidden" name="confirmacao_exclusao" value="CONFIRMAR">
+    <button type="submit" class="ls-lic-botao ls-fic-botao-perigo"><i class="bi bi-trash3" aria-hidden="true"></i> Excluir máquina</button>
+  </form>
+</section>
+
+<datalist id="lista-estabelecimentos">
+  {% for nome in estabelecimentos %}<option value="{{ nome }}">{% endfor %}
+</datalist>
+{% endblock %}
+
+{% block scripts %}
+{# O mesmo arquivo da lista: é ele que copia o serial (ouvinte no documento, ligado uma vez só). #}
+<script src="{% estatico 'interno/licencas.js' %}"></script>
+{% endblock %}

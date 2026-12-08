@@ -20,6 +20,11 @@ Gerador montou) -- não liga nem derruba nada na rua.
 
 O PRÓPRIO GERADOR SE BAIXA AQUI, COM LOGIN (GeradorBaixarInnerView, no fim
 do arquivo): o botão desta tela não aponta para link público nenhum.
+
+A FICHA DE CADA MÁQUINA TAMBÉM É DAQUI (LicencaFichaInnerView): ver tudo,
+corrigir o estabelecimento/apelido/observação, o histórico do que o Gerador
+montou e excluir. Nada desta tela leva ao admin do Django (LEIA-ME-V10,
+seção 171).
 """
 from __future__ import annotations
 
@@ -27,7 +32,7 @@ import logging
 import re
 
 from django.contrib import messages
-from django.db import DatabaseError
+from django.db import DatabaseError, transaction
 from django.conf import settings
 from django.core.paginator import Paginator
 from django.db.models import Count, Max, OuterRef, Q, Subquery
@@ -41,9 +46,43 @@ from core.models import ApkGerado, Estabelecimentos, LicencaMaquina
 from core.objetos_3d import tabela_pronta
 
 from .templatetags.interno_extras import estatico
+from .utils import ErroDeFormulario, exigir_confirmacao_exclusao
 from .views import SESSAO_QUER_O_GERADOR, SuperusuarioInternoRequiredMixin
 
 log = logging.getLogger(__name__)
+
+
+def estabelecimento_pelo_nome(nome: str):
+    """O estabelecimento com esse nome (sem diferenciar maiúsculas); cria se não existe.
+
+    Nome vazio devolve None ("sem estabelecimento"). É o mesmo jeito na hora
+    de gerar o serial e na ficha: o nome se DIGITA, com a lista sugerindo.
+    """
+    nome = (nome or "").strip()[:180]
+    if not nome:
+        return None
+    estab = Estabelecimentos.objects.filter(nome_estabelecimento__iexact=nome).first()
+    if estab is None:
+        estab = Estabelecimentos.objects.create(nome_estabelecimento=nome)
+    return estab
+
+
+def _tamanho_legivel(n) -> str:
+    """Bytes em MB/GB, como aparece no Windows (vírgula decimal)."""
+    if not n:
+        return ""
+    mb = n / (1024 * 1024)
+    if mb >= 1024:
+        return f"{mb / 1024:.2f} GB".replace(".", ",")
+    return f"{mb:.1f} MB".replace(".", ",")
+
+
+def _e_windows(variante_id: str) -> bool:
+    """A montagem é um EXE (Windows)? Senão é APK (TV Box)."""
+    variante = gerador_apk.VARIANTES_POR_ID.get(variante_id or "")
+    if variante:
+        return variante.get("plataforma") == "windows"
+    return "windows" in (variante_id or "")
 
 
 def links_do_gerador() -> dict:
@@ -147,10 +186,11 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
             # deploy antes do migrate (a coluna ainda não existe)
             return render(request, self.template_name, {"tabela_ausente": True})
 
-        ficha = reverse("admin:core_licencamaquina_changelist", urlconf=settings.ROOT_URLCONF)
         for lic in licencas:
-            lic.ficha_url = f"{ficha}{lic.pk}/change/"
+            # a ficha é uma tela DESTE painel (antes abria o admin do Django)
+            lic.ficha_url = reverse("licenca_ficha_inner", args=[lic.pk])
             lic.variante_nome = gerador_apk.VARIANTES_POR_ID.get(lic.ultimo_apk_variante or "", {}).get("nome", "")
+            lic.ultimo_e_exe = _e_windows(lic.ultimo_apk_variante)
 
         jogos = self._jogos_oficiais(contagem)
         total = resumo["total"] or 0
@@ -170,7 +210,6 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
             "estab_atendidos": resumo["estab"] or 0,
             "proximo_numero": (resumo["maior_numero"] or 0) + 1,
             **links_do_gerador(),
-            "lista_admin": ficha,
         })
 
     def post(self, request):
@@ -191,13 +230,7 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
 
         # O estabelecimento é DIGITADO pelo nome: reaproveita um com o mesmo
         # nome (sem diferenciar maiúsculas) ou cria um novo na hora.
-        estab = None
-        estab_nome = (request.POST.get("estabelecimento_nome") or "").strip()
-        if estab_nome:
-            estab = (Estabelecimentos.objects
-                     .filter(nome_estabelecimento__iexact=estab_nome).first())
-            if estab is None:
-                estab = Estabelecimentos.objects.create(nome_estabelecimento=estab_nome[:180])
+        estab = estabelecimento_pelo_nome(request.POST.get("estabelecimento_nome"))
 
         apelido = (request.POST.get("apelido") or "").strip()[:80]
 
@@ -229,6 +262,153 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
                 f"{len(criadas)} seriais gerados para “{jogo['titulo']}”{onde} — "
                 f"máquinas Nº {n1:04d} a {n2:04d}.",
             )
+        return redirect("licencas_inner")
+
+
+class LicencaFichaInnerView(SuperusuarioInternoRequiredMixin, View):
+    """A ficha de UMA máquina, dentro do painel (LEIA-ME-V10, seção 171).
+
+    O link "Ficha" de cada máquina abria o admin do Django. Agora é esta
+    tela: o que identifica a máquina (Nº, serial, jogo), o que se corrige à
+    mão (estabelecimento, apelido, observação), o histórico do que o Gerador
+    montou para ela e a exclusão.
+
+    O que NÃO tem aqui, de propósito: os botões "liberado", "prazo" e
+    "ativo" do admin. Os jogos da casa rodam 100% offline e nunca consultam
+    o site, então esses botões não ligam nem desligam máquina nenhuma --
+    oferecê-los aqui seria prometer um controle que não existe. O Nº e o
+    serial também não se editam: estão escritos dentro da máquina. Se a
+    máquina tem algum dado do uso antigo (validação online, APK enviado à
+    mão), a ficha mostra, só para leitura.
+    """
+
+    template_name = "licenca_ficha_inner.html"
+    #: Montagens mostradas (as mais novas). Uma máquina costuma ter poucas;
+    #: o teto é só para a página não crescer sem fim.
+    HISTORICO = 60
+
+    @staticmethod
+    def _maquina(pk):
+        return (LicencaMaquina.objects.select_related("estabelecimento", "jogo")
+                .filter(pk=pk).first())
+
+    @staticmethod
+    def _rotulo(lic) -> str:
+        return f"Nº {lic.numero_maquina:04d}" if lic.numero_maquina else lic.serial
+
+    @staticmethod
+    def _sumiu(request):
+        messages.error(request, "Essa máquina não está mais no catálogo.")
+        return redirect("licencas_inner")
+
+    def get(self, request, pk):
+        try:
+            lic = self._maquina(pk)
+            if lic is None:
+                return self._sumiu(request)
+            montagens = list(
+                lic.apks.select_related("usuario").order_by("-criado", "-id")[: self.HISTORICO + 1]
+            )
+            ha_mais = len(montagens) > self.HISTORICO
+            montagens = montagens[: self.HISTORICO]
+            n_montagens = lic.apks.count() if ha_mais else len(montagens)
+            maior = LicencaMaquina.objects.aggregate(m=Max("numero_maquina"))["m"]
+            estabelecimentos = list(
+                Estabelecimentos.objects.order_by("nome_estabelecimento")
+                .values_list("nome_estabelecimento", flat=True)[:500]
+            )
+        except DatabaseError:
+            # deploy antes do migrate: a tela da lista explica
+            return redirect("licencas_inner")
+
+        for m in montagens:
+            variante = gerador_apk.VARIANTES_POR_ID.get(m.variante or "", {})
+            m.variante_nome = variante.get("nome") or m.variante
+            m.e_exe = _e_windows(m.variante)
+            m.commit_curto = (m.commit or "")[:7]
+            m.quem = m.usuario.get_username() if m.usuario_id else ""
+            m.tamanho_legivel = _tamanho_legivel(m.tamanho)
+
+        jogo = arena.JOGOS_POR_SLUG.get(lic.jogo_slug) or {}
+        rotulo = self._rotulo(lic)
+        e_a_ultima = bool(lic.numero_maquina and lic.numero_maquina == maior)
+
+        # O que a janela de confirmação diz antes de excluir: o que some e o
+        # que NÃO acontece (a máquina na rua não desliga).
+        texto_excluir = "Tira a máquina do catálogo do site"
+        if n_montagens:
+            texto_excluir += (
+                f" e apaga o registro de {n_montagens} "
+                f"montage{'m' if n_montagens == 1 else 'ns'} do Gerador"
+            )
+        texto_excluir += ". Não desliga a máquina na rua: o jogo roda offline."
+        if e_a_ultima:
+            texto_excluir += f" Como ela é a de Nº mais alto, o próximo serial gerado recebe o {rotulo} de novo."
+
+        return render(request, self.template_name, {
+            "lic": lic,
+            "rotulo": rotulo,
+            "jogo_cor": jogo.get("cor") or "",
+            "jogo_capa": estatico(jogo["capa"]) if jogo.get("capa") else "",
+            "jogo_maquina": jogo.get("maquina") or "",
+            "montagens": montagens,
+            "n_montagens": n_montagens,
+            "ha_mais_montagens": ha_mais,
+            "ultima": montagens[0] if montagens else None,
+            "estabelecimentos": estabelecimentos,
+            "uso_antigo": bool(lic.device or lic.ativada_em or lic.ultimo_contato or lic.apk),
+            "texto_excluir": texto_excluir,
+        })
+
+    def post(self, request, pk):
+        lic = self._maquina(pk)
+        if lic is None:
+            return self._sumiu(request)
+        acao = request.POST.get("acao")
+        if acao == "salvar":
+            return self._salvar(request, lic)
+        if acao == "excluir":
+            return self._excluir(request, lic)
+        return redirect("licenca_ficha_inner", pk=lic.pk)
+
+    def _salvar(self, request, lic):
+        lic.apelido = (request.POST.get("apelido") or "").strip()[:80]
+        lic.estabelecimento = estabelecimento_pelo_nome(request.POST.get("estabelecimento_nome"))
+        lic.observacao = (request.POST.get("observacao") or "").strip()[:4000]
+        lic.save(update_fields=["apelido", "estabelecimento", "observacao", "atualizado"])
+        messages.success(request, f"Ficha da máquina {self._rotulo(lic)} salva.")
+        return redirect("licenca_ficha_inner", pk=lic.pk)
+
+    def _excluir(self, request, lic):
+        try:
+            # a janela de confirmação manda a palavra; um POST feito à mão, não
+            exigir_confirmacao_exclusao(request)
+        except ErroDeFormulario as erro:
+            messages.error(request, str(erro))
+            return redirect("licenca_ficha_inner", pk=lic.pk)
+
+        rotulo, serial = self._rotulo(lic), lic.serial
+        n_montagens = lic.apks.count()
+        apk_antigo = lic.apk if lic.apk else None  # o enviado à mão, do uso antigo
+        lic.delete()
+
+        if apk_antigo is not None:
+            def apagar_depois():  # melhor esforço, e só depois de o registro sair de verdade
+                try:
+                    apk_antigo.storage.delete(apk_antigo.name)
+                except Exception as erro:  # noqa: BLE001
+                    log.warning("APK antigo da máquina %s não apagado: %r", serial, erro)
+
+            transaction.on_commit(apagar_depois)
+
+        log.warning(
+            "máquina %s (serial %s) EXCLUÍDA do catálogo por %s; montagens registradas que foram junto: %d",
+            rotulo, serial, request.user.get_username(), n_montagens,
+        )
+        junto = ""
+        if n_montagens:
+            junto = f", com {n_montagens} registro{'' if n_montagens == 1 else 's'} de montagem"
+        messages.success(request, f"Máquina {rotulo} ({serial}) saiu do catálogo{junto}.")
         return redirect("licencas_inner")
 
 
