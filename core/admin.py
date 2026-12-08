@@ -1359,8 +1359,10 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
     """
 
     list_display = (
-        "numero_maquina", "serial", "apelido", "jogo_label", "estabelecimento", "liberado", "baixar_apk",
-        "liberado_ate", "device_curto", "ativada_em", "ultimo_contato", "ultimo_ip", "ativo",
+        # Só o que se lê de relance; o resto (prazo, aparelho, APK enviado à
+        # mão) fica na ficha. Com 14 colunas o serial quebrava em 4 linhas.
+        "numero_maquina", "serial", "apelido", "jogo_label", "estabelecimento", "ultimo_apk_gerador",
+        "liberado", "ultimo_contato", "ultimo_ip", "ativo",
     )
     list_display_links = ("numero_maquina", "serial")
     list_filter = ("liberado", "ativo", "jogo_slug", "jogo", "estabelecimento")
@@ -1375,10 +1377,13 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
                            "(dado automático ao gerar). Jogo OFICIAL da casa: use “Jogo oficial” "
                            "(Dragon Bowling, Super Boxing…). O “Jogo do portal” é só o uso antigo.",
         }),
-        ("Liberação (a sua chave)", {
+        ("Liberação pela internet (só para jogo que valida online)", {
             "fields": ("liberado", "liberado_ate"),
-            "description": "Desmarque “Liberado” para a máquina parar de rodar o jogo. "
-                           "Prazo vazio = sem prazo.",
+            "description": "ATENÇÃO: os jogos montados pelo Gerador rodam 100% OFFLINE (a trava "
+                           "é o serial digitado na máquina, conferido pelo hash dentro do jogo) "
+                           "e NUNCA consultam o site. “Liberado” e o prazo só valem para um jogo "
+                           "que chame a API /api/v1/licenca/validar/ — hoje nenhum jogo da casa "
+                           "chama. Desmarcar aqui NÃO trava uma máquina que já está na rua.",
         }),
         ("APK desta máquina (com o serial)", {
             "fields": ("apk", "apk_enviado_em"),
@@ -1386,17 +1391,46 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
                            "(programa de Windows): ele pede o serial ao site, monta o APK "
                            "criptografado e registra no histórico logo abaixo.",
         }),
-        ("Aparelho amarrado", {
+        ("Contato com o site (só jogo que valida online)", {
             "fields": ("device", "ativada_em", "ultimo_contato", "ultimo_ip"),
-            "description": "O aparelho é amarrado na primeira ativação. Apague o campo "
-                           "“Aparelho” para soltar a licença e deixar ativar em outra máquina.",
+            "description": "Preenchido só quando um jogo valida pela API (/api/v1/licenca/validar/). "
+                           "Os jogos do Gerador ativam offline (o aparelho fica amarrado DENTRO "
+                           "do jogo), então aqui fica vazio — não é defeito. Apagar o “Aparelho” "
+                           "solta a licença apenas para a validação online.",
         }),
         ("Anotações", {"fields": ("observacao", "criacao", "atualizado")}),
     )
 
+    class Media:
+        css = {"all": ("admin/licenca_maquina.css",)}
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        if "liberado" in form.base_fields:
+            form.base_fields["liberado"].help_text = (
+                "Vale só para jogo que valida pela internet. Os jogos do Gerador rodam offline: "
+                "desmarcar aqui não trava a máquina na rua.")
+        return form
+
     def get_queryset(self, request):
-        # jogo e estabelecimento vêm na mesma consulta: a lista mostra os dois
-        return super().get_queryset(request).select_related("jogo", "estabelecimento")
+        # jogo e estabelecimento vêm na mesma consulta: a lista mostra os dois;
+        # o último APK/EXE do Gerador vem junto (subconsulta, sem consulta por linha)
+        from django.db.models import OuterRef, Subquery
+
+        ultimo = ApkGerado.objects.filter(licenca=OuterRef("pk")).order_by("-criado")
+        return (super().get_queryset(request).select_related("jogo", "estabelecimento")
+                .annotate(_ultimo_apk=Subquery(ultimo.values("criado")[:1]),
+                          _ultimo_cripto=Subquery(ultimo.values("criptografado")[:1])))
+
+    @admin.display(description="Último APK/EXE (Gerador)", ordering="_ultimo_apk")
+    def ultimo_apk_gerador(self, obj):
+        quando = getattr(obj, "_ultimo_apk", None)
+        if not quando:
+            return "— (ainda não montado)"
+        from django.utils import timezone
+
+        cripto = "criptografado" if getattr(obj, "_ultimo_cripto", False) else "SEM criptografia"
+        return f"{timezone.localtime(quando):%d/%m/%Y %H:%M} · {cripto}"
 
     @admin.display(description="Jogo")
     def jogo_label(self, obj):
@@ -1405,10 +1439,10 @@ class LicencaMaquinaAdmin(admin.ModelAdmin):
     @admin.display(description="Aparelho")
     def device_curto(self, obj):
         if not obj.device:
-            return "— (não ativada)"
+            return "— (sem contato online)"
         return obj.device if len(obj.device) <= 18 else obj.device[:16] + "…"
 
-    @admin.display(description="APK")
+    @admin.display(description="APK enviado à mão")
     def baixar_apk(self, obj):
         url = obj.apk_url
         if not url:

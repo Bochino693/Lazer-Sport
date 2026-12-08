@@ -16,6 +16,14 @@ class ErroSite(Exception):
         self.status = status
 
 
+class SemInternet(ErroSite):
+    """Não deu para falar com o site (internet caiu, site fora do ar, DNS...).
+
+    É diferente de login expirado (401): aqui NÃO se apaga o login — é só
+    esperar a internet voltar e tentar de novo.
+    """
+
+
 def _versao_tupla(v: str):
     partes = []
     for p in (v or "0").split("."):
@@ -60,10 +68,23 @@ class Site:
             if exc.code == 401:
                 detalhe = detalhe or "Login expirado ou inválido. Entre de novo."
             raise ErroSite(detalhe or f"O site respondeu erro {exc.code}.", exc.code) from exc
-        except urllib.error.URLError as exc:
-            raise ErroSite(f"Sem conexão com o site ({exc.reason}). Confira a internet.") from exc
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            motivo = getattr(exc, "reason", exc)
+            raise SemInternet(f"Sem internet (não falei com o site: {motivo}). "
+                              "Confira a conexão e tente de novo.") from exc
         except ValueError as exc:
             raise ErroSite("O site respondeu algo que não é JSON (endereço errado?).") from exc
+
+    def alcancavel(self, timeout: float = 5.0) -> bool:
+        """Dá para falar com o site agora? (não checa login — só se a rede responde)."""
+        req = urllib.request.Request(self.base + "/", headers={"User-Agent": USER_AGENT}, method="HEAD")
+        try:
+            with self._abrir(req, timeout=timeout):
+                return True
+        except urllib.error.HTTPError:
+            return True  # respondeu (mesmo um 4xx/5xx) => a internet e o site estão de pé
+        except Exception:
+            return False
 
     # ---- login ----
     def entrar(self, login: str, senha: str) -> str:

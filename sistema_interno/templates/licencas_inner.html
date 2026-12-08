@@ -6,65 +6,12 @@
 {% block body_class %}ls-licencas-body{% endblock %}
 
 {% block extra_css %}
-<style>
-  .ls-serial-chip{display:inline-flex;align-items:center;gap:.45rem;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700;letter-spacing:.05em}
-  .ls-serial-chip button{border:0;background:transparent;color:inherit;cursor:pointer;opacity:.6;padding:0;line-height:1}
-  .ls-serial-chip button:hover{opacity:1}
-
-  /* ---- grade dos jogos oficiais (catálogo clicável) ---- */
-  .ls-jogos-grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
-  .ls-jogo-card{--cor:#ff6b1a;position:relative;display:block;width:100%;text-align:left;padding:0;border:1px solid rgba(255,255,255,.08);border-radius:18px;overflow:hidden;background:var(--ls-superficie,#141922);box-shadow:0 10px 30px rgba(0,0,0,.28);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
-  .ls-jogo-card:hover,.ls-jogo-card:focus-visible{transform:translateY(-4px);box-shadow:0 16px 40px rgba(0,0,0,.4);border-color:color-mix(in srgb,var(--cor) 70%,transparent);outline:none}
-  .ls-jogo-capa{position:relative;aspect-ratio:16/10;background:#0c0f14 center/cover no-repeat;overflow:hidden}
-  .ls-jogo-capa::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(10,12,16,.92) 100%)}
-  .ls-jogo-capa .ls-sem-capa{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.4rem;color:rgba(255,255,255,.35);background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--cor) 45%,#111) 0%,#0c0f14 75%)}
-  .ls-jogo-faixa{position:absolute;left:0;top:0;height:5px;width:100%;background:var(--cor);z-index:2}
-  .ls-jogo-selo{position:absolute;top:10px;right:10px;z-index:2;display:inline-flex;align-items:center;gap:.35rem;padding:.2rem .6rem;border-radius:999px;font-size:.72rem;font-weight:700;background:rgba(10,12,16,.72);color:#fff;border:1px solid color-mix(in srgb,var(--cor) 60%,transparent)}
-  .ls-jogo-tit{position:absolute;left:14px;right:14px;bottom:10px;z-index:2}
-  .ls-jogo-tit h3{margin:0;font-size:1.1rem;font-weight:800;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6);line-height:1.15}
-  .ls-jogo-tit span{display:block;font-size:.78rem;color:rgba(255,255,255,.72);margin-top:.15rem}
-  .ls-jogo-rodape{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:11px 15px;font-size:.82rem;color:var(--ls-texto-suave,#9aa6b2)}
-  .ls-jogo-rodape b{color:var(--cor);font-size:1.02rem}
-  .ls-jogo-rodape .ls-escolher{display:inline-flex;align-items:center;gap:.3rem;font-weight:700;color:var(--cor)}
-
-  /* ---- máquinas com serial ---- */
-  .ls-maquinas-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
-  .ls-maquina-card{display:flex;flex-direction:column;gap:.45rem}
-  .ls-maquina-topo{display:flex;align-items:center;gap:.6rem}
-  .ls-num-badge{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:58px;padding:.25rem .5rem;border-radius:12px;background:linear-gradient(145deg,#1b2430,#0f141c);border:1px solid rgba(255,255,255,.12);line-height:1}
-  .ls-num-badge small{font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ls-texto-suave,#8a97a4)}
-  .ls-num-badge b{font-size:1.25rem;font-weight:800;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#fff}
-  .ls-num-cel{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800}
-
-  /* ---- modal (estilo banco) ---- */
-  .ls-modal-overlay{position:fixed;inset:0;z-index:1080;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(6,8,12,.66);backdrop-filter:blur(6px);opacity:0;transition:opacity .2s ease}
-  .ls-modal-overlay.aberto{display:flex;opacity:1}
-  .ls-modal{--cor:#ff6b1a;width:100%;max-width:470px;background:var(--ls-superficie,#141922);border:1px solid rgba(255,255,255,.1);border-radius:22px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6);transform:translateY(14px) scale(.975);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
-  .ls-modal-overlay.aberto .ls-modal{transform:none}
-  .ls-modal-topo{position:relative;padding:20px 22px;background:linear-gradient(135deg,color-mix(in srgb,var(--cor) 36%,#121820),#0e131b);display:flex;align-items:center;gap:14px;border-bottom:1px solid color-mix(in srgb,var(--cor) 34%,transparent)}
-  .ls-modal-capa{width:56px;height:56px;border-radius:13px;background:#0c0f14 center/cover no-repeat;flex:0 0 auto;border:1px solid rgba(255,255,255,.16)}
-  .ls-modal-topo .ls-modal-tit h3{margin:0;font-size:1.18rem;font-weight:800;color:#fff;line-height:1.15}
-  .ls-modal-topo .ls-modal-tit span{font-size:.8rem;color:rgba(255,255,255,.74)}
-  .ls-modal-fechar{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:10px;border:0;background:rgba(0,0,0,.32);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1.1rem;opacity:.85}
-  .ls-modal-fechar:hover{opacity:1;background:rgba(0,0,0,.5)}
-  .ls-modal-corpo{padding:20px 22px;display:flex;flex-direction:column;gap:15px}
-  .ls-campo-modal label{display:block;font-size:.8rem;font-weight:600;color:var(--ls-texto-suave,#9aa6b2);margin-bottom:.32rem}
-  .ls-campo-modal .form-control{border-radius:.7rem}
-  .ls-linha{display:flex;gap:12px}
-  .ls-linha>.ls-campo-modal{flex:1}
-  .ls-num-box{display:flex;align-items:center;gap:.4rem;height:calc(1.5em + 1rem + 2px);padding:.45rem .7rem;border-radius:.7rem;background:linear-gradient(145deg,#1b2430,#0f141c);border:1px solid color-mix(in srgb,var(--cor) 40%,rgba(255,255,255,.12));font-size:.84rem;color:var(--ls-texto-suave,#8a97a4);white-space:nowrap}
-  .ls-num-box b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1.1rem;color:#fff}
-  .ls-modal-rodape{display:flex;gap:10px;padding:16px 22px 20px;border-top:1px solid rgba(255,255,255,.07)}
-  .ls-modal-rodape .btn{flex:1;font-weight:700;padding:.62rem;border-radius:.7rem}
-  .ls-btn-cancelar{background:transparent;border:1px solid rgba(255,255,255,.18);color:var(--ls-texto,#e7edf3)}
-  .ls-btn-cancelar:hover{background:rgba(255,255,255,.06)}
-  .ls-btn-confirmar{background:var(--cor);border:0;color:#0b0d10}
-  .ls-btn-confirmar:hover{filter:brightness(1.06)}
-</style>
+  {# O topo (ls-games-hero) é o das outras telas de jogos: sem esta folha ele saía sem estilo nenhum. #}
+  <link rel="stylesheet" data-ls-tela="1" href="{% estatico 'interno/games.css' %}">
 {% endblock %}
 
 {% block content %}
-<section class="ls-games-hero">
+<section class="ls-games-hero ls-lic-hero">
   <div class="ls-hero-cabeca">
     <span class="ls-hero-icone ls-hero-icone--games" aria-hidden="true"><i class="bi bi-key-fill"></i></span>
     <div class="ls-hero-nome">
@@ -73,160 +20,195 @@
     </div>
     <span class="ls-hero-selo"><i class="bi bi-shield-lock-fill" aria-hidden="true"></i>Só o superadministrador</span>
   </div>
-  <p>O jeito normal é o <strong>Gerador Lazer &amp; Sport</strong> (programa de Windows): entre com o seu login do site, escolha o jogo — <strong>APK</strong> para TV Box ou <strong>EXE</strong> para máquina com Windows — e digite o estabelecimento. Ele <strong>gera o serial aqui</strong>, baixa o código do GitHub, embute o serial, <strong>liga a criptografia</strong> e entrega o jogo pronto da máquina. Pelo painel você também pode só gerar o serial. O APK <strong>não sobe aqui</strong>: o painel guarda qual serial é de qual máquina e quais APKs foram montados. O jogo roda <strong>100% offline</strong>.</p>
-  {% if link_gerador %}
-  <p class="mb-0"><a class="btn btn-sm btn-light" href="{{ link_gerador }}" rel="noopener"><i class="bi bi-windows me-1"></i>Baixar o Gerador (APK e EXE)</a></p>
-  {% endif %}
+  <p>O jeito normal é o <strong>Gerador Lazer &amp; Sport</strong> (programa de Windows): ele entra com o seu login, <strong>gera o serial aqui</strong>, monta o <strong>APK</strong> (TV Box) ou o <strong>EXE</strong> (Windows) da máquina com a criptografia e <strong>registra aqui</strong> o que montou. Por esta tela você também pode só gerar o serial.</p>
+  <div class="ls-hero-acoes">
+    {% if link_gerador %}<a class="ls-hero-botao ls-hero-botao--principal" href="{{ link_gerador }}" rel="noopener" data-no-soft-nav="true"><i class="bi bi-windows"></i> Baixar o Gerador</a>{% endif %}
+    {% if lista_admin %}<a class="ls-hero-botao" href="{{ lista_admin }}" data-no-soft-nav="true"><i class="bi bi-card-list"></i> Fichas completas</a>{% endif %}
+  </div>
 </section>
 
 {% if tabela_ausente %}
 <section class="ls-card p-4">
   <h2 class="h5 mb-2"><i class="bi bi-hourglass-split me-1"></i> O banco ainda não tem a tabela das licenças</h2>
-  <p class="mb-0 text-muted">O site subiu antes da migração. Rode <code>python manage.py migrate</code> (ou aguarde a próxima subida) e volte aqui.</p>
+  <p class="mb-0 text-muted">O site subiu antes da migração. Ela roda sozinha na próxima subida do servidor; depois é só voltar aqui.</p>
 </section>
 {% else %}
 
-<section class="ls-metrics mb-4">
+<section class="ls-metrics mb-3">
   <article class="ls-metric-card blue">
-    <div class="ls-metric-head"><span class="ls-metric-label">Seriais gerados</span><span class="ls-metric-icon"><i class="bi bi-upc-scan"></i></span></div>
+    <div class="ls-metric-head"><span class="ls-metric-label">Máquinas com serial</span><span class="ls-metric-icon"><i class="bi bi-upc-scan"></i></span></div>
     <strong class="ls-metric-value">{{ total }}</strong>
-    <span class="ls-metric-note">Máquinas ativadas</span>
+    <span class="ls-metric-note">Cadastradas no site</span>
+  </article>
+  <article class="ls-metric-card green">
+    <div class="ls-metric-head"><span class="ls-metric-label">Com APK/EXE montado</span><span class="ls-metric-icon"><i class="bi bi-box-seam"></i></span></div>
+    <strong class="ls-metric-value">{{ com_apk }}</strong>
+    <span class="ls-metric-note">Registrados pelo Gerador</span>
   </article>
   <article class="ls-metric-card violet">
     <div class="ls-metric-head"><span class="ls-metric-label">Jogos com serial</span><span class="ls-metric-icon"><i class="bi bi-controller"></i></span></div>
     <strong class="ls-metric-value">{{ jogos_com_serial }}</strong>
     <span class="ls-metric-note">de {{ jogos|length }} jogos da casa</span>
   </article>
-  <article class="ls-metric-card green">
+  <article class="ls-metric-card yellow">
     <div class="ls-metric-head"><span class="ls-metric-label">Estabelecimentos</span><span class="ls-metric-icon"><i class="bi bi-geo-alt-fill"></i></span></div>
     <strong class="ls-metric-value">{{ estab_atendidos }}</strong>
-    <span class="ls-metric-note">Com máquina ativada</span>
+    <span class="ls-metric-note">Com máquina cadastrada</span>
   </article>
 </section>
 
+<section class="ls-lic-aviso mb-4" aria-label="Como a trava funciona">
+  <span class="ls-lic-aviso-icone" aria-hidden="true"><i class="bi bi-wifi-off"></i></span>
+  <div>
+    <strong>O jogo roda 100% offline.</strong>
+    <span>Na primeira vez que a máquina liga, o operador digita o serial; o jogo confere pelo código que o Gerador gravou dentro dele e fica preso àquele aparelho. Por isso o site <b>não liga nem desliga</b> uma máquina que já está na rua: aqui fica o catálogo de qual serial é de qual máquina e o que foi montado.</span>
+  </div>
+</section>
+
 <section class="mb-4">
-  <h2 class="h5 mb-1"><i class="bi bi-joystick me-1"></i> Jogos da Lazer &amp; Sport</h2>
-  <p class="text-muted mb-3">Clique num jogo para gerar o serial de uma máquina.</p>
-  <div class="ls-jogos-grid">
+  <h2 class="ls-lic-titulo"><i class="bi bi-joystick"></i> Jogos da Lazer &amp; Sport</h2>
+  <p class="ls-lic-sub">Toque num jogo para gerar o serial de uma máquina.</p>
+  <div class="ls-lic-jogos">
     {% for jogo in jogos %}
-    <button type="button" class="ls-jogo-card js-abrir-modal"
+    <button type="button" class="ls-lic-jogo js-abrir-modal"
             data-slug="{{ jogo.slug }}" data-titulo="{{ jogo.titulo }}"
             data-maquina="{{ jogo.maquina }}" data-cor="{{ jogo.cor }}" data-capa="{{ jogo.capa }}"
             style="--cor: {{ jogo.cor }}" aria-label="Gerar serial de {{ jogo.titulo }}">
-      <div class="ls-jogo-capa"{% if jogo.capa %} style="background-image:url('{{ jogo.capa }}')"{% endif %}>
-        <span class="ls-jogo-faixa"></span>
-        {% if not jogo.capa %}<span class="ls-sem-capa"><i class="bi bi-joystick"></i></span>{% endif %}
-        {% if jogo.n_licencas %}<span class="ls-jogo-selo"><i class="bi bi-upc-scan"></i> {{ jogo.n_licencas }}</span>{% endif %}
-        <div class="ls-jogo-tit">
-          <h3>{{ jogo.titulo }}</h3>
-          <span>{{ jogo.maquina }}</span>
-        </div>
-      </div>
-      <div class="ls-jogo-rodape">
-        <span><b>{{ jogo.n_licencas }}</b> serial{{ jogo.n_licencas|pluralize }} gerado{{ jogo.n_licencas|pluralize }}</span>
-        <span class="ls-escolher">Gerar <i class="bi bi-plus-circle"></i></span>
-      </div>
+      <span class="ls-lic-jogo-capa"{% if jogo.capa %} style="background-image:url('{{ jogo.capa }}')"{% endif %}>
+        <span class="ls-lic-jogo-faixa"></span>
+        {% if not jogo.capa %}<span class="ls-lic-sem-capa"><i class="bi bi-joystick"></i></span>{% endif %}
+        {% if jogo.n_licencas %}<span class="ls-lic-jogo-selo"><i class="bi bi-upc-scan"></i> {{ jogo.n_licencas }}</span>{% endif %}
+        <span class="ls-lic-jogo-nome">
+          <b>{{ jogo.titulo }}</b>
+          <small>{{ jogo.maquina }}</small>
+        </span>
+      </span>
+      <span class="ls-lic-jogo-rodape">
+        <span><b>{{ jogo.n_licencas }}</b> <span class="ls-lic-rotulo-longo">seria{{ jogo.n_licencas|pluralize:"l,is" }}</span></span>
+        <span class="ls-lic-escolher">Gerar <i class="bi bi-plus-circle"></i></span>
+      </span>
     </button>
     {% endfor %}
   </div>
 </section>
 
-{% if licencas %}
-<section class="mb-4">
-  <h2 class="h5 mb-2"><i class="bi bi-grid-3x3-gap me-1"></i> Máquinas com serial</h2>
-  <div class="ls-maquinas-grid">
+<section class="mb-4" id="maquinas">
+  <div class="ls-lic-cabeca-maquinas">
+    <div>
+      <h2 class="ls-lic-titulo"><i class="bi bi-grid-3x3-gap"></i> Máquinas</h2>
+      <p class="ls-lic-sub">{% if filtrando %}{{ pagina.paginator.count }} de {{ total }} máquina{{ total|pluralize }}{% else %}{{ total }} máquina{{ total|pluralize }}{% endif %} · a mais nova primeiro</p>
+    </div>
+    <form class="ls-lic-busca" method="get" action="#maquinas" role="search">
+      {% if filtro_apk %}<input type="hidden" name="apk" value="{{ filtro_apk }}">{% endif %}
+      <label class="visually-hidden" for="ls-lic-q">Buscar máquina</label>
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input id="ls-lic-q" type="search" name="q" value="{{ q }}" maxlength="60" autocomplete="off"
+             placeholder="Serial, Nº, estabelecimento ou apelido">
+      <button type="submit" class="ls-lic-busca-botao">Buscar</button>
+    </form>
+  </div>
+  <nav class="ls-lic-chips" aria-label="Filtrar máquinas">
+    <a class="ls-lic-chip{% if not filtro_apk %} ativo{% endif %}" href="?{% if q %}q={{ q|urlencode }}{% endif %}#maquinas">Todas <b>{{ total }}</b></a>
+    <a class="ls-lic-chip{% if filtro_apk == 'com' %} ativo{% endif %}" href="?apk=com{% if q %}&amp;q={{ q|urlencode }}{% endif %}#maquinas"><i class="bi bi-box-seam"></i> Com APK/EXE <b>{{ com_apk }}</b></a>
+    <a class="ls-lic-chip{% if filtro_apk == 'sem' %} ativo{% endif %}" href="?apk=sem{% if q %}&amp;q={{ q|urlencode }}{% endif %}#maquinas"><i class="bi bi-hourglass"></i> Ainda sem APK/EXE <b>{{ sem_apk }}</b></a>
+  </nav>
+
+  {% if licencas %}
+  <div class="ls-lic-maquinas">
     {% for lic in licencas %}
-    <article class="ls-card ls-maquina-card p-3">
-      <div class="ls-maquina-topo">
-        {% if lic.numero_maquina %}<span class="ls-num-badge"><small>Nº</small><b>{{ lic.numero_maquina|stringformat:"04d" }}</b></span>{% endif %}
-        <span class="ls-serial-chip">{{ lic.serial }}<button type="button" class="js-copiar" data-serial="{{ lic.serial }}" title="Copiar serial" aria-label="Copiar serial"><i class="bi bi-clipboard"></i></button></span>
+    <article class="ls-lic-maquina">
+      <div class="ls-lic-maquina-topo">
+        <span class="ls-lic-num"><small>Nº</small><b>{% if lic.numero_maquina %}{{ lic.numero_maquina|stringformat:"04d" }}{% else %}—{% endif %}</b></span>
+        <div class="ls-lic-maquina-jogo"><b>{{ lic.jogo_titulo }}</b>{% if lic.apelido %}<span>{{ lic.apelido }}</span>{% endif %}</div>
+        <button type="button" class="ls-lic-copiar js-copiar" data-serial="{{ lic.serial }}" title="Copiar serial" aria-label="Copiar o serial {{ lic.serial }}"><i class="bi bi-clipboard"></i></button>
       </div>
-      <div><i class="bi bi-controller text-muted"></i> {{ lic.jogo_titulo }}{% if lic.apelido %} · <span class="text-muted">{{ lic.apelido }}</span>{% endif %}</div>
-      {% if lic.estabelecimento %}
-        <small class="text-muted"><i class="bi bi-geo-alt"></i> {{ lic.estabelecimento.nome_estabelecimento }}</small>
+      <div class="ls-lic-serial">{{ lic.serial }}</div>
+      <div class="ls-lic-maquina-onde"><i class="bi bi-geo-alt"></i> {{ lic.estabelecimento.nome_estabelecimento|default:"sem estabelecimento" }}</div>
+      {% if lic.ultimo_apk %}
+        <div class="ls-lic-estado {% if lic.ultimo_apk_cripto %}ok{% else %}alerta{% endif %}" title="{{ lic.variante_nome }}">
+          <i class="bi {% if lic.ultimo_apk_cripto %}bi-shield-lock-fill{% else %}bi-unlock{% endif %}"></i>
+          <span>{% if 'windows' in lic.ultimo_apk_variante %}EXE{% else %}APK{% endif %} montado em {{ lic.ultimo_apk|date:"d/m/Y" }} · {% if lic.ultimo_apk_cripto %}criptografado{% else %}sem criptografia{% endif %}</span>
+        </div>
       {% else %}
-        <small class="text-muted"><i class="bi bi-geo-alt"></i> sem estabelecimento</small>
+        <div class="ls-lic-estado espera"><i class="bi bi-hourglass"></i><span>Ainda não montado pelo Gerador</span></div>
       {% endif %}
+      <div class="ls-lic-maquina-rodape">
+        <span>Criado em {{ lic.criacao|date:"d/m/Y" }}</span>
+        <a class="ls-lic-ficha" href="{{ lic.ficha_url }}" data-no-soft-nav="true">Ficha <i class="bi bi-chevron-right"></i></a>
+      </div>
     </article>
     {% endfor %}
   </div>
-</section>
 
-<section class="ls-card p-0 mb-3">
-  <div class="table-responsive">
-    <table class="table table-sm align-middle mb-0">
-      <thead>
-        <tr><th>Nº</th><th>Serial</th><th>Jogo</th><th>Apelido</th><th>Estabelecimento</th><th>APK/EXE</th><th>Criado</th></tr>
-      </thead>
-      <tbody>
-        {% for lic in licencas %}
-        <tr>
-          <td class="ls-num-cel">{% if lic.numero_maquina %}{{ lic.numero_maquina|stringformat:"04d" }}{% else %}—{% endif %}</td>
-          <td><span class="ls-serial-chip" style="font-size:.9rem">{{ lic.serial }}<button type="button" class="js-copiar" data-serial="{{ lic.serial }}" title="Copiar serial" aria-label="Copiar serial"><i class="bi bi-clipboard"></i></button></span></td>
-          <td>{{ lic.jogo_titulo }}</td>
-          <td>{{ lic.apelido|default:"—" }}</td>
-          <td>{{ lic.estabelecimento.nome_estabelecimento|default:"—" }}</td>
-          <td>{% if lic.ultimo_apk %}<span title="Último APK/EXE montado pelo Gerador">{% if lic.ultimo_apk_cripto %}<i class="bi bi-shield-lock-fill text-success" title="Criptografado"></i>{% else %}<i class="bi bi-unlock text-warning" title="Sem criptografia"></i>{% endif %} {{ lic.ultimo_apk|date:"d/m/Y" }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
-          <td>{{ lic.criacao|date:"d/m/Y H:i" }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  {% if pagina.has_other_pages %}
+  <nav class="ls-lic-paginas" aria-label="Páginas das máquinas">
+    {% if pagina.has_previous %}<a class="ls-lic-pagina" href="?pagina={{ pagina.previous_page_number }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if filtro_apk %}&amp;apk={{ filtro_apk }}{% endif %}#maquinas"><i class="bi bi-chevron-left"></i> Anterior</a>{% endif %}
+    <span class="ls-lic-pagina-atual">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a class="ls-lic-pagina" href="?pagina={{ pagina.next_page_number }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if filtro_apk %}&amp;apk={{ filtro_apk }}{% endif %}#maquinas">Próxima <i class="bi bi-chevron-right"></i></a>{% endif %}
+  </nav>
+  {% endif %}
+
+  {% elif filtrando %}
+  <div class="ls-lic-vazio">
+    <i class="bi bi-search" aria-hidden="true"></i>
+    <p>Nenhuma máquina com esse filtro.</p>
+    <a class="ls-lic-pagina" href="?#maquinas">Ver todas</a>
   </div>
+  {% else %}
+  <div class="ls-lic-vazio">
+    <i class="bi bi-upc-scan" aria-hidden="true"></i>
+    <p>Nenhum serial gerado ainda. Toque num jogo acima ou gere pelo Gerador.</p>
+  </div>
+  {% endif %}
 </section>
-{% else %}
-<section class="ls-card p-4 text-center">
-  <p class="mb-0 text-muted"><i class="bi bi-upc-scan me-1"></i> Nenhum serial gerado ainda. Clique num jogo acima para gerar o primeiro.</p>
-</section>
-{% endif %}
 
-<!-- MODAL: gerar serial -->
 <datalist id="lista-estabelecimentos">
-  {% for e in estabelecimentos %}<option value="{{ e.nome_estabelecimento }}">{% endfor %}
+  {% for nome in estabelecimentos %}<option value="{{ nome }}">{% endfor %}
 </datalist>
 
-<div class="ls-modal-overlay" id="ls-modal" aria-hidden="true">
-  <div class="ls-modal" role="dialog" aria-modal="true" aria-labelledby="ls-modal-titulo">
-    <form method="post" id="ls-modal-form">
+<div class="ls-lic-fundo" id="ls-modal" aria-hidden="true">
+  <div class="ls-lic-janela" role="dialog" aria-modal="true" aria-labelledby="ls-modal-titulo">
+    <form method="post" id="ls-modal-form" novalidate>
       {% csrf_token %}
       <input type="hidden" name="acao" value="gerar">
       <input type="hidden" name="jogo" id="ls-modal-slug" value="">
-      <div class="ls-modal-topo">
-        <span class="ls-modal-capa" id="ls-modal-capa"></span>
-        <div class="ls-modal-tit">
+      <div class="ls-lic-janela-topo">
+        <span class="ls-lic-janela-capa" id="ls-modal-capa"></span>
+        <div class="ls-lic-janela-nome">
           <h3 id="ls-modal-titulo">Jogo</h3>
           <span id="ls-modal-maquina">máquina</span>
         </div>
-        <button type="button" class="ls-modal-fechar js-fechar-modal" aria-label="Fechar"><i class="bi bi-x-lg"></i></button>
+        <button type="button" class="ls-lic-fechar js-fechar-modal" aria-label="Fechar"><i class="bi bi-x-lg"></i></button>
       </div>
-      <div class="ls-modal-corpo">
-        <div class="ls-campo-modal">
+      <div class="ls-lic-janela-corpo">
+        <div class="ls-lic-campo">
           <label for="ls-estab">Nome do estabelecimento</label>
           <input class="form-control" id="ls-estab" type="text" name="estabelecimento_nome"
                  list="lista-estabelecimentos" maxlength="180" autocomplete="off"
                  placeholder="Ex.: Shopping Centro">
         </div>
-        <div class="ls-campo-modal">
-          <label for="ls-apelido">Apelido da máquina <span class="text-muted">(opcional)</span></label>
+        <div class="ls-lic-campo">
+          <label for="ls-apelido">Apelido da máquina <span>(opcional)</span></label>
           <input class="form-control" id="ls-apelido" type="text" name="apelido" maxlength="80"
                  placeholder="Ex.: Fliperama da entrada">
         </div>
-        <div class="ls-linha">
-          <div class="ls-campo-modal" style="max-width:120px">
+        <div class="ls-lic-linha">
+          <div class="ls-lic-campo ls-lic-campo--qtd">
             <label for="ls-qtd">Quantas</label>
-            <input class="form-control" id="ls-qtd" type="number" name="quantidade" value="1" min="1" max="500">
+            <input class="form-control" id="ls-qtd" type="number" name="quantidade" value="1" min="1" max="500" inputmode="numeric">
           </div>
-          <div class="ls-campo-modal">
-            <label>Nº da máquina</label>
-            <div class="ls-num-box" title="Número para escrever DENTRO da máquina (automático)">
+          <div class="ls-lic-campo">
+            <span class="ls-lic-rotulo">Nº da máquina</span>
+            <div class="ls-lic-num-caixa" title="Número para escrever DENTRO da máquina (automático)">
               Nº <b id="ls-num" data-base="{{ proximo_numero }}">{{ proximo_numero|stringformat:"04d" }}</b>
             </div>
           </div>
         </div>
+        <p class="ls-lic-dica"><i class="bi bi-info-circle"></i> Depois, no Gerador, escolha “Máquina que já existe” e digite o Nº para montar o APK/EXE dela.</p>
       </div>
-      <div class="ls-modal-rodape">
-        <button type="button" class="btn ls-btn-cancelar js-fechar-modal">Cancelar</button>
-        <button type="submit" class="btn ls-btn-confirmar"><i class="bi bi-upc-scan me-1"></i> Confirmar e gerar</button>
+      <div class="ls-lic-janela-rodape">
+        <button type="button" class="ls-lic-botao ls-lic-botao--neutro js-fechar-modal">Cancelar</button>
+        <button type="submit" class="ls-lic-botao ls-lic-botao--principal"><i class="bi bi-upc-scan"></i> Gerar serial</button>
       </div>
     </form>
   </div>
@@ -236,86 +218,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
-  // ---- copiar serial ----
-  document.addEventListener("click", function (e) {
-    var botao = e.target.closest ? e.target.closest(".js-copiar") : null;
-    if (!botao) return;
-    var serial = botao.getAttribute("data-serial") || "";
-    function feito() {
-      var icone = botao.querySelector("i");
-      if (icone) { icone.className = "bi bi-check2"; }
-      if (window.LSAviso && LSAviso.toast) { LSAviso.toast("Serial copiado: " + serial); }
-      setTimeout(function () { var i = botao.querySelector("i"); if (i) { i.className = "bi bi-clipboard"; } }, 1500);
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(serial).then(feito).catch(function () {});
-    } else {
-      var campo = document.createElement("textarea");
-      campo.value = serial; document.body.appendChild(campo); campo.select();
-      try { document.execCommand("copy"); feito(); } catch (_) {}
-      document.body.removeChild(campo);
-    }
-  });
-
-  // ---- modal de gerar serial ----
-  (function () {
-    var overlay = document.getElementById("ls-modal");
-    if (!overlay) return;
-    var modal = overlay.querySelector(".ls-modal");
-    var elSlug = document.getElementById("ls-modal-slug");
-    var elTit = document.getElementById("ls-modal-titulo");
-    var elMaq = document.getElementById("ls-modal-maquina");
-    var elCapa = document.getElementById("ls-modal-capa");
-    var elEstab = document.getElementById("ls-estab");
-    var elApelido = document.getElementById("ls-apelido");
-    var elQtd = document.getElementById("ls-qtd");
-    var elNum = document.getElementById("ls-num");
-    var base = parseInt(elNum.getAttribute("data-base"), 10) || 1;
-
-    function pad(n) { return ("000" + n).slice(-4); }
-    function atualizarNum() {
-      var q = Math.max(1, Math.min(500, parseInt(elQtd.value, 10) || 1));
-      elNum.textContent = q > 1 ? (pad(base) + "–" + pad(base + q - 1)) : pad(base);
-    }
-    function abrir(dados) {
-      elSlug.value = dados.slug;
-      elTit.textContent = dados.titulo;
-      elMaq.textContent = dados.maquina;
-      modal.style.setProperty("--cor", dados.cor || "#ff6b1a");
-      elCapa.style.backgroundImage = dados.capa ? ("url('" + dados.capa + "')") : "none";
-      elEstab.value = ""; elApelido.value = ""; elQtd.value = 1;
-      atualizarNum();
-      overlay.classList.add("aberto");
-      overlay.setAttribute("aria-hidden", "false");
-      document.body.style.overflow = "hidden";
-      setTimeout(function () { elEstab.focus(); }, 180);
-    }
-    function fechar() {
-      overlay.classList.remove("aberto");
-      overlay.setAttribute("aria-hidden", "true");
-      document.body.style.overflow = "";
-    }
-
-    document.addEventListener("click", function (e) {
-      var card = e.target.closest ? e.target.closest(".js-abrir-modal") : null;
-      if (card) {
-        abrir({
-          slug: card.getAttribute("data-slug"),
-          titulo: card.getAttribute("data-titulo"),
-          maquina: card.getAttribute("data-maquina"),
-          cor: card.getAttribute("data-cor"),
-          capa: card.getAttribute("data-capa"),
-        });
-        return;
-      }
-      if (e.target.closest && e.target.closest(".js-fechar-modal")) { fechar(); return; }
-      if (e.target === overlay) { fechar(); }  // clicar no fundo fecha
-    });
-    elQtd.addEventListener("input", atualizarNum);
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && overlay.classList.contains("aberto")) { fechar(); }
-    });
-  })();
-</script>
+<script src="{% estatico 'interno/licencas.js' %}"></script>
 {% endblock %}

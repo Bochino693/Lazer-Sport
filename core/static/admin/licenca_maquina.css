@@ -1,0 +1,4 @@
+/* Admin das licenças das máquinas (LEIA-ME-V10, seção 169): o serial e o Nº
+   não quebram no meio (antes o serial virava 4 linhas na lista). */
+#result_list .field-serial,#result_list .field-numero_maquina{white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+#result_list .field-ultimo_apk_gerador{white-space:nowrap}

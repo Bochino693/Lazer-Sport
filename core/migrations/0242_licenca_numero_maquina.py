@@ -1,22 +1,12 @@
 # Número curto e único de cada máquina (para escrever DENTRO dela).
+#
+# Só esquema. A numeração das máquinas que já existiam (o RunPython que
+# morava aqui) foi para a 0244: a regra da casa é nunca misturar esquema e
+# RunPython na mesma migração (LEIA-ME-V10, seção 169). Onde esta migração
+# já rodou com a numeração junto (o banco de produção), a 0244 só numera as
+# que ficaram SEM número -- não renumera nada.
 
 from django.db import migrations, models
-
-
-def _numerar_existentes(apps, schema_editor):
-    """Dá um Nº sequencial às máquinas que já existem (ordem de criação)."""
-    Licenca = apps.get_model("core", "LicencaMaquina")
-    n = 0
-    for lic in Licenca.objects.order_by("criacao", "id").iterator():
-        n += 1
-        lic.numero_maquina = n
-        lic.save(update_fields=["numero_maquina"])
-
-
-def _desfazer(apps, schema_editor):
-    """Volta tudo a vazio (o campo some logo depois, então é só higiene)."""
-    Licenca = apps.get_model("core", "LicencaMaquina")
-    Licenca.objects.update(numero_maquina=None)
 
 
 class Migration(migrations.Migration):
@@ -38,5 +28,4 @@ class Migration(migrations.Migration):
                 verbose_name="Nº da máquina",
             ),
         ),
-        migrations.RunPython(_numerar_existentes, _desfazer),
     ]
