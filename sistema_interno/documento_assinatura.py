@@ -262,7 +262,7 @@ def _moeda(valor) -> str:
     return dinheiro(valor)
 
 
-def retrato(orcamento, dados=None) -> dict:
+def retrato(orcamento, dados=None, *, quando=None) -> dict:
     """O documento inteiro, como ele será assinado: o CONTRATO.
 
     Só texto e números já formatados para a leitura -- nada de id interno
@@ -285,7 +285,9 @@ def retrato(orcamento, dados=None) -> dict:
             or orcamento.responsavel.get_username()
         )
 
-    agora = timezone.localtime()
+    # `quando`: o instante do papel (a emissão e a data do fecho). Só
+    # `mesmo_papel` o passa, para comparar com um documento já emitido.
+    agora = timezone.localtime(quando) if quando else timezone.localtime()
     partes = contrato.partes_do_contrato(orcamento, dados, quando=agora)
     return {
         "modelo": VERSAO_DO_MODELO,
@@ -371,6 +373,104 @@ def mudancas_do_orcamento(orcamento, documento) -> list[str]:
     if not servico and texto_livre(orcamento.observacoes) != (conteudo.get("observacoes_contrato") or ""):
         mudou.append("as observações")
     return mudou
+
+
+#: O que o retrato do CONTRATO guarda e o papel não mostra: o recebido até
+#: a emissão (o pagamento é o estágio seguinte, seção 81). Na ordem de
+#: serviço a situação do pagamento é impressa, e por isso conta lá.
+_FORA_DO_PAPEL_DO_CONTRATO = {
+    "valores": ("pago", "saldo"),
+    "pagamento": ("situacao", "quitado", "pago_em"),
+}
+
+
+def _na_forma_do_papel(valor):
+    """O retrato como a folha o desenha: o texto com as quebras de linha de
+    qualquer navegador ("\r\n" ou "\n") e sem espaço sobrando."""
+    from .contrato import texto_livre
+
+    if isinstance(valor, dict):
+        return {chave: _na_forma_do_papel(item) for chave, item in valor.items()}
+    if isinstance(valor, (list, tuple)):
+        return [_na_forma_do_papel(item) for item in valor]
+    if isinstance(valor, str):
+        return texto_livre(valor, limite=None)
+    return valor
+
+
+def _com_o_prazo_do_papel(orcamento, conteudo):
+    """O orçamento com o prazo de entrega que o papel guardado escreveu.
+
+    Sem prazo digitado no orçamento, a Cláusula 3ª lê a fila da fábrica
+    (`contrato.prazo_de_entrega_do_orcamento`, seção 112), que anda sozinha
+    a cada pedido novo. Isso não é mudança feita na janela: para comparar
+    o papel, vale o prazo que o documento já escreveu. (Uma cópia em
+    memória; nada é gravado.)
+    """
+    import copy
+
+    prazo = conteudo.get("prazo") or {}
+    if getattr(orcamento, "prazo_producao_dias", None) is not None or not prazo.get("padrao"):
+        return orcamento
+    try:
+        dias = int(prazo.get("dias"))
+    except (TypeError, ValueError):
+        return orcamento
+    copia = copy.copy(orcamento)
+    copia.prazo_producao_dias = dias
+    return copia
+
+
+def mesmo_papel(orcamento, documento) -> bool:
+    """O documento que espera assinatura já diz o que o orçamento de AGORA diria?
+
+    O DONO: "toda vez que eu retorno, ele está gerando um novo link" (seção
+    173). Salvar o orçamento pela janela REFAZ o contrato que espera
+    assinatura quando algo do papel muda (seção 123) -- e o documento novo
+    vem com outro link. Só que a janela reescreve campos sem mudá-los (o
+    navegador devolve "\r\n" nas quebras de linha, um valor volta como
+    "10.50"), e um "Salvar" sem mudança nenhuma refazia o contrato.
+
+    Aqui o papel é montado de novo, no MESMO instante do documento (a data
+    de emissão e a do fecho iguais), e comparado com o retrato guardado, na
+    forma em que a folha os desenha. Igual: nada a refazer -- o documento e
+    o link dele ficam. Diferente (um item, um valor, o adendo, o cliente,
+    os dados do vendedor...): o contrato é refeito, como sempre. O termo
+    antigo (de antes do contrato) nunca é "igual": refazer o troca pelo
+    contrato. Só leitura; nada é gravado.
+    """
+    from datetime import datetime
+
+    from . import documento_servico
+
+    conteudo = (documento.conteudo if documento is not None else None) or {}
+    try:
+        quando = datetime.fromisoformat(conteudo.get("emitido_em") or "")
+    except (TypeError, ValueError):
+        return False
+    if timezone.is_naive(quando):
+        return False
+    try:
+        if e_servico(conteudo):
+            novo = documento_servico.retrato_do_orcamento(orcamento, quando=timezone.localtime(quando))
+        elif e_contrato(conteudo) and not e_adendo(conteudo):
+            novo = retrato(_com_o_prazo_do_papel(orcamento, conteudo), quando=quando)
+            if (conteudo.get("prazo") or {}).get("padrao") and isinstance(novo.get("prazo"), dict):
+                novo["prazo"]["padrao"] = True
+        else:
+            return False
+    except Exception:  # noqa: BLE001 -- na dúvida, o contrato é refeito como antes
+        import logging
+
+        logging.getLogger(__name__).exception("mesmo_papel do orçamento %s", getattr(orcamento, "pk", None))
+        return False
+    guardado, agora = _na_forma_do_papel(conteudo), _na_forma_do_papel(novo)
+    if not e_servico(conteudo):
+        for parte, chaves in _FORA_DO_PAPEL_DO_CONTRATO.items():
+            for chave in chaves:
+                (guardado.get(parte) or {}).pop(chave, None)
+                (agora.get(parte) or {}).pop(chave, None)
+    return guardado == agora
 
 
 def e_contrato(conteudo) -> bool:

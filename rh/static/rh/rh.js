@@ -15,7 +15,8 @@
      * FICHA: CPF e PIS conferidos pelos dígitos enquanto se digita; as
        especialidades só aparecem para a Engenharia de produção.
      * TAREFAS: o filtro dos chips de responsável e o "Sugerir pela etapa".
-     * TERMO: o QR e o link de 24 horas, renovados sozinhos. */
+     * TERMO: o QR e o link de 24 horas -- um só, o mesmo em qualquer PC
+       (seção 173); o próximo sai sozinho quando ele vence. */
 (function (window, document) {
   "use strict";
 
@@ -286,13 +287,21 @@
       return Math.floor(resta / 60) + ":" + ("0" + (resta % 60)).slice(-2);
     }
     var renovando = false;
+    var esperarAte = 0;  // o pedido automático (link vencido) não vira um por segundo
 
-    function pedir() {
+    /* UM LINK SÓ (LEIA-ME-V10, seção 173). Sem `novo`, o servidor devolve o
+       link VIGENTE: o mesmo token e o mesmo prazo ao voltar à tela, ao
+       atualizar e em outro PC; um link novo só sai quando o vigente venceu.
+       Com `novo` (o botão "Link novo", depois da confirmação), o anterior
+       deixa de valer. */
+    function pedir(novo) {
       if (renovando || !document.body.contains(caixa)) return;
       renovando = true;
+      esperarAte = Date.now() + 5000;
       var dados = new FormData();
       dados.set("csrfmiddlewaretoken", csrf(caixa));
       dados.set("action", "link");
+      if (novo === true) dados.set("novo", "1");
       fetch(caixa.getAttribute("data-acao"), {
         method: "POST", body: dados, credentials: "same-origin",
         headers: { "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" }
@@ -306,7 +315,9 @@
         qr.innerHTML = json.qr;
         linkAtual = json.link;
         texto.textContent = json.link;
-        numero.textContent = json.numero;
+        numero.textContent = json.numero + (json.expira_texto ? " · vale até " + json.expira_texto : "")
+          + " · o mesmo em qualquer computador";
+        if (novo === true) aviso("sucesso", "Link novo gerado: vale " + (json.validade_texto || validadeTexto) + " a partir de agora. O anterior deixou de valer.");
         whatsapp.setAttribute("href", json.whatsapp);
         diferenca = json.agora - Date.now();
         fim = json.expira_em;
@@ -320,10 +331,22 @@
       if (!fim) return;
       var resta = Math.max(0, Math.round((fim - (Date.now() + diferenca)) / 1000));
       relogio.textContent = noRelogio(resta);
-      if (resta <= 5) pedir();
+      // venceu: o servidor emite o próximo (um só para todos os PCs)
+      if (resta === 0 && document.visibilityState === "visible" && Date.now() >= esperarAte) pedir();
     }, 1000);
 
-    caixa.querySelector("[data-rh-novo-link]").addEventListener("click", pedir);
+    caixa.querySelector("[data-rh-novo-link]").addEventListener("click", function () {
+      // trocar o link é uma decisão: o que já foi enviado deixa de valer
+      var pergunta = window.LSAviso && window.LSAviso.confirmar
+        ? window.LSAviso.confirmar({
+            titulo: "Gerar um link novo?",
+            texto: "O link anterior deixa de valer — inclusive o que já foi enviado. O novo vale "
+              + validadeTexto + " a partir de agora e aparece em todos os computadores.",
+            confirmar: "Gerar novo link", nivel: "alerta", icone: "alerta"
+          })
+        : Promise.resolve(false);
+      pergunta.then(function (sim) { if (sim) pedir(true); });
+    });
     caixa.querySelector("[data-rh-copiar-link]").addEventListener("click", function () {
       if (!linkAtual) return;
       var feito = function () { aviso("sucesso", "Link copiado. Ele vale " + validadeTexto + "."); };

@@ -301,21 +301,88 @@ def gerar_para_todos(usuario=None) -> int:
 
 
 # ======================================================================
-# O LINK DE 5 MINUTOS (o mesmo assinador do termo de compra)
+# O LINK DE 24 HORAS, UM SÓ (o mesmo assinador do termo de compra)
 # ======================================================================
 def _assinador():
     return assinatura_base._AssinadorDoLink(salt=SAL_DO_LINK, sep=".")
 
 
-def emitir_link(termo):
+def _token_com_carimbo(termo, carimbo: int) -> str:
+    """O token do termo com ESTE carimbo de tempo (o mesmo carimbo, o mesmo
+    token): é o que o `TimestampSigner.sign` faria naquele segundo."""
+    assinador = _assinador()
+    valor = (
+        f"{termo.pk}.{termo.hash_conteudo[:PEDACO_DO_HASH]}"
+        f"{assinador.sep}{signing.b62_encode(int(carimbo))}"
+    )
+    return signing.Signer.sign(assinador, valor)
+
+
+def emitir_link(termo, *, substituir=False):
+    """Um link NOVO, que vale VALIDADE_DO_LINK (24 horas) a partir de agora.
+
+    Vira o link vigente do termo (`link_carimbo`). Com `substituir` (o "Link
+    novo" da tela, depois da confirmação), os anteriores deixam de valer
+    (`links_validos_desde`); o carimbo novo é sempre maior que o vigente.
+    Quem chama de fora é `link_vigente`, que só emite quando é a hora.
+    """
     from django.db.models import F
 
-    token = _assinador().sign(f"{termo.pk}.{termo.hash_conteudo[:PEDACO_DO_HASH]}")
-    TermoExclusividade.objects.filter(pk=termo.pk).update(
-        links_gerados=F("links_gerados") + 1, ultimo_link_em=timezone.now(),
+    anterior = (
+        TermoExclusividade.objects.filter(pk=termo.pk)
+        .values_list("link_carimbo", flat=True).first()
     )
-    termo.refresh_from_db(fields=["links_gerados", "ultimo_link_em"])
-    return token, assinatura_base._nasceu_em(token) + VALIDADE_DO_LINK
+    carimbo = int(time.time())
+    if substituir and anterior:
+        carimbo = max(carimbo, int(anterior) + 1)
+    token = _token_com_carimbo(termo, carimbo)
+    campos = {
+        "links_gerados": F("links_gerados") + 1,
+        "ultimo_link_em": timezone.now(),
+        "link_carimbo": carimbo,
+    }
+    if substituir:
+        campos["links_validos_desde"] = carimbo
+    TermoExclusividade.objects.filter(pk=termo.pk).update(**campos)
+    termo.refresh_from_db(fields=["links_gerados", "ultimo_link_em", "link_carimbo", "links_validos_desde"])
+    return token, carimbo + VALIDADE_DO_LINK
+
+
+def link_vigente(termo, *, novo=False) -> assinatura_base.LinkDoDocumento:
+    """O link do termo -- UM SÓ, o mesmo em qualquer computador (seção 173).
+
+    A tela do termo pedia um link NOVO a cada abertura (e a cada vez que o
+    relógio chegava perto do fim): voltar à tela, atualizar ou abrir em
+    outro PC trocava o link e recomeçava as 24 horas. Agora, como o
+    contrato do cliente (`documento_assinatura.link_vigente`, seção 172):
+
+      * enquanto o link vigente vale, ele volta IGUAL (o mesmo token e o
+        mesmo prazo, contando desde quando saiu) -- nada é contado;
+      * um link novo só sai quando o vigente venceu (ou o termo ainda não
+        tem link), ou com `novo=True` (o "Link novo", confirmado na tela,
+        que derruba o anterior).
+
+    A linha do termo fica travada enquanto se decide: duas abas pedindo no
+    mesmo instante recebem o mesmo link.
+    """
+    with transaction.atomic():
+        travado = (
+            TermoExclusividade.objects.select_for_update()
+            .only("id", "hash_conteudo", "link_carimbo", "links_gerados")
+            .get(pk=termo.pk)
+        )
+        carimbo = travado.link_carimbo
+        if not novo and carimbo and int(carimbo) + VALIDADE_DO_LINK >= int(time.time()):
+            termo.link_carimbo = carimbo
+            termo.links_gerados = travado.links_gerados
+            return assinatura_base.LinkDoDocumento(
+                token=_token_com_carimbo(termo, int(carimbo)),
+                expira_em=int(carimbo) + VALIDADE_DO_LINK,
+                novo=False,
+                numero=travado.links_gerados,
+            )
+        token, expira_em = emitir_link(termo, substituir=novo)
+    return assinatura_base.LinkDoDocumento(token=token, expira_em=expira_em, novo=True, numero=termo.links_gerados)
 
 
 @dataclass
@@ -323,6 +390,8 @@ class Leitura:
     situacao: str  # valido, expirado, substituido, assinado, invalido
     termo: TermoExclusividade | None = None
     expira_em: int = 0
+    #: com "substituido": "link" quando a Gestão gerou um link novo (seção 173)
+    motivo: str = ""
 
     @property
     def valido(self):
@@ -360,6 +429,10 @@ def ler_link(token, *, bloquear=False) -> Leitura:
         return Leitura("assinado", termo, expira_em)
     if termo.situacao == TermoExclusividade.Estado.SUBSTITUIDO or termo.hash_conteudo[:PEDACO_DO_HASH] != pedaco:
         return Leitura("substituido", termo, expira_em)
+    # O LINK TROCADO (seção 173): a Gestão tocou em "Link novo" depois que
+    # este saiu. Ele não vale mais, mesmo dentro das 24 horas.
+    if termo.links_validos_desde and assinatura_base._nasceu_em(token) < int(termo.links_validos_desde):
+        return Leitura("substituido", termo, expira_em, "link")
     if expirado:
         return Leitura("expirado", termo, expira_em)
     return Leitura("valido", termo, expira_em)

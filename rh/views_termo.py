@@ -170,7 +170,12 @@ class TermoColaboradorView(BaseRH):
             termo = svc.termo_atual(colaborador)
             if termo is None or not termo.aguardando:
                 return JsonResponse({"status": "erro", "msg": "Envie o termo para assinatura primeiro."}, status=409)
-            token, expira_em = svc.emitir_link(termo)
+            # UM LINK SÓ (seção 173): abrir a tela, atualizar, voltar ou
+            # abrir em outro PC devolve o link vigente, com o mesmo prazo;
+            # um novo só quando ele venceu ou com novo=1 (o "Link novo",
+            # confirmado na tela: o anterior deixa de valer).
+            vigente = svc.link_vigente(termo, novo=request.POST.get("novo") == "1")
+            token, expira_em = vigente.token, vigente.expira_em
             link = f"{endereco_do_site_interno(request)}{reverse('rh_termo_publico', args=[token])}"
             mensagem = svc.mensagem_whatsapp(termo, link)
             telefone = "55" + colaborador.telefone if colaborador.telefone else ""
@@ -182,7 +187,9 @@ class TermoColaboradorView(BaseRH):
                 "agora": int(timezone.now().timestamp() * 1000),
                 "validade": svc.VALIDADE_DO_LINK,
                 "validade_texto": svc.assinatura_base.texto_do_prazo(svc.VALIDADE_DO_LINK),
-                "numero": termo.links_gerados,
+                "numero": vigente.numero,
+                "novo": vigente.novo,
+                "expira_texto": svc.assinatura_base.texto_do_vencimento(expira_em),
                 "whatsapp": f"https://wa.me/{telefone}?text={quote(mensagem, safe='')}",
             })
         return JsonResponse({"status": "erro", "msg": "Ação inválida."}, status=400)
@@ -247,6 +254,8 @@ MENSAGENS = {
     "substituido": "Este link é de uma versão anterior do termo. Peça o link novo.",
     "invalido": "Link inválido.",
 }
+#: O link que a Gestão trocou ("Link novo", seção 173).
+MENSAGEM_DO_LINK_TROCADO = "A Gestão gerou um link novo para este termo e este deixou de valer. Peça o link novo."
 
 
 def _cabecalhos(resposta):
@@ -267,7 +276,9 @@ class TermoPublicoView(View):
             }))
         if not leitura.valido:
             return _cabecalhos(render(request, "rh/termo_publico.html", {
-                "estado": leitura.situacao, "mensagem": MENSAGENS[leitura.situacao],
+                "estado": leitura.situacao,
+                "mensagem": MENSAGEM_DO_LINK_TROCADO if leitura.motivo == "link" else MENSAGENS[leitura.situacao],
+                "motivo": leitura.motivo,
             }, status=STATUS[leitura.situacao]))
         return _cabecalhos(render(request, "rh/termo_publico.html", self.contexto(leitura, token)))
 
@@ -293,7 +304,8 @@ class TermoPublicoView(View):
             if leitura.situacao == "assinado":
                 return self._erro(request, "Este termo já foi assinado. Nada foi alterado.", "", 409)
             if not leitura.valido:
-                return self._erro(request, MENSAGENS[leitura.situacao] + " Nada foi salvo.", "",
+                texto = MENSAGEM_DO_LINK_TROCADO if leitura.motivo == "link" else MENSAGENS[leitura.situacao]
+                return self._erro(request, texto + " Nada foi salvo.", "",
                                   STATUS[leitura.situacao])
             erro, campo = _assinar(request, leitura.termo, TermoExclusividade.Canal.LINK)
             if erro:

@@ -38,7 +38,7 @@
   {% else %}
     <section class="rh-pub-cartao estado erro">
       <i class="bi bi-hourglass-bottom" aria-hidden="true"></i>
-      <h1>{% if estado == "expirado" %}O link expirou{% elif estado == "substituido" %}Link de outra versão{% else %}Não foi possível{% endif %}</h1>
+      <h1>{% if estado == "expirado" %}O link expirou{% elif estado == "substituido" and motivo == "link" %}Este link foi trocado{% elif estado == "substituido" %}Link de outra versão{% else %}Não foi possível{% endif %}</h1>
       <p>{{ mensagem }}</p>
     </section>
   {% endif %}

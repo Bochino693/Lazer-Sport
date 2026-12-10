@@ -1333,6 +1333,11 @@ class TermoExclusividade(models.Model):
     gerado_em = models.DateTimeField(auto_now_add=True)
     links_gerados = models.PositiveIntegerField(default=0)
     ultimo_link_em = models.DateTimeField(null=True, blank=True)
+    # UM LINK SÓ (LEIA-ME-V10, seção 173, como o contrato na 172): o carimbo
+    # de tempo de dentro do link vigente (o mesmo carimbo regera o mesmo
+    # token) e a partir de qual carimbo os links valem ("Link novo").
+    link_carimbo = models.PositiveBigIntegerField("carimbo do link vigente", null=True, blank=True)
+    links_validos_desde = models.PositiveBigIntegerField("links valem a partir do carimbo", null=True, blank=True)
 
     assinado_em = models.DateTimeField(null=True, blank=True)
     assinante_nome = models.CharField(max_length=160, blank=True)

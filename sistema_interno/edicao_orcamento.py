@@ -223,12 +223,19 @@ def total_com_itens(orcamento, itens) -> Decimal:
             orcamento._prefetched_objects_cache = guardado
 
 
+def _centavos(valor):
+    """O valor em reais com duas casas ("10.5" e "10.50" são o mesmo)."""
+    if valor is None:
+        return None
+    return Decimal(valor).quantize(Decimal("0.01"))
+
+
 def linhas_dos_itens(itens) -> tuple:
     """Os itens como o contrato e a produção os veem (na ordem gravada)."""
     return tuple(
         (
             (item.descricao or "").strip(), item.brinquedo_id, item.produto_id,
-            item.peca_id, int(item.quantidade or 0), Decimal(item.valor_unitario or 0),
+            item.peca_id, int(item.quantidade or 0), _centavos(item.valor_unitario or 0),
         )
         for item in sorted(itens, key=lambda i: (i.pk is None, i.pk or 0))
     )
@@ -241,15 +248,32 @@ def assinatura_do_contrato(orcamento, itens) -> tuple:
     frete, o desconto ou o valor final, a forma de pagamento (a Cláusula
     2ª), a forma de envio, as observações e o adendo (seção 172). A validade não entra: depois
     da aprovação ela não diz nada ao contrato.
+
+    NA FORMA DO PAPEL (seção 173). O valor guardado e o que volta da janela
+    nem sempre são escritos igual, sem que nada tenha mudado: o navegador
+    devolve as quebras de linha do texto como "\r\n" (o banco podia ter
+    "\n"), um espaço no fim, "10.5" contra "10.50". Antes, isso bastava para
+    o primeiro "Salvar" sem mudança nenhuma REFAZER o contrato -- documento
+    novo, link novo ("toda vez que eu retorno, ele está gerando um novo
+    link"). Aqui cada campo entra como o papel o escreve.
     """
+    from .contrato import texto_livre
+    from .validacoes import somente_digitos
+
+    def texto(valor):
+        return (valor or "").strip()
+
+    def livre(valor):
+        return texto_livre(valor, limite=None)
+
     return (
-        orcamento.cliente_id, orcamento.nome_cliente, orcamento.contato,
-        orcamento.whatsapp_cliente, orcamento.email_cliente,
-        orcamento.forma_envio, orcamento.observacoes,
+        orcamento.cliente_id, texto(orcamento.nome_cliente), texto(orcamento.contato),
+        somente_digitos(orcamento.whatsapp_cliente or ""), texto(orcamento.email_cliente).lower(),
+        texto(orcamento.forma_envio), livre(orcamento.observacoes),
         # o adendo ao contrato (seção 172) é cláusula: mudou, o contrato muda
-        orcamento.adendo_contrato,
-        orcamento.desconto, orcamento.frete, orcamento.valor_final,
-        orcamento.forma_pagamento, linhas_dos_itens(itens),
+        livre(getattr(orcamento, "adendo_contrato", "")),
+        _centavos(orcamento.desconto), _centavos(orcamento.frete), _centavos(orcamento.valor_final),
+        texto(orcamento.forma_pagamento), linhas_dos_itens(itens),
     )
 
 
@@ -435,6 +459,11 @@ def _acertar_contrato(orcamento, usuario, resultado):
 
     documento = svc.documento_atual(orcamento)
     if documento is None or documento.assinado:
+        return
+    # O PAPEL NÃO MUDOU (seção 173): o que foi salvo não muda nada do que o
+    # documento diz (um campo reescrito igual, uma quebra de linha do
+    # navegador): o documento fica, e o link dele também.
+    if svc.mesmo_papel(orcamento, documento):
         return
     links = documento.links_gerados
     aberto = svc.aberto_agora(documento)

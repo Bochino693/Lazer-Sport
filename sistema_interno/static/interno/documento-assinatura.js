@@ -186,6 +186,9 @@
       // O link venceu: o servidor emite o próximo (um só para todos os
       // PCs) -- com a tela à vista e sem o cliente com o contrato aberto.
       if (document.visibilityState === "visible" && !pedindo && !aberto() && Date.now() >= esperarAte) {
+        // um pedido a cada 5 s no máximo: o servidor só emite o próximo
+        // quando o relógio DELE passou do prazo (seção 173)
+        esperarAte = Date.now() + 5000;
         pedirLink().catch(function () { /* a sondagem conta o que mudou */ });
       }
     }

@@ -14306,3 +14306,136 @@ A) A ASSINATURA DO REPRESENTANTE TAMBÉM NAS PRÉVIAS
   painel em 1366 px, antes (lado da empresa em branco) e depois (o traço,
   o nome, a fábrica e a frase), sem rolagem lateral e sem erro de
   JavaScript.
+
+B) "TODA VEZ QUE EU RETORNO, ELE GERA UM LINK NOVO": OS CAMINHOS E A CAUSA
+
+  O QUE JÁ ESTAVA CERTO (seção 172, no ar). O cartão do documento pede o
+  link VIGENTE (`documento_assinatura.link_vigente`, com a linha travada):
+  voltar, atualizar ou abrir em outro PC devolve o mesmo token e o mesmo
+  "Link nº N".
+
+  TODOS OS CAMINHOS QUE EMITEM LINK OU CRIAM DOCUMENTO (git grep de
+  emitir_link / _assinador().sign / TimestampSigner / gerar), e como ficou
+  cada um:
+    1. o cartão do orçamento (LinkDocumentoAssinaturaView -> resposta_do_
+       link -> link_vigente): já era o vigente. Sem mudança no servidor;
+       no navegador, o pedido automático do link vencido passou a ter um
+       intervalo mínimo de 5 s (o relógio do PC e o do servidor podem
+       diferir de 1 s; antes ele podia pedir uma vez por segundo até o
+       servidor também ver o vencimento -- sempre o mesmo link).
+    2. o cartão da O.S. (views_assinatura_os) e o do adendo (views_adendo):
+       o mesmo resposta_do_link. Sem mudança.
+    3. o sino ("Mandar o link no WhatsApp", avisos-resolver.js): posta no
+       mesmo endereço do cartão (canal whatsapp). Sem mudança.
+    4. Meus pedidos -- "Assinar o contrato", "Assinar a O.S." e o contrato
+       do pedido do site (core/views_codigo_orcamento.py): link_vigente
+       (canal cliente). O contrato só nasce ali quando ainda não existe; o
+       do pedido do site devolve o que espera quando o CPF/CNPJ é o mesmo.
+       Sem mudança.
+    5. o ENVIO por WhatsApp/e-mail e as notificações: nenhum emite link
+       sozinho (a conversa do WhatsApp usa o link vigente que o cartão
+       recebeu; não há e-mail com link de assinatura).
+    6. SALVAR O ORÇAMENTO PELA JANELA (edicao_orcamento, seção 123) -- ERA
+       ESTE. Com o contrato esperando assinatura, salvar refaz o contrato
+       quando algo do papel muda; o documento novo tem outro id e outro
+       hash, e por isso OUTRO LINK (o cartão mostrava "Link nº 1" de novo,
+       com outro token, e o link que o cliente tinha deixava de valer). A
+       comparação (`assinatura_do_contrato`) usava os campos crus: o
+       navegador devolve as quebras de linha das Observações como "\r\n"
+       (o banco podia ter "\n"), um espaço no fim, "10.5" contra "10.50" --
+       e um "Salvar" SEM MUDANÇA NENHUMA refazia o contrato. Reproduzido no
+       navegador: abrir o orçamento, "Salvar orçamento" sem tocar em nada
+       -> janela "Contrato refeito", documento novo, token novo.
+    7. o RH -- o termo de exclusividade do colaborador (rh/termo.py,
+       rh/views_termo.py, rh/static/rh/rh.js) -- TAMBÉM: a tela pedia um
+       link novo a cada abertura e de novo quando faltavam 5 s; voltar,
+       atualizar ou abrir em outro PC trocava o link e recomeçava as 24
+       horas, e o "Link novo" não perguntava nada. Os links velhos
+       continuavam valendo.
+
+  O QUE MUDOU.
+    * `assinatura_do_contrato` compara cada campo NA FORMA DO PAPEL: o
+      texto das Observações e do adendo por `contrato.texto_livre` (as
+      quebras de linha de qualquer navegador, sem espaço sobrando), os
+      textos sem espaço nas pontas, o WhatsApp só com os dígitos, o e-mail
+      em minúsculas, os valores com duas casas.
+    * `documento_assinatura.mesmo_papel(orcamento, documento)`: antes de
+      refazer (e antes de retirar o suspenso), o papel é montado de novo NO
+      MESMO INSTANTE do documento (a emissão e a data do fecho iguais;
+      `retrato(..., quando=)`) e comparado com o retrato guardado, na
+      forma da folha. Igual: nada a refazer, o documento e o link ficam.
+      Não contam: a fila da fábrica que andou (o prazo da Cláusula 3ª
+      quando o orçamento não tem prazo digitado vale o que o papel já
+      escreveu) e, no CONTRATO, o pagamento registrado depois (o recebido
+      até a emissão fica no JSON e não sai no papel; na O.S. sai, e conta).
+      Qualquer outra diferença (itens, valores, condição, adendo, cliente,
+      dados do vendedor) refaz como sempre. Na dúvida (documento sem data,
+      termo antigo, erro), refaz como antes.
+    * RH: TermoExclusividade ganhou `link_carimbo` e `links_validos_desde`
+      (rh/0005, só esquema) e `termo.link_vigente(termo, novo=False)`, a
+      mesma regra do contrato: o vigente volta igual até vencer; vencido,
+      o próximo pedido emite UM (com a linha travada, as outras abas
+      recebem o mesmo); "Link novo" abre a folha do LSAviso ("Gerar um
+      link novo? O link anterior deixa de valer — inclusive o que já foi
+      enviado...") e só então troca; o link anterior responde "Este link
+      foi trocado" (410) na abertura e no envio, sem gravar nada. A tela
+      mostra "link nº N · vale até 11/12 às 14:30 · o mesmo em qualquer
+      computador"; o relógio pede o próximo só quando zera.
+
+  A REGRA, EM UMA FRASE. Um link por documento, o mesmo em qualquer PC e
+  em qualquer caminho até vencer as 24 horas; vencido, o próximo pedido
+  (venha de onde vier) emite UM novo, o mesmo para todos; antes disso, só
+  "Gerar novo link" (com a confirmação) ou o documento gerado de novo
+  (com uma mudança de verdade no papel) trocam o link.
+
+  ARQUIVOS (B): sistema_interno/edicao_orcamento.py (assinatura_do_
+  contrato, _acertar_contrato), sistema_interno/documento_assinatura.py
+  (retrato com `quando`, mesmo_papel, _na_forma_do_papel, _com_o_prazo_
+  do_papel), static/interno/documento-assinatura.js (o intervalo do
+  pedido automático); rh/models.py, rh/migrations/0005_termo_link_
+  vigente.py, rh/termo.py (_token_com_carimbo, emitir_link, link_vigente,
+  ler_link), rh/views_termo.py, rh/static/rh/rh.js, rh/templates/rh/
+  termo_colaborador.html e termo_publico.html.
+
+  TESTES (B):
+    sistema_interno/tests_link_ao_voltar.py -- salvar sem mudar nada (com
+      "\r\n", espaços, WhatsApp e e-mail escritos de outro jeito) não
+      refaz e o link fica, uma ou várias vezes; mudar a quantidade ou o
+      adendo refaz; a comparação na forma do papel; mesmo_papel com a fila
+      andando e com pagamento depois, e na O.S. do orçamento; TODOS OS
+      CAMINHOS (cartão em dois PCs, atualizar, sino, Meus pedidos e voltar
+      a tocar) com o mesmo token até 24 h; vencido, um novo para todos;
+      "Gerar novo link" troca e Meus pedidos recebe o trocado; o adendo; a
+      trava (o segundo pedido lê o carimbo do primeiro). Sem a correção,
+      os testes de "salvar sem mudar" falham (conferido).
+    rh/tests_link_unico_termo.py -- voltar, atualizar, outro PC e "quase
+      24 horas" com o mesmo link; vencido, um só para todos; "Link novo"
+      troca, o anterior responde "Este link foi trocado" na abertura e no
+      envio; o rh.js não pede mais link a 5 s do fim e pergunta antes do
+      "Link novo".
+
+  A PROVA NO NAVEGADOR (Chromium pelo Playwright, servidor local, banco
+  SQLite próprio, dados SINTÉTICOS; o número e o token anotados a cada
+  passo):
+    ANTES: abrir o cartão, sair e voltar, atualizar, outro PC: o mesmo
+    token. Abrir a janela do orçamento e "Salvar orçamento" sem mudar
+    nada: janela "Contrato refeito", documento 1 -> 2, token novo. Pelo
+    cliente em Meus pedidos, o sino e a tela Assinaturas: o mesmo token
+    -- até a equipe salvar o orçamento sem mudar nada (token novo).
+    DEPOIS: gerar, sair e voltar, atualizar, outro PC, salvar sem mudar
+    (duas vezes: "Salvo", sem janela), o cliente abrindo e atualizando o
+    link: o MESMO documento e o MESMO token, "Link nº 1". Meus pedidos
+    (gerar, voltar, tocar de novo, atualizar), o cartão, o sino (novo:
+    false), Assinaturas, salvar sem mudar, o cliente voltando: o mesmo
+    token. O carimbo do link vigente recuado 24 h e 1 s no banco: os dois
+    PCs abrindo juntos receberam o MESMO "Link nº 2"; atualizar manteve;
+    "Gerar novo link" abriu a folha e, confirmado, deu o "Link nº 3", que
+    o outro PC também recebeu ao atualizar. RH: abrir, sair e voltar,
+    atualizar, outro PC: o mesmo link (antes, pelo código -- não
+    reproduzido no navegador --, cada abertura emitia outro); "Link
+    novo" com a folha; o link anterior mostra "Este link foi trocado"
+    (390 px, sem rolagem lateral).
+  NÃO CONFERIDO: a concorrência de verdade no PostgreSQL (o SQLite local
+  serializa; a trava é o mesmo `select_for_update` da seção 172, e o teste
+  confere que o segundo pedido lê o carimbo do primeiro); o site no ar
+  (este branch não foi publicado no main); o tema claro.
