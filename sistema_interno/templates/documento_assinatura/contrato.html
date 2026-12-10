@@ -128,6 +128,9 @@
     </section>
   {% endfor %}
 
+  {# As observações do orçamento e o adendo (seção 172), depois da última cláusula. #}
+  {% include "documento_assinatura/observacoes_e_adendo.html" %}
+
   {# O fecho e as assinaturas: um bloco só, que nunca se parte entre duas folhas. #}
   <section class="ct-final{% if documento.assinado %} assinada{% endif %}" aria-label="Assinaturas">
     <p class="ct-fecho">{{ doc.fecho }}</p>

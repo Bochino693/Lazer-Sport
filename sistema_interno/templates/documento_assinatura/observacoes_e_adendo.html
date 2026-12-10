@@ -1,0 +1,29 @@
+{% comment %}
+  AS OBSERVAÇÕES DO ORÇAMENTO E O ADENDO, NO PAPEL (LEIA-ME-V10, seção 172).
+
+  O dono: "no último da Ana coloquei uma observação que seria o adendo, mas
+  ele ficou somente no orçamento e não apareceu". Agora o retrato leva as
+  duas coisas e a folha as mostra depois da última cláusula, antes do fecho
+  e das assinaturas: "Observações" (o texto do campo Observações do
+  orçamento) e o ADENDO, uma cláusula adicional numerada depois da última
+  (a 12ª num contrato de onze), com o texto do dono como está -- escapado
+  pelo Django e com as quebras de linha guardadas.
+
+  Só o documento gerado depois disso tem as chaves `observacoes_contrato`
+  e `adendo`: o que já foi gerado (e assinado) continua mostrando só o que
+  o cliente viu quando assinou.
+{% endcomment %}
+{% if doc.observacoes_contrato %}
+  <section class="ct-secao ct-observacoes" aria-label="Observações">
+    <h2 class="ct-secao-titulo">Observações</h2>
+    <p class="ct-complemento ct-texto-livre">{{ doc.observacoes_contrato|linebreaksbr }}</p>
+  </section>
+{% endif %}
+{% if doc.adendo %}
+  <section class="ct-secao ct-adendo" id="adendo" aria-label="Adendo: cláusula adicional">
+    <h2 class="ct-secao-titulo">{{ doc.adendo.titulo }}</h2>
+    <div class="ct-clausula" id="clausula-{{ doc.adendo.numero }}">
+      <p class="ct-texto-livre"><strong class="ct-rotulo">{{ doc.adendo.rotulo }}</strong> {{ doc.adendo.texto|linebreaksbr }}</p>
+    </div>
+  </section>
+{% endif %}

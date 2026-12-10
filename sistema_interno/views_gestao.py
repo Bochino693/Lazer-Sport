@@ -830,6 +830,7 @@ class OrcamentosInnerView(RespostaJSONMixin, OrcamentoInternoRequiredMixin, View
             "forma_pagamento": orcamento.forma_pagamento,
             "forma_envio": orcamento.forma_envio,
             "observacoes": orcamento.observacoes,
+            "adendo_contrato": orcamento.adendo_contrato,
             "itens": [
                 {
                     "descricao": item.descricao,
@@ -1163,6 +1164,19 @@ class OrcamentosInnerView(RespostaJSONMixin, OrcamentoInternoRequiredMixin, View
             )
             orcamento.forma_envio = texto(request, "forma_envio", limite=120)
             orcamento.observacoes = texto(request, "observacoes")
+            # O ADENDO AO CONTRATO (seção 172): a cláusula adicional do papel.
+            # Só quando o campo veio (uma janela antiga, sem ele, não apaga).
+            if "adendo_contrato" in request.POST:
+                from .contrato import TAMANHO_MAXIMO_DO_ADENDO, texto_livre
+
+                adendo = texto_livre(request.POST.get("adendo_contrato"), limite=None)
+                if len(adendo) > TAMANHO_MAXIMO_DO_ADENDO:
+                    raise ErroDeFormulario(
+                        f"O adendo ao contrato tem {len(adendo)} caracteres: use no "
+                        f"máximo {TAMANHO_MAXIMO_DO_ADENDO}.",
+                        titulo="Adendo comprido demais", campo="adendo_contrato",
+                    )
+                orcamento.adendo_contrato = adendo
 
         if acesso["orcamentos_editar_financeiro"]:
             with no_campo("desconto"):
@@ -1296,7 +1310,7 @@ class OrcamentosInnerView(RespostaJSONMixin, OrcamentoInternoRequiredMixin, View
             orcamento.cliente_id, orcamento.nome_cliente, orcamento.contato,
             orcamento.whatsapp_cliente, orcamento.email_cliente,
             orcamento.validade, orcamento.forma_envio,
-            orcamento.observacoes, assinatura_itens,
+            orcamento.observacoes, orcamento.adendo_contrato, assinatura_itens,
         )
 
     @staticmethod
@@ -1666,6 +1680,7 @@ class OrcamentosInnerView(RespostaJSONMixin, OrcamentoInternoRequiredMixin, View
                 forma_pagamento=anterior.forma_pagamento,
                 forma_envio=anterior.forma_envio,
                 observacoes=anterior.observacoes,
+                adendo_contrato=anterior.adendo_contrato,
                 motivo_negociacao=motivo,
                 responsavel=request.user,
                 orcamento_anterior=anterior,

@@ -7582,3 +7582,15 @@ body.modal-open .ls-folha-veu{display:none!important}
 .ls-fic-botao-perigo{flex:0 0 auto;padding:0 18px;border:1px solid rgba(var(--red-rgb),.55);background:rgba(var(--red-rgb),.12);color:var(--red-texto)}
 .ls-fic-botao-perigo:hover{background:rgba(var(--red-rgb),.22)}
 @media (max-width:640px){.ls-fic-perigo form,.ls-fic-botao-perigo{flex:1 1 auto}}
+
+/* ======================================================================
+   O ADENDO AO CONTRATO NO ORÇAMENTO (LEIA-ME-V10, seção 172)
+
+   O campo "Adendo ao contrato" da janela do orçamento: o rótulo e o atalho
+   "Usar a observação como adendo" na mesma linha (no celular o botão desce
+   para a linha de baixo, inteiro), o campo de várias linhas que cresce
+   para baixo. Só variáveis do tema.
+   ====================================================================== */
+.ls-orcamento-adendo-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin-bottom:6px}
+.ls-orcamento-adendo-topo .btn{min-height:36px;white-space:normal;text-align:left}
+.ls-orcamento-adendo textarea.form-control{min-height:84px;resize:vertical}

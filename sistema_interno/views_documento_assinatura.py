@@ -145,6 +145,9 @@ class _BaseDocumento(OrcamentoInternoRequiredMixin, View):
                 if documento is not None and not documento.assinado else ""
             ),
             "conteudo": conteudo,
+            # O orçamento mudou depois do documento (o adendo, as observações):
+            # o cartão avisa e oferece o "Gerar de novo" (seção 172).
+            "mudancas_do_orcamento": svc.mudancas_do_orcamento(orcamento, documento),
             "urls": self.urls(orcamento),
             "validade_minutos": svc.VALIDADE_DO_LINK // 60,
             "validade_segundos": svc.VALIDADE_DO_LINK,

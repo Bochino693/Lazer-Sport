@@ -700,3 +700,83 @@ def partes(dados, *, total, condicao, prazo, quando) -> dict:
 def e_contrato(conteudo) -> bool:
     """O retrato é deste contrato (e não do termo de compra de antes)?"""
     return (conteudo or {}).get("tipo") == TIPO
+
+
+# ======================================================================
+# O ADENDO E AS OBSERVAÇÕES NO PAPEL (LEIA-ME-V10, seção 172)
+# ======================================================================
+#: O título da seção do adendo, no papel.
+TITULO_DO_ADENDO = "ADENDO — CLÁUSULA ADICIONAL"
+
+#: Teto do texto do adendo (o campo é livre; um contrato não é um livro).
+TAMANHO_MAXIMO_DO_ADENDO = 6000
+
+
+def texto_livre(texto, limite=TAMANHO_MAXIMO_DO_ADENDO) -> str:
+    """O texto da equipe como sai no papel: quebras de linha guardadas,
+    sem espaço sobrando no fim das linhas nem linhas em branco em excesso.
+
+    A FORMA é a do dono (nenhuma palavra muda); o escape do HTML é da folha
+    (`linebreaks`, com o autoescape do Django).
+    """
+    linhas = [linha.rstrip() for linha in str(texto or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    saida, brancas = [], 0
+    for linha in linhas:
+        if not linha.strip():
+            brancas += 1
+            if brancas > 1 or not saida:
+                continue
+            saida.append("")
+            continue
+        brancas = 0
+        saida.append(linha)
+    while saida and not saida[-1].strip():
+        saida.pop()
+    texto = "\n".join(saida).strip()
+    return texto[:limite].strip() if limite else texto
+
+
+def ultima_clausula(secoes) -> int:
+    """O número da última cláusula das seções de um retrato (0 sem nenhuma)."""
+    numeros = [
+        int(clausula.get("numero") or 0)
+        for secao in (secoes or [])
+        for clausula in (secao.get("clausulas") or [])
+    ]
+    return max(numeros, default=0)
+
+
+def adendo_do_retrato(texto, secoes, *, depois_de=None) -> dict | None:
+    """A cláusula adicional para o retrato, ou None quando não há adendo.
+
+    {"titulo", "numero", "rotulo", "texto"}: numerada DEPOIS da última
+    cláusula do papel (a 12ª num contrato de onze), com o texto do dono
+    como está. Vai para o retrato e, portanto, para o hash: é parte do que
+    o cliente assina. `depois_de` força o número anterior (o adendo de um
+    contrato já assinado continua a numeração dele).
+    """
+    texto = texto_livre(texto)
+    if not texto:
+        return None
+    numero = (depois_de if depois_de is not None else ultima_clausula(secoes)) + 1
+    return {
+        "titulo": TITULO_DO_ADENDO,
+        "numero": numero,
+        "rotulo": f"Cláusula {numero}ª.",
+        "texto": texto,
+    }
+
+
+def extras_do_orcamento(orcamento, secoes) -> dict:
+    """O que o orçamento acrescenta ao papel além das cláusulas do modelo.
+
+    `observacoes_contrato`: as observações do orçamento, que o contrato
+    passou a mostrar numa seção "Observações" (antes ficavam só no
+    orçamento: o caso que o dono contou). `adendo`: o "Adendo ao contrato"
+    do orçamento, como cláusula adicional. As duas chaves são novas: o
+    documento gerado antes delas continua mostrando só o que mostrava.
+    """
+    return {
+        "observacoes_contrato": texto_livre(getattr(orcamento, "observacoes", "")),
+        "adendo": adendo_do_retrato(getattr(orcamento, "adendo_contrato", ""), secoes),
+    }

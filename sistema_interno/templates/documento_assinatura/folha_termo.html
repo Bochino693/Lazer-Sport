@@ -109,6 +109,14 @@
     </dl>
   </section>
 
+  {# O adendo (seção 172): o termo de compra não é mais gerado, mas a folha o mostraria. #}
+  {% if doc.adendo %}
+  <section class="folha-bloco folha-adendo" id="adendo">
+    <h3>{{ doc.adendo.titulo }}</h3>
+    <p class="ct-texto-livre">{{ doc.adendo.texto|linebreaksbr }}</p>
+  </section>
+  {% endif %}
+
   <section class="folha-bloco folha-declaracao">
     <h3>Declaração</h3>
     {% for paragrafo in doc.declaracao %}<p>{{ paragrafo }}</p>{% endfor %}

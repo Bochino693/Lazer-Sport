@@ -628,3 +628,16 @@ a{color:var(--ls-ciano)}
   .contrato .ct-os-pagamento{margin-top:2.4mm;padding:1.8mm 3mm;font-size:8.4pt;break-inside:avoid}
   .ct-os-dados,.ct-os-texto,.ct-os-selo,.ct-os-pagamento{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* ==================================================================
+   AS OBSERVAÇÕES E O ADENDO NO PAPEL (LEIA-ME-V10, seção 172)
+   O texto livre da equipe, com as quebras de linha dela: no estilo das
+   cláusulas (o adendo é a cláusula adicional, depois da última), sem
+   palavra comprida saindo da folha. Na impressão, o título não fica
+   sozinho no pé da página (a regra de .ct-secao-titulo já cuida).
+   ================================================================== */
+.ct-texto-livre{overflow-wrap:anywhere}
+.ct-observacoes .ct-complemento{margin:0}
+@media print{
+  .ct-adendo .ct-clausula > p:first-child{orphans:3;widows:3}
+}

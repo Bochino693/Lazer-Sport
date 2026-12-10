@@ -13947,3 +13947,88 @@ TESTES. sistema_interno/tests_licencas_inner.py -- FichaDaMaquinaTests
 (quem abre, o que mostra, salvar, o Gerador recebe o que a ficha corrigiu,
 excluir com e sem a confirmação, o aviso do Nº) e
 NadaDasLicencasLevaAoAdminTests.
+
+
+==========================================================================
+172. O ADENDO NO CONTRATO, AS OBSERVAÇÕES NO PAPEL E O LINK QUE NÃO RECOMEÇA
+==========================================================================
+
+O PEDIDO DO DONO. "Devemos no site, quando fazer um orçamento, poder
+adicionar um adendo e também a observação ser vista no contrato. No último
+da Ana coloquei uma observação que seria o adendo, mas ele ficou somente no
+orçamento e não apareceu. Além disso, em PCs diferentes, ao acessar o
+documento de assinatura, ele reinicia; somente um usuário deve iniciar; ao
+atualizar recomeça o tempo, mas não sempre."
+
+A) O ADENDO E AS OBSERVAÇÕES DO ORÇAMENTO NO CONTRATO
+
+  POR QUE A OBSERVAÇÃO NÃO APARECIA. O retrato do documento já guardava as
+  observações do orçamento (`condicoes.observacoes`, no JSON e no hash),
+  mas só a folha do TERMO antigo (folha_termo.html) e a da O.S.
+  (servico.html) as desenhavam. A folha do CONTRATO DE COMPRA E VENDA
+  (contrato.html), que é o papel de agora, não tinha esse bloco: a
+  observação ficava no orçamento e no JSON, e o cliente não a via. (O
+  `contrato.observacoes()` é outra coisa: os avisos para a equipe no
+  cartão, nunca texto do contrato.)
+
+  O QUE MUDOU.
+    * Orçamento: campo novo "Adendo ao contrato" (Orcamento.adendo_
+      contrato, texto livre de várias linhas, até 6000 caracteres), na
+      janela do orçamento, embaixo das Observações, com a ajuda "Entra no
+      contrato como cláusula adicional, antes das assinaturas". As
+      Observações ganharam a ajuda "Saem no contrato, na seção
+      Observações". Quando as Observações têm texto e o adendo está vazio,
+      aparece o atalho "Usar a observação como adendo" (copia o texto, o
+      botão some, um toast lembra de salvar). Pertence ao bloco comercial
+      (quem edita o orçamento); "Refazer proposta" leva o adendo junto.
+    * O retrato (documento_assinatura.retrato e documento_servico.
+      retrato_do_orcamento) ganhou duas chaves: `observacoes_contrato` (o
+      texto das Observações) e `adendo` ({titulo, numero, rotulo, texto}:
+      a cláusula numerada depois da última -- a 12ª no contrato de onze; na
+      O.S. do orçamento, a seguinte à última dela). O texto vai como o dono
+      escreveu (só espaço sobrando e linhas em branco repetidas saem:
+      contrato.texto_livre). Está no JSON, portanto no SHA-256: é parte do
+      que o cliente assina.
+    * A folha (documento_assinatura/observacoes_e_adendo.html, incluída
+      no contrato e na O.S.; o termo antigo também mostraria): depois da
+      última cláusula e antes do fecho e das assinaturas, a seção
+      "Observações" e a seção "ADENDO — CLÁUSULA ADICIONAL" com
+      "Cláusula 12ª." no estilo das outras cláusulas. O texto é escapado
+      pelo Django (um "<b>" digitado sai como texto) e as quebras de linha
+      viram <br>. Aparece na página de assinar, na via do painel, na
+      cópia do cliente e na impressão (é a mesma folha). CSS: seção nova
+      no fim de site/paginas/assinatura.css.
+    * O documento GERADO ANTES não tem as chaves novas e continua
+      mostrando só o que o cliente viu quando assinou (nada muda num
+      documento assinado).
+
+  DOCUMENTO JÁ GERADO É RETRATO CONGELADO. O adendo novo só entra no papel
+  com um documento novo:
+    * salvar o orçamento pela janela com o adendo (ou as observações)
+      mudado REFAZ sozinho o contrato que espera assinatura -- a regra da
+      seção 123 (edicao_orcamento.assinatura_do_contrato agora inclui o
+      adendo): o anterior vira substituído e os links dele morrem;
+    * o cartão do documento AVISA quando o papel ficou para trás do
+      orçamento ("O orçamento mudou depois deste documento: o adendo / as
+      observações de agora não está no contrato...") com o botão "Gerar de
+      novo" (documento_assinatura.mudancas_do_orcamento, sem consulta).
+      É o caso de um contrato gerado antes desta mudança, como o da Ana;
+    * o resumo ao lado do cartão mostra as Observações e o Adendo (com o
+      número da cláusula) do papel; antes de gerar, os do orçamento.
+  Contrato ASSINADO não muda: o caminho é o "Gerar adendo" (parte C).
+
+  O CONTRATO DO PEDIDO DO SITE (seção 145) não tem orçamento, então não
+  tem de onde vir um adendo; a folha é a mesma e o mostraria.
+
+  ARQUIVOS (A): sistema_interno/models.py (Orcamento.adendo_contrato),
+  migrations/0089_orcamento_adendo_contrato.py (só esquema), contrato.py
+  (texto_livre, ultima_clausula, adendo_do_retrato, extras_do_orcamento),
+  documento_assinatura.py (retrato, mudancas_do_orcamento),
+  documento_servico.py (retrato_do_orcamento), edicao_orcamento.py,
+  views_gestao.py (gravar, serializar, comparar, refazer),
+  views_documento_assinatura.py, templates/orcamentos_inner.html (o campo
+  e o atalho), templates/documento_assinatura/{observacoes_e_adendo,
+  contrato,servico,folha_termo,cartao,resumo}.html,
+  static/interno/interno_modern.css e documento-assinatura.css (seções
+  novas no fim), core/static/site/paginas/assinatura.css.
+  TESTES (A): sistema_interno/tests_adendo_contrato.py.

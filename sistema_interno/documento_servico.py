@@ -942,7 +942,7 @@ def retrato_do_orcamento(orcamento, dados=None, *, quando=None) -> dict:
         Decimal("0.00") if status_pagamento == Orcamento.StatusPagamento.ESTORNADO
         else (orcamento.valor_pago or 0)
     )
-    return _montar(
+    retrato = _montar(
         origem="orcamento",
         numero=orcamento.numero_documento,
         versao=orcamento.versao,
@@ -985,6 +985,13 @@ def retrato_do_orcamento(orcamento, dados=None, *, quando=None) -> dict:
             },
         },
     )
+    # O ADENDO DO ORÇAMENTO (seção 172): a cláusula adicional, numerada
+    # depois da última da ordem de serviço. As observações já saem no papel
+    # da O.S. ("Observações", no quadro do serviço).
+    from .contrato import adendo_do_retrato
+
+    retrato["adendo"] = adendo_do_retrato(getattr(orcamento, "adendo_contrato", ""), retrato["secoes"])
+    return retrato
 
 
 def _endereco(endereco) -> str:

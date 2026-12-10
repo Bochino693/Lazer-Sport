@@ -32,6 +32,8 @@
         <div><dt>Pagamento na emissão</dt><dd>{{ conteudo.pagamento.rotulo }}</dd></div>
         <div><dt>Garantia (Cláusula 6ª)</dt><dd>{{ conteudo.garantia.rotulo }}</dd></div>
       {% endif %}
+      {% if conteudo.observacoes_contrato %}<div class="largo"><dt>Observações</dt><dd class="ls-doc-texto-livre">{{ conteudo.observacoes_contrato|linebreaksbr }}</dd></div>{% endif %}
+      {% if conteudo.adendo %}<div class="largo"><dt>Adendo ({{ conteudo.adendo.rotulo|cut:"." }})</dt><dd class="ls-doc-texto-livre">{{ conteudo.adendo.texto|linebreaksbr }}</dd></div>{% endif %}
       {% if conteudo.tipo == "contrato" %}
         <div><dt>Entrega (Cláusula 3ª)</dt><dd>{% if conteudo.prazo.dias == 0 %}Pronta entrega{% else %}{{ conteudo.prazo.numero }} {{ conteudo.prazo.unidade }}{% endif %}</dd></div>
         <div><dt>Vendedor</dt><dd>{{ conteudo.vendedor.representante_nome }}</dd></div>
@@ -55,6 +57,8 @@
         <div><dt>Já recebido</dt><dd>{{ orcamento.valor_pago|reais }}</dd></div>
       {% endif %}
       {% if orcamento.forma_envio %}<div><dt>Envio</dt><dd>{{ orcamento.forma_envio }}</dd></div>{% endif %}
+      {% if orcamento.observacoes %}<div class="largo"><dt>Observações</dt><dd class="ls-doc-texto-livre">{{ orcamento.observacoes|linebreaksbr }}</dd></div>{% endif %}
+      {% if orcamento.adendo_contrato %}<div class="largo"><dt>Adendo (cláusula adicional)</dt><dd class="ls-doc-texto-livre">{{ orcamento.adendo_contrato|linebreaksbr }}</dd></div>{% endif %}
       <div data-doc-so-modelo="compra_venda"{% if modelo_sugerido == "servico" %} hidden{% endif %}><dt>Entrega (Cláusula 3ª)</dt><dd>{{ prazo_entrega }} dia{{ prazo_entrega|pluralize }} út{{ prazo_entrega|pluralize:"il,eis" }}{% if orcamento.prazo_producao_dias is None %} <small>(padrão)</small>{% endif %}</dd></div>
     </dl>
   {% endif %}

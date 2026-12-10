@@ -286,9 +286,13 @@ def retrato(orcamento, dados=None) -> dict:
         )
 
     agora = timezone.localtime()
+    partes = contrato.partes_do_contrato(orcamento, dados, quando=agora)
     return {
         "modelo": VERSAO_DO_MODELO,
-        **contrato.partes_do_contrato(orcamento, dados, quando=agora),
+        **partes,
+        # As observações do orçamento e o adendo (seção 172): no papel, e
+        # por isso no hash.
+        **contrato.extras_do_orcamento(orcamento, partes["secoes"]),
         "emitido_em": agora.isoformat(timespec="seconds"),
         "emitido_em_texto": agora.strftime("%d/%m/%Y às %H:%M"),
         "empresa": empresa,
@@ -339,6 +343,34 @@ def retrato(orcamento, dados=None) -> dict:
             "observacoes": (orcamento.observacoes or "").strip(),
         },
     }
+
+
+def mudancas_do_orcamento(orcamento, documento) -> list[str]:
+    """O que o orçamento de AGORA tem e o documento que espera assinatura não.
+
+    O retrato é congelado: o que o dono escreve depois no adendo ou nas
+    observações só entra no papel ao "Gerar de novo" (a janela do orçamento
+    já refaz sozinha o contrato que espera assinatura quando salva; isto
+    cobre o documento gerado ANTES de o papel levar o adendo e as
+    observações -- o caso que o dono contou -- e o que mudar por outro
+    caminho). Devolve ["o adendo", "as observações"] (o que mudou), sem
+    consulta: o orçamento e o documento já estão na mão.
+    """
+    from .contrato import texto_livre
+
+    if documento is None or not documento.aguardando or not documento.orcamento_id:
+        return []
+    conteudo = documento.conteudo or {}
+    servico = e_servico(conteudo)
+    if not (servico or e_contrato(conteudo)):
+        return []
+    mudou = []
+    no_papel = ((conteudo.get("adendo") or {}).get("texto") or "")
+    if texto_livre(getattr(orcamento, "adendo_contrato", "")) != no_papel:
+        mudou.append("o adendo")
+    if not servico and texto_livre(orcamento.observacoes) != (conteudo.get("observacoes_contrato") or ""):
+        mudou.append("as observações")
+    return mudou
 
 
 def e_contrato(conteudo) -> bool:

@@ -239,13 +239,15 @@ def assinatura_do_contrato(orcamento, itens) -> tuple:
 
     O cliente (cadastro, nome, contato, WhatsApp e e-mail), os itens, o
     frete, o desconto ou o valor final, a forma de pagamento (a Cláusula
-    2ª), a forma de envio e as observações. A validade não entra: depois
+    2ª), a forma de envio, as observações e o adendo (seção 172). A validade não entra: depois
     da aprovação ela não diz nada ao contrato.
     """
     return (
         orcamento.cliente_id, orcamento.nome_cliente, orcamento.contato,
         orcamento.whatsapp_cliente, orcamento.email_cliente,
         orcamento.forma_envio, orcamento.observacoes,
+        # o adendo ao contrato (seção 172) é cláusula: mudou, o contrato muda
+        orcamento.adendo_contrato,
         orcamento.desconto, orcamento.frete, orcamento.valor_final,
         orcamento.forma_pagamento, linhas_dos_itens(itens),
     )

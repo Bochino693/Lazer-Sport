@@ -2083,6 +2083,17 @@ class Orcamento(Prime):
         help_text="Ex.: retirada, transportadora ou entrega Lazer & Sport.",
     )
     observacoes = models.TextField(blank=True)
+    # O ADENDO AO CONTRATO (LEIA-ME-V10, seção 172). O dono: "quando fazer
+    # um orçamento, poder adicionar um adendo e também a observação ser
+    # vista no contrato". Texto livre da equipe que entra no documento de
+    # assinatura como uma cláusula adicional, numerada depois da última,
+    # antes das assinaturas -- e por isso no retrato e no hash. As
+    # observações continuam sendo outra coisa (aparecem numa seção própria).
+    adendo_contrato = models.TextField(
+        "Adendo ao contrato",
+        blank=True,
+        help_text="Entra no contrato como cláusula adicional, antes das assinaturas.",
+    )
     responsavel = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

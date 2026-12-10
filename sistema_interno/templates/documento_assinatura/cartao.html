@@ -180,6 +180,25 @@
     </div>
   </div>
 
+  {% if mudancas_do_orcamento %}
+    {% comment %}
+      O ORÇAMENTO MUDOU DEPOIS DESTE DOCUMENTO (seção 172): o adendo ou as
+      observações de agora não estão no papel que o cliente vai assinar (o
+      retrato é congelado). "Gerar de novo" monta o papel com o texto de
+      agora e invalida os links que já saíram.
+    {% endcomment %}
+    <div class="ls-doc-mudou" role="note" data-doc-mudou>
+      <span class="ls-doc-icone ambar"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></span>
+      <div>
+        <strong>O orçamento mudou depois deste documento</strong>
+        <p>{{ mudancas_do_orcamento|join:" e "|capfirst }} de agora {% if mudancas_do_orcamento|length > 1 %}não estão{% else %}não está{% endif %} no {% if e_servico %}papel{% else %}contrato{% endif %} que o cliente vai assinar. Gere de novo para ele sair com o texto de agora: o link que já saiu deixa de valer.</p>
+        <button type="button" class="btn btn-sm btn-warning" data-doc-acao="refazer">
+          <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Gerar de novo
+        </button>
+      </div>
+    </div>
+  {% endif %}
+
   <div class="ls-doc-corpo">
     <div class="ls-doc-qr" data-doc-qr aria-busy="true">
       <span class="ls-doc-qr-espera"><span class="ls-doc-giro" aria-hidden="true"></span> Gerando link seguro…</span>
