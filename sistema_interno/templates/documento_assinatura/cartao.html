@@ -87,6 +87,15 @@
     </button>
   </div>
 
+{% elif situacao_cartao == "substituido" %}
+  {# O adendo que esperava assinatura e foi trocado por outro (seção 172). #}
+  <div class="ls-doc-vazio">
+    <span class="ls-doc-icone neutro"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></span>
+    <h2>Substituído por um adendo mais novo</h2>
+    <p>Este adendo não vale mais e os links dele deixaram de funcionar. O que vale está no documento original.</p>
+    <a class="btn btn-outline-secondary" href="{{ urls.lista }}"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Voltar ao documento original</a>
+  </div>
+
 {% elif documento.assinado %}
   <header class="ls-doc-topo">
     <span class="ls-doc-icone verde"><i class="bi bi-patch-check-fill" aria-hidden="true"></i></span>
@@ -102,6 +111,14 @@
       <figcaption>{{ documento.assinante_nome }}</figcaption>
     </figure>
     <dl class="ls-doc-dados">
+      {% if e_adendo %}
+      <div><dt>Adendo</dt><dd>nº {{ conteudo.numero }} · {{ conteudo.adendo.rotulo|cut:"." }}</dd></div>
+      <div><dt>Adita</dt><dd>{{ conteudo.original.papel }} nº {{ conteudo.original.numero }}</dd></div>
+      <div><dt>IP</dt><dd>{{ documento.assinatura_ip|default:"—" }}</dd></div>
+      <div><dt>Links gerados</dt><dd>{{ documento.links_gerados }}</dd></div>
+      <div class="largo"><dt>Integridade (SHA-256)</dt><dd class="ls-doc-hash">{{ documento.hash_conteudo }}</dd></div>
+    </dl>
+      {% else %}
       <div><dt>Orçamento</dt><dd>nº {{ conteudo.orcamento.numero }} · v{{ conteudo.orcamento.versao }}</dd></div>
       <div><dt>{% if e_servico %}Total do serviço{% else %}Total da compra{% endif %}</dt><dd>{{ conteudo.valores.total|reais }}</dd></div>
       {# O pagamento de AGORA (o estágio seguinte), e não o do papel. #}
@@ -110,6 +127,7 @@
       <div><dt>Links gerados</dt><dd>{{ documento.links_gerados }}</dd></div>
       <div class="largo"><dt>Integridade (SHA-256)</dt><dd class="ls-doc-hash">{{ documento.hash_conteudo }}</dd></div>
     </dl>
+      {% endif %}
   </div>
   <div class="ls-doc-acoes">
     <a class="btn btn-success btn-lg" href="{{ urls.via }}?imprimir=1" target="_blank" rel="noopener" data-doc-pdf>
@@ -119,6 +137,8 @@
       <i class="bi bi-file-text me-1" aria-hidden="true"></i> Ver documento
     </a>
   </div>
+  {# O adendo do documento já assinado (seção 172): a lista e o "Gerar adendo". #}
+  {% include "documento_assinatura/adendos.html" %}
 
 {% elif situacao_cartao == "suspenso" %}
   {% comment %}
@@ -242,9 +262,11 @@
         <a class="btn btn-sm btn-outline-secondary" href="{{ urls.via }}" target="_blank" rel="noopener">
           <i class="bi bi-eye me-1" aria-hidden="true"></i> Conferir documento
         </a>
+        {% if not e_adendo %}
         <button type="button" class="btn btn-sm btn-outline-warning" data-doc-acao="refazer">
           <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> Gerar de novo
         </button>
+        {% endif %}
       </div>
     </div>
   </div>

@@ -1,0 +1,23 @@
+{% comment %}
+  A FOLHA DO "GERAR ADENDO" (LEIA-ME-V10, seção 172): o texto da cláusula
+  adicional, de várias linhas. Vem com o "Adendo ao contrato" do orçamento
+  (quando há) e oferece "Usar a observação do orçamento". Fora do cartão de
+  propósito: o cartão é trocado inteiro quando o estado muda, a folha fica.
+{% endcomment %}
+<div class="ls-doc-folha" id="docAdendoFolha" role="dialog" aria-modal="true" aria-labelledby="docAdendoTitulo" hidden>
+  <div class="ls-doc-folha-fundo" data-doc-adendo-fechar></div>
+  <div class="ls-doc-folha-caixa ls-doc-folha-adendo">
+    <span class="ls-doc-folha-alca" aria-hidden="true"></span>
+    <span class="ls-doc-icone acento"><i class="bi bi-file-earmark-plus" aria-hidden="true"></i></span>
+    <h2 id="docAdendoTitulo">Gerar adendo</h2>
+    <p>O documento assinado não muda. O adendo é um documento novo, com esta cláusula a mais, que o cliente assina no celular pelo mesmo link de 24 horas.</p>
+    <label class="form-label" for="docAdendoTexto">Texto do adendo</label>
+    <textarea class="form-control" id="docAdendoTexto" rows="6" maxlength="6000"
+              placeholder="Ex.: O VENDEDOR entregará, junto com o equipamento..."></textarea>
+    <button type="button" class="btn btn-sm btn-outline-primary mt-2" data-doc-adendo-obs hidden>
+      <i class="bi bi-arrow-down-square me-1" aria-hidden="true"></i> Usar a observação do orçamento
+    </button>
+    <button type="button" class="btn btn-success btn-lg w-100 mt-3" data-doc-adendo-confirmar>Gerar adendo</button>
+    <button type="button" class="btn btn-outline-secondary btn-lg w-100 mt-2" data-doc-adendo-fechar>Cancelar</button>
+  </div>
+</div>

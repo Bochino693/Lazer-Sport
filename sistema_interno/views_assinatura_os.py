@@ -152,7 +152,17 @@ class _BaseDocumentoOS(OrdemServicoInternoRequiredMixin, View):
             ),
             # Sem documento, o resumo mostra a O.S. de agora.
             "itens": [] if documento else list(ordem.itens.all()),
+            # O documento ASSINADO ganha os adendos (seção 172).
+            **self._adendos(request, documento),
         }
+
+    @staticmethod
+    def _adendos(request, documento):
+        if documento is None or not documento.assinado:
+            return {"pode_adendo": False, "adendos": []}
+        from .views_adendo import contexto_dos_adendos
+
+        return contexto_dos_adendos(request, documento)
 
     def partes_html(self, request, ordem, documento):
         """O cartão e o resumo, renderizados para o JSON trocar na tela."""

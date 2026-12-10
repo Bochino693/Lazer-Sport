@@ -75,10 +75,15 @@ CAPACIDADE_DO_OBJETO = {
     "orcamentos": "assinaturas_orcamentos", "os": "assinaturas_os", "pedidos": "assinaturas_pedidos",
 }
 
-_DA_ORDEM = Q(orcamento__isnull=True, ordem_servico__isnull=False)
+#: O ADENDO de um documento assinado (seção 172) não tem origem própria:
+#: ele entra no objeto do documento ORIGINAL (o orçamento ou a O.S.).
+_DA_ORDEM = (
+    Q(orcamento__isnull=True, ordem_servico__isnull=False)
+    | Q(adendo_de__orcamento__isnull=True, adendo_de__ordem_servico__isnull=False)
+)
 #: O contrato do pedido do site (seção 145): a terceira origem.
 _DO_PEDIDO = Q(pedido__isnull=False)
-_DO_ORCAMENTO = Q(orcamento__isnull=False)
+_DO_ORCAMENTO = Q(orcamento__isnull=False) | Q(adendo_de__orcamento__isnull=False)
 
 
 def documentos_visiveis(user):
@@ -89,7 +94,7 @@ def documentos_visiveis(user):
         do_orcamento = _DO_ORCAMENTO
         if acesso["orcamentos_proprios"]:
             # a carteira do Ambulante: a mesma regra de `permissoes.limitar_orcamentos`
-            do_orcamento &= Q(orcamento__responsavel=user)
+            do_orcamento &= Q(orcamento__responsavel=user) | Q(adendo_de__orcamento__responsavel=user)
         visiveis |= do_orcamento
     if acesso["assinaturas_os"]:
         visiveis |= _DA_ORDEM
@@ -108,7 +113,13 @@ def do_cliente(cliente_id) -> Q:
     O contrato do orçamento ligado a ele, ou a ordem de serviço ligada a
     ele -- nunca pelo nome digitado (dois "Buffet Alegria" não se misturam).
     """
-    return Q(orcamento__cliente_id=cliente_id) | (_DA_ORDEM & Q(ordem_servico__cliente_id=cliente_id))
+    return (
+        Q(orcamento__cliente_id=cliente_id)
+        | (_DA_ORDEM & Q(ordem_servico__cliente_id=cliente_id))
+        # o adendo (seção 172): o cliente do documento original
+        | Q(adendo_de__orcamento__cliente_id=cliente_id)
+        | Q(adendo_de__orcamento__isnull=True, adendo_de__ordem_servico__cliente_id=cliente_id)
+    )
 
 
 def contagem_por_cliente(user, ids) -> dict:
@@ -125,7 +136,10 @@ def contagem_por_cliente(user, ids) -> dict:
         documentos_visiveis(user)
         .annotate(cliente_do_documento=Case(
             When(orcamento__isnull=False, then=F("orcamento__cliente_id")),
-            default=F("ordem_servico__cliente_id"),
+            When(ordem_servico__isnull=False, then=F("ordem_servico__cliente_id")),
+            # o adendo (seção 172): o cliente do documento original
+            When(adendo_de__orcamento__isnull=False, then=F("adendo_de__orcamento__cliente_id")),
+            default=F("adendo_de__ordem_servico__cliente_id"),
         ))
         .filter(cliente_do_documento__in=ids)
         .values("cliente_do_documento")
@@ -164,6 +178,8 @@ def _cartao(documento, acesso) -> dict:
     conteudo = documento.conteudo or {}
     if documento.pedido_id:
         return _cartao_do_pedido(documento, conteudo)
+    if documento.adendo_de_id:
+        return _cartao_do_adendo(documento, conteudo, acesso)
     orcamento = documento.orcamento if documento.orcamento_id else None
     ordem = None if orcamento is not None else documento.ordem_servico
     if orcamento is not None:
@@ -206,6 +222,48 @@ def _cartao(documento, acesso) -> dict:
         "url_via": via,
         "url_imprimir": f"{via}&imprimir=1",
         "url_pagina": pagina,
+        "pode_qr": pode_qr,
+    }
+
+
+def _cartao_do_adendo(documento, conteudo, acesso) -> dict:
+    """O card do ADENDO (seção 172): no objeto do documento original."""
+    from .documento_adendo import urls_do_adendo
+
+    original = documento.adendo_de
+    urls = urls_do_adendo(documento.pk)
+    if original.orcamento_id:
+        orcamento = original.orcamento
+        lista = reverse("orcamentos_inner", urlconf=URLCONF)
+        objeto = {
+            "tipo": "orcamento",
+            "rotulo": f"Orçamento nº {orcamento.numero_documento}",
+            "icone": "bi-file-earmark-text-fill",
+            "url": f"{lista}?q={orcamento.pk}&editar={orcamento.pk}",
+        }
+        cliente, cliente_id = orcamento.nome_cliente, orcamento.cliente_id
+        pode_qr = acesso["orcamentos_editar_comercial"]
+    else:
+        ordem = original.ordem_servico
+        lista = reverse("ordens_servico_inner", urlconf=URLCONF)
+        pode_qr = acesso["ordens_servico_editar"]
+        objeto = {
+            "tipo": "os",
+            "rotulo": f"O.S. {ordem.numero_documento}",
+            "icone": "bi-clipboard2-check-fill",
+            "url": f"{lista}?q={ordem.numero_documento}" + (f"&editar={ordem.pk}" if pode_qr else ""),
+        }
+        cliente, cliente_id = ordem.nome_cliente, ordem.cliente_id
+    return {
+        "documento": documento,
+        "objeto": objeto,
+        "cliente": cliente or (conteudo.get("cliente") or {}).get("nome") or "Cliente sem nome",
+        "cliente_id": cliente_id,
+        "papel": f"{papel_curto(conteudo)} {conteudo.get('numero', '')}".strip(),
+        "situacao": "assinado" if documento.assinado else "aguardando",
+        "url_via": urls["via"],
+        "url_imprimir": f"{urls['via']}?imprimir=1",
+        "url_pagina": urls["pagina"],
         "pode_qr": pode_qr,
     }
 
@@ -314,12 +372,18 @@ class AssinaturasInnerView(InternoRequiredMixin, View):
             da_busca = (
                 Q(orcamento__nome_cliente__icontains=busca)
                 | Q(ordem_servico__nome_cliente__icontains=busca)
+                | Q(adendo_de__orcamento__nome_cliente__icontains=busca)
+                | Q(adendo_de__ordem_servico__nome_cliente__icontains=busca)
                 | Q(assinante_nome__icontains=busca)
                 | (_DO_PEDIDO & Q(conteudo__cliente__nome__icontains=busca))
             )
             numero = _numero_buscado(busca)
             if numero:
-                da_busca |= Q(orcamento_id=numero) | (_DA_ORDEM & Q(ordem_servico_id=numero)) | Q(pedido_id=numero)
+                da_busca |= (
+                    Q(orcamento_id=numero) | (_DA_ORDEM & Q(ordem_servico_id=numero)) | Q(pedido_id=numero)
+                    | Q(adendo_de__orcamento_id=numero)
+                    | Q(adendo_de__orcamento__isnull=True, adendo_de__ordem_servico_id=numero)
+                )
 
         # Os números dos chips, numa consulta só: cada chip conta o que ele
         # mostraria com a busca e com o OUTRO filtro como estão.
@@ -336,7 +400,10 @@ class AssinaturasInnerView(InternoRequiredMixin, View):
 
         lista = (
             com_busca.filter(do_objeto, da_situacao)
-            .select_related("orcamento", "ordem_servico", "pedido")
+            .select_related(
+                "orcamento", "ordem_servico", "pedido",
+                "adendo_de__orcamento", "adendo_de__ordem_servico",
+            )
             # o traço (PNG) e o diário não aparecem no card: não viajam
             .defer("assinatura_png", "diario", "assinatura_navegador")
             .annotate(quando=Coalesce("assinado_em", "criacao"))

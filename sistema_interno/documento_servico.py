@@ -1182,6 +1182,9 @@ def papel_curto(conteudo) -> str:
     """"Ordem de serviço", "Contrato de compra e venda" ou "Termo de compra"."""
     from .contrato import e_contrato
 
+    if (conteudo or {}).get("tipo") == "adendo":
+        # o adendo de um documento assinado (seção 172)
+        return conteudo.get("titulo_curto") or "Adendo"
     if e_servico(conteudo):
         return TITULO_CURTO
     if e_contrato(conteudo):

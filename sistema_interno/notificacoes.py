@@ -199,6 +199,8 @@ def avisar_documento_assinado(documento):
     cliente fora da tela de bloqueio. Não vibra -- é um fecho, não uma
     urgência.
     """
+    if documento.adendo_de_id:
+        return avisar_adendo_assinado(documento)
     if documento.pedido_id:
         return avisar_contrato_do_pedido_assinado(documento)
     if documento.ordem_servico_id and not documento.orcamento_id:
@@ -210,6 +212,33 @@ def avisar_documento_assinado(documento):
             "titulo": f"Orçamento #{orcamento.pk}: termo assinado",
             "corpo": "O cliente assinou o termo de compra. O PDF está no cartão do documento.",
             "url": f"/orcamentos/{orcamento.pk}/documento/",
+            "marca": _marca(f"documento-assinatura:{documento.pk}"),
+            "urgente": False,
+        },
+    )
+
+
+def avisar_adendo_assinado(documento):
+    """O cliente assinou o ADENDO de um documento (LEIA-ME-V10, seção 172).
+
+    Vai para quem cuida do objeto do original (o orçamento ou a O.S.), como
+    o aviso do próprio documento. Não vibra.
+    """
+    original = documento.adendo_de
+    if original.orcamento_id:
+        orcamento = original.orcamento
+        pessoas, titulo = _quem_cuida_de_orcamento(orcamento), f"Orçamento #{orcamento.pk}: adendo assinado"
+    elif original.ordem_servico_id:
+        ordem = original.ordem_servico
+        pessoas, titulo = _quem_cuida_de_ordem(ordem), f"{ordem.numero_documento}: adendo assinado"
+    else:
+        return None
+    return _entregar(
+        pessoas,
+        {
+            "titulo": titulo,
+            "corpo": "O cliente assinou o adendo. O PDF está na tela do adendo.",
+            "url": f"/adendos/{documento.pk}/",
             "marca": _marca(f"documento-assinatura:{documento.pk}"),
             "urgente": False,
         },

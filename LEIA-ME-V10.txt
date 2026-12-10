@@ -14112,3 +14112,130 @@ B) UM LINK SÓ POR DOCUMENTO: O TEMPO NÃO RECOMEÇA
   novo troca; os links de antes valem; o WhatsApp; a página com o prazo do
   link em dois aparelhos; Meus pedidos; a O.S.) e o teste do painel em
   tests_documento_assinatura.py (pedir de novo não conta).
+
+C) O ADENDO DE UM DOCUMENTO JÁ ASSINADO ("GERAR ADENDO")
+
+  Um documento assinado NÃO se altera: o retrato e os dois SHA-256 são a
+  prova do que o cliente assinou. O caminho certo é um documento NOVO,
+  curto, só com o adendo.
+
+  COMO A EQUIPE USA. No cartão do documento ASSINADO (o contrato ou a O.S.
+  do orçamento, em Orçamentos > o orçamento > Documento; ou a O.S., em
+  Ordens de serviço > Assinatura), o bloco "Adendos" lista os adendos
+  (Aguardando / Assinado, cada um com a tela dele) e tem o botão "Gerar
+  adendo". Ele abre uma folha com o texto (vem preenchido com o "Adendo ao
+  contrato" do orçamento, quando há) e o atalho "Usar a observação do
+  orçamento". "Gerar adendo" cria o documento e abre a tela dele, com o
+  mesmo cartão do contrato: o QR, o link único de 24 horas (parte B),
+  "Enviar no WhatsApp" (a conversa fala do adendo), "Gerar novo link", o
+  "já assinou?" a cada 10 s e o diário. Quando o orçamento tem um "Adendo
+  ao contrato" que não está no papel assinado (nem num adendo assinado), o
+  cartão do assinado avisa.
+
+  O PAPEL DO ADENDO (documento_assinatura/adendo.html): o cabeçalho de
+  sempre com "Adendo nº 0012/2026-A1"; o título "ADENDO AO CONTRATO" (ou
+  "ADENDO À ORDEM DE SERVIÇO"); o quadro "Documento original" (o papel e o
+  número, a versão, o código, a emissão, quando e por quem foi assinado e o
+  SHA-256 dele); a abertura com as partes ("As partes do Contrato de compra
+  e venda nº ... — de um lado, ..., na qualidade de VENDEDOR, e, do outro
+  lado, ..., na qualidade de COMPRADOR — resolvem aditá-lo com a cláusula
+  abaixo."); a cláusula adicional, numerada depois da última em vigor (a do
+  original, o adendo dele e os adendos já assinados: 12ª, 13ª...); "Permanecem
+  inalteradas e em pleno vigor todas as demais cláusulas..."; o fecho, a
+  cidade e a data; as assinaturas (VENDEDOR/COMPRADOR ou
+  CONTRATADA/CONTRATANTE) e, assinado, o registro da assinatura eletrônica.
+
+  A ASSINATURA. O mesmo fluxo e as mesmas conferências: a página
+  /assinar/<link>/ ("Leia o adendo abaixo — uma cláusula a mais no
+  contrato que você já assinou; o resto continua como está"), nome, o
+  CPF/CNPJ conferido com o do cadastro ou, sem ele, com o de quem assinou
+  o original, "Li e concordo com este adendo...", o traço; a cópia do
+  cliente (/assinado/<código>/), a via do painel (/adendos/<id>/via/) e a
+  impressão; a assinatura do representante (seção 152) depois de
+  assinado. O aviso no telefone da equipe ("Orçamento #N: adendo
+  assinado") e o histórico do orçamento ("Adendo ao contrato gerado
+  (Cláusula 12ª)" e "... assinado no celular").
+
+  REGRAS. Só para documento assinado (o que espera assinatura recebe o
+  adendo pelo orçamento e "Gerar de novo"); adendo de adendo não existe;
+  gerar outro antes de o anterior ser assinado SUBSTITUI o que esperava
+  (os links dele morrem; a tela dele diz "Substituído por um adendo mais
+  novo"). O contrato do pedido do site não recebe adendo pelo painel (o
+  cliente assina por Meus pedidos; não há cartão da equipe).
+
+  ONDE MORA. DocumentoAssinatura com `adendo_de` (o original) e SEM origem
+  própria -- orçamento, O.S. e pedido vazios: nenhuma regra de "o
+  documento do orçamento" (a régua, a lista, a trava do assinado, a venda,
+  Meus pedidos) o confunde com o contrato. A restrição "uma origem só"
+  ganhou a quarta forma (só `adendo_de`). Migração 0091 (só esquema). Na
+  tela Assinaturas ele entra no objeto do ORIGINAL (o chip, a busca pelo
+  número, o filtro do cliente; o card "Adendo ao contrato 0012/2026-A1"
+  com a via e a tela dele); a exclusão completa do cliente (seção 141) o
+  leva junto com o original. O que NÃO mostra o adendo: Meus pedidos (o
+  cliente recebe o link pela equipe e a cópia pelo /assinado/).
+
+  ARQUIVOS (C): sistema_interno/documento_adendo.py e views_adendo.py
+  (novos), models.py, migrations/0091_adendo_de_documento_assinado.py,
+  documento_assinatura.py (suspensão, assinar, diário, WhatsApp),
+  documento_servico.py (papel_curto), notificacoes.py, urls.py
+  (/documentos/<id>/adendo/ e /adendos/<id>/{,link/,estado/,via/}),
+  views_documento_assinatura.py e views_assinatura_os.py (o bloco no
+  cartão assinado), views_assinaturas.py, exclusao_cliente.py, templates
+  adendo_inner.html e documento_assinatura/{adendo,adendos,folha_adendo,
+  resumo_adendo,cartao,folha}.html, assinatura_os/cartao.html,
+  documento_assinatura_inner.html e assinatura_os_inner.html (a folha),
+  static/interno/documento-assinatura.{js,css}; core/views_assinatura.py e
+  templates/assinatura_publica.html, core/static/site/paginas/assinatura.css.
+  TESTES (C): sistema_interno/tests_adendo_assinado.py; tests_urls.py
+  conhece as rotas novas.
+
+D) O CASO DA ANA (sem migração: o repositório é público e dado de cliente
+   não entra nele)
+
+  Nada foi gravado no banco do site no ar. O dono resolve pelo painel:
+
+  SE O CONTRATO DA ANA AINDA NÃO FOI ASSINADO:
+    1. Orçamentos > abrir o orçamento da Ana (Ver/Editar).
+    2. Embaixo das Observações, no campo "Adendo ao contrato", tocar em
+       "Usar a observação como adendo" (ou escrever o texto). Se o texto
+       da observação não deve aparecer também como Observação, apagar das
+       Observações.
+    3. "Salvar orçamento". Com o contrato esperando assinatura, o sistema
+       já refaz o contrato sozinho (janela "Contrato refeito"). Se não
+       refizer, ou se o contrato tiver sido gerado antes desta versão, o
+       cartão do documento mostra "O orçamento mudou depois deste
+       documento": tocar em "Gerar de novo" e confirmar.
+    4. No cartão do documento, "Enviar no WhatsApp" (ou copiar o link). O
+       link anterior deixou de valer; o novo é um só, o mesmo em qualquer
+       PC.
+  SE O CONTRATO DA ANA JÁ FOI ASSINADO:
+    1. Orçamentos > o orçamento da Ana > Documento (o cartão "Documento
+       assinado").
+    2. No bloco "Adendos", "Gerar adendo". O texto vem do "Adendo ao
+       contrato" do orçamento, se houver; senão, tocar em "Usar a
+       observação do orçamento" (ou escrever). Conferir e tocar em "Gerar
+       adendo".
+    3. Na tela do adendo que abre, "Enviar no WhatsApp". A Ana assina no
+       celular (o mesmo CPF do contrato); o cartão vira "Assinado" sozinho
+       e o PDF sai em "Baixar PDF".
+
+CONFERIDO NO NAVEGADOR (Chromium pelo Playwright, servidor local com banco
+SQLite próprio e dados SINTÉTICOS; prints fora do repositório):
+  * a janela do orçamento em 390 e 1366 px: o campo "Adendo ao contrato"
+    com a ajuda, o atalho "Usar a observação como adendo" (aparece com a
+    observação e o adendo vazio; copia e some);
+  * a página de assinar em 390 e 1366 px: "Observações" e "ADENDO —
+    CLÁUSULA ADICIONAL" / "Cláusula 12ª." depois da 11ª, com o parágrafo
+    em branco guardado; a impressão (PDF A4 de 3 folhas) com o adendo
+    antes do fecho e das assinaturas;
+  * dois PCs (duas sessões de equipe) no cartão do mesmo contrato: o
+    mesmo link, "Link nº 1 · vale até ..." igual nos dois; atualizar a
+    página do primeiro devolveu o mesmo link e o mesmo prazo; a folha do
+    "Gerar novo link";
+  * o contrato assinado: o bloco "Adendos", a folha "Gerar adendo" (390 e
+    1366) com "Usar a observação do orçamento", a tela do adendo com o
+    link único, e a página de assinar o adendo em 390 e 1366 px;
+  * sem rolagem lateral e sem erro de JavaScript em nenhuma delas.
+NÃO CONFERIDO NO NAVEGADOR: a assinatura do adendo até o comprovante (está
+nos testes, que assinam de ponta a ponta), a O.S. com adendo (testes), o
+tema claro.

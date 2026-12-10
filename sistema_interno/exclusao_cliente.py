@@ -168,7 +168,11 @@ def levantar(cliente) -> Levantamento:
         OrdemServico, "ordem_anterior",
         OrdemServico.objects.filter(Q(cliente=cliente) | Q(orcamento__in=orcamentos)).values_list("pk", flat=True),
     )
-    documentos = DocumentoAssinatura.objects.filter(Q(orcamento__in=orcamentos) | Q(ordem_servico__in=ordens))
+    # o adendo de um documento assinado (seção 172) vai junto com o original
+    documentos = DocumentoAssinatura.objects.filter(
+        Q(orcamento__in=orcamentos) | Q(ordem_servico__in=ordens)
+        | Q(adendo_de__orcamento__in=orcamentos) | Q(adendo_de__ordem_servico__in=ordens)
+    )
     dos_orcamentos = Orcamento.objects.filter(pk__in=orcamentos)
     return Levantamento(
         cliente=cliente,
@@ -220,7 +224,11 @@ def apagar_com_tudo(cliente, *, autor, motivo: str = "") -> Levantamento:
         ordens = list(OrdemServico.objects.filter(pk__in=levantamento.ordens).order_by("-pk"))
         assinados = list(
             DocumentoAssinatura.objects
-            .filter(Q(orcamento__in=levantamento.orcamentos) | Q(ordem_servico__in=levantamento.ordens))
+            .filter(
+                Q(orcamento__in=levantamento.orcamentos) | Q(ordem_servico__in=levantamento.ordens)
+                | Q(adendo_de__orcamento__in=levantamento.orcamentos)
+                | Q(adendo_de__ordem_servico__in=levantamento.ordens)
+            )
             .filter(situacao=ASSINADO)
             .values_list("assinante_nome", "assinado_em")
         )

@@ -93,6 +93,8 @@
       <i class="bi bi-file-text me-1" aria-hidden="true"></i> Ver documento
     </a>
   </div>
+  {# O adendo do documento já assinado (seção 172): a lista e o "Gerar adendo". #}
+  {% include "documento_assinatura/adendos.html" %}
 
 {% elif situacao_cartao == "suspenso" %}
   <div class="ls-doc-vazio">

@@ -1,0 +1,107 @@
+{% load static contrato_extras %}
+{% comment %}
+  O ADENDO DE UM DOCUMENTO JÁ ASSINADO (LEIA-ME-V10, seção 172).
+
+  Um documento assinado não muda. O que se acrescenta depois é este papel
+  curto: o cabeçalho de sempre, o título, a REFERÊNCIA ao original (o
+  papel, o número, o código, a emissão, quem assinou e quando, o SHA-256),
+  a abertura com as partes, a cláusula adicional -- numerada depois da
+  última do original, no mesmo estilo das cláusulas (o mesmo bloco do
+  adendo do contrato, `observacoes_e_adendo.html`) --, a frase de que o
+  resto continua valendo, o fecho e as assinaturas. Tudo sai do retrato.
+{% endcomment %}
+<article class="contrato contrato-adendo" aria-label="{{ doc.titulo_curto }}" lang="pt-BR">
+
+  <header class="ct-capa">
+    <div class="ct-marca">
+      <img src="{% static 'images/logoofi.png' %}" alt="" width="60" height="60">
+      <div>
+        <strong>{{ doc.vendedor.nome_fantasia }}</strong>
+        <span>{{ doc.vendedor.razao_social }}</span>
+        <span>CNPJ {{ doc.vendedor.cnpj }}{% if doc.empresa.telefone %} · {{ doc.empresa.telefone }}{% endif %}</span>
+      </div>
+    </div>
+    <dl class="ct-meta">
+      <div><dt>Adendo nº</dt><dd>{{ doc.numero }}</dd></div>
+      {% if doc.original.codigo %}<div><dt>Código</dt><dd class="ct-codigo">{{ doc.original.codigo }}</dd></div>{% endif %}
+      <div><dt>Emitido em</dt><dd>{{ doc.emitido_em_texto }}</dd></div>
+    </dl>
+  </header>
+
+  <h1 class="ct-titulo">{{ doc.titulo }}</h1>
+
+  {# A REFERÊNCIA AO ORIGINAL: o que este adendo adita. #}
+  <section class="ct-adendo-ref" aria-label="Documento original">
+    <h2>Documento original</h2>
+    <dl>
+      <div><dt>{{ doc.original.papel }}</dt><dd>nº {{ doc.original.numero }}{% if doc.original.versao > 1 %} · v{{ doc.original.versao }}{% endif %}{% if doc.original.codigo %} · {{ doc.original.codigo }}{% endif %}</dd></div>
+      {% if doc.original.emitido_em_texto %}<div><dt>Emitido em</dt><dd>{{ doc.original.emitido_em_texto }}</dd></div>{% endif %}
+      <div><dt>Assinado</dt><dd>{% if doc.original.assinado_em_texto %}em {{ doc.original.assinado_em_texto }}{% endif %}{% if doc.original.assinante %} por {{ doc.original.assinante }}{% endif %}</dd></div>
+      <div class="largo"><dt>SHA-256 do original</dt><dd class="hash">{{ doc.original.hash }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="ct-preambulo" aria-label="Partes">
+    <p>{{ doc.abertura }}</p>
+  </section>
+
+  {% include "documento_assinatura/observacoes_e_adendo.html" %}
+
+  <section class="ct-secao" aria-label="Demais cláusulas">
+    <p class="ct-complemento">{{ doc.permanece }}</p>
+  </section>
+
+  {# O fecho e as assinaturas: um bloco só, que nunca se parte entre duas folhas. #}
+  <section class="ct-final{% if documento.assinado %} assinada{% endif %}" aria-label="Assinaturas">
+    <p class="ct-fecho">{{ doc.fecho }}</p>
+    <p class="ct-local">{{ doc.local_data }}</p>
+    <div class="ct-assinaturas">
+      {# o lado da empresa: com a assinatura do representante depois que o cliente assina (seção 152) #}
+      <div class="ct-assina ct-assina-empresa">
+        <span class="ct-assina-linha"{% if not assinatura_representante_img %} aria-hidden="true"{% endif %}>
+          {% if assinatura_representante_img %}<img src="{{ assinatura_representante_img }}" alt="Assinatura de {{ representante_nome }}">{% endif %}
+        </span>
+        <strong>{{ doc.partes.empresa }}</strong>
+        <span>{{ doc.vendedor.representante_nome|default:representante_nome|default:"Representante legal" }}</span>
+        <span>{{ doc.vendedor.nome_fantasia|default:representante_empresa }}</span>
+        {% if assinatura_representante_img %}<span class="ct-assina-eletronica">{{ assinatura_representante_nota }}</span>{% endif %}
+      </div>
+      <div class="ct-assina ct-assina-comprador">
+        <span class="ct-assina-linha"{% if not assinatura_img %} aria-hidden="true"{% endif %}>
+          {% if assinatura_img %}<img src="{{ assinatura_img }}" alt="Assinatura de {{ documento.assinante_nome }}">{% endif %}
+        </span>
+        <strong>{{ doc.partes.cliente }}</strong>
+        {% if documento.assinado %}
+          <span>{{ documento.assinante_nome }}{% if assinante_documento %} · {{ assinante_documento }}{% endif %}</span>
+          <span class="ct-assina-eletronica">Assinado eletronicamente em {{ documento.assinado_em|date:"d/m/Y \à\s H:i" }}</span>
+        {% else %}
+          <span>{{ doc.cliente.nome }}</span>
+          <span class="ct-assina-eletronica">Assinatura eletrônica, no celular</span>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  {% if documento.assinado %}
+    <section class="ct-auditoria" aria-label="Registro da assinatura eletrônica">
+      <h2>Registro da assinatura eletrônica</h2>
+      <dl>
+        <div><dt>Documento</dt><dd>{{ documento.codigo_publico }}</dd></div>
+        <div><dt>Adendo</dt><dd>nº {{ doc.numero }} · {{ doc.original.papel|lower }} nº {{ doc.original.numero }}</dd></div>
+        <div><dt>Assinado em</dt><dd>{{ documento.assinado_em|date:"d/m/Y H:i:s O" }}</dd></div>
+        <div><dt>Assinante</dt><dd>{{ documento.assinante_nome }} · {{ assinante_documento }}</dd></div>
+        <div><dt>IP</dt><dd>{{ documento.assinatura_ip|default:"não informado" }}</dd></div>
+        {% if assinatura_representante_img %}<div class="largo"><dt>Assinatura da empresa</dt><dd>{{ assinatura_representante_nota }} ({{ representante_nome }}), a partir da assinatura cadastrada pela empresa; não é uma assinatura eletrônica feita neste ato.</dd></div>{% endif %}
+        <div><dt>Links gerados</dt><dd>{{ documento.links_gerados }} (cada um válido por {% prazo_do_link %})</dd></div>
+        <div class="largo"><dt>Aparelho (navegador)</dt><dd>{{ documento.assinatura_navegador|default:"não informado" }}</dd></div>
+        <div class="largo"><dt>SHA-256 do adendo</dt><dd class="hash">{{ documento.hash_conteudo }}</dd></div>
+        <div class="largo"><dt>SHA-256 conferido na assinatura</dt><dd class="hash">{{ documento.hash_assinado }}</dd></div>
+      </dl>
+    </section>
+  {% endif %}
+
+  <footer class="ct-rodape">
+    <span>{{ codigo_contrato }}</span>
+    <span>{{ doc.vendedor.nome_fantasia }} · CNPJ {{ doc.vendedor.cnpj }} · lazersport.com.br · modelo {{ doc.modelo }}</span>
+  </footer>
+</article>

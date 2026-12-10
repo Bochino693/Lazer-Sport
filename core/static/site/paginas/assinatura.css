@@ -641,3 +641,22 @@ a{color:var(--ls-ciano)}
 @media print{
   .ct-adendo .ct-clausula > p:first-child{orphans:3;widows:3}
 }
+
+/* O ADENDO DE UM DOCUMENTO JÁ ASSINADO (seção 172): a referência ao
+   original num quadro no estilo das partes, o hash quebrando onde der. */
+.ct-adendo-ref{margin:2px 0 12px;padding:12px 14px;border:1px solid var(--ct-linha);border-top:3px solid var(--ct-azul);border-radius:12px;background:var(--ct-fundo)}
+.ct-adendo-ref h2{margin:0 0 6px;font-size:.66rem;font-weight:850;text-transform:uppercase;letter-spacing:.9px;color:var(--ct-vermelho)}
+.ct-adendo-ref dl{margin:0;display:grid;gap:4px}
+.ct-adendo-ref dl div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px;font-size:.84rem;line-height:1.4}
+.ct-adendo-ref dt{font-size:.76rem;font-weight:750;color:var(--tinta-3)}
+.ct-adendo-ref dd{margin:0;font-weight:650;color:var(--tinta);overflow-wrap:anywhere}
+.ct-adendo-ref .hash{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.74rem}
+@media (max-width:520px){.ct-adendo-ref dl div{grid-template-columns:minmax(0,1fr);gap:0}}
+@media print{
+  .ct-adendo-ref{padding:2.4mm 3.2mm;border-radius:2mm;border-top-width:.8mm;margin:.6mm 0 2.6mm;break-inside:avoid}
+  .ct-adendo-ref h2{font-size:6.6pt}
+  .ct-adendo-ref dl div{grid-template-columns:34mm minmax(0,1fr);font-size:8.4pt;line-height:1.3}
+  .ct-adendo-ref dt{font-size:7.4pt}
+  .ct-adendo-ref .hash{font-size:7pt}
+  .ct-adendo-ref{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

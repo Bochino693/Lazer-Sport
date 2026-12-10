@@ -3089,6 +3089,20 @@ class DocumentoAssinatura(Prime):
         null=True,
         blank=True,
     )
+    # O ADENDO DE UM DOCUMENTO JÁ ASSINADO (LEIA-ME-V10, seção 172). Um
+    # documento assinado não muda; o que se acrescenta depois é um documento
+    # NOVO, curto, só com a cláusula adicional, que referencia este e é
+    # assinado pelo mesmo fluxo (`documento_adendo.py`). O adendo não tem
+    # origem própria (orçamento, O.S. ou pedido ficam vazios): a origem é a
+    # do documento original -- assim nenhuma regra de "o documento do
+    # orçamento" o confunde com o contrato.
+    adendo_de = models.ForeignKey(
+        "self",
+        on_delete=models.CASCADE,
+        related_name="adendos",
+        null=True,
+        blank=True,
+    )
     #: A chave da cópia assinada que o cliente baixa depois. Aleatória,
     #: como o token da proposta: não se chega a um documento chutando outro.
     codigo_publico = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
@@ -3159,6 +3173,8 @@ class DocumentoAssinatura(Prime):
         return self.situacao == self.Situacao.AGUARDANDO
 
     def __str__(self):
+        if self.adendo_de_id:
+            return f"Adendo #{self.pk} do documento de assinatura #{self.adendo_de_id}"
         if self.ordem_servico_id:
             return f"Documento de assinatura #{self.pk} da O.S. #{self.ordem_servico_id}"
         return f"Documento de assinatura #{self.pk} do orçamento #{self.orcamento_id}"
@@ -3170,11 +3186,14 @@ class DocumentoAssinatura(Prime):
         constraints = [
             # Do orçamento, da O.S. ou do pedido do site (seção 145) -- de
             # um só, nunca de dois, nunca de nenhum.
+            # O adendo (seção 172) não tem origem própria: aponta para o
+            # documento original.
             models.CheckConstraint(
                 condition=(
-                    models.Q(orcamento__isnull=False, ordem_servico__isnull=True, pedido__isnull=True)
-                    | models.Q(orcamento__isnull=True, ordem_servico__isnull=False, pedido__isnull=True)
-                    | models.Q(orcamento__isnull=True, ordem_servico__isnull=True, pedido__isnull=False)
+                    models.Q(orcamento__isnull=False, ordem_servico__isnull=True, pedido__isnull=True, adendo_de__isnull=True)
+                    | models.Q(orcamento__isnull=True, ordem_servico__isnull=False, pedido__isnull=True, adendo_de__isnull=True)
+                    | models.Q(orcamento__isnull=True, ordem_servico__isnull=True, pedido__isnull=False, adendo_de__isnull=True)
+                    | models.Q(orcamento__isnull=True, ordem_servico__isnull=True, pedido__isnull=True, adendo_de__isnull=False)
                 ),
                 name="documento_assinatura_uma_origem",
             ),

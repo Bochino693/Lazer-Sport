@@ -380,6 +380,11 @@ def e_contrato(conteudo) -> bool:
     return _e_contrato(conteudo)
 
 
+def e_adendo(conteudo) -> bool:
+    """O documento é o ADENDO de um documento já assinado (seção 172)?"""
+    return (conteudo or {}).get("tipo") == "adendo"
+
+
 def e_servico(conteudo) -> bool:
     """O documento é a ORDEM DE SERVIÇO (manutenção e serviços, seção 124)?"""
     from .documento_servico import e_servico as _e_servico
@@ -454,6 +459,10 @@ def motivo_da_suspensao(documento, orcamento=None) -> str:
     entrar dinheiro (ou corrigir o valor) depois de gerar ou de assinar não
     mexe no documento, que conta o recebido até a emissão.
     """
+    if documento.adendo_de_id:
+        # o adendo de um documento assinado (seção 172): o original está
+        # assinado e não muda; nada o suspende
+        return ""
     if documento.pedido_id:
         # o contrato do pedido do site (seção 145): cancelado suspende
         from .documento_pedido import motivo_da_suspensao_do_pedido
@@ -805,6 +814,8 @@ def linhas_do_diario(documento) -> list[dict]:
     # a ordem de serviço (seção 124) fala dela mesma; o resto, do contrato
     os_ = e_servico(documento.conteudo)
     papel, artigo = ("Ordem de serviço", "a ordem de serviço") if os_ else ("Contrato", "o contrato")
+    if e_adendo(documento.conteudo):
+        papel, artigo = "Adendo", "o adendo"
     for evento in reversed(list(documento.diario or [])):
         tipo = evento.get("tipo")
         quando = _hora(evento.get("fim") or evento.get("quando"))
@@ -824,6 +835,10 @@ def linhas_do_diario(documento) -> list[dict]:
                 f"Link nº {evento.get('numero')} gerado por {evento.get('por') or 'equipe'} · {canal}: "
                 "o anterior deixou de valer"
             )
+        elif tipo == "adendo":
+            icone, texto = "bi-file-earmark-plus", f"Adendo ({evento.get('clausula') or 'cláusula adicional'}) gerado por {evento.get('por') or 'equipe'}"
+        elif tipo == "adendo_assinado":
+            icone, texto = "bi-patch-check", f"Adendo ({evento.get('clausula') or 'cláusula adicional'}) assinado por {evento.get('nome') or 'cliente'}"
         elif tipo == "aberto":
             icone, texto = "bi-phone", f"O cliente abriu {artigo} ({evento.get('aparelho') or 'aparelho'})"
         elif tipo == "recusa":
@@ -953,7 +968,7 @@ def ler_link(token, *, bloquear=False) -> LeituraDoLink:
 
     pk, _, pedaco = carga.partition(".")
     consulta = DocumentoAssinatura.objects.select_related(
-        "orcamento", "orcamento__cliente", "ordem_servico", "pedido",
+        "orcamento", "orcamento__cliente", "ordem_servico", "pedido", "adendo_de",
     )
     if bloquear:
         consulta = consulta.select_for_update(of=("self",))
@@ -1039,6 +1054,20 @@ def mensagem_whatsapp(documento, link, expira_em=None) -> str:
     orçamento aprovado e pago.
     """
     conteudo = documento.conteudo or {}
+    if e_adendo(conteudo):
+        original = conteudo.get("original") or {}
+        nome = (conteudo.get("cliente") or {}).get("nome", "")
+        return "\n".join([
+            f"Olá, {nome}! 👋" if nome else "Olá! 👋",
+            "",
+            f"Há um *adendo* ao seu {original.get('papel', 'contrato').lower()} nº {original.get('numero', '')} "
+            "para assinar, direto no seu celular. É uma cláusula a mais; o resto continua como você assinou.",
+            "Leia e assine aqui:",
+            link,
+            "",
+            linha_do_prazo_no_whatsapp(expira_em),
+            f"{nome_empresa()} · CNPJ {cnpj_empresa()}",
+        ])
     if e_servico(conteudo) and conteudo.get("origem") == "ordem":
         from .documento_servico import mensagem_whatsapp as da_ordem
 
@@ -1175,6 +1204,12 @@ def assinar(documento, *, nome, cpf_cnpj, png, ip, navegador):
         "assinatura_png", "assinatura_ip", "assinatura_navegador",
         "hash_assinado", "atualizado",
     ])
+    if documento.adendo_de_id:
+        # o adendo de um documento assinado (seção 172)
+        from .documento_adendo import depois_de_assinar as depois_do_adendo
+
+        depois_do_adendo(documento)
+        return documento
     if documento.pedido_id:
         # o contrato do pedido do site (seção 145): não há histórico de
         # orçamento; a equipe é avisada por quem chama (a página de assinar)

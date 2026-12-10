@@ -69,6 +69,15 @@ def codigo_do_documento(documento) -> str:
     """
     conteudo = documento.conteudo or {}
     orcamento = conteudo.get("orcamento") or {}
+    if svc.e_adendo(conteudo):
+        # o adendo (seção 172): "Adendo 0012/2026-A1 · LS-7K3QX9 · integridade ..."
+        partes = [f"Adendo {conteudo.get('numero', '')}".strip()]
+        codigo = (conteudo.get("original") or {}).get("codigo")
+        if codigo:
+            partes.append(codigo)
+        if documento.hash_conteudo:
+            partes.append(f"integridade {documento.hash_conteudo[:10]}")
+        return " · ".join(partes)
     if svc.e_servico(conteudo):
         # a ordem de serviço (seção 124): "Ordem de serviço OS-00042/2026 · ..."
         partes = [f"Ordem de serviço {numero_do_documento(conteudo)}".strip()]
@@ -129,6 +138,8 @@ def contexto_da_folha(documento, *, painel=False):
         "doc": conteudo,
         "painel": painel,
         "e_contrato": svc.e_contrato(conteudo),
+        # O ADENDO de um documento assinado (seção 172): a página fala dele.
+        "e_adendo": svc.e_adendo(conteudo),
         # A ORDEM DE SERVIÇO (seção 124): a página fala dela, e o número é
         # o da O.S. (ou o do orçamento de manutenção).
         "e_servico": svc.e_servico(conteudo),
@@ -162,6 +173,7 @@ def _tela_de_aviso(request, situacao, documento=None, *, status, mensagem="", mo
     contexto = {
         "estado": situacao,
         "e_servico": documento is not None and svc.e_servico(documento.conteudo),
+        "e_adendo": documento is not None and svc.e_adendo(documento.conteudo),
         "numero": numero,
         "mensagem_extra": mensagem,
         # Por que o termo está suspenso: "aprovacao" ou "pagamento" (ver

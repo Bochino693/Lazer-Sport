@@ -44,6 +44,9 @@ SO_POST = {
     "logout_inner": "encerra a sessão",
     "documento_assinatura_link": "gera um link de 24 horas e conta no documento",
     "assinatura_os_link": "o link de 24 horas da ordem de serviço (tests_documento_os.py)",
+    # o adendo de um documento assinado (seção 172, tests_adendo_assinado.py)
+    "adendo_gerar": "gera o adendo de um documento assinado",
+    "adendo_link": "o link de 24 horas do adendo",
     "prazo_producao": "grava o prazo de produção (tests_funil_vendas.py)",
     "andamento_pedido": "muda a situação do pedido e acerta a venda",
     "envio_pedido": "grava a transportadora e o rastreio (core/tests_fases_do_pedido.py)",
@@ -70,6 +73,10 @@ EXIGEM_PARAMETRO = {
 }
 # Rotas que abrem um registro que precisa existir: com um id inventado, 404.
 SO_DE_UM_REGISTRO = {
+    # o adendo precisa existir (tests_adendo_assinado.py abre um de verdade)
+    "adendo_inner": "a tela de um adendo",
+    "adendo_estado": "o estado de um adendo",
+    "adendo_via": "a via de um adendo",
     "campanha_detalhe": "token inventado",
     "jogo_gerar_apk": "gera o APK de um jogo cadastrado (core/tests_jogos_apk_gerar.py testa com um de verdade)",
     "jogo_gerar_exe": "gera o .exe de um jogo cadastrado (core/tests_jogos_exe_gerar.py testa com um de verdade)",

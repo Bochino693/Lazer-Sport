@@ -1,0 +1,37 @@
+{% comment %}
+  OS ADENDOS DE UM DOCUMENTO JÁ ASSINADO (LEIA-ME-V10, seção 172), no
+  cartão do assinado. O documento assinado não muda: "Gerar adendo" cria um
+  documento novo, curto, só com a cláusula adicional, que o cliente assina
+  pelo mesmo fluxo. A lista mostra cada adendo (esperando ou assinado) com
+  o caminho da tela dele. A folha do texto mora na tela
+  (`folha_adendo.html`), fora do cartão, que é trocado inteiro.
+{% endcomment %}
+{% if pode_adendo %}
+  <section class="ls-doc-adendos" aria-label="Adendos">
+    <h3><i class="bi bi-file-earmark-plus" aria-hidden="true"></i> Adendos</h3>
+    {% if adendo_falta_no_papel %}
+      <p class="ls-doc-adendos-nota" data-doc-adendo-falta><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> O orçamento tem um “Adendo ao contrato” que não está neste documento assinado. Gere o adendo para o cliente assinar.</p>
+    {% endif %}
+    {% if adendos %}
+      <ul>
+        {% for adendo in adendos %}
+          <li>
+            <a href="{{ adendo.url }}">
+              <span class="ls-doc-adendo-selo {% if adendo.assinado %}assinado{% else %}aguardando{% endif %}">{% if adendo.assinado %}Assinado{% else %}Aguardando{% endif %}</span>
+              <strong>Adendo {{ adendo.numero }}</strong>
+              <small>{{ adendo.rotulo }} · {% if adendo.assinado %}por {{ adendo.assinante }} em {{ adendo.assinado_em|date:"d/m/Y" }}{% else %}gerado em {{ adendo.criacao|date:"d/m/Y H:i" }}{% endif %}</small>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="ls-doc-adendos-vazio">Precisa acrescentar algo ao que foi assinado? O documento assinado não muda: o adendo é um documento novo, curto, que o cliente assina pelo mesmo link.</p>
+    {% endif %}
+    <button type="button" class="btn btn-outline-primary" data-doc-acao="adendo"
+            data-url="{{ url_gerar_adendo }}"
+            data-sugestao="{{ sugestao_adendo }}"
+            data-observacao="{{ sugestao_observacao }}">
+      <i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i> Gerar adendo
+    </button>
+  </section>
+{% endif %}

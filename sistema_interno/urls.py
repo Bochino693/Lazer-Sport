@@ -57,6 +57,13 @@ from .views_notas_entrada import ArquivoNotaEntradaView, NotaEntradaView, NotasE
 from .views_transportadoras import TransportadorasInnerView
 from .views_dados_contrato import DadosContratoInnerView
 from .views_assinaturas import AssinaturasInnerView, ViaDoContratoDoPedidoView
+from .views_adendo import (
+    AdendoInnerView,
+    EstadoAdendoView,
+    GerarAdendoView,
+    LinkAdendoView,
+    ViaAdendoView,
+)
 from .views_etapas import EtapasDoOrcamentoView
 from .views_assinatura_os import (
     AssinaturaOSInnerView,
@@ -322,6 +329,15 @@ urlpatterns = [
         OrcamentoPreviaInnerView.as_view(),
         name='orcamento_previa_inner',
     ),
+    # O ADENDO de um documento já assinado (LEIA-ME-V10, seção 172): gerar
+    # pelo cartão do original, e a tela dele com o mesmo cartão e o mesmo
+    # link único. Ver `views_adendo.py`.
+    path('documentos/<int:pk>/adendo/', GerarAdendoView.as_view(), name='adendo_gerar'),
+    path('adendos/<int:pk>/', AdendoInnerView.as_view(), name='adendo_inner'),
+    path('adendos/<int:pk>/link/', LinkAdendoView.as_view(), name='adendo_link'),
+    path('adendos/<int:pk>/estado/', EstadoAdendoView.as_view(), name='adendo_estado'),
+    path('adendos/<int:pk>/via/', ViaAdendoView.as_view(), name='adendo_via'),
+
     # O documento para assinatura do orçamento pago: o cartão com o QR e o
     # link de 24 horas, o link novo, o estado (já assinou?) e a via em PDF.
     # Ver `views_documento_assinatura.py` e LEIA-ME-V10, seção 81.

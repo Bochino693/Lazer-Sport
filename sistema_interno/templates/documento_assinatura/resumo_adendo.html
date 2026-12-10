@@ -1,0 +1,16 @@
+{% load interno_extras %}
+{% comment %}
+  O RESUMO AO LADO DO CARTÃO DO ADENDO (seção 172): o documento original
+  que ele adita e o texto da cláusula adicional, congelados no retrato.
+{% endcomment %}
+<aside class="ls-doc-resumo" id="docAssinaturaResumo" aria-label="O que entra no adendo">
+  <h2><i class="bi bi-receipt" aria-hidden="true"></i> O que entra no adendo</h2>
+  <p class="ls-doc-resumo-nota"><i class="bi bi-snow" aria-hidden="true"></i> Congelado em {{ conteudo.emitido_em_texto }}. O documento original não muda.</p>
+  <dl class="ls-doc-totais">
+    <div><dt>Adita</dt><dd>{{ conteudo.original.papel }} nº {{ conteudo.original.numero }}</dd></div>
+    {% if conteudo.original.codigo %}<div><dt>Código</dt><dd>{{ conteudo.original.codigo }}</dd></div>{% endif %}
+    <div><dt>Assinado em</dt><dd>{{ conteudo.original.assinado_em_texto|default:"—" }}</dd></div>
+    <div class="largo"><dt>Integridade do original</dt><dd class="ls-doc-hash">{{ conteudo.original.hash|slice:":16" }}…</dd></div>
+    <div class="largo"><dt>{{ conteudo.adendo.rotulo|cut:"." }}</dt><dd class="ls-doc-texto-livre">{{ conteudo.adendo.texto|linebreaksbr }}</dd></div>
+  </dl>
+</aside>

@@ -263,10 +263,78 @@
     });
   }
   function aoTeclar(evento) {
-    if (evento.key === "Escape" && !folha.hidden) fecharFolha();
+    if (evento.key !== "Escape") return;
+    if (!folha.hidden) fecharFolha();
+    var adendo = document.getElementById("docAdendoFolha");
+    if (adendo && !adendo.hidden) {
+      adendo.classList.remove("aberta");
+      setTimeout(function () { adendo.hidden = true; }, 220);
+    }
   }
   folha.addEventListener("click", aoClicarFolha);
   document.addEventListener("keydown", aoTeclar);
+
+  /* -------------------------------------------------- o "Gerar adendo"
+     O documento ASSINADO não muda (seção 172): o adendo é um documento
+     novo, curto, que o cliente assina pelo mesmo link. A folha tem o texto
+     (com o "Adendo ao contrato" do orçamento, quando há) e o atalho
+     "Usar a observação do orçamento"; gerado, a tela do adendo abre. */
+  var folhaAdendo = document.getElementById("docAdendoFolha");
+  var urlAdendo = "";
+  function abrirFolhaAdendo(botao) {
+    if (!folhaAdendo) return;
+    urlAdendo = botao.getAttribute("data-url") || "";
+    var texto = folhaAdendo.querySelector("#docAdendoTexto");
+    var usarObs = folhaAdendo.querySelector("[data-doc-adendo-obs]");
+    var observacao = botao.getAttribute("data-observacao") || "";
+    texto.value = botao.getAttribute("data-sugestao") || "";
+    texto.classList.remove("is-invalid");
+    usarObs.hidden = !observacao;
+    usarObs.setAttribute("data-texto", observacao);
+    var confirmar = folhaAdendo.querySelector("[data-doc-adendo-confirmar]");
+    confirmar.disabled = false;
+    confirmar.textContent = "Gerar adendo";
+    folhaAdendo.hidden = false;
+    requestAnimationFrame(function () { folhaAdendo.classList.add("aberta"); });
+    setTimeout(function () { texto.focus({ preventScroll: true }); }, 80);
+  }
+  function fecharFolhaAdendo() {
+    if (!folhaAdendo) return;
+    folhaAdendo.classList.remove("aberta");
+    setTimeout(function () { folhaAdendo.hidden = true; }, 220);
+  }
+  function aoClicarFolhaAdendo(evento) {
+    if (evento.target.closest("[data-doc-adendo-fechar]")) { fecharFolhaAdendo(); return; }
+    var texto = folhaAdendo.querySelector("#docAdendoTexto");
+    var usarObs = evento.target.closest("[data-doc-adendo-obs]");
+    if (usarObs) {
+      texto.value = usarObs.getAttribute("data-texto") || "";
+      texto.classList.remove("is-invalid");
+      texto.focus();
+      return;
+    }
+    var confirmar = evento.target.closest("[data-doc-adendo-confirmar]");
+    if (!confirmar || !urlAdendo) return;
+    if (!texto.value.trim()) {
+      texto.classList.add("is-invalid");
+      aviso("Escreva o texto do adendo.", "erro");
+      texto.focus();
+      return;
+    }
+    confirmar.disabled = true;
+    confirmar.textContent = "Gerando…";
+    postar(urlAdendo, { texto: texto.value }).then(function (corpo) {
+      fecharFolhaAdendo();
+      aviso(corpo.msg, "ok");
+      window.location.assign(corpo.url);
+    }, function (erro) {
+      confirmar.disabled = false;
+      confirmar.textContent = "Gerar adendo";
+      if (erro.corpo && erro.corpo.campo === "texto") texto.classList.add("is-invalid");
+      aviso(erro.message, "erro");
+    });
+  }
+  if (folhaAdendo) folhaAdendo.addEventListener("click", aoClicarFolhaAdendo);
 
   /* O papel escolhido nos chips (seção 124): contrato de compra e venda ou
      ordem de serviço. Sem chips (a O.S., ou "Gerar de novo"), o servidor
@@ -330,6 +398,8 @@
         perigo: true,
         acao: function () { return gerar(false); },
       });
+    } else if (acao === "adendo") {
+      abrirFolhaAdendo(botao);
     } else if (acao === "mostrar-qr") {
       // outro aparelho, ou o cliente fechou a página: o QR volta a girar
       var c = cartao();
@@ -382,6 +452,7 @@
   function parar() {
     clearInterval(relogio);
     clearInterval(sondagem);
+    if (folhaAdendo) folhaAdendo.removeEventListener("click", aoClicarFolhaAdendo);
     document.removeEventListener("keydown", aoTeclar);
     document.removeEventListener("visibilitychange", aoVoltar);
     if (window.LSDocAssinatura && window.LSDocAssinatura.parar === parar) window.LSDocAssinatura = null;

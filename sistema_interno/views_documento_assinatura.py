@@ -169,7 +169,18 @@ class _BaseDocumento(OrcamentoInternoRequiredMixin, View):
             "itens": [] if documento else list(orcamento.itens.all()),
             # A régua do pedido (seção 117): as seis fases e o próximo passo.
             "etapas": etapas_do_pedido(orcamento, request.user, tela="contrato"),
+            # O documento ASSINADO ganha os adendos (seção 172): a lista e o
+            # "Gerar adendo" (uma consulta, só no assinado).
+            **self._adendos(request, orcamento, documento),
         }
+
+    @staticmethod
+    def _adendos(request, orcamento, documento):
+        if documento is None or not documento.assinado:
+            return {"pode_adendo": False, "adendos": []}
+        from .views_adendo import contexto_dos_adendos
+
+        return contexto_dos_adendos(request, documento, orcamento=orcamento)
 
     def partes_html(self, request, orcamento, documento):
         """O cartão e o resumo, renderizados para o JSON trocar na tela."""
