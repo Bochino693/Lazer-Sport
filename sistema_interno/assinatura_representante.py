@@ -1,4 +1,4 @@
-"""A ASSINATURA DO REPRESENTANTE DA EMPRESA nos documentos assinados (LEIA-ME-V10, seção 152).
+"""A ASSINATURA DO REPRESENTANTE DA EMPRESA nos documentos (LEIA-ME-V10, seções 152 e 173).
 
 O dono: "tenho essa assinatura (...) do responsável pela Lazer & Sport e é
 ele quem aparece nos doc; você deve, sempre que o cliente assinar, embutir
@@ -16,13 +16,16 @@ COMO FUNCIONA
     DENTRO de um documento (um `data:` na página), para quem pode abrir
     aquele documento.
   * Ela é DESENHADA NA HORA DE MOSTRAR, no lado da empresa, em todo
-    documento que o cliente já assinou -- inclusive os antigos. O retrato
+    documento que o cliente já assinou -- inclusive os antigos -- e no que
+    espera a assinatura dele. O retrato
     (`conteudo`), o `hash_conteudo` e o `hash_assinado` não mudam: nada é
     regravado no documento. Por isso a folha diz, com todas as letras,
     "Assinatura do representante aplicada pela Lazer & Sport", sem data de
     assinatura inventada.
-  * Documento que ainda espera o cliente mostra o lado da empresa em branco,
-    como sempre: a assinatura da empresa entra quando o cliente assina.
+  * O documento que ainda ESPERA o cliente (as prévias: a página de
+    assinar, a via do painel) também mostra a assinatura da empresa, com a
+    mesma frase -- ela não diz que o cliente assinou (seção 173). Só o
+    documento substituído fica com o lado da empresa em branco.
   * Sem assinatura cadastrada, os documentos saem como antes.
 
 A FOTO É DADO NÃO CONFIÁVEL: o tipo é conferido abrindo o arquivo (JPEG,
@@ -237,9 +240,16 @@ def imagem_atual() -> str:
 def para_o_documento(documento) -> str:
     """A imagem que entra no lado da empresa DESTE documento; "" quando não entra.
 
-    Só no documento que o cliente já assinou. Nada é gravado nele.
+    No documento ASSINADO e também no que ESPERA a assinatura do cliente --
+    as prévias: a página de assinar, a via do painel, a impressão (o dono:
+    "se já tem assinatura no painel, preciso que ela saia também nas
+    prévias", LEIA-ME-V10, seção 173). Só o documento SUBSTITUÍDO (morto: os
+    links dele não abrem) fica com o lado da empresa em branco. Nada é
+    gravado no documento: o retrato e os hashes não mudam.
     """
-    if documento is None or not getattr(documento, "assinado", False):
+    if documento is None:
+        return ""
+    if not getattr(documento, "assinado", False) and getattr(documento, "situacao", "") != "aguardando":
         return ""
     return imagem_atual()
 

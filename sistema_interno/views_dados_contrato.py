@@ -158,8 +158,8 @@ class DadosContratoInnerView(RespostaJSONMixin, InternoRequiredMixin, View):
         linha = assinatura_representante.salvar(self._foto_enviada(request), request.user)
         return self.sucesso(
             request,
-            "Assinatura salva. Ela já aparece no lado da Lazer & Sport em todo documento que o cliente assinou "
-            "— inclusive os antigos.",
+            "Assinatura salva. Ela já aparece no lado da Lazer & Sport em todo documento — nas prévias que "
+            "esperam o cliente e nos já assinados, inclusive os antigos.",
             imagem=assinatura_representante.data_url(linha.png), tem=True,
         )
 

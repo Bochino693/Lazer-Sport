@@ -133,7 +133,7 @@
     <p class="ct-fecho">{{ doc.fecho }}</p>
     <p class="ct-local">{{ doc.local_data }}</p>
     <div class="ct-assinaturas">
-      {# o lado da empresa: com a assinatura do representante depois que o cliente assina (seção 152) #}
+      {# o lado da empresa: a assinatura do representante, na prévia e no assinado (seções 152 e 173) #}
       <div class="ct-assina ct-assina-empresa">
         <span class="ct-assina-linha"{% if not assinatura_representante_img %} aria-hidden="true"{% endif %}>
           {% if assinatura_representante_img %}<img src="{{ assinatura_representante_img }}" alt="Assinatura de {{ representante_nome }}">{% endif %}

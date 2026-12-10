@@ -132,7 +132,8 @@
       A ASSINATURA DO REPRESENTANTE (LEIA-ME-V10, seção 152). A Gestão envia
       a FOTO da assinatura; o servidor tira o papel e devolve só o traço
       para conferir; salva, ela entra no lado da empresa de todo documento
-      que o cliente assinou (os antigos também). A imagem mora no banco e
+      -- o que espera a assinatura do cliente (as prévias, seção 173) e o já
+      assinado (os antigos também). A imagem mora no banco e
       só sai dentro dos documentos. Sem select; a confirmação de remover é
       a folha do LSAviso (dados-contrato.js).
     {% endcomment %}
@@ -141,10 +142,10 @@
       <p class="ls-dc-rubrica-situacao" id="dcRubricaSituacao" role="status">
         {% if rubrica_img %}
           <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
-          <span>Cadastrada{% if rubrica.criacao %} em {{ rubrica.criacao|date:"d/m/Y" }}{% endif %}. Entra no lado da Lazer &amp; Sport em todo documento que o cliente assinou — os antigos também.</span>
+          <span>Cadastrada{% if rubrica.criacao %} em {{ rubrica.criacao|date:"d/m/Y" }}{% endif %}. Entra no lado da Lazer &amp; Sport em todo documento: nas prévias que esperam o cliente e nos já assinados — os antigos também.</span>
         {% else %}
           <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
-          <span>Ainda não há assinatura cadastrada: os documentos assinados saem sem a assinatura da empresa.</span>
+          <span>Ainda não há assinatura cadastrada: os documentos saem sem a assinatura da empresa.</span>
         {% endif %}
       </p>
       <p class="ls-dc-ajuda">Assine com caneta escura num papel branco e fotografe de perto (JPEG, PNG ou WebP, até 8 MB). O sistema tira o papel e a sombra e fica só o traço; você confere aqui antes de salvar. No documento ela sai com a linha “{{ rubrica_nota }}”.</p>

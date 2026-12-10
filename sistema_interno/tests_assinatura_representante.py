@@ -18,10 +18,13 @@ O que estes testes protegem:
     o campo, e nada é gravado;
   * só a Gestão e o superusuário veem a tela, pedem a prévia, salvam e
     removem; a prévia não grava;
-  * a assinatura aparece SÓ no documento que o cliente já assinou (via do
+  * a assinatura aparece no documento que o cliente já assinou (via do
     painel, página pública do assinado, impressão) -- contrato, termo
     antigo, ordem de serviço e contrato do pedido do site --, com os nomes
-    e a frase honesta; o que espera assinatura fica como era;
+    e a frase honesta; e TAMBÉM nas prévias, o documento que espera a
+    assinatura do cliente (a página de assinar, a via do painel, a
+    impressão; seção 173), com a mesma frase e sem dizer que o cliente
+    assinou; o substituído fica com o lado da empresa em branco;
   * os documentos JÁ ASSINADOS antes do cadastro ganham a assinatura, e o
     retrato e os dois hashes não mudam;
   * sem assinatura cadastrada (ou depois de remover) tudo sai como antes;
@@ -279,15 +282,35 @@ class NosDocumentosTests(BaseDocumento):
             "impressao": self.client.get(f"/orcamentos/{self.orcamento.pk}/documento/via/?imprimir=1", **INTERNO).content.decode(),
         }
 
-    def test_so_depois_de_o_cliente_assinar(self):
+    def test_aparece_na_previa_e_no_assinado(self):
+        """Seção 173: "se já tem assinatura no painel, preciso que ela saia
+        também nas prévias" -- a página de assinar e a via do painel do
+        documento que espera o cliente."""
         imagem = ar.data_url(self.cadastrar().png)
         documento = self.gerar()
         token = self.link(documento)
+        antes = (documento.conteudo, documento.hash_conteudo)
         esperando = self.client.get(f"/assinar/{token}/").content.decode()
-        self.assertNotIn(imagem, esperando)
-        self.assertNotIn(NOTA, esperando)
         self.client.force_login(self.vendedor)
-        self.assertNotIn(imagem, self.client.get(f"/orcamentos/{self.orcamento.pk}/documento/via/", **INTERNO).content.decode())
+        via = self.client.get(f"/orcamentos/{self.orcamento.pk}/documento/via/", **INTERNO).content.decode()
+        impressao = self.client.get(
+            f"/orcamentos/{self.orcamento.pk}/documento/via/?imprimir=1", **INTERNO,
+        ).content.decode()
+        for nome, html in {"pagina de assinar": esperando, "via": via, "impressao": impressao}.items():
+            with self.subTest(previa=nome):
+                self.assertIn(imagem, html)
+                self.assertIn(NOTA, html)                              # a mesma frase honesta
+                self.assertIn('alt="Assinatura de ', html)
+                # o cliente AINDA NÃO assinou: nada diz que assinou
+                self.assertIn("Assinatura eletrônica, no celular", html)
+                self.assertNotIn("Assinado eletronicamente em", html)
+                self.assertNotIn("Registro da assinatura eletrônica", html)
+                self.assertNotIn("Assinatura da empresa", html)
+        # desenhada na hora: o retrato e o hash do documento não mudam
+        documento = DocumentoAssinatura.objects.get(pk=documento.pk)
+        self.assertEqual((documento.conteudo, documento.hash_conteudo), antes)
+        self.assertEqual(svc.hash_do_retrato(documento.conteudo), documento.hash_conteudo)
+        self.client.logout()
         self.assertEqual(self.assinar(token).status_code, 200)
         documento.refresh_from_db()
         for nome, html in self.paginas(documento).items():
@@ -367,10 +390,23 @@ class NosDocumentosTests(BaseDocumento):
         # o vendedor não abre a tela onde ela é cadastrada
         self.assertNotEqual(self.client.get(TELA, **INTERNO).status_code, 200)
 
-    def test_documento_que_espera_nao_consulta_a_imagem(self):
-        self.cadastrar()
-        self.assertEqual(ar.para_o_documento(self.gerar()), "")
+    def test_a_previa_ganha_e_o_substituido_nao(self):
+        imagem = ar.data_url(self.cadastrar().png)
+        primeiro = self.gerar()
+        self.assertEqual(ar.para_o_documento(primeiro), imagem)       # a prévia
+        segundo = self.gerar()                                        # "Gerar de novo"
+        primeiro.refresh_from_db()
+        self.assertEqual(primeiro.situacao, DocumentoAssinatura.Situacao.SUBSTITUIDO)
+        self.assertEqual(ar.para_o_documento(primeiro), "")           # o morto fica em branco
+        self.assertEqual(ar.para_o_documento(segundo), imagem)
         self.assertEqual(ar.para_o_documento(None), "")
+
+    def test_sem_assinatura_cadastrada_a_previa_fica_como_era(self):
+        documento = self.gerar()
+        html = self.client.get(f"/assinar/{self.link(documento)}/").content.decode()
+        self.assertNotIn(NOTA, html)
+        self.assertNotIn(MARCA, html.split("ct-assina-empresa", 1)[1].split("ct-assina-comprador", 1)[0])
+        self.assertIn('class="ct-assina-linha" aria-hidden="true"', html)
 
 
 from .tests_documento_assinatura import CPF_DO_CLIENTE  # noqa: E402
@@ -384,7 +420,10 @@ class NaOrdemDeServicoTests(BaseOS):
 
         imagem = ar.data_url(ar.salvar(foto_sintetica()).png)
         documento = documento_servico.gerar_da_ordem(self.ordem, self.tecnico)
-        self.assertNotIn(imagem, self.client.get(f"/assinar/{svc.emitir_link(documento)[0]}/").content.decode())
+        # a prévia da O.S. (a página de assinar) já mostra a da CONTRATADA (seção 173)
+        previa = self.client.get(f"/assinar/{svc.emitir_link(documento)[0]}/").content.decode()
+        self.assertIn(imagem, previa)
+        self.assertIn(NOTA, previa)
         svc.assinar(documento, nome="Cliente Sintético", cpf_cnpj="52998224725", png=b"\x89PNG", ip="127.0.0.1", navegador="t")
         documento.save()
         html = self.client.get(f"/assinado/{documento.codigo_publico}/").content.decode()
@@ -400,6 +439,8 @@ class NoContratoDoPedidoTests(BasePedido):
 
         imagem = ar.data_url(ar.salvar(foto_sintetica()).png)
         documento = documento_pedido.gerar_do_pedido(self.pedido_maquina, CPF_DO_CLIENTE, self.dono)
+        # a prévia do contrato do pedido (a página de assinar) já mostra a do VENDEDOR (seção 173)
+        self.assertIn(imagem, self.client.get(f"/assinar/{svc.emitir_link(documento)[0]}/").content.decode())
         svc.assinar(documento, nome="Cliente Sintético", cpf_cnpj="52998224725", png=b"\x89PNG", ip="127.0.0.1", navegador="t")
         documento.save()
         html = self.client.get(f"/assinado/{documento.codigo_publico}/").content.decode()

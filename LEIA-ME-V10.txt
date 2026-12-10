@@ -14239,3 +14239,70 @@ SQLite próprio e dados SINTÉTICOS; prints fora do repositório):
 NÃO CONFERIDO NO NAVEGADOR: a assinatura do adendo até o comprovante (está
 nos testes, que assinam de ponta a ponta), a O.S. com adendo (testes), o
 tema claro.
+
+
+==========================================================================
+173. A ASSINATURA DO REPRESENTANTE NAS PRÉVIAS E O LINK QUE NÃO SE RENOVA
+     AO VOLTAR
+==========================================================================
+
+O PEDIDO DO DONO. "Se já tem assinatura no painel, preciso que ela saia
+também nas prévias, porque nas prévias, na parte do [representante], não
+está saindo, entendeu? E ainda a atomicidade do gerador. Toda vez que eu
+retorno, ele está gerando um novo link. Uma vez gerado, após 24 horas tem
+que gerar outro, entendeu?"
+
+A) A ASSINATURA DO REPRESENTANTE TAMBÉM NAS PRÉVIAS
+
+  ANTES. A seção 152 desenhava a assinatura cadastrada em Dados do
+  contrato só DEPOIS de o cliente assinar: na página de assinar e na via
+  do documento que esperava, o lado da empresa (VENDEDOR / CONTRATADA)
+  saía em branco.
+
+  AGORA. `assinatura_representante.para_o_documento` devolve a imagem para
+  o documento ASSINADO e também para o que ESPERA a assinatura (situação
+  "aguardando", inclusive o suspenso). Como tudo passa por
+  `core.views_assinatura.contexto_da_folha`, ela aparece em todas as
+  prévias de uma vez:
+    * a página de assinar que o cliente abre pelo link (/assinar/<link>/);
+    * a via do painel e a impressão/PDF do documento que espera
+      (Orçamentos > Documento > via; Assinaturas; a O.S.; o adendo);
+    * o contrato de compra e venda, a ordem de serviço (do orçamento e da
+      O.S.), o adendo, o contrato do pedido do site e o termo antigo.
+  Só o documento SUBSTITUÍDO (morto: os links dele não abrem) continua com
+  o lado da empresa em branco. Sem assinatura cadastrada, tudo fica como
+  era (a linha em branco).
+
+  A FRASE. A mesma do assinado, embaixo do nome e da fábrica:
+  "Assinatura do representante aplicada pela Lazer & Sport". Ela é honesta
+  nos dois casos -- diz que a empresa aplicou a assinatura dela, e nada
+  sobre o cliente. Na prévia o lado do COMPRADOR continua "Assinatura
+  eletrônica, no celular" (sem "Assinado eletronicamente em"), e o
+  "Registro da assinatura eletrônica" (com a linha "Assinatura da
+  empresa") só aparece no documento assinado.
+
+  O RETRATO E O HASH NÃO MUDAM (conferido em teste). A imagem é desenhada
+  na hora de mostrar, fora do `conteudo`: o JSON, o `hash_conteudo` e o
+  `hash_assinado` são os mesmos antes e depois de abrir a prévia; o
+  cliente continua assinando o mesmo SHA-256.
+
+  Os textos da tela Dados do contrato acompanham ("Entra no lado da Lazer
+  & Sport em todo documento: nas prévias que esperam o cliente e nos já
+  assinados — os antigos também"; o "Remover" e o "Salvar" também).
+
+  ARQUIVOS (A): sistema_interno/assinatura_representante.py
+  (para_o_documento), core/views_assinatura.py (comentário),
+  sistema_interno/views_dados_contrato.py, templates/dados_contrato_inner.
+  html, static/interno/dados-contrato.js, templates/documento_assinatura/
+  {contrato,servico,adendo,folha_termo}.html (comentários).
+  TESTES (A): sistema_interno/tests_assinatura_representante.py --
+  test_aparece_na_previa_e_no_assinado (a página de assinar, a via e a
+  impressão do documento que espera: a imagem, a frase, nada de "assinado";
+  o retrato e o hash iguais), test_a_previa_ganha_e_o_substituido_nao,
+  test_sem_assinatura_cadastrada_a_previa_fica_como_era, a prévia da O.S.
+  (CONTRATADA) e a do contrato do pedido do site (VENDEDOR).
+  CONFERIDO NO NAVEGADOR (dados e assinatura SINTÉTICOS, um rabisco
+  desenhado em código): a página de assinar em 390 e 1366 px e a via do
+  painel em 1366 px, antes (lado da empresa em branco) e depois (o traço,
+  o nome, a fábrica e a frase), sem rolagem lateral e sem erro de
+  JavaScript.

@@ -152,10 +152,10 @@ def contexto_da_folha(documento, *, painel=False):
             else mascarar_documento(documento_cliente)
         ),
         "assinatura_img": svc.assinatura_data_url(documento),
-        # A ASSINATURA DO REPRESENTANTE DA EMPRESA (LEIA-ME-V10, seção 152):
-        # desenhada na hora, só no documento que o cliente já assinou --
-        # inclusive os antigos. Nada é gravado no documento (o retrato e os
-        # hashes não mudam).
+        # A ASSINATURA DO REPRESENTANTE DA EMPRESA (LEIA-ME-V10, seções 152 e
+        # 173): desenhada na hora, no documento assinado (os antigos também)
+        # e no que espera o cliente -- as prévias. Nada é gravado no
+        # documento (o retrato e os hashes não mudam).
         **_lado_da_empresa(documento, conteudo),
         "assinante_documento": (
             svc.documento_pontuado(documento.assinante_documento) if painel
