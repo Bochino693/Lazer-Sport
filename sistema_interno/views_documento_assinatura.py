@@ -6,7 +6,8 @@ painel mostra e o que ele pede:
   * a tela do documento (o cartão com o QR, o relógio de 24 horas, o link,
     o WhatsApp e, depois, o "Assinado por ..." com o PDF);
   * gerar (e gerar de novo, enquanto ninguém assinou);
-  * um link novo -- o cartão pede sozinho a cada 24 horas, e no botão;
+  * o link -- UM SÓ por documento (seção 172): o cartão recebe o vigente
+    em qualquer PC; um novo só quando ele vence ou no "Gerar novo link";
   * o estado, que o cartão consulta a cada 10 segundos enquanto está aberto;
   * a via para imprimir ou salvar em PDF.
 
@@ -214,7 +215,8 @@ class DocumentoAssinaturaInnerView(_BaseDocumento):
 
 
 class LinkDocumentoAssinaturaView(_BaseDocumento):
-    """Um link novo de 24 horas, com o QR e a conversa do WhatsApp prontos."""
+    """O link de 24 horas do documento (o vigente, ou um novo quando é a
+    hora), com o QR e a conversa do WhatsApp prontos."""
 
     def get(self, request, pk):
         # Gerar link conta no histórico do documento: só por POST.
@@ -249,27 +251,51 @@ class LinkDocumentoAssinaturaView(_BaseDocumento):
                 "situacao": "suspenso",
             }, status=409)
 
-        canal = request.POST.get("canal") if request.POST.get("canal") in ("painel", "whatsapp") else "painel"
-        token, expira_em = svc.emitir_link(documento, canal=canal)
-        caminho = reverse("documento_assinatura_publico", args=[token], urlconf=settings.ROOT_URLCONF)
-        link = f"{endereco_do_site(request)}{caminho}"
-        mensagem = svc.mensagem_whatsapp(documento, link)
-        return JsonResponse({
-            "status": "sucesso",
-            "documento": documento.pk,
-            "link": link,
-            "qr": svc.qr_svg(link),
-            # Milissegundos, como o relógio do navegador conta. O cartão
-            # desconta a diferença entre o relógio dele e o do servidor.
-            "expira_em": expira_em * 1000,
-            "agora": int(timezone.now().timestamp() * 1000),
-            "validade": svc.VALIDADE_DO_LINK,
-            "validade_texto": svc.prazo_do_link(),
-            "numero": documento.links_gerados,
-            "mensagem": mensagem,
-            "whatsapp": _conversa_whatsapp(orcamento.whatsapp_destinatario, mensagem),
-            "whatsapp_sem_numero": f"https://wa.me/?text={quote(mensagem, safe='')}",
-        })
+        return resposta_do_link(
+            request, documento,
+            telefone=orcamento.whatsapp_destinatario,
+            conversa=_conversa_whatsapp,
+        )
+
+
+def resposta_do_link(request, documento, *, telefone, conversa):
+    """O JSON do link para o cartão (orçamento e O.S.): o link VIGENTE.
+
+    UM LINK SÓ (seção 172): abrir o cartão em outro PC, atualizar a página
+    ou tocar no WhatsApp devolve o mesmo link e o mesmo prazo enquanto ele
+    vale (`documento_assinatura.link_vigente`). Um link novo só sai quando
+    o vigente venceu ou com `novo=1` -- o "Gerar novo link", que derruba o
+    anterior (a folha de confirmação do cartão avisa).
+    """
+    canal = request.POST.get("canal") if request.POST.get("canal") in ("painel", "whatsapp") else "painel"
+    novo = request.POST.get("novo") == "1"
+    por = ""
+    if novo and getattr(request.user, "is_authenticated", False):
+        por = request.user.get_full_name() or request.user.get_username()
+    vigente = svc.link_vigente(documento, canal=canal, novo=novo, por=por)
+    caminho = reverse("documento_assinatura_publico", args=[vigente.token], urlconf=settings.ROOT_URLCONF)
+    link = f"{endereco_do_site(request)}{caminho}"
+    mensagem = svc.mensagem_whatsapp(documento, link, vigente.expira_em)
+    return JsonResponse({
+        "status": "sucesso",
+        "documento": documento.pk,
+        "link": link,
+        "qr": svc.qr_svg(link),
+        # Milissegundos, como o relógio do navegador conta. O cartão
+        # desconta a diferença entre o relógio dele e o do servidor -- e o
+        # prazo é o MESMO em todos os PCs (o do link vigente).
+        "expira_em": vigente.expira_em * 1000,
+        "expira_texto": svc.texto_do_vencimento(vigente.expira_em),
+        "agora": int(timezone.now().timestamp() * 1000),
+        "validade": svc.VALIDADE_DO_LINK,
+        "validade_texto": svc.prazo_do_link(),
+        "numero": vigente.numero,
+        # saiu agora (o primeiro, o que venceu, ou o "Gerar novo link")?
+        "novo": vigente.novo,
+        "mensagem": mensagem,
+        "whatsapp": conversa(telefone, mensagem),
+        "whatsapp_sem_numero": f"https://wa.me/?text={quote(mensagem, safe='')}",
+    })
 
 
 def marca_do_diario(documento) -> str:

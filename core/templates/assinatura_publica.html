@@ -187,7 +187,11 @@
     {% elif estado == "substituido" %}
       <span class="icone-grande ambar"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></span>
       <h1>Este link foi trocado</h1>
-      <p>O pedido foi atualizado e o contrato foi refeito depois que este link saiu: ele não vale mais e nada foi assinado por ele. Peça o link novo ao atendente.</p>
+      {% if motivo == "link" %}
+        <p>A equipe gerou um link novo para este documento depois que este saiu: ele não vale mais e nada foi assinado por ele. Peça o link novo ao atendente.</p>
+      {% else %}
+        <p>O pedido foi atualizado e o contrato foi refeito depois que este link saiu: ele não vale mais e nada foi assinado por ele. Peça o link novo ao atendente.</p>
+      {% endif %}
     {% elif estado == "suspenso" %}
       <span class="icone-grande ambar"><i class="bi bi-pause-circle" aria-hidden="true"></i></span>
       <h1>Documento suspenso</h1>

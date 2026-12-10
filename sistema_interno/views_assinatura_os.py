@@ -18,16 +18,12 @@ incluído, que cobra pelo papel assinado), como a prévia de impressão.
 
 from __future__ import annotations
 
-from urllib.parse import quote
-
-from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db.models import Prefetch
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils import timezone
 from django.views.generic import View
 
 from . import documento_assinatura as svc
@@ -35,10 +31,10 @@ from . import documento_servico as servico
 from .context_processors import invalidar_avisos
 from .models import DadosContrato, DocumentoAssinatura, EnderecoCliente, OrdemServico
 from .permissoes import capacidades
-from .utils import ErroDeFormulario, endereco_do_site, pede_json
+from .utils import ErroDeFormulario, pede_json
 from .validacoes import mascarar_documento
 from .views import OrdemServicoInternoRequiredMixin
-from .views_documento_assinatura import _sem_cache, marca_do_diario
+from .views_documento_assinatura import _sem_cache, marca_do_diario, resposta_do_link
 
 URLCONF = "sistema_interno.urls"
 
@@ -201,7 +197,7 @@ class AssinaturaOSInnerView(_BaseDocumentoOS):
 
 
 class LinkAssinaturaOSView(_BaseDocumentoOS):
-    """Um link novo de 24 horas, com o QR e a conversa do WhatsApp prontos."""
+    """O link de 24 horas da O.S. (o vigente, seção 172), com o QR e o WhatsApp."""
 
     def get(self, request, pk):
         return JsonResponse({"status": "erro", "msg": "Use POST."}, status=405)
@@ -228,27 +224,13 @@ class LinkAssinaturaOSView(_BaseDocumentoOS):
                 "situacao": "suspenso",
             }, status=409)
 
-        canal = request.POST.get("canal") if request.POST.get("canal") in ("painel", "whatsapp") else "painel"
-        token, expira_em = svc.emitir_link(documento, canal=canal)
-        caminho = reverse("documento_assinatura_publico", args=[token], urlconf=settings.ROOT_URLCONF)
-        link = f"{endereco_do_site(request)}{caminho}"
-        mensagem = svc.mensagem_whatsapp(documento, link)
         from .views_ordens_servico import OrdensServicoInnerView
 
-        return JsonResponse({
-            "status": "sucesso",
-            "documento": documento.pk,
-            "link": link,
-            "qr": svc.qr_svg(link),
-            "expira_em": expira_em * 1000,
-            "agora": int(timezone.now().timestamp() * 1000),
-            "validade": svc.VALIDADE_DO_LINK,
-            "validade_texto": svc.prazo_do_link(),
-            "numero": documento.links_gerados,
-            "mensagem": mensagem,
-            "whatsapp": OrdensServicoInnerView.conversa_whatsapp(ordem.whatsapp_destinatario, mensagem),
-            "whatsapp_sem_numero": f"https://wa.me/?text={quote(mensagem, safe='')}",
-        })
+        return resposta_do_link(
+            request, documento,
+            telefone=ordem.whatsapp_destinatario,
+            conversa=OrdensServicoInnerView.conversa_whatsapp,
+        )
 
 
 class EstadoAssinaturaOSView(_BaseDocumentoOS):

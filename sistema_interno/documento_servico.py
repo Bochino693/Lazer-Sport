@@ -1128,11 +1128,11 @@ def gerar_da_ordem(ordem, usuario):
     return documento
 
 
-def mensagem_whatsapp(documento, link) -> str:
+def mensagem_whatsapp(documento, link, expira_em=None) -> str:
     """O texto pronto da conversa da O.S., com o link de 24 horas."""
     from core.email_utils import cnpj_empresa, nome_empresa
 
-    from .documento_assinatura import prazo_do_link
+    from .documento_assinatura import linha_do_prazo_no_whatsapp
 
     conteudo = documento.conteudo or {}
     nome = (conteudo.get("cliente") or {}).get("nome", "")
@@ -1152,7 +1152,7 @@ def mensagem_whatsapp(documento, link) -> str:
         "Leia e assine direto no seu celular:",
         link,
         "",
-        f"⏱️ O link vale por *{prazo_do_link()}*. Se passar, é só pedir outro aqui.",
+        linha_do_prazo_no_whatsapp(expira_em),
         f"{nome_empresa()} · CNPJ {cnpj_empresa()}",
     ])
     return "\n".join(linhas)

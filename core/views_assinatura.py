@@ -221,7 +221,10 @@ def assinar_documento(request, token):
         # navegador desconta a diferença do relógio dele (`agora`).
         "expira_em_ms": ate * 1000,
         "segundos_restantes": max(0, ate - int(time.time())),
-        **_prazo_da_pagina(ate),
+        # O QUE O CLIENTE LÊ é o prazo do LINK (seção 172): o mesmo em
+        # qualquer aparelho e o mesmo que o painel mostra. A folga do
+        # aparelho que já abriu (TEMPO_PARA_ASSINAR) fica em silêncio.
+        **_prazo_da_pagina(leitura.expira_em if leitura.valido else ate),
     })
     return _cabecalhos(render(request, "assinatura_publica.html", contexto))
 
@@ -274,7 +277,11 @@ def _enviar_assinatura(request, token):
         if not leitura.valido and not _liberado(request, leitura):
             mensagens = {
                 "expirado": "O tempo do link acabou antes do envio. Nada foi salvo: peça um novo link ao atendente.",
-                "substituido": "Este link é de uma versão anterior do contrato: o pedido foi atualizado e o contrato refeito. Nada foi salvo; peça o link novo ao atendente.",
+                "substituido": (
+                    "Este link foi trocado por um link novo do mesmo documento. Nada foi salvo; peça o link novo ao atendente."
+                    if leitura.motivo == "link" else
+                    "Este link é de uma versão anterior do contrato: o pedido foi atualizado e o contrato refeito. Nada foi salvo; peça o link novo ao atendente."
+                ),
                 "suspenso": (
                     "Este documento está suspenso: o pagamento do pedido mudou. Nada foi salvo; fale com o atendente."
                     if leitura.motivo == "pagamento" else
@@ -311,7 +318,7 @@ def _enviar_assinatura(request, token):
                 "token": token,
                 "expira_em_ms": ate * 1000,
                 "segundos_restantes": max(0, ate - int(time.time())),
-                **_prazo_da_pagina(ate),
+                **_prazo_da_pagina(leitura.expira_em if leitura.valido else ate),
                 "erro": str(recusa),
                 "erro_campo": recusa.campo,
                 "nome_tentado": request.POST.get("nome", "")[:160],

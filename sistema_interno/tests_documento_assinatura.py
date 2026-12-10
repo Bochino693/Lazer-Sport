@@ -486,10 +486,18 @@ class LinkDeCincoMinutosTests(BaseDocumento):
         token = corpo["link"].rstrip("/").rsplit("/", 1)[1]
         self.assertEqual(svc.ler_link(token).situacao, "valido")
 
-        self.client.post(f"/orcamentos/{self.orcamento.pk}/documento/link/", **AJAX)
+        # UM LINK SÓ (seção 172): pedir de novo devolve o mesmo, sem contar
+        de_novo = self.client.post(f"/orcamentos/{self.orcamento.pk}/documento/link/", **AJAX).json()
+        self.assertEqual(de_novo["link"], corpo["link"])
+        self.assertEqual(de_novo["expira_em"], corpo["expira_em"])
+        self.assertFalse(de_novo["novo"])
+        documento.refresh_from_db()
+        self.assertEqual(documento.links_gerados, 1)
+        self.assertIsNotNone(documento.ultimo_link_em)
+        # o "Gerar novo link" (novo=1) conta
+        self.client.post(f"/orcamentos/{self.orcamento.pk}/documento/link/", {"novo": "1"}, **AJAX)
         documento.refresh_from_db()
         self.assertEqual(documento.links_gerados, 2)
-        self.assertIsNotNone(documento.ultimo_link_em)
 
     def test_sem_documento_ou_ja_assinado_nao_sai_link(self):
         self.client.force_login(self.vendedor)

@@ -641,23 +641,116 @@ def _carga(documento) -> str:
     return f"{documento.pk}.{documento.hash_conteudo[:PEDACO_DO_HASH]}"
 
 
-def emitir_link(documento, canal="painel"):
-    """Um token novo, que vale VALIDADE_DO_LINK (24 horas) a partir de agora.
+def _token_com_carimbo(documento, carimbo: int) -> str:
+    """O token do documento com ESTE carimbo de tempo dentro dele.
+
+    É exatamente o que o `TimestampSigner.sign` faria naquele segundo: a
+    carga, o carimbo em base 62 e o HMAC de tudo. Por isso o mesmo carimbo
+    dá o MESMO token -- é assim que o servidor devolve o link vigente sem
+    guardar o token (`link_vigente`).
+    """
+    assinador = _assinador()
+    valor = f"{_carga(documento)}{assinador.sep}{signing.b62_encode(int(carimbo))}"
+    return signing.Signer.sign(assinador, valor)
+
+
+def emitir_link(documento, canal="painel", *, substituir=False, por=""):
+    """Um token NOVO, que vale VALIDADE_DO_LINK (24 horas) a partir de agora.
+
+    Vira o link vigente do documento (`link_carimbo`). Com `substituir`
+    (o "Gerar novo link" do cartão), os links anteriores deixam de valer
+    (`links_validos_desde`): o carimbo novo é sempre maior que o do
+    vigente, para o link novo nunca sair igual ao velho.
 
     Conta no documento quantos links já saíram (o histórico mostra o
     número, não uma linha por link). `F()` para dois painéis abertos não
     perderem a conta um do outro. No diário de bordo, os links seguidos do
-    mesmo canal viram uma linha só ("links 1 a 6 · QR do balcão").
+    mesmo canal viram uma linha só ("links 1 a 6 · QR do balcão"); o link
+    trocado de propósito tem a linha dele.
     """
-    token = _assinador().sign(_carga(documento))
-    agora = timezone.now()
-    DocumentoAssinatura.objects.filter(pk=documento.pk).update(
-        links_gerados=F("links_gerados") + 1,
-        ultimo_link_em=agora,
+    anterior = (
+        DocumentoAssinatura.objects.filter(pk=documento.pk)
+        .values_list("link_carimbo", flat=True).first()
     )
-    documento.refresh_from_db(fields=["links_gerados", "ultimo_link_em"])
-    anotar(documento, "link", numero=documento.links_gerados, canal=canal)
-    return token, _nasceu_em(token) + VALIDADE_DO_LINK
+    carimbo = int(time.time())
+    if substituir and anterior:
+        carimbo = max(carimbo, int(anterior) + 1)
+    token = _token_com_carimbo(documento, carimbo)
+    campos = {
+        "links_gerados": F("links_gerados") + 1,
+        "ultimo_link_em": timezone.now(),
+        "link_carimbo": carimbo,
+    }
+    if substituir:
+        campos["links_validos_desde"] = carimbo
+    DocumentoAssinatura.objects.filter(pk=documento.pk).update(**campos)
+    documento.refresh_from_db(fields=["links_gerados", "ultimo_link_em", "link_carimbo", "links_validos_desde"])
+    if substituir:
+        anotar(documento, "link_trocado", numero=documento.links_gerados, canal=canal, por=por or "equipe")
+    else:
+        anotar(documento, "link", numero=documento.links_gerados, canal=canal)
+    return token, carimbo + VALIDADE_DO_LINK
+
+
+@dataclass
+class LinkDoDocumento:
+    """O link de agora do documento: o token, até quando vale e se saiu agora."""
+
+    token: str
+    expira_em: int
+    novo: bool
+    numero: int
+
+    def __iter__(self):
+        # `token, expira_em = link_vigente(...)`, como o `emitir_link`
+        return iter((self.token, self.expira_em))
+
+
+def link_vigente(documento, canal="painel", *, novo=False, por="") -> LinkDoDocumento:
+    """O link do documento -- UM SÓ, o mesmo em qualquer computador.
+
+    O dono: "em PCs diferentes, ao acessar o documento de assinatura, ele
+    reinicia; somente um usuário deve iniciar; ao atualizar recomeça o
+    tempo". O cartão do painel pedia um link NOVO toda vez que abria (em
+    cada PC, a cada atualização da página), e o relógio recomeçava.
+    ("Não sempre": com o cliente já com o contrato aberto, o cartão não
+    pedia.) Agora:
+
+      * enquanto o link vigente vale, ele volta IGUAL (o mesmo token e o
+        mesmo prazo, contando desde quando foi emitido) -- nada é contado
+        nem anotado;
+      * um link novo só sai quando o vigente venceu, quando o documento é
+        novo (gerado de novo: outro id e outro hash), ou com `novo=True`
+        (o "Gerar novo link", explícito, que derruba o anterior).
+
+    A linha do documento fica travada enquanto se decide: dois PCs abrindo
+    o cartão no mesmo instante recebem o mesmo link, e não dois.
+    """
+    with transaction.atomic():
+        travado = (
+            DocumentoAssinatura.objects.select_for_update()
+            .only("id", "hash_conteudo", "link_carimbo", "links_gerados")
+            .get(pk=documento.pk)
+        )
+        carimbo = travado.link_carimbo
+        if not novo and carimbo and int(carimbo) + VALIDADE_DO_LINK >= int(time.time()):
+            documento.link_carimbo = carimbo
+            return LinkDoDocumento(
+                token=_token_com_carimbo(documento, int(carimbo)),
+                expira_em=int(carimbo) + VALIDADE_DO_LINK,
+                novo=False,
+                numero=travado.links_gerados,
+            )
+        token, expira_em = emitir_link(documento, canal=canal, substituir=novo, por=por)
+    return LinkDoDocumento(token=token, expira_em=expira_em, novo=True, numero=documento.links_gerados)
+
+
+def texto_do_vencimento(expira_em: int) -> str:
+    """"10/12 às 14:30": até quando o link vale, na hora de São Paulo."""
+    from datetime import datetime, timezone as dt_timezone
+
+    quando = timezone.localtime(datetime.fromtimestamp(int(expira_em), tz=dt_timezone.utc))
+    return quando.strftime("%d/%m às %H:%M")
 
 
 # ======================================================================
@@ -725,6 +818,12 @@ def linhas_do_diario(documento) -> list[dict]:
             de, ate = evento.get("numero"), evento.get("ate")
             numeros = f"links {de} a {ate}" if ate and ate != de else f"link {de}"
             icone, texto = "bi-qr-code", f"{numeros.capitalize()} · {canal}"
+        elif tipo == "link_trocado":
+            canal = CANAIS_DO_LINK.get(evento.get("canal"), "painel")
+            icone, texto = "bi-arrow-clockwise", (
+                f"Link nº {evento.get('numero')} gerado por {evento.get('por') or 'equipe'} · {canal}: "
+                "o anterior deixou de valer"
+            )
         elif tipo == "aberto":
             icone, texto = "bi-phone", f"O cliente abriu {artigo} ({evento.get('aparelho') or 'aparelho'})"
         elif tipo == "recusa":
@@ -804,9 +903,11 @@ def _nasceu_em(token) -> int:
 class LeituraDoLink:
     """O que o link aberto pelo cliente quer dizer.
 
-    `situacao` é uma de: "valido", "expirado", "substituido", "suspenso"
-    (o orçamento deixou de estar aprovado; `motivo` diz o porquê, ver
-    `motivo_da_suspensao`), "assinado" ou "invalido". `expira_em` é o
+    `situacao` é uma de: "valido", "expirado", "substituido" (o documento
+    foi refeito; com `motivo` "link", a equipe gerou um link novo e este
+    deixou de valer), "suspenso" (o orçamento deixou de estar aprovado;
+    `motivo` diz o porquê, ver `motivo_da_suspensao`), "assinado" ou
+    "invalido". `expira_em` é o
     instante (segundos desde 1970) em que ele deixa de valer -- é dele que
     sai o relógio da página.
     """
@@ -868,6 +969,10 @@ def ler_link(token, *, bloquear=False) -> LeituraDoLink:
         or documento.hash_conteudo[:PEDACO_DO_HASH] != pedaco
     ):
         return LeituraDoLink("substituido", documento, expira_em)
+    # O LINK TROCADO (seção 172): a equipe tocou em "Gerar novo link" depois
+    # que este saiu. Ele não vale mais, mesmo dentro das 24 horas.
+    if documento.links_validos_desde and _nasceu_em(token) < int(documento.links_validos_desde):
+        return LeituraDoLink("substituido", documento, expira_em, "link")
     # A compra que o papel descreve deixou de existir (o orçamento foi
     # recusado, expirou ou virou outra versão) -- ou, no termo antigo que
     # declara "quitado", o pagamento foi desfeito. Pagamento que entra
@@ -915,7 +1020,18 @@ def qr_svg(texto: str) -> str:
     )
 
 
-def mensagem_whatsapp(documento, link) -> str:
+def linha_do_prazo_no_whatsapp(expira_em=None) -> str:
+    """A linha do prazo na conversa: o link é UM só (seção 172), então ela
+    diz até quando ele vale, e não "a partir de agora"."""
+    if expira_em:
+        return (
+            f"⏱️ O link vale *{prazo_do_link()}* desde que foi gerado: até "
+            f"*{texto_do_vencimento(expira_em)}*. Se passar, é só pedir outro aqui."
+        )
+    return f"⏱️ O link vale por *{prazo_do_link()}*. Se passar, é só pedir outro aqui."
+
+
+def mensagem_whatsapp(documento, link, expira_em=None) -> str:
     """O texto pronto da conversa, com o link de 24 horas.
 
     "Aprovado", e não "pago": o termo sai na aprovação, antes do
@@ -926,7 +1042,7 @@ def mensagem_whatsapp(documento, link) -> str:
     if e_servico(conteudo) and conteudo.get("origem") == "ordem":
         from .documento_servico import mensagem_whatsapp as da_ordem
 
-        return da_ordem(documento, link)
+        return da_ordem(documento, link, expira_em)
     numero = (conteudo.get("orcamento") or {}).get("numero", "")
     nome = (conteudo.get("cliente") or {}).get("nome", "")
     papel = (
@@ -941,7 +1057,7 @@ def mensagem_whatsapp(documento, link) -> str:
         f"Agora é só assinar {papel}, direto no seu celular. Assine aqui:",
         link,
         "",
-        f"⏱️ O link vale por *{prazo_do_link()}*. Se passar, é só pedir outro aqui.",
+        linha_do_prazo_no_whatsapp(expira_em),
         f"{nome_empresa()} · CNPJ {cnpj_empresa()}",
     ])
 

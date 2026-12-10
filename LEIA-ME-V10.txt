@@ -14032,3 +14032,83 @@ A) O ADENDO E AS OBSERVAÇÕES DO ORÇAMENTO NO CONTRATO
   static/interno/interno_modern.css e documento-assinatura.css (seções
   novas no fim), core/static/site/paginas/assinatura.css.
   TESTES (A): sistema_interno/tests_adendo_contrato.py.
+
+B) UM LINK SÓ POR DOCUMENTO: O TEMPO NÃO RECOMEÇA
+
+  A CAUSA. O cartão do documento (static/interno/documento-assinatura.js)
+  pedia o link ao abrir -- `pedirLink()` no carregamento -- e o servidor
+  (`LinkDocumentoAssinaturaView` / `LinkAssinaturaOSView`) emitia um token
+  NOVO de 24 horas a cada pedido. Cada PC que abria o cartão e cada
+  atualização da página gerava outro link, com o relógio do zero ("em PCs
+  diferentes ele reinicia; ao atualizar recomeça o tempo"). "Mas não
+  sempre": quando o cliente já estava com o contrato aberto (`aberto_em`,
+  menos de 30 minutos), o cartão não pedia link e o relógio não girava.
+  Os links velhos continuavam valendo (o token não era guardado), então o
+  cliente podia estar com qualquer um deles.
+
+  O QUE MUDOU.
+    * DocumentoAssinatura ganhou `link_carimbo` (o instante, em segundos,
+      que vai DENTRO do token vigente) e `links_validos_desde` (migração
+      0090, só esquema). O token continua sem ser guardado: com o mesmo
+      carimbo, o mesmo id e o mesmo hash, `_token_com_carimbo` regera
+      exatamente o mesmo token (é o que o TimestampSigner faria naquele
+      segundo; a assinatura HMAC é a de sempre).
+    * `documento_assinatura.link_vigente(documento, canal, novo=False)`:
+      com a linha do documento travada, devolve o link vigente (mesmo
+      token, mesmo prazo, contando desde quando foi emitido) enquanto ele
+      vale -- sem contar e sem anotar nada. Emite um novo só quando o
+      vigente venceu (ou o documento ainda não tem link), ou com
+      `novo=True`. Dois PCs abrindo juntos recebem o mesmo.
+    * Documento gerado de novo: outro id e outro hash, então outro link (e
+      os do anterior já morriam, como sempre).
+    * "GERAR NOVO LINK" virou uma decisão: o botão abre a folha "Gerar um
+      link novo? O link anterior deixa de valer — inclusive o que já foi
+      enviado ao cliente." Confirmado, o POST leva `novo=1`: o carimbo
+      novo é sempre maior que o vigente e vira `links_validos_desde`, e
+      `ler_link` passa a responder "substituido" (motivo "link") para o
+      link anterior, na abertura e no envio (nada é gravado). A página do
+      cliente diz "Este link foi trocado — A equipe gerou um link novo
+      para este documento...". O diário anota "Link nº N gerado por
+      Fulano: o anterior deixou de valer", e essa linha muda a marca do
+      diário: o cartão aberto nos outros PCs se refaz e pega o link novo.
+    * O cartão mostra "Link nº N · vale até 10/12 às 14:30 · o mesmo em
+      qualquer computador"; o anel conta até o prazo do link vigente (o
+      servidor manda `expira_em` e `agora`; o navegador desconta a
+      diferença de relógio), então o tempo é o mesmo em todos os PCs.
+      Quando ele zera, o cartão pede de novo e o servidor emite o próximo
+      (um só para todos). "Enviar no WhatsApp" manda o link vigente, e a
+      conversa diz "O link vale *24 horas* desde que foi gerado: até
+      *10/12 às 14:30*".
+    * O DIÁRIO DE BORDO deixa de ter um link por abertura: só os links
+      emitidos de verdade (o primeiro, o que substituiu o vencido, o
+      trocado de propósito) contam em `links_gerados` e no diário.
+    * Meus pedidos (o cliente pedindo o link dele, seção 104/145/146) usa
+      o mesmo `link_vigente`: o cliente e a equipe têm o mesmo link.
+    * Os links que já tinham saído antes desta mudança continuam valendo
+      até as 24 horas deles (só um "Gerar novo link" os derruba): ninguém
+      com um link do WhatsApp de ontem perde o acesso no deploy.
+    * A PÁGINA DO CLIENTE: a frase "Leia com calma: este link vale 24
+      horas, até DD/MM às HH:MM" mostra o prazo do LINK, o mesmo em
+      qualquer aparelho. A folga de 30 minutos do aparelho que já abriu
+      (TEMPO_PARA_ASSINAR, `liberar_aparelho`) continua em silêncio, só
+      para quem estava com o contrato aberto quando o link venceu; abrir
+      em outro aparelho não recomeça nada. Não há relógio visível na
+      página (seção 136).
+
+  ARQUIVOS (B): sistema_interno/models.py, migrations/0090_documento_
+  link_vigente.py, documento_assinatura.py (_token_com_carimbo,
+  emitir_link, link_vigente, texto_do_vencimento, ler_link, diário,
+  WhatsApp), documento_servico.py (WhatsApp da O.S.),
+  views_documento_assinatura.py (resposta_do_link, comum ao orçamento e à
+  O.S.), views_assinatura_os.py, templates/documento_assinatura/cartao.html
+  e assinatura_os/cartao.html (os textos), static/interno/documento-
+  assinatura.js (o pedido do link, a folha do "Gerar novo link");
+  core/views_assinatura.py e templates/assinatura_publica.html (o link
+  trocado e o prazo do link), core/views_codigo_orcamento.py (Meus
+  pedidos).
+  TESTES (B): sistema_interno/tests_link_unico.py (dois PCs com o mesmo
+  link e o mesmo prazo; atualizar não muda; vencido sai um só; "Gerar novo
+  link" troca e o antigo deixa de valer na abertura e no envio; gerado de
+  novo troca; os links de antes valem; o WhatsApp; a página com o prazo do
+  link em dois aparelhos; Meus pedidos; a O.S.) e o teste do painel em
+  tests_documento_assinatura.py (pedir de novo não conta).

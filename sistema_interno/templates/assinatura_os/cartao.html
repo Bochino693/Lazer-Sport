@@ -40,8 +40,8 @@
       O documento padronizado de <strong>manutenção e serviços</strong> sai desta O.S. — o
       equipamento, o defeito, o serviço, as peças e os valores, a garantia, a situação do
       pagamento e as onze cláusulas — e fica <strong>congelado</strong>. O cliente assina no
-      telefone dele por um link que vale {{ validade_texto }} e se renova sozinho
-      aqui. <strong>Com ou sem pagamento</strong>: hoje,
+      telefone dele por um link que vale {{ validade_texto }} — um link só, o mesmo em
+      qualquer computador. <strong>Com ou sem pagamento</strong>: hoje,
       {% if ordem.quitado %}pago{% else %}{{ ordem.get_status_pagamento_display|lower }}{% endif %}.
     </p>
     {% if observacoes_contrato %}
@@ -116,7 +116,7 @@
       <p>Esta tela troca sozinha quando ele assinar.</p>
       {% else %}
       <h2>Peça para o cliente apontar a câmera</h2>
-      <p>O link vale {{ validade_texto }} e se renova sozinho. O cliente assina quando puder dentro desse prazo, sem link novo.</p>
+      <p>Um link só para este documento: vale {{ validade_texto }} desde que foi gerado e é o mesmo em qualquer computador. O cliente assina quando puder dentro desse prazo.</p>
       {% endif %}
     </div>
   </header>
@@ -149,7 +149,7 @@
             <span>para expirar</span>
           </div>
         </div>
-        <p class="ls-doc-link-numero" data-doc-numero>Link nº {{ documento.links_gerados|add:1 }} · renova sozinho</p>
+        <p class="ls-doc-link-numero" data-doc-numero>Link de assinatura</p>
       </div>
 
       <label class="form-label" for="docAssinaturaLink">Link de assinatura</label>

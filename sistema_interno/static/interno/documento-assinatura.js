@@ -3,11 +3,15 @@
    O pedido: "um link que vai ser gerado a cada 5 minutos, para o usuário
    assinar, com validações de tempo e tudo". O cartão faz isso sozinho:
 
-     * ao abrir, pede um link (POST): o QR, o endereço e o anel do relógio;
-     * o anel esvazia em 24 horas e, quando zera, pede outro -- só com a
-       tela à vista: aba escondida não gera link que ninguém vai mostrar;
-     * "Gerar novo link" pede na hora; "Enviar no WhatsApp" pede um link
-       fresco para o cliente receber as 24 horas inteiras;
+     * ao abrir, pede o link (POST) e recebe o VIGENTE do documento: o
+       mesmo token e o mesmo prazo em qualquer PC e a cada atualização da
+       página (seção 172 -- antes cada abertura emitia um link novo e o
+       relógio recomeçava);
+     * o anel esvazia até o prazo do link e, quando zera, pede de novo (o
+       servidor emite o próximo, um só para todos) -- só com a tela à
+       vista: aba escondida não pede link que ninguém vai mostrar;
+     * "Gerar novo link" pergunta antes (o anterior deixa de valer) e pede
+       um link novo; "Enviar no WhatsApp" manda o link vigente;
      * a cada 10 segundos pergunta se o cliente já assinou (GET leve), e
        troca o QR pelo "Assinado por ..." com o PDF -- sem recarregar.
 
@@ -112,13 +116,18 @@
   }
 
   /* ------------------------------------------------------------- o link */
-  function pedirLink(canal) {
+  /* `novo`: o "Gerar novo link" (o anterior deixa de valer). Sem ele, o
+     servidor devolve o link vigente -- e só emite outro quando o vigente
+     venceu. */
+  function pedirLink(canal, novo) {
     if (situacao() !== "aguardando") return Promise.reject(new Error("Sem documento aguardando assinatura."));
-    if (pedindo) return pedindo;
+    if (pedindo && !novo) return pedindo;
     var qr = raiz.querySelector("[data-doc-qr]");
     if (qr) qr.setAttribute("aria-busy", "true");
     // o canal vai para o diário de bordo ("QR do balcão" ou "WhatsApp")
-    pedindo = postar(URL_LINK, { canal: canal || "painel" }).then(function (corpo) {
+    var dados = { canal: canal || "painel" };
+    if (novo) dados.novo = "1";
+    pedindo = postar(URL_LINK, dados).then(function (corpo) {
       pedindo = null;
       ultimaResposta = corpo;
       link = corpo.link;
@@ -153,7 +162,10 @@
     var campo = raiz.querySelector("[data-doc-link]");
     if (campo) campo.value = corpo.link;
     var numero = raiz.querySelector("[data-doc-numero]");
-    if (numero) numero.textContent = "Link nº " + corpo.numero + " · renova sozinho a cada " + prazo();
+    if (numero) {
+      numero.textContent = "Link nº " + corpo.numero + (corpo.expira_texto ? " · vale até " + corpo.expira_texto : "")
+        + " · o mesmo em qualquer computador";
+    }
   }
 
   function tique() {
@@ -171,8 +183,8 @@
     if (resta === 0) {
       var qr = raiz.querySelector("[data-doc-qr]");
       if (qr) qr.classList.add("velho");
-      // A cada 24 horas, um link novo -- com a tela à vista e sem o
-      // cliente com o contrato já aberto no aparelho dele.
+      // O link venceu: o servidor emite o próximo (um só para todos os
+      // PCs) -- com a tela à vista e sem o cliente com o contrato aberto.
       if (document.visibilityState === "visible" && !pedindo && !aberto() && Date.now() >= esperarAte) {
         pedirLink().catch(function () { /* a sondagem conta o que mudou */ });
       }
@@ -324,10 +336,19 @@
       if (c) c.setAttribute("data-aberto", "0");
       pedirLink().catch(function (erro) { aviso(erro.message, "erro"); });
     } else if (acao === "renovar") {
-      botao.disabled = true;
-      pedirLink().then(function () {
-        aviso("Link novo gerado: vale " + prazo() + " a partir de agora.", "ok");
-      }, function (erro) { aviso(erro.message, "erro"); }).then(function () { botao.disabled = false; });
+      // UM LINK SÓ (seção 172): trocar é uma decisão, com a folha antes.
+      abrirFolha({
+        titulo: "Gerar um link novo?",
+        texto: "O link anterior deixa de valer — inclusive o que já foi enviado ao cliente. O novo vale "
+          + prazo() + " a partir de agora e aparece em todos os computadores.",
+        botao: "Gerar novo link",
+        perigo: true,
+        acao: function () {
+          return pedirLink("painel", true).then(function () {
+            aviso("Link novo gerado: vale " + prazo() + " a partir de agora. O anterior deixou de valer.", "ok");
+          });
+        },
+      });
     } else if (acao === "copiar") {
       if (!link) return;
       copiar(link).then(function () { aviso("Link copiado. Ele vale até o anel zerar.", "ok"); },

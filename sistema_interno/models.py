@@ -3112,6 +3112,20 @@ class DocumentoAssinatura(Prime):
     )
     links_gerados = models.PositiveIntegerField(default=0)
     ultimo_link_em = models.DateTimeField(null=True, blank=True)
+    # UM LINK SÓ POR DOCUMENTO (LEIA-ME-V10, seção 172). O dono: "em PCs
+    # diferentes, ao acessar o documento de assinatura, ele reinicia;
+    # somente um usuário deve iniciar; ao atualizar recomeça o tempo". O
+    # cartão pedia um link NOVO a cada abertura. Agora o servidor devolve o
+    # link VIGENTE enquanto ele vale: o token é regerado IDÊNTICO a partir
+    # do carimbo de tempo que vai dentro dele (`link_carimbo`, segundos
+    # desde 1970) -- o token em si não é guardado. "Gerar novo link" grava
+    # `links_validos_desde`: o link com carimbo anterior deixa de valer.
+    link_carimbo = models.PositiveBigIntegerField(
+        "carimbo do link vigente", null=True, blank=True,
+    )
+    links_validos_desde = models.PositiveBigIntegerField(
+        "links valem a partir do carimbo", null=True, blank=True,
+    )
     # O CLIENTE COM O CONTRATO ABERTO: a primeira vez que um link válido foi
     # aberto no aparelho dele. Enquanto vale (TEMPO_PARA_ASSINAR), o painel
     # para de girar o QR e o aparelho dele assina sem pedir link novo.

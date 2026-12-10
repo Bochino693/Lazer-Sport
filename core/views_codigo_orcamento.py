@@ -14,8 +14,8 @@ DUAS PORTAS, AS DUAS POR POST E SÓ PARA QUEM ESTÁ LOGADO:
     `sistema_interno.codigo_orcamento.vincular`; aqui ficam o freio de
     tentativas e as mensagens (o sistema de avisos do site: toasts).
   * assinar o termo (`AssinarTermoView`): o link de 24 horas da
-    assinatura, gerado NA HORA pela mesma função do painel
-    (`documento_assinatura.emitir_link`), e só para a conta a que o
+    assinatura -- o MESMO link vigente do painel (`documento_assinatura.
+    link_vigente`, seção 172) --, e só para a conta a que o
     orçamento está vinculado. Por POST porque cada link gerado conta no
     documento -- o mesmo motivo do painel.
 
@@ -196,11 +196,12 @@ class VincularOrcamentoView(LoginRequiredMixin, View):
 
 
 class AssinarTermoView(LoginRequiredMixin, View):
-    """"Assinar o termo": um link novo de 24 horas, e direto para a assinatura.
+    """"Assinar o termo": o link de 24 horas do documento, e direto para a assinatura.
 
     O MESMO LINK DO PAINEL. A equipe manda o QR ou o WhatsApp; aqui o
-    próprio cliente pede o dele, pela mesma `emitir_link` -- que conta no
-    documento quantos links saíram. As mesmas recusas do painel: sem
+    próprio cliente pede o dele, pela mesma `link_vigente` (seção 172): o
+    link que já saiu volta igual, com o mesmo prazo; um novo só quando ele
+    venceu (e conta no documento). As mesmas recusas do painel: sem
     termo gerado, já assinado, ou suspenso (o orçamento deixou de estar
     aprovado). Na página de assinatura valem todas as conferências de
     sempre (o relógio de 24 horas, o CPF do cadastro, "Li e concordo").
@@ -243,7 +244,7 @@ class AssinarTermoView(LoginRequiredMixin, View):
                        nivel=messages.ERROR, titulo="Assinatura indisponível")
                 return _de_volta(ancora)
 
-        token, _expira = svc_doc.emitir_link(documento, canal="cliente")
+        token, _expira = svc_doc.link_vigente(documento, canal="cliente")
         log.info(
             "Orçamento %s: link de assinatura pedido pelo cliente em Meus pedidos (link %s)",
             orcamento.pk, documento.links_gerados,
@@ -256,7 +257,7 @@ class AssinarOrdemDeServicoView(LoginRequiredMixin, View):
 
     A ordem de serviço para assinatura (seção 124) só chegava pelo link que
     a equipe manda. Em Meus pedidos, o cliente do orçamento pede o link
-    dele -- o mesmo `emitir_link`, as mesmas conferências na página de
+    dele -- o mesmo `link_vigente`, as mesmas conferências na página de
     assinar. O documento tem de existir (quem gera é a equipe: a O.S. é
     dela); aqui nada nasce. Só POST, só o orçamento da conta da sessão.
     """
@@ -287,7 +288,7 @@ class AssinarOrdemDeServicoView(LoginRequiredMixin, View):
                 titulo="Assinatura indisponível",
             )
             return _de_volta(ancora)
-        token, _expira = svc_doc.emitir_link(documento, canal="cliente")
+        token, _expira = svc_doc.link_vigente(documento, canal="cliente")
         log.info(
             "O.S. %s: link de assinatura pedido pelo cliente em Meus pedidos (link %s)",
             documento.ordem_servico_id, documento.links_gerados,
@@ -332,6 +333,6 @@ class AssinarContratoDoPedidoView(LoginRequiredMixin, View):
             return _de_volta(ancora)
         if documento.assinado:
             return redirect("documento_assinado_publico", codigo=documento.codigo_publico)
-        token, _expira = svc_doc.emitir_link(documento, canal="cliente")
+        token, _expira = svc_doc.link_vigente(documento, canal="cliente")
         log.info("Pedido %s: contrato pedido pelo cliente em Meus pedidos (link %s)", pk, documento.links_gerados)
         return redirect("documento_assinatura_publico", token=token)
