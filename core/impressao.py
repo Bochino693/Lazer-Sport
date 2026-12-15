@@ -43,6 +43,10 @@ CARACTERES_POR_LINHA = 95
 #: os dois cartões de banco) come da folha quando aparece.
 LINHAS_DO_PAGAMENTO = 7
 
+#: Quantas linhas o bloco "Lazer & Sport" com a assinatura do representante
+#: (o fim da proposta, LEIA-ME-V10, seção 174) come da folha: ~26mm, medido.
+LINHAS_DA_ASSINATURA = 5
+
 #: Quantas fotos cabem numa faixa da galeria.
 FOTOS_POR_FAIXA = 6
 
@@ -64,7 +68,7 @@ def linhas_de_texto(*textos):
     )
 
 
-def peso_do_documento(itens=0, textos=(), fotos=0, com_pagamento=False):
+def peso_do_documento(itens=0, textos=(), fotos=0, com_pagamento=False, com_assinatura=False):
     """O tamanho do documento em linhas impressas equivalentes.
 
     Cada item é uma linha. Cada campo de texto livre vale as linhas que
@@ -77,6 +81,8 @@ def peso_do_documento(itens=0, textos=(), fotos=0, com_pagamento=False):
     peso += math.ceil(max(int(fotos or 0), 0) / FOTOS_POR_FAIXA) * 2
     if com_pagamento:
         peso += LINHAS_DO_PAGAMENTO
+    if com_assinatura:
+        peso += LINHAS_DA_ASSINATURA
     return peso
 
 

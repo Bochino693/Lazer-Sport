@@ -1,4 +1,4 @@
-{% load interno_extras %}
+{% load interno_extras representante_extras %}
 {% comment %}
   O CARTÃO DO DOCUMENTO DE ASSINATURA -- o mesmo HTML na tela e no JSON do
   estado (é ele que troca o QR pelo "Assinado por ..." sem recarregar).
@@ -16,15 +16,20 @@
   link escrito no HTML seria guardado pela navegação do painel e reaberto
   já vencido.
 {% endcomment %}
+{% sem_representante documento orcamento as rep %}
 <section class="ls-doc-cartao ls-doc-{{ situacao_cartao }}"
          id="docAssinaturaCartao"
          data-doc-cartao
          data-documento="{{ documento.pk|default:'' }}"
          data-situacao="{{ situacao_cartao }}"
          data-aberto="{% if cliente_com_o_contrato %}1{% else %}0{% endif %}"
+         data-sem-representante="{% if rep.falta %}1{% else %}0{% endif %}"
+         data-url-dados-contrato="{{ rep.url|default:'' }}"
          data-diario="{{ marca_do_diario }}"
          data-whatsapp-cliente="{{ whatsapp_cliente }}"
          aria-live="polite">
+{# sem a assinatura do representante nada sai (seção 174) #}
+{% include "documento_assinatura/sem_representante.html" %}
 
 {% if situacao_cartao == "bloqueado" %}
   <div class="ls-doc-vazio">
@@ -223,7 +228,7 @@
 
   <div class="ls-doc-corpo">
     <div class="ls-doc-qr" data-doc-qr aria-busy="true">
-      <span class="ls-doc-qr-espera"><span class="ls-doc-giro" aria-hidden="true"></span> Gerando link seguro…</span>
+      {% if rep.falta %}<span class="ls-doc-qr-espera"><i class="bi bi-lock-fill" aria-hidden="true"></i> Sem link: falta a assinatura do representante</span>{% else %}<span class="ls-doc-qr-espera"><span class="ls-doc-giro" aria-hidden="true"></span> Gerando link seguro…</span>{% endif %}
     </div>
 
     <div class="ls-doc-painel">

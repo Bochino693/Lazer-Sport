@@ -57,6 +57,7 @@ from sistema_interno.models import (
     Orcamento,
     OrdemServico,
 )
+from sistema_interno.apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 FORMATO = re.compile(r"^LS-[%s]{6}$" % ALFABETO_DO_CODIGO)
 VINCULAR = "/meus-pedidos/orcamento/vincular/"
@@ -70,6 +71,8 @@ class Base(TestCase):
         from sistema_interno.tests_documento_assinatura import preencher_dados_do_contrato
 
         preencher_dados_do_contrato()
+        # sem a assinatura do representante nada é gerado (seção 174): a sintética
+        cadastrar_assinatura_sintetica()
         self.cliente = self.conta("cliente-codigo")
         self.outro = self.conta("outra-conta")
         self.equipe = User.objects.create_user("equipe-codigo", password="x", is_staff=True)

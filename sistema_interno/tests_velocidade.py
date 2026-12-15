@@ -50,6 +50,7 @@ from .models import (
     ProdutoInterno,
 )
 from .permissoes import atribuir_funcoes, nomes_das_funcoes
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 INTERNO = {"HTTP_HOST": "interno.testserver"}
 AJAX = {"HTTP_HOST": "interno.testserver", "HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
@@ -107,6 +108,8 @@ class Base(TestCase):
         atribuir_funcoes(self.gestora, ["gestao", "producao", "financeiro", "vendas"])
         self.brinquedo = povoar(dono=self.dono)
         self.client.force_login(self.dono)
+        # sem a assinatura do representante nada é gerado nem enviado (seção 174)
+        cadastrar_assinatura_sintetica()
 
     def medir(self, metodo, rota, dados=None, **cabecalhos):
         cabecalhos = cabecalhos or INTERNO

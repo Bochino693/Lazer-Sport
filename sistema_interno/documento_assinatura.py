@@ -652,6 +652,11 @@ def gerar(orcamento, usuario, *, motivo="", modelo=None):
                 "Este orçamento já tem um documento assinado. Ele é o "
                 "documento que vale; baixe o PDF pelo cartão."
             )
+        # SEM A ASSINATURA DO REPRESENTANTE, NADA SAI (seção 174): o anterior
+        # continua como estava (a recusa desfaz a transação inteira).
+        from . import assinatura_representante
+
+        assinatura_representante.exigir(travar=True)
         links_antes = sum(doc.links_gerados for doc in anteriores)
         for doc in anteriores:
             doc.situacao = DocumentoAssinatura.Situacao.SUBSTITUIDO

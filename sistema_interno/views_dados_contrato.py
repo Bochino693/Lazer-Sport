@@ -159,7 +159,7 @@ class DadosContratoInnerView(RespostaJSONMixin, InternoRequiredMixin, View):
         return self.sucesso(
             request,
             "Assinatura salva. Ela já aparece no lado da Lazer & Sport em todo documento — nas prévias que "
-            "esperam o cliente e nos já assinados, inclusive os antigos.",
+            "esperam o cliente e nos já assinados, inclusive os antigos — e no fim das propostas.",
             imagem=assinatura_representante.data_url(linha.png), tem=True,
         )
 
@@ -169,7 +169,9 @@ class DadosContratoInnerView(RespostaJSONMixin, InternoRequiredMixin, View):
         havia = assinatura_representante.remover()
         return self.sucesso(
             request,
-            "Assinatura removida. Os documentos voltam a sair sem a assinatura da empresa."
+            "Assinatura removida. Nenhum documento novo é gerado e nenhuma proposta é enviada "
+            "até você cadastrar outra; os que esperam o cliente ficam bloqueados e os já "
+            "assinados continuam como estão."
             if havia else "Não havia assinatura cadastrada.",
             imagem="", tem=False,
         )

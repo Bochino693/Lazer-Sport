@@ -54,6 +54,7 @@ from .tests_documento_assinatura import (
     png_de_assinatura,
 )
 from .utils import ErroDeFormulario
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 ROTULO = re.compile(r"Cláusula (\d+)ª\.")
 INTERNO_DIR = Path(__file__).resolve().parent
@@ -206,6 +207,8 @@ class BloqueioTests(BaseDocumento):
         from .tests_documento_assinatura import preencher_dados_do_contrato
 
         preencher_dados_do_contrato()
+        # sem a assinatura do representante nada é gerado (seção 174): a sintética
+        cadastrar_assinatura_sintetica()
         pelo_texto = self.criar_orcamento(
             forma_pagamento="", observacoes="Montagem inclusa.\nPagamento: 50% de entrada e 50% na entrega.",
         )
@@ -236,6 +239,8 @@ class BloqueioTests(BaseDocumento):
         from .tests_documento_assinatura import preencher_dados_do_contrato
 
         preencher_dados_do_contrato()
+        # sem a assinatura do representante nada é gerado (seção 174): a sintética
+        cadastrar_assinatura_sintetica()
         documento = svc.gerar(self.orcamento, self.vendedor)
         dados = DadosContrato.atual()
         dados.representante_nome = ""

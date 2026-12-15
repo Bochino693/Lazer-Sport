@@ -104,6 +104,13 @@ def lembrar_validade(orcamento, request=None):
     destino = (orcamento.email_destinatario or "").strip()
     if not destino or not smtp_configurado():
         return False
+    # A PROPOSTA SAI ASSINADA PELA LAZER & SPORT (LEIA-ME-V10, seção 174):
+    # sem a assinatura do representante, o lembrete espera (nada é
+    # registrado; o próximo ciclo tenta de novo depois do cadastro).
+    from .assinatura_representante import cadastrada
+
+    if not cadastrada(no_banco=True):
+        return False
 
     dias = orcamento.dias_para_vencer
     if dias is None:

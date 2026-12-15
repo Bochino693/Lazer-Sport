@@ -102,11 +102,12 @@ class GerarAdendoView(InternoRequiredMixin, View):
         try:
             adendo = adendos.gerar_adendo(original, request.POST.get("texto"), request.user)
         except ErroDeFormulario as erro:
-            return JsonResponse({
-                "status": "erro", "msg": str(erro),
-                "titulo": getattr(erro, "titulo", "") or "O adendo não saiu",
-                "campo": getattr(erro, "campo", "") or "",
-            }, status=409)
+            from .assinatura_representante import erro_em_json
+
+            corpo = erro_em_json(erro)
+            corpo.setdefault("titulo", "O adendo não saiu")
+            corpo.setdefault("campo", "")
+            return JsonResponse(corpo, status=409)
         invalidar_avisos(request.user)
         return JsonResponse({
             "status": "sucesso",

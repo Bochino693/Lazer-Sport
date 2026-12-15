@@ -119,9 +119,9 @@
 
     function voltarASituacao() {
       if (caixa.getAttribute("data-tem") === "1") {
-        dizer("bi-check-circle-fill", "Cadastrada. Entra no lado da Lazer & Sport em todo documento: nas prévias que esperam o cliente e nos já assinados — os antigos também.", "");
+        dizer("bi-check-circle-fill", "Cadastrada. Entra no lado da Lazer & Sport em todo documento: nas prévias que esperam o cliente, nos já assinados — os antigos também — e no fim das propostas.", "");
       } else {
-        dizer("bi-exclamation-triangle-fill", "Ainda não há assinatura cadastrada: os documentos saem sem a assinatura da empresa.", "");
+        dizer("bi-exclamation-triangle-fill", "Ainda não há assinatura cadastrada: sem ela nenhum documento é gerado, nenhuma proposta é enviada e o cliente não assina o que espera.", "");
       }
     }
 
@@ -148,7 +148,7 @@
       var pergunta = window.LSAviso && window.LSAviso.confirmar
         ? window.LSAviso.confirmar({
             titulo: "Remover a assinatura?",
-            texto: "Os documentos (as prévias e os assinados) voltam a sair sem a assinatura da empresa, até você enviar outra.",
+            texto: "Sem ela, nenhum documento novo será gerado (contratos, ordens de serviço, adendos) e nenhuma proposta será enviada. Os documentos que esperam a assinatura do cliente ficam bloqueados — a página de assinar mostra “Documento em revisão” — até você cadastrar outra. Os já assinados continuam como estão, com a assinatura da empresa.",
             confirmar: "Remover", perigo: true
           })
         : Promise.resolve(false);

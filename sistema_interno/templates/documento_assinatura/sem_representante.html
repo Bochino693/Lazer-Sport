@@ -1,0 +1,25 @@
+{% if rep.falta %}
+{% comment %}
+  FALTA A ASSINATURA DO REPRESENTANTE (LEIA-ME-V10, seção 174), no cartão
+  do documento: nada é gerado sem ela, e o documento que espera o cliente
+  fica bloqueado (a página dele diz "Documento em revisão") e não ganha
+  link. O assinado não passa por aqui (ele continua como está).
+{% endcomment %}
+<div class="ls-doc-sem-rep" role="alert" data-doc-sem-representante>
+  <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
+  <div>
+    <strong>Falta a assinatura do representante</strong>
+    {% if documento and documento.aguardando %}
+      <p>Este documento está <b>bloqueado</b>: sem a assinatura da Lazer &amp; Sport, o cliente não consegue assinar (a página dele diz “Documento em revisão”) e nenhum link sai. Cadastre a assinatura e o documento volta a valer como está.</p>
+      {% if rep.papel_atrasado %}<p><b>O pedido mudou depois deste documento e ele não foi refeito</b> (nada é gerado sem a assinatura). Depois de cadastrar, toque em “Gerar de novo”.</p>{% endif %}
+    {% else %}
+      <p>Nenhum documento é gerado sem ela: o cliente nunca recebe um papel sem a assinatura da empresa. Cadastre em Dados do contrato antes de gerar documentos.</p>
+    {% endif %}
+    {% if rep.pode %}
+      <a class="btn btn-sm btn-danger" href="{{ rep.url }}"><i class="bi bi-pen me-1" aria-hidden="true"></i> Abrir Dados do contrato</a>
+    {% else %}
+      <p>Peça à Gestão para cadastrar em Dados do contrato.</p>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

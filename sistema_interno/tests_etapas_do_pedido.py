@@ -25,6 +25,7 @@ from .etapas_do_pedido import etapas
 from .models import ItemOrcamento, Orcamento
 from .permissoes import atribuir_funcoes
 from .tests_documento_assinatura import BaseDocumento, preencher_dados_do_contrato
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 INTERNO = {"HTTP_HOST": "interno.testserver"}
 AJAX = {"HTTP_HOST": "interno.testserver", "HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
@@ -40,6 +41,8 @@ class _BaseEtapas(TestCase):
     def setUp(self):
         cache.clear()
         preencher_dados_do_contrato()
+        # sem a assinatura do representante nada é gerado (seção 174): a sintética
+        cadastrar_assinatura_sintetica()
         self.vendas = _usuario("et-vendas", "vendas")
         self.financeiro = _usuario("et-fin", "financeiro")
         self.producao = _usuario("et-prod", "producao")

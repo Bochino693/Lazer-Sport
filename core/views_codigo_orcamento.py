@@ -195,6 +195,55 @@ class VincularOrcamentoView(LoginRequiredMixin, View):
         return (url, "Falar com a equipe") if url else None
 
 
+def _em_breve(request, ancora, texto, *, rotulo, chave, orcamento=None, pedido=False):
+    """Sem a assinatura do representante (LEIA-ME-V10, seção 174): o cliente
+    lê "disponível em breve" -- nunca recebe um papel sem a assinatura da
+    empresa -- e a equipe é avisada (o sino mostra a falta; o celular toca)."""
+    avisar(
+        request,
+        "Estamos preparando o documento com a assinatura da Lazer & Sport. "
+        "Avisamos a equipe; volte aqui em breve.",
+        nivel=messages.INFO,
+        titulo=texto,
+        icone="arquivo",
+        modal=True,
+    )
+    # um aviso por cliente a cada meia hora: tocar de novo não repete
+    from django.core.cache import cache
+
+    try:
+        primeira = cache.add(f"assinatura-representante:cliente-esperando:{chave}", 1, 30 * 60)
+    except Exception:  # noqa: BLE001 -- sem cache, avisa de novo
+        primeira = True
+    if not primeira:
+        return _de_volta(ancora)
+    try:
+        from sistema_interno.notificacoes import avisar_cliente_esperando_o_contrato
+
+        avisar_cliente_esperando_o_contrato(rotulo, chave=chave, orcamento=orcamento, pedido=pedido)
+    except Exception:  # noqa: BLE001 -- o aviso da equipe nunca vira erro para o cliente
+        log.exception("Não consegui avisar a equipe do cliente esperando o contrato (%s)", chave)
+    if orcamento is not None:
+        try:
+            from sistema_interno.models import AtividadeOrcamento
+
+            svc_doc.registrar_no_historico(
+                orcamento, None, AtividadeOrcamento.Tipo.DOCUMENTO,
+                "O cliente tocou em “Assinar” em Meus pedidos e leu “disponível em breve”: "
+                "falta a assinatura do representante (Dados do contrato)",
+                autor_nome="cliente, em Meus pedidos",
+            )
+        except Exception:  # noqa: BLE001
+            log.exception("Histórico do orçamento %s: cliente esperando o contrato", orcamento.pk)
+    return _de_volta(ancora)
+
+
+def _sem_representante() -> bool:
+    from sistema_interno import assinatura_representante
+
+    return not assinatura_representante.cadastrada(no_banco=True)
+
+
 class AssinarTermoView(LoginRequiredMixin, View):
     """"Assinar o termo": o link de 24 horas do documento, e direto para a assinatura.
 
@@ -233,6 +282,13 @@ class AssinarTermoView(LoginRequiredMixin, View):
                 texto = "O contrato deste orçamento está suspenso. Fale com a equipe para liberar de novo."
             avisar(request, texto, nivel=messages.WARNING, titulo="Assinatura indisponível")
             return _de_volta(ancora)
+        if _sem_representante():
+            from sistema_interno.assinatura_representante import EM_BREVE_CONTRATO
+
+            return _em_breve(
+                request, ancora, EM_BREVE_CONTRATO,
+                rotulo=f"Orçamento #{orcamento.pk}", chave=f"orcamento:{orcamento.pk}", orcamento=orcamento,
+            )
         if documento is None:
             # A equipe ainda não gerou: o contrato nasce agora, do orçamento
             # aprovado (o mesmo `gerar` do painel; nada trava -- contrato.py).
@@ -288,6 +344,13 @@ class AssinarOrdemDeServicoView(LoginRequiredMixin, View):
                 titulo="Assinatura indisponível",
             )
             return _de_volta(ancora)
+        if _sem_representante():
+            from sistema_interno.assinatura_representante import EM_BREVE_OS
+
+            return _em_breve(
+                request, ancora, EM_BREVE_OS,
+                rotulo=f"O.S. do orçamento #{orcamento.pk}", chave=f"os:{documento.pk}", orcamento=orcamento,
+            )
         token, _expira = svc_doc.link_vigente(documento, canal="cliente")
         log.info(
             "O.S. %s: link de assinatura pedido pelo cliente em Meus pedidos (link %s)",
@@ -321,8 +384,15 @@ class AssinarContratoDoPedidoView(LoginRequiredMixin, View):
         if pedido is None:
             avisar(request, "Este pedido não está na sua conta.", nivel=messages.ERROR, titulo="Pedido não encontrado")
             return _de_volta("content")
+        from sistema_interno import assinatura_representante as ar
+
         try:
             documento = documento_pedido.gerar_do_pedido(pedido, request.POST.get("cpf_cnpj"), request.user)
+        except ar.FaltaAssinatura:
+            return _em_breve(
+                request, ancora, ar.EM_BREVE_CONTRATO,
+                rotulo=f"Pedido do site #{pk}", chave=f"pedido:{pk}", pedido=True,
+            )
         except ErroDeFormulario as erro:
             avisar(request, str(erro), nivel=messages.WARNING, titulo="Ainda não deu para assinar")
             return _de_volta(ancora)
@@ -333,6 +403,12 @@ class AssinarContratoDoPedidoView(LoginRequiredMixin, View):
             return _de_volta(ancora)
         if documento.assinado:
             return redirect("documento_assinado_publico", codigo=documento.codigo_publico)
+        if _sem_representante():
+            # o que já esperava (o mesmo CPF/CNPJ) também não abre sem ela
+            return _em_breve(
+                request, ancora, ar.EM_BREVE_CONTRATO,
+                rotulo=f"Pedido do site #{pk}", chave=f"pedido:{pk}", pedido=True,
+            )
         token, _expira = svc_doc.link_vigente(documento, canal="cliente")
         log.info("Pedido %s: contrato pedido pelo cliente em Meus pedidos (link %s)", pk, documento.links_gerados)
         return redirect("documento_assinatura_publico", token=token)

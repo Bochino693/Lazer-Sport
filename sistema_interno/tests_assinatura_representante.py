@@ -27,7 +27,9 @@ O que estes testes protegem:
     assinou; o substituído fica com o lado da empresa em branco;
   * os documentos JÁ ASSINADOS antes do cadastro ganham a assinatura, e o
     retrato e os dois hashes não mudam;
-  * sem assinatura cadastrada (ou depois de remover) tudo sai como antes;
+  * sem assinatura cadastrada, o documento que espera fica "em revisão" e
+    nada novo é gerado (seção 174, tests_sem_assinatura_representante.py);
+    depois de remover, o já assinado continua com a da empresa;
   * a imagem não aparece em tela que não é o documento, nem tem endereço.
 """
 
@@ -217,10 +219,17 @@ class TelaTests(TestCase):
         nova = AssinaturaRepresentante.objects.get()
         self.assertNotEqual(nova.sha256, linha.sha256)
         self.assertEqual(ar.imagem_atual(), ar.data_url(nova.png))
-        # remover
+        # remover (seção 174): sai de circulação -- nada novo sai sem ela --, mas
+        # a linha fica, marcada, só para os documentos já assinados
         self.assertEqual(self.mandar("assinatura_remover", arquivo=False).status_code, 200)
-        self.assertFalse(AssinaturaRepresentante.objects.exists())
+        self.assertFalse(AssinaturaRepresentante.objects.filter(removida_em__isnull=True).exists())
+        self.assertIsNotNone(AssinaturaRepresentante.objects.get().removida_em)
         self.assertEqual(ar.imagem_atual(), "")
+        self.assertIsNone(ar.atual())
+        self.assertEqual(ar.imagem_dos_assinados(), ar.data_url(nova.png))
+        # salvar outra depois de remover: uma linha só de novo, a cadastrada
+        self.assertEqual(self.mandar("assinatura_salvar").status_code, 200)
+        self.assertIsNone(AssinaturaRepresentante.objects.get().removida_em)
 
     def test_arquivo_invalido_volta_com_o_campo_e_nada_e_gravado(self):
         self.mandar("assinatura_salvar")
@@ -324,6 +333,10 @@ class NosDocumentosTests(BaseDocumento):
     def test_os_ja_assinados_ganham_e_o_retrato_e_os_hashes_nao_mudam(self):
         documento = self.gerar()
         self.assertEqual(self.assinar(self.link(documento)).status_code, 200)
+        # assinado antes de haver assinatura cadastrada (como os de antes da
+        # seção 152): nenhuma linha da assinatura no banco
+        AssinaturaRepresentante.objects.all().delete()
+        ar.esquecer()
         documento.refresh_from_db()
         antes = (documento.conteudo, documento.hash_conteudo, documento.hash_assinado,
                  bytes(documento.assinatura_png), documento.assinado_em, documento.atualizado)
@@ -340,11 +353,14 @@ class NosDocumentosTests(BaseDocumento):
                   bytes(documento.assinatura_png), documento.assinado_em, documento.atualizado)
         self.assertEqual(depois, antes)
         self.assertEqual(svc.hash_do_retrato(documento.conteudo), documento.hash_conteudo)
-        # removeu: volta a sair como antes, na hora
+        # removeu (seção 174): o JÁ ASSINADO continua como está, com a da empresa
         ar.remover()
         for html in self.paginas(documento).values():
-            self.assertNotIn(imagem, html)
-            self.assertNotIn(NOTA, html)
+            self.assertIn(imagem, html)
+            self.assertIn(NOTA, html)
+        # e o retrato e os hashes continuam os mesmos
+        documento = DocumentoAssinatura.objects.get(pk=documento.pk)
+        self.assertEqual(svc.hash_do_retrato(documento.conteudo), documento.hash_conteudo)
 
     def test_os_nomes_sao_os_do_retrato_e_o_antigo_usa_os_de_agora(self):
         self.cadastrar()
@@ -386,7 +402,11 @@ class NosDocumentosTests(BaseDocumento):
             with self.subTest(rota=rota):
                 resposta = self.client.get(rota, **INTERNO)
                 self.assertNotIn(imagem, resposta.content.decode())
-        self.assertNotIn(imagem, self.client.get(self.orcamento.caminho_publico).content.decode())
+        # a PROPOSTA é a exceção pedida pelo dono (seção 174): ela sai assinada,
+        # e a imagem fica só no bloco "Lazer & Sport" do fim
+        proposta = self.client.get(self.orcamento.caminho_publico).content.decode()
+        self.assertEqual(proposta.count(imagem), 1)
+        self.assertIn(imagem, proposta.split('class="assina-proposta', 1)[1].split("</section>", 1)[0])
         # o vendedor não abre a tela onde ela é cadastrada
         self.assertNotEqual(self.client.get(TELA, **INTERNO).status_code, 200)
 
@@ -401,12 +421,19 @@ class NosDocumentosTests(BaseDocumento):
         self.assertEqual(ar.para_o_documento(segundo), imagem)
         self.assertEqual(ar.para_o_documento(None), "")
 
-    def test_sem_assinatura_cadastrada_a_previa_fica_como_era(self):
+    def test_sem_assinatura_cadastrada_a_previa_nao_abre(self):
+        """Seção 174: sem a assinatura da empresa o documento que espera fica
+        em revisão -- o cliente nunca vê (nem assina) o papel com o lado da
+        empresa em branco."""
         documento = self.gerar()
-        html = self.client.get(f"/assinar/{self.link(documento)}/").content.decode()
+        AssinaturaRepresentante.objects.all().delete()
+        ar.esquecer()
+        resposta = self.client.get(f"/assinar/{self.link(documento)}/")
+        self.assertContains(resposta, "Documento em revisão", status_code=409)
+        html = resposta.content.decode()
         self.assertNotIn(NOTA, html)
-        self.assertNotIn(MARCA, html.split("ct-assina-empresa", 1)[1].split("ct-assina-comprador", 1)[0])
-        self.assertIn('class="ct-assina-linha" aria-hidden="true"', html)
+        self.assertNotIn("ct-assina-empresa", html)
+        self.assertNotIn(MARCA, html)
 
 
 from .tests_documento_assinatura import CPF_DO_CLIENTE  # noqa: E402

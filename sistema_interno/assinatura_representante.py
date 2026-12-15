@@ -59,11 +59,29 @@ TETO_DO_PNG = 400 * 1024
 INICIO_DO_TRACO = 30
 TRACO_CHEIO = 78
 
-CHAVE_DO_CACHE = "assinatura-representante:data-url:v1"
+CHAVE_DO_CACHE = "assinatura-representante:data-url:v2"
+#: a imagem dos documentos JÁ ASSINADOS: a cadastrada ou, removida, a última (seção 174)
+CHAVE_DOS_ASSINADOS = "assinatura-representante:assinados:v1"
 VIDA_DO_CACHE = 300
 
 #: A frase honesta que vai na folha (o documento não foi regravado).
 NOTA = "Assinatura do representante aplicada pela Lazer & Sport"
+
+#: SEM ELA, NADA SAI (LEIA-ME-V10, seção 174). A frase do erro de app, a
+#: mesma em todo caminho que gera documento ou envia proposta.
+TITULO_FALTA = "Falta a assinatura do representante"
+MENSAGEM_FALTA = (
+    "Falta a assinatura do representante. Cadastre em Dados do contrato "
+    "antes de gerar documentos."
+)
+MENSAGEM_FALTA_PROPOSTA = (
+    "Falta a assinatura do representante. Cadastre em Dados do contrato "
+    "antes de enviar propostas: a proposta sai assinada pela Lazer & Sport."
+)
+ROTULO_DA_ACAO = "Abrir Dados do contrato"
+#: o que o CLIENTE lê quando ainda não há assinatura da empresa
+EM_BREVE_CONTRATO = "O contrato estará disponível em breve"
+EM_BREVE_OS = "A ordem de serviço estará disponível em breve"
 
 
 def _erro(mensagem):
@@ -204,37 +222,144 @@ def esquecer() -> None:
     from django.core.cache import cache
 
     try:
-        cache.delete(CHAVE_DO_CACHE)
+        cache.delete_many([CHAVE_DO_CACHE, CHAVE_DOS_ASSINADOS])
     except Exception:  # noqa: BLE001 -- sem cache, nada a esquecer
+        pass
+    # o sino ("Falta a assinatura do representante") recalcula na hora
+    try:
+        from . import pulso
+
+        pulso.esquecer()
+    except Exception:  # noqa: BLE001
         pass
 
 
-def atual():
-    """A assinatura cadastrada (a linha, sem os bytes) ou None."""
+def _ativas():
     from .models import AssinaturaRepresentante
 
-    return AssinaturaRepresentante.objects.defer("png").order_by("id").first()
+    return AssinaturaRepresentante.objects.filter(removida_em__isnull=True)
 
 
-def imagem_atual() -> str:
-    """O `data:` da assinatura cadastrada; "" sem ela. Cinco minutos no cache do servidor."""
+def atual():
+    """A assinatura CADASTRADA (a linha, sem os bytes) ou None."""
+    return _ativas().defer("png").order_by("id").first()
+
+
+def _guardada(chave, buscar) -> str:
     from django.core.cache import cache
 
-    from .models import AssinaturaRepresentante
-
     try:
-        guardado = cache.get(CHAVE_DO_CACHE)
+        guardado = cache.get(chave)
     except Exception:  # noqa: BLE001
         guardado = None
     if guardado is not None:
         return guardado
-    png = AssinaturaRepresentante.objects.order_by("id").values_list("png", flat=True).first()
+    png = buscar()
     valor = data_url(png) if png else ""
     try:
-        cache.set(CHAVE_DO_CACHE, valor, VIDA_DO_CACHE)
+        cache.set(chave, valor, VIDA_DO_CACHE)
     except Exception:  # noqa: BLE001
         pass
     return valor
+
+
+def imagem_atual() -> str:
+    """O `data:` da assinatura CADASTRADA; "" sem ela. Cinco minutos no cache do servidor."""
+    return _guardada(
+        CHAVE_DO_CACHE,
+        lambda: _ativas().order_by("id").values_list("png", flat=True).first(),
+    )
+
+
+def imagem_dos_assinados() -> str:
+    """A imagem dos documentos JÁ ASSINADOS: a cadastrada; sem ela, a última removida.
+
+    "Os já assinados continuam como estão" (seção 174): remover a assinatura
+    em Dados do contrato barra o que é NOVO, mas não apaga a da empresa do
+    papel que o cliente já assinou. Trocar a foto troca em todos (como
+    sempre: a nova substitui as linhas antigas).
+    """
+    from .models import AssinaturaRepresentante
+
+    def buscar():
+        # duas consultas curtas, sem depender de onde cada banco põe o NULL
+        png = _ativas().order_by("id").values_list("png", flat=True).first()
+        if png:
+            return png
+        return (
+            AssinaturaRepresentante.objects.order_by("-removida_em", "-id")
+            .values_list("png", flat=True).first()
+        )
+
+    return _guardada(CHAVE_DOS_ASSINADOS, buscar)
+
+
+def cadastrada(*, no_banco=False) -> bool:
+    """Há assinatura do representante CADASTRADA?
+
+    `no_banco=True`: lê do banco (e acerta o cache, se ele estava velho) --
+    é o que vale na hora de GERAR um documento, ENVIAR uma proposta ou o
+    cliente ASSINAR, quando errar não é uma opção. Sem ele, o cache de
+    cinco minutos (as faixas e avisos do painel, a página).
+    """
+    if not no_banco:
+        return bool(imagem_atual())
+    existe = _ativas().exists()
+    try:
+        from django.core.cache import cache
+
+        guardado = cache.get(CHAVE_DO_CACHE)
+        if guardado is not None and bool(guardado) != existe:
+            esquecer()
+    except Exception:  # noqa: BLE001
+        pass
+    return existe
+
+
+def url_dados_contrato() -> str:
+    from django.urls import reverse
+
+    return reverse("dados_contrato_inner", urlconf="sistema_interno.urls")
+
+
+class FaltaAssinatura(ErroDeFormulario):
+    """Gerar documento (ou enviar proposta) sem a assinatura do representante.
+
+    Vira a janela de app (LSAviso) com o título e o botão que resolve
+    ("Abrir Dados do contrato"); 409, porque o pedido estava certo e o que
+    falta é um cadastro.
+    """
+
+    def __init__(self, mensagem=MENSAGEM_FALTA):
+        super().__init__(
+            mensagem, titulo=TITULO_FALTA, status=409,
+            acao={"rotulo": ROTULO_DA_ACAO, "url": url_dados_contrato()},
+        )
+
+
+def exigir(*, travar=False, mensagem=MENSAGEM_FALTA) -> None:
+    """Recusa (FaltaAssinatura) quando não há assinatura cadastrada. Lê do banco.
+
+    `travar=True` dentro da transação que cria o documento: a linha da
+    assinatura fica travada até o fim dela, e um "Remover" ao mesmo tempo
+    espera -- nunca nasce documento no instante em que ela some.
+    """
+    consulta = _ativas()
+    if travar:
+        consulta = consulta.select_for_update()
+    if not list(consulta.values_list("pk", flat=True)[:1]):
+        esquecer()
+        raise FaltaAssinatura(mensagem)
+
+
+def erro_em_json(erro) -> dict:
+    """O corpo JSON do erro de formulário com o título e o botão (a janela de app)."""
+    corpo = {"status": "erro", "msg": str(erro)}
+    for chave in ("titulo", "campo", "acao"):
+        valor = getattr(erro, chave, None)
+        if valor:
+            corpo[chave] = valor
+    return corpo
 
 
 def para_o_documento(documento) -> str:
@@ -246,16 +371,44 @@ def para_o_documento(documento) -> str:
     prévias", LEIA-ME-V10, seção 173). Só o documento SUBSTITUÍDO (morto: os
     links dele não abrem) fica com o lado da empresa em branco. Nada é
     gravado no documento: o retrato e os hashes não mudam.
+
+    O ASSINADO guarda a da empresa mesmo depois de ela ser removida em Dados
+    do contrato (seção 174: "os já assinados continuam como estão"); o que
+    espera o cliente, sem assinatura cadastrada, fica bloqueado (a página de
+    assinar diz "Documento em revisão").
     """
     if documento is None:
         return ""
-    if not getattr(documento, "assinado", False) and getattr(documento, "situacao", "") != "aguardando":
+    if getattr(documento, "assinado", False):
+        return imagem_dos_assinados()
+    if getattr(documento, "situacao", "") != "aguardando":
         return ""
     return imagem_atual()
 
 
+def bloco_da_proposta() -> dict:
+    """O lado da Lazer & Sport no fim da proposta (seção 174): a imagem, o nome e a fábrica.
+
+    Vazio sem assinatura cadastrada (a proposta já enviada continua abrindo,
+    sem o bloco; o envio novo é que fica barrado).
+    """
+    imagem = imagem_atual()
+    if not imagem:
+        return {}
+    from .models import DadosContrato
+
+    dados = DadosContrato.atual()
+    return {
+        "imagem": imagem,
+        "nome": dados.representante_nome or "Representante legal",
+        "empresa": dados.nome_fantasia,
+        "razao": getattr(dados, "razao_social", "") or "",
+        "nota": NOTA,
+    }
+
+
 def salvar(dados: bytes, usuario=None):
-    """Trata a foto e guarda o PNG (troca a que havia). Devolve a linha."""
+    """Trata a foto e guarda o PNG (troca a que havia, e as removidas). Devolve a linha."""
     from django.db import transaction
 
     from .models import AssinaturaRepresentante
@@ -272,8 +425,23 @@ def salvar(dados: bytes, usuario=None):
 
 
 def remover() -> bool:
+    """Tira a assinatura de circulação (seção 174). Devolve se havia uma cadastrada.
+
+    Nada novo sai sem ela; o que espera o cliente fica bloqueado; o já
+    assinado guarda a imagem (a linha fica, marcada como removida, só para
+    eles -- as removidas antes dela saem).
+    """
+    from django.db import transaction
+    from django.utils import timezone
+
     from .models import AssinaturaRepresentante
 
-    apagadas, _ = AssinaturaRepresentante.objects.all().delete()
+    with transaction.atomic():
+        ativas = list(_ativas().select_for_update().values_list("pk", flat=True))
+        if ativas:
+            AssinaturaRepresentante.objects.exclude(pk__in=ativas).delete()
+            AssinaturaRepresentante.objects.filter(pk__in=ativas).update(
+                removida_em=timezone.now(), atualizado=timezone.now(),
+            )
     esquecer()
-    return bool(apagadas)
+    return bool(ativas)

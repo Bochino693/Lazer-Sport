@@ -842,7 +842,23 @@ def consultas_das_contagens(acesso):
         consultas["producao"] = OrdemProducao.objects.exclude(
             status__in=[OrdemProducao.Status.CONCLUIDA, OrdemProducao.Status.CANCELADA]
         )
+    if _ve_a_falta_da_assinatura(acesso):
+        # "Falta a assinatura do representante" (seção 174): a cadastrada e os
+        # documentos esperando o cliente viajam na MESMA ida das contagens
+        from .models import AssinaturaRepresentante
+
+        consultas["assinatura_representante"] = AssinaturaRepresentante.objects.filter(removida_em__isnull=True)
+        consultas["documentos_esperando"] = DocumentoAssinatura.objects.filter(
+            situacao=DocumentoAssinatura.Situacao.AGUARDANDO,
+        )
     return consultas
+
+
+def _ve_a_falta_da_assinatura(acesso):
+    return bool(
+        acesso.get("gestao") or acesso.get("orcamentos_editar_comercial")
+        or acesso.get("producao") or acesso.get("superusuario")
+    )
 
 
 def _operacao(acesso, contagens=None):
@@ -1041,6 +1057,41 @@ def _projetos_3d(novos=None):
     )]
 
 
+def _assinatura_do_representante(acesso, contagens):
+    """"Falta a assinatura do representante" (LEIA-ME-V10, seção 174).
+
+    Enquanto não houver uma cadastrada em Dados do contrato, nenhum
+    documento é gerado, nenhuma proposta é enviada e o cliente que toca em
+    "Assinar" lê "disponível em breve". Crítico, para a Gestão, o Comercial
+    e a Produção. Os dois números vêm da ida única das contagens
+    (`consultas_das_contagens`): nenhuma consulta a mais no sino.
+    """
+    from . import assinatura_representante as ar
+
+    if contagens.get("assinatura_representante", 1):
+        return []
+    bloqueados = contagens.get("documentos_esperando", 0)
+    detalhe = (
+        "Sem ela, nenhum contrato, O.S. ou adendo é gerado e nenhuma proposta é enviada; "
+        "o cliente que toca em “Assinar” lê “disponível em breve”."
+    )
+    if bloqueados:
+        detalhe += (
+            f" {_plural(bloqueados, 'documento esperando o cliente está bloqueado', 'documentos esperando o cliente estão bloqueados')}."
+        )
+    pode = acesso.get("dados_contrato") or acesso.get("superusuario")
+    return [Aviso(
+        chave="assinatura_representante",
+        titulo="Falta a assinatura do representante",
+        detalhe=detalhe if pode else detalhe + " Peça à Gestão para cadastrar.",
+        quantidade=1,
+        url=ar.url_dados_contrato() if pode else reverse("orcamentos_inner", urlconf=URLCONF),
+        nivel="critico",
+        icone="bi-pen-fill",
+        acao="Cadastrar" if pode else "",
+    )]
+
+
 def coletar(user):
     """Todos os avisos que este usuário deve ver, do pior para o menor.
 
@@ -1103,6 +1154,9 @@ def coletar(user):
         # fábrica inteira. A atribuição individual continua destacada nas
         # próprias ordens.
         avisos += _producao(user, True, contagens.get("producao", 0))
+
+    if _ve_a_falta_da_assinatura(acesso):
+        avisos += _assinatura_do_representante(acesso, contagens)
 
     avisos.sort(key=lambda a: (PESO.get(a.nivel, 9), -a.quantidade))
     return avisos

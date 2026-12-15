@@ -55,6 +55,24 @@
     setTimeout(function () { tarja.classList.remove("aparece"); setTimeout(function () { tarja.remove(); }, 260); }, 2600);
   }
 
+  /* O ERRO QUE TEM SAÍDA vira a janela de app com o botão que resolve
+     (LEIA-ME-V10, seção 174: "Falta a assinatura do representante" leva a
+     Dados do contrato). O resto continua no aviso curto. */
+  function falhou(erro) {
+    var corpo = (erro && erro.corpo) || {};
+    if (corpo.acao && corpo.acao.url && window.LSAviso && window.LSAviso.modal) {
+      window.LSAviso.modal({
+        nivel: "erro",
+        titulo: corpo.titulo || "Não deu certo",
+        texto: erro.message,
+        icone: "alerta",
+        acao: { rotulo: corpo.acao.rotulo, url: corpo.acao.url }
+      });
+      return;
+    }
+    aviso(erro.message, "erro");
+  }
+
   function csrf() {
     var campo = raiz.querySelector("input[name=csrfmiddlewaretoken]");
     return campo ? campo.value : "";
@@ -119,8 +137,25 @@
   /* `novo`: o "Gerar novo link" (o anterior deixa de valer). Sem ele, o
      servidor devolve o link vigente -- e só emite outro quando o vigente
      venceu. */
+  /* Sem a assinatura do representante (seção 174) o documento está
+     bloqueado: nenhum link é pedido. O pedido automático cala; o toque
+     (mostrar o QR, WhatsApp, novo link) abre a janela com o botão que leva
+     a Dados do contrato. */
+  function semRepresentante() { var c = cartao(); return !!c && c.getAttribute("data-sem-representante") === "1"; }
+  function erroSemRepresentante() {
+    var c = cartao();
+    var erro = new Error("Falta a assinatura do representante: este documento está bloqueado para o cliente assinar e nenhum link sai até ela ser cadastrada em Dados do contrato.");
+    erro.silencioso = true;
+    erro.corpo = {
+      titulo: "Falta a assinatura do representante",
+      acao: { rotulo: "Abrir Dados do contrato", url: (c && c.getAttribute("data-url-dados-contrato")) || "" }
+    };
+    return erro;
+  }
+
   function pedirLink(canal, novo) {
     if (situacao() !== "aguardando") return Promise.reject(new Error("Sem documento aguardando assinatura."));
+    if (semRepresentante()) return Promise.reject(erroSemRepresentante());
     if (pedindo && !novo) return pedindo;
     var qr = raiz.querySelector("[data-doc-qr]");
     if (qr) qr.setAttribute("aria-busy", "true");
@@ -230,7 +265,7 @@
     }
     link = "";
     expira = 0;
-    if (situacao() === "aguardando" && !aberto()) pedirLink().catch(function (erro) { aviso(erro.message, "erro"); });
+    if (situacao() === "aguardando" && !aberto()) pedirLink().catch(function (erro) { if (!erro.silencioso) aviso(erro.message, "erro"); });
   }
 
   /* ------------------------------------------------------- a folha */
@@ -262,7 +297,7 @@
     acao().then(function () { fecharFolha(); }, function (erro) {
       confirmar.disabled = false;
       fecharFolha();
-      aviso(erro.message, "erro");
+      falhou(erro);
     });
   }
   function aoTeclar(evento) {
@@ -334,7 +369,8 @@
       confirmar.disabled = false;
       confirmar.textContent = "Gerar adendo";
       if (erro.corpo && erro.corpo.campo === "texto") texto.classList.add("is-invalid");
-      aviso(erro.message, "erro");
+      if (erro.corpo && erro.corpo.acao) fecharFolhaAdendo();
+      falhou(erro);
     });
   }
   if (folhaAdendo) folhaAdendo.addEventListener("click", aoClicarFolhaAdendo);
@@ -407,7 +443,7 @@
       // outro aparelho, ou o cliente fechou a página: o QR volta a girar
       var c = cartao();
       if (c) c.setAttribute("data-aberto", "0");
-      pedirLink().catch(function (erro) { aviso(erro.message, "erro"); });
+      pedirLink().catch(falhou);
     } else if (acao === "renovar") {
       // UM LINK SÓ (seção 172): trocar é uma decisão, com a folha antes.
       abrirFolha({
@@ -438,7 +474,7 @@
         else window.location.href = destino;
       }, function (erro) {
         if (janela) janela.close();
-        aviso(erro.message, "erro");
+        falhou(erro);
       }).then(function () { botao.disabled = false; });
     }
   }
@@ -465,6 +501,6 @@
   relogio = setInterval(tique, 1000);
   sondagem = setInterval(consultarEstado, 10000);
   if (situacao() === "aguardando" && !aberto()) {
-    pedirLink().catch(function (erro) { aviso(erro.message, "erro"); });
+    pedirLink().catch(function (erro) { if (!erro.silencioso) aviso(erro.message, "erro"); });
   }
 })();

@@ -25,6 +25,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from .models import ItemOrcamento, Orcamento, OrdemServico
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 
 @override_settings(ALLOWED_HOSTS=["interno.testserver", "testserver"])
@@ -230,6 +231,8 @@ class EnviarSoDentroDaValidadeTests(TestCase):
             email="gestor-envio@example.com",
         )
         self.client.force_login(self.gestor)
+        # sem a assinatura do representante nada é gerado nem enviado (seção 174)
+        cadastrar_assinatura_sintetica()
 
     def enviar_orcamento(self, orcamento, canal="preparar"):
         return self.client.post(

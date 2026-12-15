@@ -232,8 +232,21 @@ class PrazoProducaoView(FunilMixin, View):
 
                 atual = svc.documento_atual(alvo)
                 if atual is not None and atual.aguardando:
+                    from . import assinatura_representante as ar
+
                     try:
                         svc.gerar(alvo, request.user, motivo="o prazo de entrega mudou")
+                    except ar.FaltaAssinatura:
+                        # sem a assinatura do representante nada é gerado
+                        # (seção 174): o contrato fica como estava, bloqueado
+                        corpo["contrato_nao_refeito"] = True
+                        corpo["titulo"] = "Prazo salvo; contrato não refeito"
+                        corpo["msg"] = (
+                            f"{mensagem} O contrato NÃO foi refeito com o prazo novo: falta a "
+                            "assinatura do representante. Cadastre em Dados do contrato e use "
+                            "“Gerar de novo” no cartão do documento."
+                        )
+                        corpo["acao"] = {"rotulo": ar.ROTULO_DA_ACAO, "url": ar.url_dados_contrato()}
                     except ErroDeFormulario:
                         pass
                     else:

@@ -22,6 +22,7 @@ from django.utils import timezone
 
 from .models import EnvioOrcamento, ItemOrcamento, Orcamento
 from .permissoes import atribuir_funcoes
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 
 @override_settings(
@@ -36,6 +37,8 @@ class AtalhoDeLembrarClienteTests(TestCase):
             username="gestor-atalho", password="x", email="g@example.com",
         )
         self.client.force_login(self.gestor)
+        # sem a assinatura do representante nada é gerado nem enviado (seção 174)
+        cadastrar_assinatura_sintetica()
 
     def proposta(self, *, dias=2, email="cliente@example.com",
                  status=Orcamento.Status.AGUARDANDO_RESPOSTA):

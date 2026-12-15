@@ -642,3 +642,46 @@ body{
   .folha-apertada .bank-icon{width:7mm;height:7mm}
   .folha-apertada .rodape{margin-top:1.2mm}
 }
+
+/* ====================================================================
+   A PROPOSTA ASSINADA PELA LAZER & SPORT (LEIA-ME-V10, seção 174)
+
+   O bloco do fim: o mesmo desenho do lado da empresa no contrato (o
+   traço sobre a linha, o nome, a fábrica e a frase "Assinatura do
+   representante aplicada pela Lazer & Sport"). Na folha impressa ele não
+   divide a sobra com os quadros (não é `.bloco`) e nunca se parte entre
+   duas folhas. O traço sai com a cor dele (a caneta).
+   ==================================================================== */
+.assina-proposta{
+  display:grid;grid-template-columns:1fr minmax(240px,320px);align-items:center;gap:18px 28px;
+  background:var(--papel);border:1px solid var(--linha);border-radius:var(--raio-g);box-shadow:var(--sombra);
+  padding:22px 24px;margin-bottom:16px;break-inside:avoid;page-break-inside:avoid
+}
+.assina-proposta-kicker{display:block;color:var(--marca);font-size:.78rem;font-weight:850;letter-spacing:.6px;text-transform:uppercase}
+.assina-proposta-texto p{margin:4px 0 0;color:var(--tinta-2);font-size:.86rem}
+.assina-proposta-lado{display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center;font-size:.82rem;line-height:1.4;color:var(--tinta-2)}
+.assina-proposta-linha{width:100%;height:74px;display:flex;align-items:flex-end;justify-content:center;margin-bottom:6px;border-bottom:1.5px solid var(--tinta)}
+.assina-proposta-linha img{max-width:100%;max-height:70px;object-fit:contain}
+.assina-proposta-lado strong{color:var(--tinta);font-size:.86rem;letter-spacing:.2px}
+.assina-proposta-lado > span{overflow-wrap:anywhere}
+.assina-proposta-nota{font-size:.72rem;color:var(--tinta-2)}
+@media (max-width:640px){
+  .assina-proposta{grid-template-columns:1fr;padding:19px 16px;border-radius:20px}
+  .assina-proposta-texto{text-align:center}
+}
+.previa-bar .previa-falta{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;
+  background:var(--vermelho);color:#fff;font-weight:800}
+@media print{
+  .assina-proposta{flex:0 0 auto;grid-template-columns:1fr 66mm;gap:2mm 8mm;padding:2.2mm 4mm;margin-bottom:2.4mm;
+    border-radius:2mm;box-shadow:none;break-inside:avoid}
+  .assina-proposta-kicker{font-size:7.6pt}
+  .assina-proposta-texto p{margin-top:.8mm;font-size:7.6pt}
+  .assina-proposta-lado{font-size:7.4pt;line-height:1.3}
+  .assina-proposta-lado strong{font-size:7.8pt}
+  .assina-proposta-linha{height:12mm;margin-bottom:1mm;border-bottom-width:.35mm}
+  .assina-proposta-linha img{max-height:11.4mm}
+  .assina-proposta-nota{font-size:6.6pt}
+  .folha-apertada .assina-proposta{padding:1.4mm 3mm;margin-bottom:1.2mm}
+  .folha-apertada .assina-proposta-linha{height:10mm}
+  .folha-apertada .assina-proposta-linha img{max-height:9.4mm}
+}

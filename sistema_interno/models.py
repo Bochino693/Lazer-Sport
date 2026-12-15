@@ -3336,6 +3336,12 @@ class AssinaturaRepresentante(Prime):
     enviada_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
     )
+    #: REMOVIDA em Dados do contrato (LEIA-ME-V10, seção 174). Vazio: é a
+    #: assinatura CADASTRADA (a que vale; no máximo uma). Preenchido: saiu de
+    #: circulação -- nenhum documento novo é gerado e o que espera o cliente
+    #: fica bloqueado --, mas os documentos JÁ ASSINADOS continuam como
+    #: estavam, com a assinatura da empresa que tinham.
+    removida_em = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         verbose_name = "Assinatura do representante"

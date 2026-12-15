@@ -52,6 +52,7 @@ from .tests_documento_assinatura import CPF_DO_CLIENTE, png_de_assinatura, preen
 from .utils import ErroDeFormulario
 
 from core.models import Venda
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 AJAX = {"HTTP_HOST": "interno.testserver", "HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
 INTERNO = {"HTTP_HOST": "interno.testserver"}
@@ -61,6 +62,8 @@ RAIZ = Path(__file__).resolve().parent
 class BaseExclusao(TestCase):
     def setUp(self):
         preencher_dados_do_contrato()
+        # sem a assinatura do representante nada é gerado (seção 174): a sintética
+        cadastrar_assinatura_sintetica()
         self.dono = User.objects.create_superuser("dono-excl", "d@exemplo.invalid", "senha-de-teste")
         self.gestao = self.usuario("gestao-excl", "gestao")
         self.vendedor = self.usuario("vendedor-excl", "vendas")

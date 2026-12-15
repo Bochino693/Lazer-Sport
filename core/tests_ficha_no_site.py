@@ -30,6 +30,7 @@ from django.urls import reverse
 from core import checkout
 from core.models import Brinquedos, CategoriasBrinquedos, ItemCarrinho, ItemPedido, VarianteAdesivo
 from core.tests_carrinho_rapido import Base, _brinquedo, _cliente
+from sistema_interno.apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 XHR = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
 MARCA = " — com sistema de ficha"
@@ -227,6 +228,8 @@ class PedidoTests(BaseFichaSite):
         from sistema_interno.tests_documento_assinatura import CPF_DO_CLIENTE, preencher_dados_do_contrato
 
         preencher_dados_do_contrato()
+        # sem a assinatura do representante nada é gerado (seção 174): a sintética
+        cadastrar_assinatura_sintetica()
         self.adicionar("brinquedo", self.air, ficha="com")
         pedido = self.reservar()
         type(pedido).objects.filter(pk=pedido.pk).update(status="pago")

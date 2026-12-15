@@ -19,6 +19,7 @@ from core.models import Brinquedos
 from decimal import Decimal
 
 from .models import AvaliacaoBlocoOrcamento, ItemOrcamento, Orcamento
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 
 @override_settings(ALLOWED_HOSTS=["interno.testserver", "testserver"])
@@ -62,6 +63,8 @@ class RespostaDoPainelTests(TestCase):
             )
             for bloco in AvaliacaoBlocoOrcamento.Bloco.values
         ])
+        # sem a assinatura do representante nada é gerado nem enviado (seção 174)
+        cadastrar_assinatura_sintetica()
 
     def post(self, dados):
         return self.client.post(

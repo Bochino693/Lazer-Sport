@@ -190,10 +190,11 @@ class AssinaturaOSInnerView(_BaseDocumentoOS):
             documento = servico.gerar_da_ordem(ordem, request.user)
         except ErroDeFormulario as erro:
             if pede_json(request):
-                return JsonResponse({
-                    "status": "erro", "msg": str(erro),
-                    "titulo": getattr(erro, "titulo", "") or "A ordem de serviço não saiu",
-                }, status=409)
+                from .assinatura_representante import erro_em_json
+
+                corpo = erro_em_json(erro)
+                corpo.setdefault("titulo", "A ordem de serviço não saiu")
+                return JsonResponse(corpo, status=409)
             return redirect(self.urls(ordem)["pagina"])
         invalidar_avisos(request.user)
         if pede_json(request):

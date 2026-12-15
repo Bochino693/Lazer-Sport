@@ -33,6 +33,7 @@ from core.models import Manutencao, ClientePerfil
 
 from . import pulso
 from .models import Cliente, EstoqueMaterial, Material, Orcamento, OrdemServico
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 
 class SinoEntreContasTests(TestCase):
@@ -43,6 +44,8 @@ class SinoEntreContasTests(TestCase):
         self.bruno = User.objects.create_superuser("bruno", "bruno@example.com", "x")
         self.de_bruno = self.client_class()
         self.de_bruno.force_login(self.bruno)
+        # sem a assinatura do representante nada é gerado nem enviado (seção 174)
+        cadastrar_assinatura_sintetica()
 
     def bruno_ve(self):
         """O que o painel do Bruno mostraria no próximo pulso da tela."""
