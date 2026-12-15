@@ -29,11 +29,14 @@ código nem nos repositórios dos jogos:
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import re
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 from django.conf import settings
+from django.core.cache import cache
 
 from core import arena
 
@@ -149,6 +152,7 @@ _EXTRAS_POR_SLUG = {j["slug"]: j for j in EXTRAS}
 _HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 _REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_REF = re.compile(r"^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$")
 
 
 def jogo_existe(slug: str) -> bool:
@@ -224,21 +228,72 @@ def _cabecalhos_github():
     return cab
 
 
-def link_da_fonte(variante: dict, timeout: float = 8.0) -> dict:
-    """O commit atual da branch e um link de download (zip) desse commit.
+#: Por quantos segundos o site lembra o commit de uma branch. É só o bastante
+#: para várias versões do MESMO repositório (TV Box e Windows) custarem uma
+#: consulta: a conferência continua vendo o que foi enviado agora há pouco.
+LEMBRAR_COMMIT_S = 20
 
-    Com GERADOR_GITHUB_TOKEN o GitHub devolve um link TEMPORÁRIO (vale
-    poucos minutos) que já leva a autorização dentro: o Gerador baixa sem
-    nunca ver o token, e o repositório pode ser privado. Sem o token só
-    funciona com repositório público.
+
+def _ler_refs(corpo: bytes) -> dict:
+    """{nome do ref: commit} do anúncio do git -- o que o `git ls-remote` lê.
+
+    O formato é o "pkt-line": cada linha vem com 4 dígitos hexadecimais do
+    tamanho na frente; "0000" separa os blocos. A primeira linha de refs
+    traz, depois de um byte zero, as capacidades do servidor (ignoradas).
     """
-    repo, ref = variante["repo"], variante["ref"]
-    if not _REPO.match(repo):
-        raise ErroFonte("Repositório inválido no catálogo.")
-    base = f"https://api.github.com/repos/{repo}"
+    refs, i, n = {}, 0, len(corpo)
+    while i + 4 <= n:
+        try:
+            tamanho = int(corpo[i:i + 4], 16)
+        except ValueError:
+            break
+        if tamanho == 0:
+            i += 4
+            continue
+        if tamanho < 4:
+            break
+        linha = corpo[i + 4:i + tamanho].split(b"\0", 1)[0].rstrip(b"\n")
+        i += tamanho
+        sha, _, nome = linha.partition(b" ")
+        sha = sha.decode("ascii", "replace").lower()
+        if nome and _SHA.match(sha):
+            refs[nome.decode("utf-8", "replace")] = sha
+    return refs
+
+
+def _commit_pelo_git(repo: str, ref: str, timeout: float) -> str:
+    """O commit atual da branch, perguntado como o `git ls-remote` pergunta.
+
+    Este caminho NÃO gasta a cota da API do GitHub (60 consultas por hora
+    sem token, dividida com todo mundo que sai pelo mesmo endereço do
+    servidor). Era ela que fazia a conferência dos jogos falhar "do nada".
+    Devolve "" se por aqui não deu (quem chamou tenta a API).
+    """
+    cab = {"User-Agent": "git/2.40 (lazer-sport-gerador)", "Accept": "*/*"}
+    token = _token_github()
+    if token:
+        cab["Authorization"] = "Basic " + base64.b64encode(f"x-access-token:{token}".encode()).decode()
     try:
-        r = requests.get(f"{base}/commits/{ref}", headers={**_cabecalhos_github(), "Accept": "application/vnd.github.sha"},
-                         timeout=timeout)
+        r = requests.get(f"https://github.com/{repo}.git/info/refs?service=git-upload-pack",
+                         headers=cab, timeout=timeout)
+    except requests.RequestException:
+        return ""
+    if r.status_code != 200:
+        return ""
+    refs = _ler_refs(getattr(r, "content", b"") or b"")
+    if not refs:
+        return ""
+    # tag anotada: o commit é o da linha "^{}"
+    sha = refs.get(f"refs/heads/{ref}") or refs.get(f"refs/tags/{ref}^{{}}") or refs.get(f"refs/tags/{ref}")
+    if not sha:
+        raise ErroFonte(f"O repositório {repo} não tem a branch {ref}.")
+    return sha
+
+
+def _commit_pela_api(repo: str, ref: str, timeout: float) -> str:
+    try:
+        r = requests.get(f"https://api.github.com/repos/{repo}/commits/{ref}",
+                         headers={**_cabecalhos_github(), "Accept": "application/vnd.github.sha"}, timeout=timeout)
     except requests.RequestException as exc:
         raise ErroFonte(f"GitHub fora do ar ou lento: {exc.__class__.__name__}.") from exc
     if r.status_code == 404:
@@ -246,6 +301,9 @@ def link_da_fonte(variante: dict, timeout: float = 8.0) -> dict:
             f"O GitHub não achou {repo} (branch {ref}). Se o repositório é privado, "
             "configure GERADOR_GITHUB_TOKEN no servidor com acesso de leitura a ele."
         )
+    if r.status_code in (403, 429) and str((r.headers or {}).get("x-ratelimit-remaining", "")) == "0":
+        raise ErroFonte("O GitHub limitou as consultas do servidor por agora (cota por hora). "
+                        "Tente de novo em alguns minutos; com o GERADOR_GITHUB_TOKEN isso não acontece.")
     if r.status_code in (401, 403):
         raise ErroFonte(f"O GitHub recusou o acesso a {repo} (HTTP {r.status_code}). Confira o GERADOR_GITHUB_TOKEN.")
     if r.status_code != 200:
@@ -253,16 +311,83 @@ def link_da_fonte(variante: dict, timeout: float = 8.0) -> dict:
     sha = r.text.strip().lower()
     if not _SHA.match(sha):
         raise ErroFonte("O GitHub devolveu um commit em formato inesperado.")
+    return sha
 
+
+def commit_atual(repo: str, ref: str, timeout: float = 8.0) -> str:
+    """O commit em que a branch está AGORA no GitHub (40 hex)."""
+    if not _REPO.match(repo or "") or not _REF.match(ref or ""):
+        raise ErroFonte("Repositório inválido no catálogo.")
+    if _SHA.match(ref):
+        return ref
+    chave = f"gerador:commit:{repo.lower()}@{ref}"
+    sha = cache.get(chave)
+    if sha:
+        return sha
+    sha = _commit_pelo_git(repo, ref, timeout) or _commit_pela_api(repo, ref, timeout)
+    cache.set(chave, sha, LEMBRAR_COMMIT_S)
+    return sha
+
+
+def _link_do_zip(repo: str, sha: str, timeout: float) -> str:
+    """De onde o Gerador baixa o zip deste commit.
+
+    Com GERADOR_GITHUB_TOKEN o GitHub devolve um link TEMPORÁRIO (vale
+    poucos minutos) que já leva a autorização dentro: o Gerador baixa sem
+    nunca ver o token, e o repositório pode ser privado. Sem o token só
+    funciona com repositório público, e o link é o endereço público do zip
+    (não gasta consulta nenhuma).
+    """
+    if not _token_github():
+        return f"https://codeload.github.com/{repo}/zip/{sha}"
     try:
-        z = requests.get(f"{base}/zipball/{sha}", headers=_cabecalhos_github(),
+        z = requests.get(f"https://api.github.com/repos/{repo}/zipball/{sha}", headers=_cabecalhos_github(),
                          allow_redirects=False, timeout=timeout)
     except requests.RequestException as exc:
         raise ErroFonte(f"GitHub fora do ar ou lento: {exc.__class__.__name__}.") from exc
-    url = z.headers.get("Location", "")
+    url = (z.headers or {}).get("Location", "")
     if z.status_code not in (301, 302, 303, 307, 308) or not url.startswith("https://"):
         raise ErroFonte(f"O GitHub não entregou o link do zip de {repo} (HTTP {z.status_code}).")
-    return {"repo": repo, "ref": ref, "sha": sha, "url": url}
+    return url
+
+
+def link_da_fonte(variante: dict, timeout: float = 8.0) -> dict:
+    """O commit atual da branch e um link de download (zip) desse commit."""
+    repo, ref = variante["repo"], variante["ref"]
+    sha = commit_atual(repo, ref, timeout)
+    return {"repo": repo, "ref": ref, "sha": sha, "url": _link_do_zip(repo, sha, timeout)}
+
+
+def commits_das_variantes(variantes=None, timeout: float = 6.0) -> dict:
+    """O commit atual de TODAS as versões, de uma vez: {"commits": {id: sha}, "erros": {id: motivo}}.
+
+    É a conferência do Gerador ("saiu código novo?"). Cada repositório é
+    consultado uma vez só, todos ao mesmo tempo; um repositório com
+    problema não atrapalha os outros -- ele vai em "erros", com o motivo.
+    """
+    variantes = list(VARIANTES if variantes is None else variantes)
+    fontes = {}
+    for v in variantes:
+        fontes.setdefault((v["repo"], v["ref"]), []).append(v["id"])
+
+    def consultar(par):
+        try:
+            return par, commit_atual(par[0], par[1], timeout), ""
+        except ErroFonte as exc:
+            return par, "", str(exc)
+        except Exception as exc:  # nada pode derrubar a conferência inteira
+            return par, "", f"Erro ao consultar o GitHub: {exc.__class__.__name__}."
+
+    commits, erros = {}, {}
+    if fontes:
+        with ThreadPoolExecutor(max_workers=min(8, len(fontes))) as turma:
+            for par, sha, erro in turma.map(consultar, list(fontes)):
+                for ident in fontes[par]:
+                    if sha:
+                        commits[ident] = sha
+                    else:
+                        erros[ident] = erro
+    return {"commits": commits, "erros": erros}
 
 
 def github_configurado() -> bool:

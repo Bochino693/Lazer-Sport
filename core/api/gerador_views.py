@@ -13,6 +13,7 @@
 #   POST /api/v1/gerador/licencas/         gera o serial de UMA máquina nova
 #   GET  /api/v1/gerador/licencas/buscar/  acha uma máquina pelo serial ou pelo Nº
 #   POST /api/v1/gerador/fonte/            link temporário do zip do código (GitHub)
+#   GET  /api/v1/gerador/commits/          o commit atual de todas as versões (conferência)
 #   GET  /api/v1/gerador/chave/            a chave da criptografia (nunca fica em disco no site)
 #   POST /api/v1/gerador/apks/             registra o APK montado (histórico)
 
@@ -218,6 +219,19 @@ class GeradorFonteAPI(_GeradorAPI):
             return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
         fonte["pasta"] = variante["pasta"]
         resposta = Response(fonte)
+        resposta["Cache-Control"] = "no-store"
+        return resposta
+
+
+class GeradorCommitsAPI(_GeradorAPI):
+    """O commit atual de todas as versões, numa resposta só (a conferência do Gerador).
+
+    Com ela o Gerador sabe, sem baixar nada, o que já está em dia neste PC;
+    o link de download (gerador/fonte/) só é pedido para o que mudou.
+    """
+
+    def get(self, request):
+        resposta = Response(gerador_apk.commits_das_variantes())
         resposta["Cache-Control"] = "no-store"
         return resposta
 

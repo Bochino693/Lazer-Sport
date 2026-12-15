@@ -6,6 +6,7 @@ from .auth_app_views import AppEntrarSocial, AppTokenSocial
 from .gerador_views import (
     GeradorApkRegistrarAPI,
     GeradorChaveAPI,
+    GeradorCommitsAPI,
     GeradorEuAPI,
     GeradorFonteAPI,
     GeradorJogosAPI,
@@ -88,6 +89,7 @@ urlpatterns = [
     path("gerador/licencas/", GeradorLicencaCriarAPI.as_view(), name="gerador_licencas"),
     path("gerador/licencas/buscar/", GeradorLicencaBuscarAPI.as_view(), name="gerador_licencas_buscar"),
     path("gerador/fonte/", GeradorFonteAPI.as_view(), name="gerador_fonte"),
+    path("gerador/commits/", GeradorCommitsAPI.as_view(), name="gerador_commits"),
     path("gerador/chave/", GeradorChaveAPI.as_view(), name="gerador_chave"),
     path("gerador/apks/", GeradorApkRegistrarAPI.as_view(), name="gerador_apks"),
 
