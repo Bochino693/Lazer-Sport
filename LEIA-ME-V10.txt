@@ -14685,3 +14685,62 @@ na prévia; a proposta já enviada abrindo sem o bloco.
 NÃO CONFERIDO: o push no celular de verdade (o teste confere quem recebe e
 o texto); a concorrência no PostgreSQL (a trava é o select_for_update da
 linha da assinatura); o site no ar (este branch não foi publicado no main).
+
+
+==========================================================================
+175. AS LETRAS DOS DOCUMENTOS LEGÍVEIS, NO AZUL FORTE DA MARCA
+==========================================================================
+
+O PEDIDO DO DONO. "Além disso acho as letras cinzas um pouco opacas nos
+documentos; use cores melhores para combinar e ser bem legível, com o azul
+forte vindo de fora."
+
+A CAUSA. As folhas (contrato, O.S., termo antigo, adendo -- a página de
+assinar, a cópia do cliente, a via do painel e a impressão) e a proposta
+pública usavam um cinza-azulado claro (--tinta-3, 3,4:1 sobre o branco: não
+passa o AA, que pede 4,5:1) nos nomes debaixo das assinaturas, em
+"Assinatura do representante aplicada...", "Assinatura eletrônica, no
+celular", rótulos, registro da assinatura eletrônica, rodapés e legendas; e
+cinzas soltos na impressão (#555 no cabeçalho dos itens do termo, #64748b
+no código do rodapé de cada página).
+
+O QUE MUDOU. As cores do papel moram em variáveis no topo da folha
+(core/static/site/paginas/assinatura.css, :root, grupo "O PAPEL"; e o
+:root de orcamento_publico.css), com o contraste de cada uma anotado:
+    --marca   #071d68  15,2:1  o MESMO azul dos títulos e linhas das folhas
+                               e da proposta: títulos, linhas fortes e os
+                               rótulos em caixa-alta (--rotulo)
+    --tinta   #0b1530  18,0:1  texto principal, quase preto azulado
+    --tinta-2 #33415f  10,2:1  secundário (nomes sob as assinaturas,
+                               "Assinatura eletrônica...", legendas)
+    --tinta-3 #44557a   7,4:1  notas e rodapés
+    --verde-papel #0b7a45 5,4:1 (4,9:1 no fundo verde do "Pago")
+  Só as linhas e os fundos ficaram claros (--linha, --linha-media,
+  --linha-forte, --papel-fundo...). O contrato (`.contrato`) usa os nomes de
+  sempre (--ct-azul, --ct-linha...) apontando para essas variáveis: nada de
+  hex espalhado nas regras da folha. Rótulos em caixa-alta (o kicker, os dt
+  das folhas, o cabeçalho dos itens, "Registro da assinatura eletrônica",
+  o tipo do item da O.S., os rótulos das condições da proposta) passaram ao
+  azul da marca; os rótulos comuns, à --tinta-2. A impressão usa as mesmas
+  variáveis (o corpo em --tinta, o cabeçalho dos itens no azul); o rodapé do
+  @page (impressao.html) escreve as cores da paleta à mão, porque a caixa de
+  margem não herda variáveis. O traço das assinaturas continua com a cor
+  dele (é imagem).
+
+DE FORA, DE PROPÓSITO: a tela escura em volta da folha (a "arena à noite"
+do site) e os enfeites da proposta que não são texto do documento (os
+selos de situação, o 3D, os botões de decisão) continuam como estavam.
+
+ARQUIVOS: core/static/site/paginas/assinatura.css, orcamento_publico.css,
+sistema_interno/templates/documento_assinatura/impressao.html.
+TESTES: sistema_interno/tests_cores_dos_documentos.py (a paleta no topo, o
+azul da marca, o AA de cada tinta calculado no teste, o cinza pálido que
+não volta, os rótulos azuis, a impressão sem cinza fixo).
+
+CONFERIDO NO NAVEGADOR (Chromium, dados SINTÉTICOS; prints cor-antes-* e
+cor-depois-* fora do repositório): a página de assinar do contrato e da
+O.S., a cópia do contrato assinado, a via do painel e a proposta, em 390 e
+1366 px e na impressão emulada (PDF A4: o contrato em 3 folhas e a O.S. em
+4, como antes; a proposta em 1), sem rolagem lateral e sem erro de
+JavaScript. NÃO CONFERIDO: o tema claro do celular (a folha é papel
+branco nos dois) e uma impressora de verdade.
