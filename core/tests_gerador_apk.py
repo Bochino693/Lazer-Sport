@@ -23,7 +23,15 @@ from core.models import ApkGerado, Estabelecimentos, LicencaMaquina
 
 CHAVE = "AB" * 32
 
+#: Nestes testes o site NÃO sai procurando nada no GitHub por conta própria:
+#: sem dono, a procura de jogos novos fica desligada (core/gerador_descoberta)
+#: e, sem o repositório do Gerador, o gerador/eu/ não pergunta a versão
+#: publicada. Quem testa essas duas coisas liga de volta e simula o GitHub
+#: (core/tests_gerador_descoberta.py).
+SEM_GITHUB_POR_CONTA = {"GERADOR_GITHUB_DONOS": "", "GERADOR_APP_REPO": ""}
 
+
+@override_settings(**SEM_GITHUB_POR_CONTA)
 class _Base(TestCase):
     def setUp(self):
         cache.clear()      # o site lembra por alguns segundos o commit de cada branch
@@ -403,10 +411,13 @@ class CommitsTests(_Base):
             r = self.get("gerador_commits")
         self.assertEqual(r.status_code, 200, r.content)
         dados = r.json()
-        self.assertEqual(set(dados["commits"]), {v["id"] for v in gerador_apk.VARIANTES})
+        # as fichas fixas e os jogos que entraram sozinhos pelo GitHub (os semeados na migração 0246)
+        todas = gerador_apk.todas_as_variantes()
+        self.assertTrue({v["id"] for v in gerador_apk.VARIANTES} < {v["id"] for v in todas})
+        self.assertEqual(set(dados["commits"]), {v["id"] for v in todas})
         self.assertEqual(set(dados["commits"].values()), {SHA})
         self.assertEqual(dados["erros"], {})
-        repos = {v["repo"] for v in gerador_apk.VARIANTES}
+        repos = {v["repo"] for v in todas}
         self.assertEqual(len(chamadas), len(repos))
         self.assertTrue(all("/info/refs" in url for url, _, _ in chamadas))
         self.assertEqual(r["Cache-Control"], "no-store")
@@ -421,7 +432,7 @@ class CommitsTests(_Base):
             dados = self.get("gerador_commits").json()
         self.assertEqual(list(dados["erros"]), ["grid-blast"])
         self.assertIn("O GitHub não achou Bochino693/beta700", dados["erros"]["grid-blast"])
-        self.assertEqual(len(dados["commits"]), len(gerador_apk.VARIANTES) - 1)
+        self.assertEqual(len(dados["commits"]), len(gerador_apk.todas_as_variantes()) - 1)
 
     def test_github_fora_do_ar_responde_com_os_motivos(self):
         with mock.patch("core.gerador_apk.requests.get", side_effect=requests.ConnectionError("caiu")):
@@ -429,7 +440,7 @@ class CommitsTests(_Base):
         self.assertEqual(r.status_code, 200)
         dados = r.json()
         self.assertEqual(dados["commits"], {})
-        self.assertEqual(set(dados["erros"]), {v["id"] for v in gerador_apk.VARIANTES})
+        self.assertEqual(set(dados["erros"]), {v["id"] for v in gerador_apk.todas_as_variantes()})
         self.assertIn("GitHub fora do ar", dados["erros"]["grid-blast"])
 
     def test_so_o_superusuario(self):

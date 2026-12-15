@@ -77,6 +77,15 @@ GERADOR_GITHUB_TOKEN = os.getenv("GERADOR_GITHUB_TOKEN", "").strip()
 GERADOR_APP_REPO = os.getenv("GERADOR_APP_REPO", "Bochino693/app-generator").strip()
 GERADOR_APP_TAG = os.getenv("GERADOR_APP_TAG", "app").strip()
 GERADOR_APP_URL = os.getenv("GERADOR_APP_URL", "").strip()
+# JOGO NOVO ENTRA SOZINHO NO GERADOR (core/gerador_descoberta.py):
+# GERADOR_GITHUB_DONOS: de quem são os repositórios que o site olha no
+#   GitHub atrás de jogo novo (um project.godot perto da raiz). Vários,
+#   separados por vírgula. VAZIO desliga a procura (só o catálogo fixo).
+# GERADOR_GITHUB_IGNORAR: repositórios que têm projeto Godot mas NÃO são
+#   jogo do Gerador (nome ou dono/nome, separados por vírgula). Soma à
+#   lista que já vem no código (gerador_descoberta.IGNORAR_PADRAO).
+GERADOR_GITHUB_DONOS = os.getenv("GERADOR_GITHUB_DONOS", "Bochino693").strip()
+GERADOR_GITHUB_IGNORAR = os.getenv("GERADOR_GITHUB_IGNORAR", "").strip()
 
 
 # ============================================================

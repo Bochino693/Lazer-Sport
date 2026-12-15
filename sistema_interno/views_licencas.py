@@ -25,6 +25,11 @@ A FICHA DE CADA MÁQUINA TAMBÉM É DAQUI (LicencaFichaInnerView): ver tudo,
 corrigir o estabelecimento/apelido/observação, o histórico do que o Gerador
 montou e excluir. Nada desta tela leva ao admin do Django (LEIA-ME-V10,
 seção 171).
+
+JOGO NOVO ENTRA SOZINHO (LEIA-ME-V10, seção 174): o site procura no GitHub
+os repositórios com projeto Godot (core/gerador_descoberta.py). Esta tela
+mostra os que entraram assim, deixa ocultar/mostrar um deles no Gerador,
+trocar o nome que aparece e mandar procurar agora.
 """
 from __future__ import annotations
 
@@ -41,8 +46,8 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views import View
 
-from core import arena, gerador_apk
-from core.models import ApkGerado, Estabelecimentos, LicencaMaquina
+from core import arena, gerador_apk, gerador_descoberta
+from core.models import ApkGerado, Estabelecimentos, JogoDescoberto, LicencaMaquina
 from core.objetos_3d import tabela_pronta
 
 from .templatetags.interno_extras import estatico
@@ -79,10 +84,90 @@ def _tamanho_legivel(n) -> str:
 
 def _e_windows(variante_id: str) -> bool:
     """A montagem é um EXE (Windows)? Senão é APK (TV Box)."""
-    variante = gerador_apk.VARIANTES_POR_ID.get(variante_id or "")
+    variante = gerador_apk.variante_por_id(variante_id or "", incluir_ocultos=True)
     if variante:
         return variante.get("plataforma") == "windows"
     return "windows" in (variante_id or "")
+
+
+def _nome_da_variante(variante_id: str) -> str:
+    """O nome da montagem (fixa ou de jogo que entrou pelo GitHub, mesmo oculto); "" se o site não a conhece mais."""
+    return (gerador_apk.variante_por_id(variante_id or "", incluir_ocultos=True) or {}).get("nome", "")
+
+
+_MOTOR_LEGIVEL = {"3.6": "Godot 3.6", "4.6.1": "Godot 4.6"}
+_PLATAFORMA_LEGIVEL = {"android": "TV Box (APK)", "windows": "Windows (EXE)"}
+
+
+def _ha_quanto_tempo(quando) -> str:
+    """"agora há pouco", "há 12 min", "há 3 h"... para a última procura no GitHub."""
+    from django.utils import timezone
+    from django.utils.dateparse import parse_datetime
+
+    momento = parse_datetime(quando) if isinstance(quando, str) and quando else None
+    if momento is None:
+        return ""
+    minutos = int((timezone.now() - momento).total_seconds() // 60)
+    if minutos < 1:
+        return "agora há pouco"
+    if minutos < 60:
+        return f"há {minutos} min"
+    horas = minutos // 60
+    if horas < 24:
+        return f"há {horas} h"
+    return f"em {timezone.localtime(momento):%d/%m às %H:%M}"
+
+
+def jogos_que_entraram_sozinhos(contagem: dict) -> list:
+    """Os jogos descobertos no GitHub, como o bloco da tela os mostra (os ocultos também)."""
+    jogos = []
+    for j in gerador_apk.descobertos(incluir_ocultos=True):
+        if not j["e_jogo"]:
+            estado, estado_classe = "O repositório não tem mais projeto Godot", "alerta"
+        elif j["oculto"]:
+            estado, estado_classe = "Oculto: não aparece no Gerador", "espera"
+        elif not j["variantes"]:
+            estado, estado_classe = "O Gerador não monta", "alerta"
+        else:
+            estado, estado_classe = "No Gerador", "ok"
+        jogos.append({
+            "slug": j["slug"],
+            "titulo": j["titulo"],
+            "cor": j["cor"],
+            "repo": j["repo"],
+            "motor": _MOTOR_LEGIVEL.get(j["motor"], ""),
+            "plataformas": [_PLATAFORMA_LEGIVEL.get(v["plataforma"], v["plataforma"]) for v in j["variantes"]],
+            "sem_preset": any(not v["preset"] for v in j["variantes"]),
+            "sem_montagem": j["sem_montagem"] if j["e_jogo"] and not j["variantes"] else "",
+            "oculto": j["oculto"],
+            "e_jogo": j["e_jogo"],
+            "estado": estado,
+            "estado_classe": estado_classe,
+            "n_licencas": contagem.get(j["slug"], 0),
+        })
+    return jogos
+
+
+def texto_da_procura() -> dict:
+    """O que a tela diz da última procura no GitHub feita por este servidor."""
+    if not gerador_descoberta.donos():
+        return {"ligada": False, "texto": "A procura está desligada neste servidor.", "erro": ""}
+    estado = gerador_descoberta.estado_da_procura()
+    quando = _ha_quanto_tempo(estado.get("quando"))
+    if not estado or not quando:
+        return {"ligada": True, "erro": "",
+                "texto": "O site procura sozinho, de dez em dez minutos, quando o Gerador pede a lista de jogos."}
+    if not estado.get("ok"):
+        return {"ligada": True, "texto": f"A última procura ({quando}) não deu certo.", "erro": estado.get("erro") or ""}
+    texto = f"Última procura {quando}"
+    novos = estado.get("novos") or []
+    if novos:
+        texto += f": entrou {', '.join(novos)}" if len(novos) == 1 else f": entraram {', '.join(novos)}"
+    else:
+        texto += ": nenhum jogo novo"
+    if estado.get("faltam"):
+        texto += f" (ainda faltam {estado['faltam']} repositórios para olhar; a próxima procura continua)"
+    return {"ligada": True, "texto": texto + ".", "erro": estado.get("erro") or ""}
 
 
 def links_do_gerador() -> dict:
@@ -111,7 +196,12 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
     template_name = "licencas_inner.html"
 
     def _jogos_oficiais(self, contagem):
-        """Os 9 jogos da casa (core/arena.JOGOS) com a arte e quantos seriais já saíram."""
+        """Os jogos em que dá para gerar serial, com a arte e quantos seriais já saíram.
+
+        Os da casa (core/arena.JOGOS), os extras do Gerador (ainda fora do
+        site público) e os que entraram sozinhos pelo GitHub e aparecem no
+        Gerador -- os mesmos que o Gerador mostra.
+        """
         jogos = []
         for jogo in arena.JOGOS:
             jogos.append({
@@ -121,6 +211,17 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
                 "chamada": jogo.get("chamada", ""),
                 "cor": jogo.get("cor") or "#ff6b1a",
                 "capa": estatico(jogo["capa"]) if jogo.get("capa") else "",
+                "n_licencas": contagem.get(jogo["slug"], 0),
+            })
+        outros = [j for j in gerador_apk.EXTRAS if j["slug"] not in arena.JOGOS_POR_SLUG] + gerador_apk.descobertos()
+        for jogo in outros:
+            jogos.append({
+                "slug": jogo["slug"],
+                "titulo": jogo["titulo"],
+                "maquina": jogo.get("maquina", ""),
+                "chamada": "",
+                "cor": jogo.get("cor") or "#ff6b1a",
+                "capa": "",
                 "n_licencas": contagem.get(jogo["slug"], 0),
             })
         return jogos
@@ -189,7 +290,7 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
         for lic in licencas:
             # a ficha é uma tela DESTE painel (antes abria o admin do Django)
             lic.ficha_url = reverse("licenca_ficha_inner", args=[lic.pk])
-            lic.variante_nome = gerador_apk.VARIANTES_POR_ID.get(lic.ultimo_apk_variante or "", {}).get("nome", "")
+            lic.variante_nome = _nome_da_variante(lic.ultimo_apk_variante)
             lic.ultimo_e_exe = _e_windows(lic.ultimo_apk_variante)
 
         jogos = self._jogos_oficiais(contagem)
@@ -209,15 +310,74 @@ class LicencasInnerView(SuperusuarioInternoRequiredMixin, View):
             "jogos_com_serial": sum(1 for j in jogos if j["n_licencas"]),
             "estab_atendidos": resumo["estab"] or 0,
             "proximo_numero": (resumo["maior_numero"] or 0) + 1,
+            "descobertos": jogos_que_entraram_sozinhos(contagem),
+            "procura": texto_da_procura(),
             **links_do_gerador(),
         })
 
+    #: O bloco dos jogos que entraram sozinhos: para lá que a tela volta depois de mexer nele.
+    ANCORA_DOS_NOVOS = "#jogos-novos"
+
+    def _voltar_aos_novos(self):
+        return HttpResponseRedirect(reverse("licencas_inner") + self.ANCORA_DOS_NOVOS)
+
+    def _procurar_agora(self, request):
+        """O botão "Procurar agora": manda o site olhar o GitHub já."""
+        if not gerador_descoberta.donos():
+            messages.error(request, "A procura de jogos novos está desligada neste servidor (GERADOR_GITHUB_DONOS).")
+            return self._voltar_aos_novos()
+        estado = gerador_descoberta.procurar_se_preciso(forcar=True)
+        if estado is None:
+            messages.info(request, "O site acabou de procurar. Espere meio minuto e tente de novo.")
+        elif not estado.get("ok"):
+            messages.error(request, f"Não deu para procurar no GitHub agora. {estado.get('erro') or ''}".strip())
+        elif estado.get("novos"):
+            nomes = ", ".join(estado["novos"])
+            messages.success(request, f"Jogo novo no Gerador: {nomes}." if len(estado["novos"]) == 1
+                             else f"Jogos novos no Gerador: {nomes}.")
+        else:
+            resto = ""
+            if estado.get("faltam"):
+                resto = f" Ainda faltam {estado['faltam']} repositórios para olhar: procure de novo daqui a pouco."
+            messages.success(request, "Procurei no GitHub: nenhum jogo novo." + resto)
+        return self._voltar_aos_novos()
+
+    def _mexer_no_descoberto(self, request, acao):
+        """Ocultar, mostrar ou trocar o nome de um jogo que entrou sozinho."""
+        slug = (request.POST.get("slug") or "").strip()
+        jogo = JogoDescoberto.objects.filter(slug=slug).first() if slug else None
+        if jogo is None:
+            messages.error(request, "Esse jogo não está mais na lista dos que entraram pelo GitHub.")
+            return self._voltar_aos_novos()
+        if acao == "renomear":
+            titulo = " ".join((request.POST.get("titulo") or "").split())[:120]
+            if not titulo:
+                messages.error(request, "Escreva o nome do jogo.")
+            elif titulo != jogo.titulo:
+                antigo, jogo.titulo = jogo.titulo, titulo
+                jogo.save(update_fields=["titulo"])
+                messages.success(request, f"“{antigo}” agora aparece como “{titulo}” no Gerador e nas licenças.")
+            return self._voltar_aos_novos()
+        jogo.oculto = acao == "ocultar"
+        jogo.save(update_fields=["oculto"])
+        if jogo.oculto:
+            messages.success(request, f"“{jogo.titulo}” não aparece mais no Gerador. "
+                                      "As máquinas que já têm serial dele continuam no catálogo.")
+        else:
+            messages.success(request, f"“{jogo.titulo}” voltou a aparecer no Gerador.")
+        return self._voltar_aos_novos()
+
     def post(self, request):
-        if request.POST.get("acao") != "gerar":
+        acao = request.POST.get("acao")
+        if acao == "procurar":
+            return self._procurar_agora(request)
+        if acao in ("ocultar", "mostrar", "renomear"):
+            return self._mexer_no_descoberto(request, acao)
+        if acao != "gerar":
             return redirect("licencas_inner")
 
         slug = (request.POST.get("jogo") or "").strip()
-        jogo = arena.JOGOS_POR_SLUG.get(slug)
+        jogo = {"titulo": gerador_apk.titulo_do_jogo(slug)} if gerador_apk.jogo_existe(slug) else None
         if not jogo:
             messages.error(request, "Escolha um jogo oficial da Lazer & Sport.")
             return redirect("licencas_inner")
@@ -322,14 +482,15 @@ class LicencaFichaInnerView(SuperusuarioInternoRequiredMixin, View):
             return redirect("licencas_inner")
 
         for m in montagens:
-            variante = gerador_apk.VARIANTES_POR_ID.get(m.variante or "", {})
-            m.variante_nome = variante.get("nome") or m.variante
+            m.variante_nome = _nome_da_variante(m.variante) or m.variante
             m.e_exe = _e_windows(m.variante)
             m.commit_curto = (m.commit or "")[:7]
             m.quem = m.usuario.get_username() if m.usuario_id else ""
             m.tamanho_legivel = _tamanho_legivel(m.tamanho)
 
-        jogo = arena.JOGOS_POR_SLUG.get(lic.jogo_slug) or {}
+        jogo = (arena.JOGOS_POR_SLUG.get(lic.jogo_slug)
+                or next((j for j in gerador_apk.descobertos(incluir_ocultos=True) if j["slug"] == lic.jogo_slug), None)
+                or {})
         rotulo = self._rotulo(lic)
         e_a_ultima = bool(lic.numero_maquina and lic.numero_maquina == maior)
 

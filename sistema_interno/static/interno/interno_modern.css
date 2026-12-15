@@ -7517,6 +7517,30 @@ body.modal-open .ls-folha-veu{display:none!important}
 @media (prefers-reduced-motion:reduce){.ls-lic-jogo,.ls-lic-janela{transition:none;animation:none}}
 
 /* ======================================================================
+   OS JOGOS QUE ENTRARAM SOZINHOS PELO GITHUB (LEIA-ME-V10, seção 174)
+
+   O bloco da tela das licenças com os jogos que o site descobriu no
+   GitHub: um card por jogo, com o estado (no Gerador / oculto / não
+   monta), o campo para trocar o nome e o botão de ocultar. Reaproveita
+   ls-lic-estado e ls-lic-pagina; só variáveis do tema; toque de 44px.
+   ====================================================================== */
+.ls-lic-novos-cabeca{flex:1 1 320px;min-width:0}
+.ls-lic-novos-erro{margin:12px 0 0}
+.ls-lic-novos{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));margin-top:14px}
+.ls-lic-novo{--cor:var(--acento);position:relative;display:flex;flex-direction:column;gap:10px;min-width:0;padding:18px 16px 16px;overflow:hidden;
+  border-radius:var(--radius-lg);border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow-soft);color:var(--text)}
+.ls-lic-novo--oculto{background:var(--panel-soft)}
+.ls-lic-novo-faixa{position:absolute;left:0;top:0;width:100%;height:5px;background:var(--cor)}
+.ls-lic-novo--oculto .ls-lic-novo-faixa{opacity:.35}
+.ls-lic-novo-topo{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ls-lic-novo-topo b{font-size:1.02rem;font-weight:900;overflow-wrap:anywhere}
+.ls-lic-novo-repo{color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}
+.ls-lic-novo-nota{margin:0;color:var(--muted);font-size:.82rem;line-height:1.35}
+.ls-lic-novo-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.ls-lic-novo-acoes .form-control{flex:1 1 100%;min-height:44px;min-width:0}
+.ls-lic-novo-acoes .ls-lic-pagina{flex:1 1 auto;justify-content:center;cursor:pointer}
+
+/* ======================================================================
    A FICHA DE UMA MÁQUINA (LEIA-ME-V10, seção 171)
 
    O link "Ficha" abria o admin do Django; agora é uma tela do painel

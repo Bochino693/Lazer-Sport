@@ -85,7 +85,9 @@ def _compilar_de_mentira(fer, motor, plataforma, chave):
     return tpl
 
 
-@override_settings(GERADOR_CHAVE_CRIPTO=MESTRA, GERADOR_GITHUB_TOKEN="")
+# GERADOR_GITHUB_DONOS e GERADOR_APP_REPO vazios: o site não procura jogo novo
+# nem pergunta a versão publicada do Gerador ao GitHub (não há rede no teste).
+@override_settings(GERADOR_CHAVE_CRIPTO=MESTRA, GERADOR_GITHUB_TOKEN="", GERADOR_GITHUB_DONOS="", GERADOR_APP_REPO="")
 class CadeiaDoGeradorTests(LiveServerTestCase):
     def setUp(self):
         self.dono = User.objects.create_superuser("dono", "dono@exemplo.invalid", SENHA)

@@ -4936,3 +4936,79 @@ class ApkGerado(models.Model):
 
     def __str__(self):
         return f"{self.licenca.serial} · {self.variante} · {self.criado:%d/%m/%Y %H:%M}"
+
+
+class JogoDescoberto(models.Model):
+    """Um repositório do GitHub que o site OLHOU para ver se é jogo do Gerador.
+
+    É assim que jogo novo entra sozinho no Gerador (core/gerador_descoberta):
+    o site lista os repositórios do dono no GitHub e, em cada um que ainda
+    não conhece (ou que recebeu código novo), procura o `project.godot`.
+    Achou: vira jogo do Gerador (`e_jogo`), com o motor e os presets lidos
+    do próprio projeto. Não achou: fica anotado aqui mesmo, só para não ser
+    olhado de novo a cada procura.
+
+    O `slug` é dado uma vez e NÃO muda mais: é ele que vai na licença de
+    cada máquina (LicencaMaquina.jogo_slug) e no histórico do Gerador.
+    """
+
+    repo = models.CharField("Repositório", max_length=140, unique=True, help_text="dono/nome no GitHub.")
+    github_id = models.BigIntegerField(
+        "Id no GitHub", null=True, blank=True, db_index=True,
+        help_text="O número do repositório no GitHub: é por ele que o site reconhece um repositório que mudou de nome.",
+    )
+    ref = models.CharField("Branch", max_length=100, default="main")
+    e_jogo = models.BooleanField(
+        "É jogo", default=False,
+        help_text="O repositório tem um projeto Godot (project.godot) perto da raiz.",
+    )
+    slug = models.SlugField(
+        "Slug do jogo", max_length=60, unique=True, null=True, blank=True,
+        help_text="Dado uma vez e nunca mais muda (vai na licença de cada máquina).",
+    )
+    titulo = models.CharField("Nome no Gerador", max_length=120, blank=True)
+    nome_projeto = models.CharField(
+        "Nome no projeto", max_length=120, blank=True,
+        help_text="O config/name do project.godot na última vez que o site olhou.",
+    )
+    pasta = models.CharField("Pasta do projeto", max_length=200, blank=True)
+    motor = models.CharField("Motor", max_length=10, blank=True, help_text="3.6 ou 4.6.1; vazio = o Gerador não monta.")
+    renderizador = models.CharField("Renderizador", max_length=30, blank=True)
+    presets = models.JSONField(
+        "Presets", default=list, blank=True,
+        help_text='Os presets do export_presets.cfg que o Gerador usa: [{"nome": ..., "plataforma": ...}].',
+    )
+    sem_montagem = models.CharField(
+        "Por que não monta", max_length=200, blank=True,
+        help_text="Preenchido quando é jogo mas o Gerador não tem como montar (aparece no Gerador).",
+    )
+    cor = models.CharField("Cor", max_length=9, blank=True)
+    oculto = models.BooleanField("Oculto", default=False, help_text="Marcado, o jogo não aparece no Gerador.")
+    pushed_at = models.CharField(
+        "Último envio visto", max_length=40, blank=True,
+        help_text="O pushed_at do GitHub quando o site olhou; mudou, o site olha de novo.",
+    )
+    erro = models.CharField("Erro da última olhada", max_length=300, blank=True)
+    inspecionado_em = models.DateTimeField("Olhado em", null=True, blank=True)
+    criado = models.DateTimeField("Descoberto em", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Jogo descoberto no GitHub"
+        verbose_name_plural = "Jogos descobertos no GitHub"
+        ordering = ["titulo", "repo"]
+
+    def __str__(self):
+        return f"{self.titulo or self.repo} ({self.repo})"
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        from core.gerador_descoberta import esquecer_lista
+
+        esquecer_lista()
+
+    def delete(self, *args, **kwargs):
+        resultado = super().delete(*args, **kwargs)
+        from core.gerador_descoberta import esquecer_lista
+
+        esquecer_lista()
+        return resultado

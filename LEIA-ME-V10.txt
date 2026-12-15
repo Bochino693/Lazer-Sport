@@ -14439,3 +14439,171 @@ B) "TODA VEZ QUE EU RETORNO, ELE GERA UM LINK NOVO": OS CAMINHOS E A CAUSA
   serializa; a trava é o mesmo `select_for_update` da seção 172, e o teste
   confere que o segundo pedido lê o carimbo do primeiro); o site no ar
   (este branch não foi publicado no main); o tema claro.
+
+
+==========================================================================
+174. GERADOR: JOGO NOVO ENTRA SOZINHO, A CONFERÊNCIA DIZ A VERDADE E O
+     PROGRAMA SABE QUAL É A VERSÃO PUBLICADA
+==========================================================================
+
+OS PEDIDOS DO DONO. "Verifique meu novo jogo Galáxia X, ponha no nosso
+launcher (...) e quando ele atualizar, a própria versão deve dizer e se
+auto-atualizar sem necessidade de baixar de novo." "Estou lançando mais 3
+jogos, no git, poderiam ir automaticamente pro launcher." "A verificação
+de atualização dos jogos também está bugada, deve ser real e concisa."
+
+Esta seção é a parte do SITE. O programa de Windows (app-generator,
+espelhado em gerador_apk/) é quem mostra, baixa e se troca.
+
+A) JOGO NOVO DO GITHUB ENTRA SOZINHO NO GERADOR
+
+  ANTES. Jogo novo só aparecia no Gerador depois de alguém escrever a
+  ficha dele à mão em core/gerador_apk.VARIANTES (repositório, pasta,
+  motor, preset) e publicar o site.
+
+  AGORA. core/gerador_descoberta.py olha o GitHub:
+    1. lista os repositórios do dono (GERADOR_GITHUB_DONOS, padrão
+       "Bochino693"; vários, separados por vírgula; VAZIO desliga);
+    2. em cada repositório que ainda não conhece, ou que recebeu código
+       novo (o `pushed_at` mudou), procura o `project.godot` até 3 pastas
+       de profundidade (o mais raso vence);
+    3. achou: lê o nome (config/name), o motor (config_version 4 = Godot
+       3.6; 5 = Godot 4.6.1; salvo em Godot mais novo que o 4.6 = entra na
+       lista, mas com o aviso de que o Gerador não monta) e os presets de
+       Android e de Windows do export_presets.cfg.
+  O jogo passa a sair em GET /api/v1/gerador/jogos/ com "automatico":
+  true, no MESMO formato dos outros. Plataforma sem preset no projeto vai
+  com "preset": "" -- o Gerador (2.1.0 em diante) cria o preset e coloca a
+  trava de licença na hora de montar. Sem preset: Godot 3 sai para TV Box
+  e Windows; Godot 4 sai para Windows, e para TV Box só se o projeto usa o
+  renderizador de celular ou o de compatibilidade (Forward+ é de
+  computador).
+
+  QUANDO PROCURA. Quando o Gerador pede a lista de jogos e a última
+  procura foi há mais de 10 minutos; `?atualizar=1` procura na hora (no
+  máximo uma vez a cada 30 s). No máximo 12 repositórios abertos por
+  procura, os de envio mais recente primeiro (o resto fica para a
+  próxima). Se o GitHub falhar, nada quebra: vale a lista que o site já
+  conhece, e a procura seguinte vem em 3 minutos.
+
+  O QUE FICA DE FORA. Repositório arquivado, fork, os que já têm ficha
+  fixa em VARIANTES, o do próprio Gerador (GERADOR_APP_REPO) e a lista de
+  ignorados (beta-advanced, boliche2-and e beta-13 no código;
+  GERADOR_GITHUB_IGNORAR soma outros).
+
+  ONDE FICA GUARDADO. core.models.JogoDescoberto (migração 0245): um
+  registro por repositório OLHADO, inclusive os que não são jogo (para não
+  serem abertos de novo a cada procura). O SLUG é dado uma vez e não muda
+  mais -- é ele que vai na licença de cada máquina; o NOME acompanha o
+  projeto, a não ser que tenha sido trocado no painel. Repositório que
+  muda de nome no GitHub continua o mesmo jogo (reconhecido pelo número
+  dele no GitHub).
+
+  OS QUATRO PRIMEIROS (migração 0246, só dados). Já entram semeados, para
+  aparecerem mesmo que o GitHub esteja fora do ar na primeira procura:
+    galaxia-x       Galáxia X       Bochino693/beta900    Godot 4.6, só
+                                                          Windows (preset
+                                                          "Windows")
+    sky-kids        Sky Kids        Bochino693/air-beta   Godot 3.6, TV Box
+    moto-jet-kids   Moto Jet Kids   Bochino693/moto-beta  e Windows, sem
+    speed-kids      Speed Kids      Bochino693/car-beta   preset
+  Os três lançamentos trocaram de nome no GitHub em 15/12/2026 (eram
+  Pilotinho do Céu, Zum Zum Entregas e Turbo Turminha): valem os nomes que
+  estavam no project.godot nesse dia. Se trocarem de novo, o nome no
+  Gerador acompanha sozinho; o slug fica.
+
+  NO PAINEL. Licenças das máquinas ganhou o bloco "Jogos que entraram
+  sozinhos pelo GitHub": cada jogo com o estado (no Gerador / oculto / o
+  Gerador não monta, e por quê), o campo para trocar o nome, Ocultar /
+  Mostrar no Gerador e o botão "Procurar agora". Ocultar tira o jogo do
+  Gerador; as máquinas que já têm serial dele continuam no catálogo, com
+  o nome certo. Os jogos novos (e o GRID BLAST, que só saía pelo Gerador)
+  também aparecem nos cartões de gerar serial. Nada aqui leva ao admin do
+  Django.
+
+  PARA QUEM MEXE NO CÓDIGO. "Todas as versões" e "a versão com este id"
+  agora são gerador_apk.todas_as_variantes() e
+  gerador_apk.variante_por_id(): VARIANTES / VARIANTES_POR_ID são só as
+  fichas fixas. A lista dos descobertos fica 20 s na memória do servidor
+  (um SELECT por pedido, no máximo) e é esquecida quando algo muda.
+
+  O TOKEN. A listagem de repositórios só existe na API do GitHub, que sem
+  token dá 60 consultas por hora por endereço (dividido com quem mais
+  sair pelo mesmo endereço do Render). Uma procura em que nada mudou
+  custa UMA consulta por dono. Com o GERADOR_GITHUB_TOKEN a cota deixa de
+  ser assunto e os repositórios podem ser PRIVADOS (sem token, repositório
+  privado nem aparece na listagem).
+
+B) A CONFERÊNCIA DOS JOGOS ("SAIU CÓDIGO NOVO?") SEM GASTAR A COTA
+
+  ANTES. Para saber se um jogo tinha código novo, o Gerador pedia o link
+  de download de CADA versão (15 pedidos ao site, cada um com 2 consultas
+  à API do GitHub). Sem token, a cota de 60 por hora estourava "do nada",
+  uma versão falhava e o cartão inteiro ficava em "aguardando".
+
+  AGORA. GET /api/v1/gerador/commits/ responde, numa pergunta só,
+  {"commits": {id da versão: commit}, "erros": {id: motivo}}. O site
+  pergunta o commit de cada branch pelo protocolo do git (o mesmo do
+  `git ls-remote`), que NÃO gasta a cota da API; cada repositório é
+  consultado uma vez, todos ao mesmo tempo, e lembrado por 20 s. A API do
+  GitHub fica só de reserva. Sem token, o link do zip é o endereço público
+  do commit (codeload), também sem consulta. Um repositório com problema
+  vai em "erros" com o motivo e não atrapalha os outros. Os jogos que
+  entraram sozinhos fazem parte da conferência.
+
+C) A VERSÃO PUBLICADA DO PRÓPRIO GERADOR
+
+  GET /api/v1/gerador/app/ (só o superadministrador, como o resto):
+    {"versao": "2.1.0", "arquivo": "GeradorLazerSport.exe",
+     "tamanho": bytes, "sha256": "64 hex ou vazio",
+     "url": "link temporário https", "publicado_em": "data ISO"}
+  A versão sai do TÍTULO da release do app-generator ("Gerador Lazer &
+  Sport 2.1.0", posto pelo build); título sem número = "versao" vazia (o
+  Gerador não se atualiza às cegas). O sha256 é o que o GitHub calcula do
+  arquivo. Problema com o GitHub = HTTP 502 com o motivo.
+
+  GET /api/v1/gerador/eu/ ganhou "versao_app": a versão publicada, lembrada
+  por 10 minutos. Se o GitHub não responder, vem vazia (e a falha é
+  lembrada por 2 minutos): o login do Gerador não depende do GitHub.
+
+  VERSAO_MINIMA_APP passou a "2.1.0": Gerador mais velho recebe o aviso
+  de baixar a versão nova. Por isso a ORDEM DE PUBLICAR é: primeiro o
+  Gerador 2.1.0 (app-generator), depois este site. Quem tem o 2.0.1
+  instalado baixa o 2.1.0 à mão uma última vez; dali em diante ele se
+  atualiza sozinho.
+
+O QUE MUDOU (ARQUIVOS).
+  * core/gerador_descoberta.py (novo) -- a procura e a leitura do projeto.
+  * core/gerador_apk.py -- descobertos(), todas_as_variantes(),
+    variante_por_id(); jogo_existe/titulo_do_jogo/jogos_do_gerador e
+    commits_das_variantes conhecem os descobertos; versao_da_release(),
+    versao_publicada_do_app(); link_do_app devolve também "versao".
+  * core/api/gerador_views.py, core/api/urls.py -- gerador/app/,
+    "versao_app" no eu/, a procura no jogos/, VERSAO_MINIMA_APP.
+  * core/models.py + migrações 0245 (tabela) e 0246 (os quatro jogos).
+  * lazer/settings.py -- GERADOR_GITHUB_DONOS e GERADOR_GITHUB_IGNORAR.
+  * sistema_interno/views_licencas.py, templates/licencas_inner.html,
+    static/interno/interno_modern.css -- o bloco do painel.
+
+TESTES. core/tests_gerador_descoberta.py (o GitHub de mentira: leitura do
+projeto e dos presets, as versões de cada caso, a procura -- o que entra,
+o que fica de fora, slug sem colisão, o que é aberto de novo e o que não
+é, falhas do GitHub --, a API com jogo descoberto, gerador/app/ e
+versao_app), sistema_interno/tests_jogos_descobertos.py (o bloco do
+painel) e core/tests_gerador_apk.py (a conferência). Nenhum deles sai
+para a rede.
+
+CONFERIDO DE VERDADE (15/12/2026). Os leitores de project.godot e de
+export_presets.cfg contra os arquivos reais dos 11 repositórios do
+catálogo fixo: motor e preset batem com as 15 fichas escritas à mão. Os
+quatro jogos novos lidos direto do GitHub (endereço público dos arquivos):
+Galáxia X (Godot 4.6, Forward+, preset "Windows"), Sky Kids, Moto Jet Kids
+e Speed Kids (Godot 3.6, GLES2, sem export_presets.cfg). O bloco do painel
+aberto no Chromium (1366 px e 390 px, tema escuro): sem rolagem lateral e
+sem erro de JavaScript.
+NÃO CONFERIDO: a listagem de repositórios e a árvore de arquivos na API
+do GitHub de verdade (do ambiente de desenvolvimento a API do GitHub é
+recusada; estão provadas com o GitHub simulado); a release com a versão
+no título (o build do Gerador 2.1.0 ainda não rodou); o site no ar (este
+branch não foi publicado no main); os temas claro e intermediário do
+bloco novo (só variáveis do tema, conferido pelo tests_temas).
