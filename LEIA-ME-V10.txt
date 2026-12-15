@@ -14607,3 +14607,26 @@ recusada; estão provadas com o GitHub simulado); a release com a versão
 no título (o build do Gerador 2.1.0 ainda não rodou); o site no ar (este
 branch não foi publicado no main); os temas claro e intermediário do
 bloco novo (só variáveis do tema, conferido pelo tests_temas).
+
+O ESPELHO (gerador_apk/). Acompanha o app-generator 2.1.0 (commit
+62313dd): lsgerador/atualizar.py (a troca do próprio .exe e o desfazer),
+trava.py + modelos/ (a trava de licença que o Gerador coloca no jogo que
+chega sem ela), diagramas.py + desenho.py (a página Diagramas) e os testes
+deles. Com o espelho novo: gerador_apk/tests 348 testes; core.tests_gerador_apk,
+core.tests_gerador_cadeia, core.tests_gerador_descoberta e
+sistema_interno.tests_jogos_descobertos 137; tests_licencas_inner,
+tests_gerador_baixar e tests_temas 56.
+
+A TROCA DE VERDADE NO WINDOWS. O build do app-generator (workflow
+build.yml, rodado na branch de trabalho, sem publicar) monta o .exe 2.1.0
+e um .exe "antigo" (0.0.1) e prova os dois caminhos: com um programa que
+não abre no lugar do novo, a troca é desfeita, o antigo continua valendo e
+o motivo fica anotado; com o .exe de verdade, ele entra no lugar, abre
+dizendo de qual versão veio e apaga o que sobrou. O título da release com
+a versão só é gravado quando o build roda na main do app-generator.
+
+A ORDEM PARA PUBLICAR. Primeiro o Gerador 2.1.0 (main do app-generator: o
+build publica o .exe e grava a versão no título da release); só depois
+este branch no main do site, porque o VERSAO_MINIMA_APP passa a 2.1.0.
+Quem tem o Gerador 2.0.1 baixa o 2.1.0 pelo painel uma última vez (o 2.0.1
+não sabia se atualizar); dali em diante a troca é sozinha.
