@@ -26,6 +26,7 @@ from .notificacoes_cliente import (
     lembrar_propostas_a_vencer,
     propostas_a_lembrar,
 )
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 
 @override_settings(
@@ -39,6 +40,8 @@ class LembreteDeValidadeTests(TestCase):
         self.atendente = User.objects.create_user(
             username="atendente", password="x", email="a@example.com",
         )
+        # sem a assinatura do representante nada é gerado nem enviado (seção 174)
+        cadastrar_assinatura_sintetica()
 
     def proposta(self, *, dias, status=Orcamento.Status.AGUARDANDO_RESPOSTA, email="cliente@example.com"):
         orcamento = Orcamento.objects.create(

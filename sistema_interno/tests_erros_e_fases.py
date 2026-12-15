@@ -33,6 +33,7 @@ from core.models import Carrinho, ItemPedido, Pedido
 from sistema_interno import documento_assinatura as svc
 from sistema_interno.models import Cliente, ItemOrcamento, Orcamento
 from sistema_interno.permissoes import atribuir_funcoes
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 INTERNO = {"HTTP_HOST": "interno.testserver"}
 AJAX = {"HTTP_HOST": "interno.testserver", "HTTP_X_REQUESTED_WITH": "XMLHttpRequest",
@@ -141,6 +142,8 @@ class SituacaoTravadaTests(TestCase):
         from sistema_interno.tests_documento_assinatura import png_de_assinatura, preencher_dados_do_contrato
 
         preencher_dados_do_contrato()  # o contrato exige os dados do vendedor (LEIA-ME 109)
+        # sem a assinatura do representante nada é gerado (seção 174): a sintética
+        cadastrar_assinatura_sintetica()
         documento = svc.gerar(orcamento, self.vendas)
         svc.assinar(
             documento, nome="Clara Fases", cpf_cnpj="52998224725",

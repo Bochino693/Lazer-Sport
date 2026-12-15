@@ -58,6 +58,7 @@ from .models import (
     Orcamento,
 )
 from .permissoes import atribuir_funcoes
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 INTERNO = {"HTTP_HOST": "interno.testserver"}
 AJAX = {"HTTP_HOST": "interno.testserver", "HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
@@ -130,6 +131,8 @@ class BaseDocumento(TestCase):
     def setUp(self):
         cache.clear()
         preencher_dados_do_contrato()
+        # sem a assinatura do representante nada é gerado (seção 174): a sintética
+        cadastrar_assinatura_sintetica()
         self.vendedor = self.usuario("vendedor", "vendas")
         self.cliente_cadastro = Cliente.objects.create(
             nome_cliente="Buffet Alegria",

@@ -26,7 +26,7 @@ corrigir o estabelecimento/apelido/observação, o histórico do que o Gerador
 montou e excluir. Nada desta tela leva ao admin do Django (LEIA-ME-V10,
 seção 171).
 
-JOGO NOVO ENTRA SOZINHO (LEIA-ME-V10, seção 174): o site procura no GitHub
+JOGO NOVO ENTRA SOZINHO (LEIA-ME-V10, seção 176): o site procura no GitHub
 os repositórios com projeto Godot (core/gerador_descoberta.py). Esta tela
 mostra os que entraram assim, deixa ocultar/mostrar um deles no Gerador,
 trocar o nome que aparece e mandar procurar agora.

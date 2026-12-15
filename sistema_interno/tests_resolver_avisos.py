@@ -38,6 +38,7 @@ from .models import (
     Orcamento,
 )
 from .permissoes import atribuir_funcoes
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 AJAX = {"HTTP_HOST": "interno.testserver", "HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
 CPF_VALIDO = "529.982.247-25"
@@ -64,6 +65,8 @@ class Base(TestCase):
         cache.clear()
         self.gestor = User.objects.create_superuser("gestor-folha", "g@example.com", "x")
         self.client.force_login(self.gestor)
+        # sem a assinatura do representante nada é gerado nem enviado (seção 174)
+        cadastrar_assinatura_sintetica()
 
     def folha(self, chave, quem=None):
         if quem is not None:
@@ -528,6 +531,8 @@ class FolhaDeAprovadasTests(Base):
         from .tests_documento_assinatura import preencher_dados_do_contrato
 
         preencher_dados_do_contrato()
+        # sem a assinatura do representante nada é gerado (seção 174): a sintética
+        cadastrar_assinatura_sintetica()
         orcamento = self.aprovada()
         self.assertEqual(quantidade_do_aviso(self.gestor, "orcamentos_aprovados"), 1)
 

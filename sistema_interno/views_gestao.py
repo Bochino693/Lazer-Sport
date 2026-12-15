@@ -1991,6 +1991,14 @@ class OrcamentosInnerView(RespostaJSONMixin, OrcamentoInternoRequiredMixin, View
                 "Este orçamento não tem itens. Adicione ao menos um antes de enviar."
             )
 
+        # A PROPOSTA SAI ASSINADA (LEIA-ME-V10, seção 174): o fim dela leva a
+        # assinatura do representante. Sem uma cadastrada, NADA sai -- nem o
+        # link, nem o WhatsApp, nem o e-mail, nem o "preparar" da janela. A
+        # proposta já enviada continua abrindo; só o envio novo é barrado.
+        from . import assinatura_representante
+
+        assinatura_representante.exigir(mensagem=assinatura_representante.MENSAGEM_FALTA_PROPOSTA)
+
         # A VALIDADE VALE NO SERVIDOR, E NÃO SÓ NA TELA.
         #
         # A lista já escondia o botão de propostas vencidas, respondidas e

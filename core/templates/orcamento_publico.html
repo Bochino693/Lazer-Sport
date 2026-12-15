@@ -57,6 +57,10 @@ noindex não é detalhe: a página é aberta por link, e um orçamento
         </a>
       {% endif %}
       <span>Prévia interna · nenhum cliente pode responder por esta tela</span>
+      {% if falta_assinatura_empresa %}
+        {# sem a assinatura do representante a proposta não sai (seção 174) #}
+        <span class="previa-falta"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i> Falta a assinatura do representante: esta proposta não pode ser enviada. Cadastre em Dados do contrato.</span>
+      {% endif %}
       {% comment %}
         A CONTA DO SITE (LEIA-ME-V10, seção 104): de quem acompanha esta
         proposta em Meus pedidos. Só aqui, na barra da prévia -- ela não
@@ -443,6 +447,30 @@ noindex não é detalhe: a página é aberta por link, e um orçamento
     <section class="bloco entra" style="--i:3">
       <div class="bloco-titulo"><h2>Observações</h2></div>
       <p style="margin:0;color:var(--tinta-2);white-space:pre-line">{{ orcamento.observacoes }}</p>
+    </section>
+  {% endif %}
+
+  <!-- ==================================== assinatura da Lazer & Sport -->
+  {% if assinatura_empresa %}
+    {% comment %}
+      A PROPOSTA ASSINADA PELA EMPRESA (LEIA-ME-V10, seção 174). O dono: "o
+      orçamento, ao ser gerado/enviado, já deve vir com a assinatura dele".
+      O mesmo desenho do lado da empresa no contrato: o traço sobre a linha,
+      o nome do representante, o da fábrica e a frase honesta -- a imagem é
+      a cadastrada em Dados do contrato, desenhada na hora (não muda nada
+      na proposta gravada nem no aceite).
+    {% endcomment %}
+    <section class="assina-proposta entra" style="--i:3" aria-label="Assinatura da Lazer &amp; Sport">
+      <div class="assina-proposta-texto">
+        <span class="assina-proposta-kicker">Lazer &amp; Sport</span>
+        <p>Proposta nº {{ orcamento.numero_documento }} emitida pela {{ assinatura_empresa.empresa|default:empresa_nome }}.</p>
+      </div>
+      <div class="assina-proposta-lado">
+        <span class="assina-proposta-linha"><img src="{{ assinatura_empresa.imagem }}" alt="Assinatura de {{ assinatura_empresa.nome }}"></span>
+        <strong>{{ assinatura_empresa.nome }}</strong>
+        <span>{{ assinatura_empresa.empresa|default:empresa_nome }}</span>
+        <span class="assina-proposta-nota">{{ assinatura_empresa.nota }}</span>
+      </div>
     </section>
   {% endif %}
 

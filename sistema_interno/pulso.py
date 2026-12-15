@@ -58,6 +58,7 @@ from django.db.models.signals import post_delete, post_save
 from core.models import Manutencao, Pedido, Venda
 
 from .models import (
+    AssinaturaRepresentante,
     AtividadeOrcamento,
     Cliente,
     DocumentoAssinatura,
@@ -82,6 +83,10 @@ FONTES = (
     (Manutencao, "atualizada_em"),
     (Pedido, "atualizado"),
     (Venda, "atualizado"),
+    # "Falta a assinatura do representante" (seção 174) some do sino de
+    # todos assim que alguém cadastra em Dados do contrato -- e volta ao
+    # remover.
+    (AssinaturaRepresentante, "atualizado"),
 )
 
 #: Segundos que o resumo vale.

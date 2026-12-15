@@ -1,4 +1,4 @@
-# Os quatro primeiros jogos que entram sozinhos no Gerador (LEIA-ME-V10, seção 174).
+# Os quatro primeiros jogos que entram sozinhos no Gerador (LEIA-ME-V10, seção 176).
 #
 # Daqui para frente quem cadastra jogo novo é a procura no GitHub
 # (core/gerador_descoberta.py). Estes quatro já vão semeados para aparecerem

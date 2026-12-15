@@ -47,6 +47,7 @@ from .models import (
     forma_da_venda,
 )
 from .permissoes import atribuir_funcoes
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 INTERNO = {"HTTP_HOST": "interno.testserver"}
 AJAX = {"HTTP_HOST": "interno.testserver", "HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
@@ -159,6 +160,8 @@ class VendaDoPagamentoTests(BaseVenda):
         from .tests_documento_assinatura import png_de_assinatura, preencher_dados_do_contrato
 
         preencher_dados_do_contrato()  # o contrato não sai sem o vendedor
+        # sem a assinatura do representante nada é gerado (seção 174): a sintética
+        cadastrar_assinatura_sintetica()
         orcamento = self.orcamento(cliente=False, forma_pagamento="50% no Pix e 50% no cartão")
         documento = svc.gerar(orcamento, self.financeiro)
         token, _ = svc.emitir_link(documento)

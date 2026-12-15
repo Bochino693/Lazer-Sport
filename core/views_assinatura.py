@@ -197,7 +197,22 @@ def _resposta_de_envio(request, situacao, documento, *, status, mensagem):
     return _tela_de_aviso(request, situacao, documento, status=status, mensagem=mensagem)
 
 
-STATUS_DA_SITUACAO = {"expirado": 410, "substituido": 410, "suspenso": 410, "invalido": 404}
+STATUS_DA_SITUACAO = {"expirado": 410, "substituido": 410, "suspenso": 410, "invalido": 404, "revisao": 409}
+
+#: Sem a assinatura do representante cadastrada (LEIA-ME-V10, seção 174).
+MENSAGEM_REVISAO = (
+    "Documento em revisão: ele não pode ser assinado agora. Nada foi salvo; "
+    "peça um novo link ao atendente."
+)
+
+
+def _sem_representante() -> bool:
+    """O documento que espera o cliente fica BLOQUEADO enquanto não houver
+    assinatura do representante cadastrada: o cliente nunca assina um papel
+    sem a assinatura da empresa (lido do banco, não do cache)."""
+    from sistema_interno import assinatura_representante
+
+    return not assinatura_representante.cadastrada(no_banco=True)
 
 
 @require_http_methods(["GET", "POST"])
@@ -215,6 +230,8 @@ def assinar_documento(request, token):
             status=STATUS_DA_SITUACAO[leitura.situacao],
             motivo=leitura.motivo,
         )
+    if _sem_representante():
+        return _tela_de_aviso(request, "revisao", leitura.documento, status=STATUS_DA_SITUACAO["revisao"])
     if leitura.valido:
         # O APARELHO QUE ABRIU NÃO PRECISA DE LINK NOVO: tem TEMPO_PARA_ASSINAR
         # para ler e assinar (o painel para de girar o QR e anota no diário).
@@ -307,6 +324,18 @@ def _enviar_assinatura(request, token):
                 request, leitura.situacao, documento,
                 status=STATUS_DA_SITUACAO[leitura.situacao],
                 mensagem=mensagens[leitura.situacao],
+            )
+
+        # SEM A ASSINATURA DA EMPRESA, NINGUÉM ASSINA (seção 174). A linha da
+        # assinatura fica travada até gravar: um "Remover" ao mesmo tempo espera.
+        from sistema_interno import assinatura_representante
+
+        try:
+            assinatura_representante.exigir(travar=True)
+        except assinatura_representante.FaltaAssinatura:
+            return _resposta_de_envio(
+                request, "revisao", documento, status=STATUS_DA_SITUACAO["revisao"],
+                mensagem=MENSAGEM_REVISAO,
             )
 
         try:

@@ -35,6 +35,7 @@ from .models import DocumentoAssinatura, UnidadeMontagem
 from .tests_documento_assinatura import CPF_DO_CLIENTE, OUTRO_CPF, png_de_assinatura, preencher_dados_do_contrato
 from .tests_lista_montagem import INTERNO, QUARTA, Base, equipe, no_dia, no_relogio
 from .utils import ErroDeFormulario
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 CELULAR = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"
 
@@ -43,6 +44,8 @@ class BasePedido(Base):
     def setUp(self):
         super().setUp()
         preencher_dados_do_contrato()
+        # sem a assinatura do representante nada é gerado (seção 174): a sintética
+        cadastrar_assinatura_sintetica()
         with no_relogio(QUARTA), no_dia(QUARTA.date()):
             self.pedido_maquina = self.pedido()                                  # 1 Air Game Kids, pago
         Pedido.objects.filter(pk=self.pedido_maquina.pk).update(

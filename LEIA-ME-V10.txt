@@ -14442,7 +14442,312 @@ B) "TODA VEZ QUE EU RETORNO, ELE GERA UM LINK NOVO": OS CAMINHOS E A CAUSA
 
 
 ==========================================================================
-174. GERADOR: JOGO NOVO ENTRA SOZINHO, A CONFERÊNCIA DIZ A VERDADE E O
+174. NENHUM DOCUMENTO SAI SEM A ASSINATURA DO REPRESENTANTE (E A PROPOSTA
+     SAI ASSINADA)
+==========================================================================
+
+O PEDIDO DO DONO. "Que vergonha mandar pro cliente e a dele não vir
+assinada; todo documento gerado já deve vir com a assinatura dele no
+lugar." E: "em O.S. e também orçamentos, gerou, já deve vir assinado, sem
+nunca errar ou nunca deixar sem assinatura."
+
+O QUE ACONTECEU. A assinatura do representante (seções 152 e 173) é
+desenhada na hora em `core.views_assinatura.contexto_da_folha`
+(`assinatura_representante.para_o_documento` -> `imagem_atual`) e só
+aparece se estiver CADASTRADA em Dados do contrato. Ninguém tinha
+cadastrado: uma O.S. foi gerada e mandada ao cliente com o lado da empresa
+em branco. O dono cadastrou a assinatura no site no ar (pela tela Dados do
+contrato). Faltava a garantia no código: até aqui, gerar sem assinatura era
+permitido em silêncio.
+
+A REGRA, EM UMA FRASE. Sem a assinatura do representante cadastrada, NADA
+sai: nenhum documento é gerado (nem refeito), nenhuma proposta é enviada,
+nenhum link de assinatura é emitido e o cliente não assina o papel que
+espera. O assinado continua como está.
+
+1) GERAR SEM ASSINATURA = RECUSADO (todo caminho)
+   O lugar único: `assinatura_representante.exigir(travar=True)`, chamado
+   DENTRO da transação de cada um dos QUATRO geradores, antes de criar o
+   documento e antes de substituir o anterior (a recusa desfaz tudo: o
+   documento que esperava fica como estava, com os links valendo). Lê do
+   BANCO (nunca do cache) e TRAVA a linha da assinatura até o fim da
+   transação: um "Remover" ao mesmo tempo espera -- não nasce documento no
+   instante em que ela some. A recusa é `FaltaAssinatura` (um
+   ErroDeFormulario com status 409, título "Falta a assinatura do
+   representante", a frase "Falta a assinatura do representante. Cadastre
+   em Dados do contrato antes de gerar documentos." e a ação {"rotulo":
+   "Abrir Dados do contrato", "url": "/orcamentos/dados-do-contrato/"}); no
+   painel vira a janela do LSAviso com esse botão (nada de alert).
+
+   OS CAMINHOS (git grep de `gerar(`, `gerar_da_ordem`, `gerar_adendo`,
+   `gerar_do_pedido`, `DocumentoAssinatura.objects.create`,
+   `marcar_enviado`, `EnvioOrcamento.objects.create`), e como ficou cada um:
+     a. contrato/termo do orçamento e a O.S. do orçamento (papel "servico")
+        -- `documento_assinatura.gerar`: "Gerar" e "Gerar de novo" do
+        cartão (views_documento_assinatura, 409 com a janela) e o "Gerar o
+        contrato" do sino (avisos-resolver.js, que posta no mesmo endereço
+        e agora abre a mesma janela). RECUSA.
+     b. a O.S. da O.S. -- `documento_servico.gerar_da_ordem`
+        (views_assinatura_os, 409 com a janela). RECUSA.
+     c. o adendo do assinado (seção 172) -- `documento_adendo.gerar_adendo`
+        (views_adendo; a folha do adendo fecha e a janela abre). RECUSA.
+     d. o contrato do pedido do site (seção 145) -- `documento_pedido.
+        gerar_do_pedido`, no toque do cliente em Meus pedidos. RECUSA; o
+        cliente lê "O contrato estará disponível em breve" (item 2).
+     e. o contrato do orçamento nascido no toque do cliente em Meus pedidos
+        (AssinarTermoView -> `documento_assinatura.gerar`). Antes de gerar
+        a view confere; "disponível em breve" (item 2).
+     f. o REFAZER AUTOMÁTICO ao salvar o orçamento (seção 123,
+        `edicao_orcamento._acertar_contrato`): com algo do papel mudado e
+        sem assinatura, o contrato NÃO é refeito e o anterior NÃO é retirado
+        (fica como estava, bloqueado para o cliente). A janela do resultado
+        é "Contrato não refeito" -- "O pedido foi salvo, mas o contrato NÃO
+        foi refeito: falta a assinatura do representante..." -- com o botão
+        "Abrir Dados do contrato"; o histórico ganha "contrato não refeito:
+        falta a assinatura do representante"; o cartão do documento diz "O
+        pedido mudou depois deste documento e ele não foi refeito".
+        Salvar sem mudar nada não fala da falta (seção 173).
+     g. o PRAZO salvo à parte (views_funil.PrazoProducaoView, que refazia o
+        contrato): o prazo é salvo, o contrato não é refeito; a resposta diz
+        isso ("Prazo salvo; contrato não refeito", `contrato_nao_refeito`,
+        com a ação).
+     h. MIGRAÇÕES E COMANDOS: nenhum gera documento (conferido: só a 0058
+        cria a tabela e a 0061 cria vendas; nenhum comando chama os
+        geradores). Um teste varre o código e falha se um caminho novo
+        aparecer: só os quatro geradores criam DocumentoAssinatura, todos
+        chamam `exigir(travar=True)` antes do create, e as chamadas aos
+        geradores estão só nos seis arquivos conhecidos (cada um com teste).
+     O RH (rh/termo.py, o termo de exclusividade do COLABORADOR) tem o
+     próprio `gerar` e não é documento do cliente nem leva a assinatura do
+     representante: ficou de fora, de propósito.
+   O LINK DE ASSINATURA também não sai sem ela (`resposta_do_link`, o do
+   cartão do orçamento, da O.S. e do adendo, e o do sino): 409 com a
+   janela, e o cartão nem pede o link sozinho (`data-sem-representante`);
+   tocar em "Mostrar o QR", "Enviar no WhatsApp" ou "Gerar novo link" abre
+   a janela com o botão. Meus pedidos também não emite (item 2).
+
+2) O CLIENTE
+   * Meus pedidos -- "Assinar o contrato" (orçamento e pedido do site) e
+     "Assinar a O.S.": o toque não gera nem emite link; abre a folha "O
+     contrato estará disponível em breve" ("A ordem de serviço estará
+     disponível em breve") -- "Estamos preparando o documento com a
+     assinatura da Lazer & Sport. Avisamos a equipe; volte aqui em breve."
+     -- e a EQUIPE É AVISADA: no celular (notificacoes.
+     avisar_cliente_esperando_o_contrato -- Gestão sempre; o Comercial da
+     carteira, no orçamento; o Financeiro, no pedido do site; "Orçamento
+     #N: o cliente quer assinar", sem o nome do cliente), uma vez a cada
+     meia hora por cliente; no histórico do orçamento; e no SINO, que já
+     mostra "Falta a assinatura do representante" (item 3). O pedido do
+     site com o contrato que já esperava (o mesmo CPF) também não abre.
+   * A página de assinar (/assinar/<link>/) do documento que espera,
+     sem assinatura cadastrada: "Documento em revisão -- Este documento
+     está sendo revisado pela nossa equipe e não pode ser assinado agora.
+     Nada foi assinado por este link: peça um novo link ao atendente."
+     (409), sem o papel. O ENVIO da assinatura é recusado sem gravar nada
+     (situação "revisao"; o assinatura.js recarrega a página), lendo do
+     banco com a linha da assinatura travada. Cadastrada de novo, o MESMO
+     documento e o mesmo link voltam a valer como estavam.
+   * Ninguém assina um papel sem a assinatura da empresa: a página não
+     mostra o papel e o envio é recusado.
+
+3) REMOVER A ASSINATURA (Dados do contrato)
+   * A folha de confirmação diz: "Sem ela, nenhum documento novo será
+     gerado (contratos, ordens de serviço, adendos) e nenhuma proposta será
+     enviada. Os documentos que esperam a assinatura do cliente ficam
+     bloqueados -- a página de assinar mostra "Documento em revisão" -- até
+     você cadastrar outra. Os já assinados continuam como estão, com a
+     assinatura da empresa."
+   * "OS JÁ ASSINADOS CONTINUAM COMO ESTÃO": até aqui, remover tirava a
+     imagem de todos (ela é desenhada na hora). Agora a linha removida FICA
+     no banco, marcada (`AssinaturaRepresentante.removida_em`, migração
+     0092, só esquema), e é usada só pelos documentos JÁ ASSINADOS
+     (`imagem_dos_assinados`: a cadastrada; sem ela, a última removida).
+     Os que esperam o cliente ficam bloqueados; nada novo sai. Salvar outra
+     apaga as linhas antigas (uma só de novo, a cadastrada) e ela vale em
+     todos os documentos, como sempre. O retrato e os hashes não mudam.
+   * O cache: `esquecer()` limpa as duas imagens e o pulso do sino.
+
+4) OS AVISOS NO PAINEL
+   * A FAIXA fixa no alto de toda tela (partes/faixa_representante.html,
+     `{% faixa_do_representante %}` em base_inner.html, como a faixa do
+     termo do RH) para a Gestão, o Comercial (Vendas, Ambulante) e a
+     Produção -- e, na tela Assinaturas, para quem a abre (o Financeiro
+     também): "DOCUMENTOS PARADOS -- Falta a assinatura do representante.
+     Sem ela, nenhum contrato, ordem de serviço ou adendo é gerado, nenhuma
+     proposta é enviada e o cliente não assina o que espera." O botão
+     "Cadastrar em Dados do contrato" só para quem cadastra (Gestão e
+     superusuário); os outros leem "Peça à Gestão para cadastrar". Não
+     aparece na própria tela Dados do contrato. Lê o cache de 5 minutos
+     (salvar e remover limpam na hora): nenhuma consulta a mais por tela.
+     CSS: seção nova no fim de interno_modern.css, só variáveis do tema.
+   * O SINO: o aviso crítico "Falta a assinatura do representante" (com
+     quantos documentos esperando o cliente estão bloqueados), para os
+     mesmos; "Cadastrar" leva a Dados do contrato. Os dois números viajam
+     na ida única das contagens (`consultas_das_contagens`): o sino não
+     ganhou consulta. A tabela da assinatura entrou no pulso: cadastrar
+     tira o aviso de todos na hora.
+   * O CARTÃO DO DOCUMENTO (orçamento, O.S. e adendo;
+     documento_assinatura/sem_representante.html): sem documento, "Nenhum
+     documento é gerado sem ela"; esperando, "Este documento está
+     bloqueado... e nenhum link sai" (o QR diz "Sem link: falta a
+     assinatura do representante") e, se o pedido mudou depois dele, "O
+     pedido mudou depois deste documento e ele não foi refeito". O
+     assinado não muda.
+
+5) A PROPOSTA (ORÇAMENTO) TAMBÉM SAI ASSINADA
+   * No fim da proposta pública (core/templates/orcamento_publico.html),
+     depois das Observações e antes da decisão do cliente, o bloco "LAZER &
+     SPORT" -- "Proposta nº 0002/2026 emitida pela <nome fantasia>." -- e,
+     no mesmo desenho do lado da empresa no contrato, o traço sobre a
+     linha, o nome do representante, o da fábrica (os de DadosContrato) e a
+     frase "Assinatura do representante aplicada pela Lazer & Sport". O
+     mesmo na impressão/PDF (o bloco não se parte; a densidade da folha
+     conta as linhas dele -- `impressao.LINHAS_DA_ASSINATURA` -- e a
+     proposta de dois itens continua em UMA folha A4) e na prévia do
+     painel (é o mesmo modelo). A imagem é desenhada na hora
+     (`assinatura_representante.bloco_da_proposta`): nada muda na proposta
+     gravada nem no aceite.
+   * SEM ASSINATURA, A PROPOSTA NÃO É ENVIADA: `acao_enviar` chama
+     `exigir` (a frase: "...antes de enviar propostas: a proposta sai
+     assinada pela Lazer & Sport.") para todo canal -- o "preparar" da
+     janela (que publicaria o rascunho), o link, o WhatsApp, o e-mail e o
+     reenvio pelo sino -- e nada é gravado (nem a situação, nem a data, nem
+     o registro de envio). A tela de Orçamentos nem abre a janela de envio
+     (o link e o WhatsApp dela sairiam antes do servidor): mostra a janela
+     de app com o botão; se a assinatura sumir com a tela aberta, o
+     servidor recusa o "preparar", a janela de envio fecha e a de app
+     explica. O lembrete automático de validade (notificacoes_cliente)
+     espera a assinatura (não registra nada; o próximo ciclo tenta).
+   * AS PROPOSTAS JÁ ENVIADAS CONTINUAM ABRINDO (conferido): o cliente lê e
+     responde como sempre; sem assinatura cadastrada elas só não mostram o
+     bloco (nunca uma linha em branco). Só o ENVIO novo é barrado. A prévia
+     do painel avisa na barra: "Falta a assinatura do representante: esta
+     proposta não pode ser enviada."
+
+6) DESENHADA NA HORA (como antes) E FORA DO REPOSITÓRIO
+   O retrato (`conteudo`) e os hashes dos documentos não mudam; a imagem
+   nunca entra no repositório. Os testes usam um rabisco desenhado em
+   código (`sistema_interno/apoio_assinatura_teste.py`,
+   `cadastrar_assinatura_sintetica`), que as bases de teste que geram
+   documento ou enviam proposta passaram a cadastrar no setUp (as
+   conferências deles não mudaram; os de tempo de tela e do sino medem o
+   estado normal, com a assinatura cadastrada).
+
+ARQUIVOS
+  sistema_interno/assinatura_representante.py (exigir, FaltaAssinatura,
+      cadastrada, imagem_dos_assinados, bloco_da_proposta, remover com
+      removida_em, erro_em_json), models.py, migrations/
+      0092_assinatura_representante_removida.py (só esquema),
+      documento_assinatura.py, documento_servico.py, documento_adendo.py,
+      documento_pedido.py (exigir nos geradores), edicao_orcamento.py,
+      views_funil.py, views_documento_assinatura.py (gerar e o link),
+      views_assinatura_os.py, views_adendo.py, views_gestao.py (envio),
+      views_dados_contrato.py, notificacoes.py, notificacoes_cliente.py,
+      avisos.py, pulso.py, templatetags/representante_extras.py (novo),
+      templates/partes/faixa_representante.html (novo),
+      templates/documento_assinatura/sem_representante.html (novo),
+      templates/documento_assinatura/cartao.html, assinatura_os/cartao.html,
+      base_inner.html, orcamentos_inner.html, dados_contrato_inner.html,
+      static/interno/documento-assinatura.js, avisos-resolver.js,
+      dados-contrato.js, interno_modern.css (seção nova no fim),
+      apoio_assinatura_teste.py (novo);
+  core/views_assinatura.py e templates/assinatura_publica.html ("Documento
+      em revisão"), static/site/paginas/assinatura.js, views_codigo_
+      orcamento.py (Meus pedidos), views_orcamento.py, impressao.py,
+      templates/orcamento_publico.html e static/site/paginas/
+      orcamento_publico.css (o bloco assinado).
+
+TESTES
+  sistema_interno/tests_sem_assinatura_representante.py (novo): cada
+  caminho (o gerar do cartão nos dois papéis, o "Gerar de novo" que deixa o
+  anterior, o link, o sino, a O.S., o adendo, o pedido do site, Meus
+  pedidos no orçamento, na O.S. e no pedido, o refazer ao salvar e o
+  prazo), a página "Documento em revisão" e o envio recusado, remover
+  (o assinado continua, o que espera bloqueia, cadastrar libera), a
+  faixa, o sino, o cartão, a proposta assinada (página, prévia,
+  impressão), a enviada que continua abrindo, o envio barrado em todo
+  canal, a tela que não abre a janela de envio, o lembrete, e a varredura
+  do código. tests_assinatura_representante.py acompanha a regra nova.
+    DJANGO_SETTINGS_MODULE=lazer.settings_test python manage.py test \
+        sistema_interno.tests_sem_assinatura_representante --parallel 1
+
+CONFERIDO NO NAVEGADOR (Chromium pelo Playwright, servidor local com
+SQLite próprio, dados e assinatura SINTÉTICOS; prints sg-* fora do
+repositório), em 390 e 1366 px, sem rolagem lateral e sem erro de
+JavaScript: a faixa da Gestão (com o botão) e a do Comercial (sem ele), a
+janela "Falta a assinatura do representante" ao tocar em "Gerar
+documento", o cartão sem documento e o bloqueado, a janela ao tocar em
+"Enviar" na lista de Orçamentos, a prévia com a tarja, a página de assinar
+"Documento em revisão", a folha "O contrato estará disponível em breve" em
+Meus pedidos, a folha de confirmação do "Remover"; com a assinatura, o
+bloco no fim da proposta (tela e impressão emulada: PDF A4 de uma folha) e
+na prévia; a proposta já enviada abrindo sem o bloco.
+NÃO CONFERIDO: o push no celular de verdade (o teste confere quem recebe e
+o texto); a concorrência no PostgreSQL (a trava é o select_for_update da
+linha da assinatura); o site no ar (este branch não foi publicado no main).
+
+
+==========================================================================
+175. AS LETRAS DOS DOCUMENTOS LEGÍVEIS, NO AZUL FORTE DA MARCA
+==========================================================================
+
+O PEDIDO DO DONO. "Além disso acho as letras cinzas um pouco opacas nos
+documentos; use cores melhores para combinar e ser bem legível, com o azul
+forte vindo de fora."
+
+A CAUSA. As folhas (contrato, O.S., termo antigo, adendo -- a página de
+assinar, a cópia do cliente, a via do painel e a impressão) e a proposta
+pública usavam um cinza-azulado claro (--tinta-3, 3,4:1 sobre o branco: não
+passa o AA, que pede 4,5:1) nos nomes debaixo das assinaturas, em
+"Assinatura do representante aplicada...", "Assinatura eletrônica, no
+celular", rótulos, registro da assinatura eletrônica, rodapés e legendas; e
+cinzas soltos na impressão (#555 no cabeçalho dos itens do termo, #64748b
+no código do rodapé de cada página).
+
+O QUE MUDOU. As cores do papel moram em variáveis no topo da folha
+(core/static/site/paginas/assinatura.css, :root, grupo "O PAPEL"; e o
+:root de orcamento_publico.css), com o contraste de cada uma anotado:
+    --marca   #071d68  15,2:1  o MESMO azul dos títulos e linhas das folhas
+                               e da proposta: títulos, linhas fortes e os
+                               rótulos em caixa-alta (--rotulo)
+    --tinta   #0b1530  18,0:1  texto principal, quase preto azulado
+    --tinta-2 #33415f  10,2:1  secundário (nomes sob as assinaturas,
+                               "Assinatura eletrônica...", legendas)
+    --tinta-3 #44557a   7,4:1  notas e rodapés
+    --verde-papel #0b7a45 5,4:1 (4,9:1 no fundo verde do "Pago")
+  Só as linhas e os fundos ficaram claros (--linha, --linha-media,
+  --linha-forte, --papel-fundo...). O contrato (`.contrato`) usa os nomes de
+  sempre (--ct-azul, --ct-linha...) apontando para essas variáveis: nada de
+  hex espalhado nas regras da folha. Rótulos em caixa-alta (o kicker, os dt
+  das folhas, o cabeçalho dos itens, "Registro da assinatura eletrônica",
+  o tipo do item da O.S., os rótulos das condições da proposta) passaram ao
+  azul da marca; os rótulos comuns, à --tinta-2. A impressão usa as mesmas
+  variáveis (o corpo em --tinta, o cabeçalho dos itens no azul); o rodapé do
+  @page (impressao.html) escreve as cores da paleta à mão, porque a caixa de
+  margem não herda variáveis. O traço das assinaturas continua com a cor
+  dele (é imagem).
+
+DE FORA, DE PROPÓSITO: a tela escura em volta da folha (a "arena à noite"
+do site) e os enfeites da proposta que não são texto do documento (os
+selos de situação, o 3D, os botões de decisão) continuam como estavam.
+
+ARQUIVOS: core/static/site/paginas/assinatura.css, orcamento_publico.css,
+sistema_interno/templates/documento_assinatura/impressao.html.
+TESTES: sistema_interno/tests_cores_dos_documentos.py (a paleta no topo, o
+azul da marca, o AA de cada tinta calculado no teste, o cinza pálido que
+não volta, os rótulos azuis, a impressão sem cinza fixo).
+
+CONFERIDO NO NAVEGADOR (Chromium, dados SINTÉTICOS; prints cor-antes-* e
+cor-depois-* fora do repositório): a página de assinar do contrato e da
+O.S., a cópia do contrato assinado, a via do painel e a proposta, em 390 e
+1366 px e na impressão emulada (PDF A4: o contrato em 3 folhas e a O.S. em
+4, como antes; a proposta em 1), sem rolagem lateral e sem erro de
+JavaScript. NÃO CONFERIDO: o tema claro do celular (a folha é papel
+branco nos dois) e uma impressora de verdade.
+
+
+==========================================================================
+176. GERADOR: JOGO NOVO ENTRA SOZINHO, A CONFERÊNCIA DIZ A VERDADE E O
      PROGRAMA SABE QUAL É A VERSÃO PUBLICADA
 ==========================================================================
 

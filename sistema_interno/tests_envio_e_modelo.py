@@ -30,6 +30,7 @@ from .models import DadosContrato, ItemOrcamento, Orcamento
 from .permissoes import atribuir_funcoes
 from .tests_documento_assinatura import REPRESENTANTE_FICTICIO, BaseDocumento
 from .tests_documento_os import BaseOS
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 RAIZ = Path(__file__).resolve().parent.parent
 AJAX = {"HTTP_HOST": "interno.testserver", "HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
@@ -191,6 +192,8 @@ class EnvioDoPedidoAprovadoTests(TestCase):
         self.vendedor = User.objects.create_user("vendedor-envio", password="senha-de-teste")
         atribuir_funcoes(self.vendedor, ("vendas",))
         self.client.force_login(self.vendedor)
+        # sem a assinatura do representante nada é gerado nem enviado (seção 174)
+        cadastrar_assinatura_sintetica()
 
     def proposta(self, status, pago=False, **campos):
         padrao = {

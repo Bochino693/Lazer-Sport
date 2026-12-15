@@ -211,7 +211,11 @@ class DocumentoAssinaturaInnerView(_BaseDocumento):
             )
         except ErroDeFormulario as erro:
             if pede_json(request):
-                return JsonResponse({"status": "erro", "msg": str(erro)}, status=409)
+                # a janela de app: o título e o botão que resolve (a falta da
+                # assinatura do representante leva a Dados do contrato, seção 174)
+                from .assinatura_representante import erro_em_json
+
+                return JsonResponse(erro_em_json(erro), status=getattr(erro, "status", None) or 409)
             return redirect(self.urls(orcamento)["pagina"])
         invalidar_avisos(request.user)
         orcamento.refresh_from_db()
@@ -278,6 +282,17 @@ def resposta_do_link(request, documento, *, telefone, conversa):
     o vigente venceu ou com `novo=1` -- o "Gerar novo link", que derruba o
     anterior (a folha de confirmação do cartão avisa).
     """
+    # SEM A ASSINATURA DO REPRESENTANTE (seção 174), o documento que espera
+    # o cliente está bloqueado: nenhum link sai (a página de assinar diria
+    # "Documento em revisão"). A janela leva a Dados do contrato.
+    from . import assinatura_representante as ar
+
+    if not ar.cadastrada(no_banco=True):
+        erro = ar.FaltaAssinatura(
+            "Falta a assinatura do representante. Cadastre em Dados do contrato: até lá este "
+            "documento fica bloqueado para o cliente assinar e nenhum link sai."
+        )
+        return JsonResponse({**ar.erro_em_json(erro), "sem_representante": True}, status=409)
     canal = request.POST.get("canal") if request.POST.get("canal") in ("painel", "whatsapp") else "painel"
     novo = request.POST.get("novo") == "1"
     por = ""

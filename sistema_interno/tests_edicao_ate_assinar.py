@@ -64,6 +64,7 @@ from .tests_documento_assinatura import (
     png_de_assinatura,
     preencher_dados_do_contrato,
 )
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 RAIZ = Path(__file__).resolve().parent.parent
 TEMPLATES_PAINEL = RAIZ / "sistema_interno" / "templates"
@@ -82,6 +83,8 @@ class Base(TestCase):
     def setUp(self):
         cache.clear()
         preencher_dados_do_contrato()
+        # sem a assinatura do representante nada é gerado (seção 174): a sintética
+        cadastrar_assinatura_sintetica()
         self.vendedor = self.usuario("vendedora", "vendas")
         self.financeiro = self.usuario("financeira", "financeiro")
         self.gestao = self.usuario("gestora", "gestao")

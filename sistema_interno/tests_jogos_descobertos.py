@@ -1,4 +1,4 @@
-"""O bloco "Jogos que entraram sozinhos pelo GitHub" da tela das licenças (LEIA-ME-V10, seção 174).
+"""O bloco "Jogos que entraram sozinhos pelo GitHub" da tela das licenças (LEIA-ME-V10, seção 176).
 
 O site descobre jogo novo no GitHub (core/gerador_descoberta.py); aqui o
 dono vê os que entraram, oculta ou mostra um deles no Gerador, troca o nome

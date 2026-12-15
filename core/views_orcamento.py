@@ -209,9 +209,21 @@ def contexto_orcamento(orcamento, *, previsualizacao=False, request=None):
     except ObjectDoesNotExist:
         aceite = None
 
+    # A PROPOSTA SAI ASSINADA PELA LAZER & SPORT (LEIA-ME-V10, seção 174): o
+    # bloco do fim, com a assinatura do representante (desenhada na hora, a
+    # de Dados do contrato), o nome dele e o da fábrica. Sem assinatura
+    # cadastrada a proposta já enviada continua abrindo, sem o bloco; o
+    # envio novo é que fica barrado (views_gestao.acao_enviar).
+    from sistema_interno.assinatura_representante import bloco_da_proposta
+
+    assinatura_empresa = bloco_da_proposta()
+
     contexto = {
         "orcamento": orcamento,
         "itens": itens,
+        "assinatura_empresa": assinatura_empresa,
+        # na prévia do painel, a falta vira a tarja que avisa que não sai
+        "falta_assinatura_empresa": previsualizacao and not assinatura_empresa,
         # QUÃO APERTADA A FOLHA PRECISA SAIR. Ver `core/impressao.py`.
         #
         # O peso conta o documento inteiro, e não só os itens: uma
@@ -221,6 +233,8 @@ def contexto_orcamento(orcamento, *, previsualizacao=False, request=None):
             itens=len(itens),
             textos=(orcamento.observacoes,),
             com_pagamento=True,
+            # o bloco assinado do fim (seção 174) também ocupa folha
+            com_assinatura=bool(assinatura_empresa),
         )),
         "imagem_previa": imagem_previa,
         "endereco_publico": endereco_publico,

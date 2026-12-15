@@ -1,4 +1,4 @@
-"""Jogo novo entra sozinho no Gerador (core/gerador_descoberta.py; LEIA-ME-V10, seção 174).
+"""Jogo novo entra sozinho no Gerador (core/gerador_descoberta.py; LEIA-ME-V10, seção 176).
 
 O GitHub é de mentira (GitHubFalso, abaixo): a lista de repositórios do
 dono, a árvore de arquivos e os arquivos de cada um. Daqui não sai pedido

@@ -313,6 +313,7 @@ class Resultado:
     historico: list = field(default_factory=list)
     contrato_refeito: bool = False
     contrato_retirado: bool = False
+    contrato_nao_refeito: bool = False
     documento_novo: int | None = None
     venda: object = None
     montagem: dict = field(default_factory=dict)
@@ -475,6 +476,26 @@ def _acertar_contrato(orcamento, usuario, resultado):
             "aprovar de novo, gere o contrato com o pedido de agora."
         )
         resultado.historico.append("contrato suspenso retirado")
+        return
+    # SEM A ASSINATURA DO REPRESENTANTE (seção 174) o contrato NÃO é refeito
+    # -- nada é gerado sem ela -- e o anterior FICA como estava (bloqueado
+    # para o cliente até haver uma; o cartão avisa que o papel ficou para
+    # trás do pedido). Nada é retirado: cadastrada a assinatura, "Gerar de
+    # novo" monta o papel de agora.
+    from . import assinatura_representante as ar
+
+    if not ar.cadastrada(no_banco=True):
+        resultado.contrato_nao_refeito = True
+        resultado.janela_titulo = "Contrato não refeito"
+        resultado.janela_nivel = "alerta"
+        resultado.janela_texto = (
+            "O pedido foi salvo, mas o contrato NÃO foi refeito: falta a assinatura do "
+            "representante, e nenhum documento é gerado sem ela. O contrato anterior "
+            "continua como estava, bloqueado para o cliente assinar. Cadastre a "
+            "assinatura em Dados do contrato e use “Gerar de novo” no cartão do documento."
+        )
+        resultado.acao = {"rotulo": ar.ROTULO_DA_ACAO, "url": ar.url_dados_contrato()}
+        resultado.historico.append("contrato não refeito: falta a assinatura do representante")
         return
     try:
         novo = svc.gerar(orcamento, usuario, motivo="o pedido mudou (itens, valores ou condições)")

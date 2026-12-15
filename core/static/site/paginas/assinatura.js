@@ -394,6 +394,12 @@
       }
       if (corpo.destino) { window.location.replace(corpo.destino); return; }
       folha.querySelector("[data-passo='enviando']").hidden = true;
+      if (corpo.situacao === "revisao") {
+        /* sem a assinatura da empresa (seção 174): a página volta como
+           "Documento em revisão"; nada foi salvo */
+        window.location.reload();
+        return;
+      }
       if (corpo.situacao === "expirado") {
         acabou = true;
         fim = Date.now();

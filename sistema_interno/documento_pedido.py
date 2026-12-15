@@ -295,6 +295,11 @@ def gerar_do_pedido(pedido, cpf_cnpj, usuario=None):
         for anterior in anteriores:
             if chave_documento(((anterior.conteudo or {}).get("cliente") or {}).get("documento", "")) == chave:
                 return anterior
+        # sem a assinatura do representante, nada sai (seção 174): o cliente
+        # lê "O contrato estará disponível em breve" (a view avisa a equipe)
+        from . import assinatura_representante
+
+        assinatura_representante.exigir(travar=True)
         for anterior in anteriores:
             anterior.situacao = DocumentoAssinatura.Situacao.SUBSTITUIDO
             anterior.save(update_fields=["situacao", "atualizado"])

@@ -1,0 +1,22 @@
+{% if mostrar %}
+{% comment %}
+  FALTA A ASSINATURA DO REPRESENTANTE (LEIA-ME-V10, seção 174), no alto de
+  toda tela do painel enquanto não houver uma cadastrada em Dados do
+  contrato: sem ela nenhum documento é gerado e nenhuma proposta é enviada.
+  Estilo em interno_modern.css (seção nova no fim), só variáveis do tema;
+  no fluxo da página, sem cobrir nada.
+{% endcomment %}
+<section class="ls-faixa-rep" role="alert" aria-live="polite" data-faixa-representante>
+  <span class="ls-faixa-rep-icone" aria-hidden="true"><i class="bi bi-pen-fill"></i></span>
+  <div class="ls-faixa-rep-texto">
+    <small>Documentos parados</small>
+    <strong>{{ titulo }}</strong>
+    <span>Sem ela, nenhum contrato, ordem de serviço ou adendo é gerado, nenhuma proposta é enviada e o cliente não assina o que espera.{% if not pode %} Peça à Gestão para cadastrar em Dados do contrato.{% endif %}</span>
+  </div>
+  {% if pode %}
+  <div class="ls-faixa-rep-acoes">
+    <a class="ls-faixa-rep-botao" href="{{ url }}"><i class="bi bi-pen" aria-hidden="true"></i> Cadastrar em Dados do contrato</a>
+  </div>
+  {% endif %}
+</section>
+{% endif %}

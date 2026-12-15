@@ -34,6 +34,7 @@ from .models import (
     ProdutoInterno,
     TipoMaterial,
 )
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 
 class ColetaDeAvisosTests(TestCase):
@@ -45,6 +46,8 @@ class ColetaDeAvisosTests(TestCase):
             email="g@example.com",
         )
         self.hoje = timezone.localdate()
+        # sem a assinatura do representante o sino ganha o aviso dela (seção 174)
+        cadastrar_assinatura_sintetica()
 
     def chaves(self, user=None):
         return [a.chave for a in mod.coletar(user or self.gestor)]
@@ -371,6 +374,8 @@ class CustoDoContextProcessorTests(TestCase):
         self.gestor = User.objects.create_superuser(
             username="gestor", password="x", email="g@example.com",
         )
+        # sem a assinatura do representante o sino ganha o aviso dela (seção 174)
+        cadastrar_assinatura_sintetica()
 
     def pedido(self, usuario):
         req = self.factory.get("/")
@@ -464,6 +469,8 @@ class EstadoAoVivoTests(TestCase):
             username="chefe", password="x", email="c@example.com",
         )
         self.client.force_login(self.gestor)
+        # sem a assinatura do representante o sino ganha o aviso dela (seção 174)
+        cadastrar_assinatura_sintetica()
 
     def pedir(self):
         return self.client.get(self.URL, HTTP_HOST="interno.testserver")

@@ -1,5 +1,5 @@
 {% extends "base_inner.html" %}
-{% load interno_extras %}
+{% load interno_extras representante_extras %}
 
 {% block title %}Orçamentos | Lazer & Sport{% endblock %}
 {% block top_title %}Orçamentos{% endblock %}
@@ -1347,6 +1347,24 @@ LSTela.pronto(function () {
   var podeEditarFinanceiro = {{ pode_editar_financeiro|yesno:"true,false" }};
   var endpointEnvio = "{% url 'orcamentos_inner' %}";
   var orcamentoEmEdicao = null;
+  {% sem_representante as rep %}
+  /* A PROPOSTA SAI ASSINADA (LEIA-ME-V10, seção 174): sem a assinatura do
+     representante cadastrada, a janela de envio nem abre -- o link e o
+     WhatsApp dela sairiam antes do servidor. O servidor recusa do mesmo
+     jeito (e é ele que vale: a resposta com `acao` fecha a janela). */
+  var semRepresentante = {{ rep.falta|yesno:"true,false" }};
+  var urlDadosContrato = "{{ rep.url|default:''|escapejs }}";
+  function janelaSemRepresentante(texto, acao) {
+    var destino = (acao && acao.url) || urlDadosContrato;
+    if (!(window.LSAviso && window.LSAviso.modal)) return;
+    window.LSAviso.modal({
+      nivel: "erro",
+      titulo: "Falta a assinatura do representante",
+      texto: texto || "Falta a assinatura do representante. Cadastre em Dados do contrato antes de enviar propostas: a proposta sai assinada pela Lazer & Sport.",
+      icone: "alerta",
+      acao: destino ? { rotulo: (acao && acao.rotulo) || "Abrir Dados do contrato", url: destino } : null
+    });
+  }
 
   /* OS CARTÕES DE FILTRO NÃO PRECISAM DE TRATAMENTO PRÓPRIO.
 
@@ -3440,7 +3458,9 @@ LSTela.pronto(function () {
           try { json = texto ? JSON.parse(texto) : null; } catch (e) {}
           if (!r.ok || !json || json.status !== "sucesso") {
             if (r.status === 403) throw new Error("Sua sessão ou permissão de envio expirou. Entre novamente e tente de novo.");
-            throw new Error((json && json.msg) || "O servidor não confirmou o envio (HTTP " + r.status + ").");
+            var falha = new Error((json && json.msg) || "O servidor não confirmou o envio (HTTP " + r.status + ").");
+            falha.corpo = json || {};
+            throw falha;
           }
           return json;
         });
@@ -3455,6 +3475,7 @@ LSTela.pronto(function () {
   }
 
   Painel.aoClicar("[data-enviar]", function (botao) {
+      if (semRepresentante) { janelaSemRepresentante(); return; }
       var id = String(
         botao.dataset.orcamentoId || botao.dataset.enviar || botao.value || ""
       ).trim();
@@ -3529,6 +3550,14 @@ LSTela.pronto(function () {
           desenharEnvios(json.envios);
         })
         .catch(function (erro) {
+          if (erro.corpo && erro.corpo.acao && erro.corpo.acao.url) {
+            /* a assinatura do representante sumiu depois de a tela abrir:
+               nada sai, a janela fecha e a de app explica (seção 174) */
+            semRepresentante = true;
+            Painel.fechar("modalLink");
+            janelaSemRepresentante(erro.message, erro.corpo.acao);
+            return;
+          }
           campoLink.value = propostaAtual.link || "";
           campoLink.placeholder = propostaAtual.link ? "" : "Link indisponível";
           avisarEnvio(erro.message, "erro");

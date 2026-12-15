@@ -207,6 +207,11 @@
       {% else %}
         <p>Este pedido mudou depois que o documento saiu e não está mais aprovado. Fale com o atendente antes de assinar.</p>
       {% endif %}
+    {% elif estado == "revisao" %}
+      {# sem a assinatura do representante cadastrada (LEIA-ME-V10, seção 174): ninguém assina um papel sem a da empresa #}
+      <span class="icone-grande ambar"><i class="bi bi-pencil-square" aria-hidden="true"></i></span>
+      <h1>Documento em revisão</h1>
+      <p>Este documento está sendo revisado pela nossa equipe e não pode ser assinado agora. Nada foi assinado por este link: peça um novo link ao atendente.</p>
     {% elif estado == "limite" %}
       <span class="icone-grande ambar"><i class="bi bi-stopwatch" aria-hidden="true"></i></span>
       <h1>Muitas tentativas seguidas</h1>

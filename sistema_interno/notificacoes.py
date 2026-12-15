@@ -267,6 +267,39 @@ def avisar_contrato_do_pedido_assinado(documento):
     )
 
 
+def avisar_cliente_esperando_o_contrato(rotulo, *, chave, orcamento=None, pedido=False):
+    """Um cliente tocou em "Assinar" e não há assinatura do representante (seção 174).
+
+    Ele leu "O contrato estará disponível em breve"; quem precisa saber é a
+    Gestão (que cadastra a assinatura em Dados do contrato) e quem cuida do
+    assunto: o Comercial da carteira, no orçamento; o Financeiro, no pedido
+    do site. O SINO já mostra "Falta a assinatura do representante" enquanto
+    ela não existir; este é o toque no celular, um por cliente a cada meia
+    hora (quem chama segura a repetição). `rotulo`: "Pedido do site #12",
+    "Orçamento #34" -- nunca o nome do cliente (tela de bloqueio).
+    """
+    if orcamento is not None:
+        pessoas = {u.pk: u for u in _quem_cuida_de_orcamento(orcamento)}
+    else:
+        pessoas = {}
+    for usuario in User.objects.filter(is_active=True):
+        if tem_funcao(usuario, GESTAO) or (pedido and tem_funcao(usuario, FINANCEIRO)):
+            pessoas[usuario.pk] = usuario
+    return _entregar(
+        list(pessoas.values()),
+        {
+            "titulo": f"{rotulo}: o cliente quer assinar",
+            "corpo": (
+                "Falta a assinatura do representante: o cliente está vendo "
+                "\"disponível em breve\". Cadastre em Dados do contrato."
+            ),
+            "url": "/orcamentos/dados-do-contrato/",
+            "marca": _marca(f"falta-assinatura-representante:{chave}"),
+            "urgente": True,
+        },
+    )
+
+
 def avisar_orcamento_vinculado(orcamento):
     """O cliente digitou o código do orçamento em Meus pedidos, no site.
 

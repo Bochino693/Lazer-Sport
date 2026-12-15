@@ -35,6 +35,7 @@ from .models import (
     ProdutoInterno,
 )
 from .permissoes import atribuir_funcoes
+from .apoio_assinatura_teste import cadastrar_assinatura_sintetica
 
 
 def aprovar_blocos(orcamento, avaliador):
@@ -76,6 +77,8 @@ class OrcamentoInternoTests(TestCase):
             avaliacao=Decimal("5.00"),
             voltz="110",
         )
+        # sem a assinatura do representante nada é gerado nem enviado (seção 174)
+        cadastrar_assinatura_sintetica()
 
     def post(self, dados):
         return self.client.post(
@@ -1367,6 +1370,8 @@ class RegistroDeEnvioTests(TestCase):
             valor_unitario=Decimal("280.00"),
         )
         aprovar_blocos(self.orcamento, self.gestor)
+        # sem a assinatura do representante nada é gerado nem enviado (seção 174)
+        cadastrar_assinatura_sintetica()
 
     def post(self, dados):
         return self.client.post(

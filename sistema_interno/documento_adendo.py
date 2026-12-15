@@ -216,6 +216,10 @@ def gerar_adendo(original, texto, usuario):
             )
         if original.pedido_id:
             raise ErroDeFormulario("O contrato do pedido do site não recebe adendo pelo painel.")
+        # sem a assinatura do representante, nada sai (seção 174)
+        from . import assinatura_representante
+
+        assinatura_representante.exigir(travar=True)
         vivos = list(
             DocumentoAssinatura.objects.select_for_update()
             .filter(adendo_de=original).exclude(situacao=SUBSTITUIDO).order_by("id")

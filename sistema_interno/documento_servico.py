@@ -1112,6 +1112,10 @@ def gerar_da_ordem(ordem, usuario):
                 "Esta O.S. já tem a ordem de serviço assinada pelo cliente. Ela é o "
                 "documento que vale; para mudar o serviço, refaça a O.S. (versão nova)."
             )
+        # sem a assinatura do representante, nada sai (seção 174)
+        from . import assinatura_representante
+
+        assinatura_representante.exigir(travar=True)
         if anteriores:
             DocumentoAssinatura.objects.filter(pk__in=[d.pk for d in anteriores]).update(
                 situacao=DocumentoAssinatura.Situacao.SUBSTITUIDO, atualizado=timezone.now(),

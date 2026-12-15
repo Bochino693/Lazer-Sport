@@ -102,10 +102,28 @@
   function lerResposta(resposta, padrao) {
     return resposta.json().catch(function () { return null; }).then(function (corpo) {
       if (!resposta.ok || !corpo || corpo.status !== "sucesso") {
-        throw new Error((corpo && corpo.msg) || padrao);
+        var falha = new Error((corpo && corpo.msg) || padrao);
+        falha.corpo = corpo || {};
+        throw falha;
       }
       return corpo;
     });
+  }
+
+  /* O erro que tem saída (o servidor mandou o botão que resolve: "Falta a
+     assinatura do representante" -> Dados do contrato, seção 174) vira a
+     janela de app. Devolve true quando abriu a janela. */
+  function janelaDoErro(falha) {
+    var corpo = (falha && falha.corpo) || {};
+    if (!(corpo.acao && corpo.acao.url && window.LSAviso && window.LSAviso.modal)) return false;
+    window.LSAviso.modal({
+      nivel: "erro",
+      titulo: corpo.titulo || "Não deu certo",
+      texto: falha.message,
+      icone: "alerta",
+      acao: { rotulo: corpo.acao.rotulo, url: corpo.acao.url }
+    });
+    return true;
   }
 
   /* POST com o token e o cabeçalho do painel. Passa por `Painel.rede.post`
@@ -996,7 +1014,7 @@
     }).catch(function (erro) {
       if (janela && !janela.closed) janela.close();
       liberar(b);
-      mostrarErro(erro.message);
+      if (!janelaDoErro(erro)) mostrarErro(erro.message);
     });
   }
 
@@ -1365,7 +1383,7 @@
           avisarGravacao();
         }).catch(function (falha) {
           liberar(b);
-          erro(falha.message);
+          if (!janelaDoErro(falha)) erro(falha.message);
         });
       });
     }
@@ -1387,7 +1405,7 @@
       }).catch(function (falha) {
         if (janela && !janela.closed) janela.close();
         liberar(b);
-        erro(falha.message);
+        if (!janelaDoErro(falha)) erro(falha.message);
       });
     }
 
