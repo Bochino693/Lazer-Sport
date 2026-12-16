@@ -14990,5 +14990,14 @@ tests_gerador_baixar, tests_temas) e makemigrations --check.
 CONFERIDO DE VERDADE (16/12/2026). Os quatro repositórios lidos direto do
 GitHub: nome do projeto, Godot 3.6 GLES2, os dois presets e o nome de
 pacote de cada um.
-NÃO CONFERIDO: a montagem de verdade (Godot real) destes quatro jogos; o
-que a procura já gravou no banco de produção (precisa de login).
+A montagem de verdade: a validação real do Gerador (repositório
+app-generator, workflow "validar-real", rodada 49865371576, na branch do
+Gerador 2.1.1) baixou os quatro direto do GitHub -- nos commits que o dono
+subiu no mesmo dia (car-beta 1a9ab5b, moto-beta 2f1d7b6, air-beta 2560de5,
+lancha-beta 3a92d36) --, montou cada um como APK e como EXE com o Godot
+3.6 de verdade, com o preset do próprio jogo, e a conferência achou a
+licença e a trava dentro, criptografadas, e o motor com a chave da
+máquina. No Windows cada EXE ficou aberto 20 s sem fechar sozinho.
+NÃO CONFERIDO: os jogos rodando numa TV Box de verdade (a validação não
+tem aparelho Android); o que a procura já gravou no banco de produção
+(precisa de login).
