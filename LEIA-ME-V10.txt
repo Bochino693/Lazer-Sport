@@ -14935,3 +14935,60 @@ build publica o .exe e grava a versão no título da release); só depois
 este branch no main do site, porque o VERSAO_MINIMA_APP passa a 2.1.0.
 Quem tem o Gerador 2.0.1 baixa o 2.1.0 pelo painel uma última vez (o 2.0.1
 não sabia se atualizar); dali em diante a troca é sozinha.
+
+
+==========================================================================
+177. GERADOR: O AQUA KIDS ENTRA E OS QUATRO KIDS USAM O PRESET DO JOGO
+==========================================================================
+
+O PEDIDO DO DONO (16/12/2026). "Adicionei mais 4 jogos de avião, de carro,
+de moto e de jet ski, coloque os 4 já na versão atual."
+
+O QUE ERA. Três dos quatro já estavam no Gerador desde a seção 176 (Sky
+Kids = air-beta, Moto Jet Kids = moto-beta, Speed Kids = car-beta),
+semeados pela migração 0246. O de jet ski -- AQUA KIDS, repositório
+Bochino693/lancha-beta -- só entraria quando a procura no GitHub rodasse e
+conseguisse olhar o repositório. E os três semeados estavam gravados "sem
+preset": era verdade em 15/12, quando chegaram só com o código.
+
+O QUE MUDOU NOS REPOSITÓRIOS. Em 16/12 os quatro passaram a trazer
+export_presets.cfg com dois presets -- "Android (TV Box Mali-450)" e
+"Windows Desktop" --, com ícone e com o nome de pacote do Android que o
+jogo escolheu (br.com.lazersport.speedkids, ...motojetkids, ...skykids,
+...aquakids). O nome de pacote é o que diz à TV Box que dois APKs são o
+MESMO jogo: se uma montagem saísse com o preset criado pelo Gerador
+(com.lazersport.<jogo>) e a seguinte com o do repositório, a box ficaria
+com dois aplicativos. Tem que ser sempre o do jogo.
+
+O QUE FOI FEITO. Migração 0247 (só dados):
+  * cria o Aqua Kids (slug aqua-kids, Godot 3.6, GLES2, TV Box e
+    Windows), se o repositório e o slug ainda não estão na tabela;
+  * grava os dois presets nos três Kids da 0246 que a procura AINDA NÃO
+    conferiu (pushed_at vazio e sem preset gravado). Linha que a procura
+    já olhou fica como está: ali quem manda é o que está no GitHub.
+Não mexe em código: a procura (core/gerador_descoberta.py) já lia os
+presets do repositório; a migração só garante o mesmo resultado para o
+caso de a procura não ter conseguido rodar. Vale para o Gerador que já
+está instalado (2.1.0): ele recebe o nome do preset na lista de jogos.
+
+A TRAVA DE LICENÇA. Nenhum dos quatro traz a trava (não têm autoload
+nenhum). O Gerador coloca a trava padrão na hora de montar (seção 176) e
+desfaz no fim; o serial continua obrigatório -- no Gerador não existe
+montar sem serial.
+
+TESTES. core/tests_gerador_descoberta.py: SemeadosTests (os cinco jogos,
+com o preset de cada um; a primeira procura confirma sem duplicar) e
+MigracaoDoAquaKidsTests (o banco nasce certo; rodar de novo não muda nada;
+banco que só tinha a 0246 ganha o jogo e os presets; linha já conferida
+pela procura e presets gravados por alguém não são trocados; não cria se o
+repositório ou o slug já existem). sistema_interno/tests_jogos_descobertos.py:
+o bloco do painel com o Aqua Kids. Rodados: 201 testes
+(tests_gerador_descoberta, tests_jogos_descobertos, tests_gerador_apk,
+tests_gerador_cadeia, tests_migracoes, tests_licencas_inner,
+tests_gerador_baixar, tests_temas) e makemigrations --check.
+
+CONFERIDO DE VERDADE (16/12/2026). Os quatro repositórios lidos direto do
+GitHub: nome do projeto, Godot 3.6 GLES2, os dois presets e o nome de
+pacote de cada um.
+NÃO CONFERIDO: a montagem de verdade (Godot real) destes quatro jogos; o
+que a procura já gravou no banco de produção (precisa de login).

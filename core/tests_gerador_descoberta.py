@@ -15,6 +15,7 @@ nenhum para a rede. Confere:
     gerador/eu/).
 """
 
+import importlib
 import json
 import re
 from datetime import timedelta
@@ -22,6 +23,7 @@ from unittest import mock
 
 import requests
 
+from django.apps import apps as django_apps
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.test import TestCase, override_settings
@@ -57,6 +59,18 @@ PRESETS_ANDROID_E_WINDOWS = (
     '[preset.0]\n\nname="Android TV Box"\nplatform="Android"\n\n[preset.0.options]\n\n'
     '[preset.1]\n\nname="Windows Desktop"\nplatform="Windows Desktop"\n\n[preset.1.options]\n\n'
 )
+#: os presets que os quatro jogos da linha Kids trazem no repositório desde 16/12/2026
+PRESETS_DOS_KIDS = (
+    '[preset.0]\n\nname="Android (TV Box Mali-450)"\nplatform="Android"\nrunnable=true\n\n'
+    '[preset.0.options]\n\npackage/unique_name="br.com.lazersport.jogo"\n\n'
+    '[preset.1]\n\nname="Windows Desktop"\nplatform="Windows Desktop"\n\n[preset.1.options]\n\n'
+)
+KIDS = {  # slug: (nome, repositório)
+    "sky-kids": ("Sky Kids", "Bochino693/air-beta"),
+    "moto-jet-kids": ("Moto Jet Kids", "Bochino693/moto-beta"),
+    "speed-kids": ("Speed Kids", "Bochino693/car-beta"),
+    "aqua-kids": ("Aqua Kids", "Bochino693/lancha-beta"),
+}
 
 
 def godot3(nome="Jogo Novo"):
@@ -615,21 +629,17 @@ class QuandoProcuraTests(_ComGitHub):
 
 
 class SemeadosTests(_ComGitHub):
-    """Os quatro jogos que a migração 0246 já deixa no Gerador."""
+    """Os cinco jogos que as migrações 0246 e 0247 já deixam no Gerador."""
 
     semeados = True
 
-    def test_os_quatro_estao_no_gerador_com_as_versoes_certas(self):
+    def test_os_cinco_estao_no_gerador_com_as_versoes_certas(self):
         jogos = self.jogos_da_api()
-        esperado = {
-            "galaxia-x": ("Galáxia X", "Bochino693/beta900", "4.6.1", [("galaxia-x-windows", "Windows")]),
-            "sky-kids": ("Sky Kids", "Bochino693/air-beta", "3.6",
-                                 [("sky-kids-android", ""), ("sky-kids-windows", "")]),
-            "moto-jet-kids": ("Moto Jet Kids", "Bochino693/moto-beta", "3.6",
-                                 [("moto-jet-kids-android", ""), ("moto-jet-kids-windows", "")]),
-            "speed-kids": ("Speed Kids", "Bochino693/car-beta", "3.6",
-                               [("speed-kids-android", ""), ("speed-kids-windows", "")]),
-        }
+        esperado = {"galaxia-x": ("Galáxia X", "Bochino693/beta900", "4.6.1", [("galaxia-x-windows", "Windows")])}
+        for slug, (titulo, repo) in KIDS.items():
+            # o preset é o DO JOGO (é nele que está o nome de pacote do Android), não um criado pelo Gerador
+            esperado[slug] = (titulo, repo, "3.6", [(f"{slug}-android", "Android (TV Box Mali-450)"),
+                                                    (f"{slug}-windows", "Windows Desktop")])
         for slug, (titulo, repo, motor, versoes) in esperado.items():
             jogo = jogos[slug]
             self.assertEqual(jogo["titulo"], titulo)
@@ -643,15 +653,14 @@ class SemeadosTests(_ComGitHub):
     def test_a_primeira_procura_confirma_os_semeados_sem_duplicar(self):
         self.github.repo("Bochino693/beta900", {"project.godot": godot4("Galáxia X"),
                                                  "export_presets.cfg": PRESETS_WINDOWS_E_LINUX})
-        self.github.repo("Bochino693/air-beta", {"project.godot": godot3("Sky Kids")})
-        self.github.repo("Bochino693/moto-beta", {"project.godot": godot3("Moto Jet Kids")})
-        self.github.repo("Bochino693/car-beta", {"project.godot": godot3("Speed Kids")})
+        for titulo, repo in KIDS.values():
+            self.github.repo(repo, {"project.godot": godot3(titulo), "export_presets.cfg": PRESETS_DOS_KIDS})
         antes = {j["slug"]: j for j in gerador_apk.jogos_do_gerador() if j["automatico"]}
         estado = gerador_descoberta.procurar()
-        self.assertEqual((estado["olhados"], estado["novos"]), (4, []))
-        self.assertEqual(JogoDescoberto.objects.count(), 4)
+        self.assertEqual((estado["olhados"], estado["novos"]), (5, []))
+        self.assertEqual(JogoDescoberto.objects.count(), 5)
         depois = {j["slug"]: j for j in gerador_apk.jogos_do_gerador() if j["automatico"]}
-        self.assertEqual(depois, antes, "o que a migração semeou é o que o GitHub confirma")
+        self.assertEqual(depois, antes, "o que as migrações semearam é o que o GitHub confirma")
 
     def test_jogo_semeado_que_mudou_de_nome_no_github_troca_o_nome_e_guarda_o_slug(self):
         # os três lançamentos já trocaram de nome uma vez antes de sair: se trocarem de novo, o Gerador acompanha
@@ -663,7 +672,61 @@ class SemeadosTests(_ComGitHub):
 
     def test_github_fora_do_ar_na_primeira_procura_nao_tira_os_semeados(self):
         self.github.lista = _Resp(503)
-        self.assertTrue({"galaxia-x", "sky-kids", "moto-jet-kids", "speed-kids"} <= set(self.jogos_da_api()))
+        self.assertTrue({"galaxia-x", *KIDS} <= set(self.jogos_da_api()))
+
+
+class MigracaoDoAquaKidsTests(TestCase):
+    """A 0247 (Aqua Kids + os presets dos Kids): só acrescenta, e não desfaz o que a procura já conferiu."""
+
+    PRESETS = [{"nome": "Android (TV Box Mali-450)", "plataforma": "android"},
+               {"nome": "Windows Desktop", "plataforma": "windows"}]
+
+    def rodar(self):
+        modulo = importlib.import_module("core.migrations.0247_aqua_kids_e_presets_dos_kids")
+        modulo._semear(django_apps, None)
+
+    def test_o_banco_de_teste_ja_nasce_com_o_aqua_kids_e_os_presets(self):
+        aqua = JogoDescoberto.objects.get(slug="aqua-kids")
+        self.assertEqual((aqua.repo, aqua.titulo, aqua.motor, aqua.ref, aqua.e_jogo, aqua.pushed_at),
+                         ("Bochino693/lancha-beta", "Aqua Kids", "3.6", "main", True, ""))
+        for slug in KIDS:
+            self.assertEqual(JogoDescoberto.objects.get(slug=slug).presets, self.PRESETS, slug)
+        self.assertEqual(JogoDescoberto.objects.get(slug="galaxia-x").presets,
+                         [{"nome": "Windows", "plataforma": "windows"}])
+
+    def test_rodar_de_novo_nao_duplica_nem_muda_nada(self):
+        antes = list(JogoDescoberto.objects.order_by("pk").values())
+        self.rodar()
+        self.assertEqual(list(JogoDescoberto.objects.order_by("pk").values()), antes)
+
+    def test_banco_que_so_tinha_a_0246_ganha_o_jogo_e_os_presets(self):
+        JogoDescoberto.objects.filter(slug="aqua-kids").delete()
+        JogoDescoberto.objects.filter(slug__in=KIDS).update(presets=[])
+        self.rodar()
+        for slug, (titulo, repo) in KIDS.items():
+            jogo = JogoDescoberto.objects.get(slug=slug)
+            self.assertEqual((jogo.titulo, jogo.repo, jogo.presets), (titulo, repo, self.PRESETS))
+
+    def test_jogo_que_a_procura_ja_conferiu_fica_como_esta(self):
+        # a procura olhou o repositório e NÃO achou preset: quem manda é o que está no GitHub
+        JogoDescoberto.objects.filter(slug="speed-kids").update(presets=[], pushed_at="2026-12-16T14:35:00Z")
+        self.rodar()
+        self.assertEqual(JogoDescoberto.objects.get(slug="speed-kids").presets, [])
+
+    def test_presets_que_alguem_ja_gravou_nao_sao_trocados(self):
+        outros = [{"nome": "TV Box", "plataforma": "android"}]
+        JogoDescoberto.objects.filter(slug="sky-kids").update(presets=outros)
+        self.rodar()
+        self.assertEqual(JogoDescoberto.objects.get(slug="sky-kids").presets, outros)
+
+    def test_nao_cria_se_o_repositorio_ou_o_slug_ja_existem(self):
+        JogoDescoberto.objects.filter(slug="aqua-kids").update(slug="aqua-kids-2", titulo="Outro Nome")
+        self.rodar()                      # o repositório já está na tabela (com outro slug)
+        self.assertEqual(JogoDescoberto.objects.filter(repo="Bochino693/lancha-beta").count(), 1)
+        self.assertFalse(JogoDescoberto.objects.filter(slug="aqua-kids").exists())
+        JogoDescoberto.objects.filter(slug="aqua-kids-2").update(slug="aqua-kids", repo="Bochino693/outro")
+        self.rodar()                      # o slug já é de outro repositório
+        self.assertFalse(JogoDescoberto.objects.filter(repo="Bochino693/lancha-beta").exists())
 
 
 # ---------------------------------------------------------------- a API com um jogo que entrou sozinho

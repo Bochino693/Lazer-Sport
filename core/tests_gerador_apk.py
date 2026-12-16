@@ -411,7 +411,7 @@ class CommitsTests(_Base):
             r = self.get("gerador_commits")
         self.assertEqual(r.status_code, 200, r.content)
         dados = r.json()
-        # as fichas fixas e os jogos que entraram sozinhos pelo GitHub (os semeados na migração 0246)
+        # as fichas fixas e os jogos que entraram sozinhos pelo GitHub (os semeados nas migrações 0246 e 0247)
         todas = gerador_apk.todas_as_variantes()
         self.assertTrue({v["id"] for v in gerador_apk.VARIANTES} < {v["id"] for v in todas})
         self.assertEqual(set(dados["commits"]), {v["id"] for v in todas})

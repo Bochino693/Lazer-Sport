@@ -4,7 +4,7 @@ O site descobre jogo novo no GitHub (core/gerador_descoberta.py); aqui o
 dono vê os que entraram, oculta ou mostra um deles no Gerador, troca o nome
 que aparece e manda procurar agora. Tudo dentro do painel, com o GitHub de
 mentira de core/tests_gerador_descoberta.py (nada sai para a rede). Os
-quatro jogos semeados pela migração 0246 já estão no banco de teste.
+cinco jogos semeados pelas migrações 0246 e 0247 já estão no banco de teste.
 """
 from unittest import mock
 
@@ -45,12 +45,18 @@ class JogosQueEntraramSozinhosTests(TestCase):
     # ------------------------------------------------------------ o que mostra
 
     def test_bloco_mostra_os_jogos_com_o_estado_de_cada_um(self):
+        # um dos jogos como chegava antes: sem export_presets.cfg no repositório
+        JogoDescoberto.objects.filter(slug="speed-kids").update(presets=[])
         r = self._abrir()
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'id="jogos-novos"')
         self.assertContains(r, "Jogos que entraram sozinhos pelo GitHub")
         self.assertEqual({j["slug"] for j in r.context["descobertos"]},
-                         {"galaxia-x", "sky-kids", "moto-jet-kids", "speed-kids"})
+                         {"galaxia-x", "sky-kids", "moto-jet-kids", "speed-kids", "aqua-kids"})
+        aqua = self._novo(r, "aqua-kids")
+        self.assertEqual((aqua["titulo"], aqua["repo"], aqua["plataformas"]),
+                         ("Aqua Kids", "Bochino693/lancha-beta", ["TV Box (APK)", "Windows (EXE)"]))
+        self.assertFalse(aqua["sem_preset"])     # traz o preset dele: o aviso de "chegou sem preset" não aparece
         galaxia = self._novo(r, "galaxia-x")
         self.assertEqual((galaxia["titulo"], galaxia["repo"], galaxia["motor"]), ("Galáxia X", "Bochino693/beta900", "Godot 4.6"))
         self.assertEqual(galaxia["plataformas"], ["Windows (EXE)"])
@@ -187,7 +193,7 @@ class JogosQueEntraramSozinhosTests(TestCase):
         self.assertContains(r, "Não deu para procurar no GitHub agora.")
         self.assertContains(r, "limitou as consultas")
         self.assertContains(r, "A última procura (agora há pouco) não deu certo.")
-        self.assertEqual(len(r.context["descobertos"]), 4)
+        self.assertEqual(len(r.context["descobertos"]), 5)
 
     def test_repositorio_com_problema_aparece_no_aviso(self):
         self.github.repo("Bochino693/quebrado", {"project.godot": godot3("Quebrado")}, arvore=500)
