@@ -15671,3 +15671,94 @@ promoção, o carrinho só com o simulador e misto, a grade do pagamento (12
 botões) e o formulário do painel nos temas lua, sol e eclipse.
 NÃO CONFERIDO: o pagamento de verdade em 12x no Mercado Pago (depende da
 conta liberar o 12x).
+
+
+186. GERADOR 2.1.5: O APK DOS KIDS SAI COM O MODO QUIOSQUE (TV BOX)
+==========================================================================
+
+O PEDIDO DO DONO (17/12/2026). Os jogos Kids ganharam nas configurações
+a opção QUIOSQUE (TV BOX): o jogo como tela inicial da caixa, abrindo
+sozinho quando ela liga. Perguntado se queria o modo quiosque nos APKs
+que o Gerador monta, o dono respondeu: "Levar o quiosque".
+
+O QUE ERA. A opção precisa de uma peça Android que a exportação do Godot
+não coloca no APK. Os repositórios dos quatro Kids trazem essa peça e um
+script para encaixá-la à mão (quiosque/apk_quiosque.py), mas o APK do
+Gerador saía sem ela: a opção aparecia no jogo e não fazia nada.
+
+O QUE FOI FEITO (Gerador 2.1.5; no site só o espelho muda).
+  * O GERADOR COLOCA SOZINHO. Quando algum .gd do jogo traz
+    "LazerQuiosque" (o Engine.get_singleton que o jogo chama), o APK de
+    jogo do Godot 3 ganha, depois da exportação: três entradas no
+    AndroidManifest.xml binário (lsgerador/axml.py lê e regrava em Python
+    puro), o complemento lsgerador/modelos/quiosque.dex junto do código
+    Java do motor (d8), o alinhamento (zipalign) e a assinatura de novo
+    com a MESMA chave do Gerador (apksigner) -- a regra para atualizar um
+    jogo já instalado não muda. Não há nada para marcar na tela.
+  * NADA PELA METADE. Faltando no PC uma ferramenta do Android, o Gerador
+    para ANTES de criar o serial. Se o passo falhar, nenhum APK é
+    entregue. A conferência final reprova (arquivo REPROVADO) o APK de
+    jogo que pede o quiosque e saiu sem ele inteiro. Jogo do Godot 4 que
+    pedir sai sem, com aviso.
+  * O COMPLEMENTO é do próprio Gerador (Java em ferramentas_dev/quiosque,
+    compilado por ferramentas_dev/compilar_quiosque.py), com o mesmo
+    contrato do jogo: definir, e_inicio, escolher_inicio. A tela de
+    entrada da tecla Home vem DESLIGADA no APK: a caixa só muda depois
+    que o jogo é aberto com o quiosque ligado. SAÍDA DE EMERGÊNCIA: se o
+    jogo fechar logo depois de abrir cinco vezes seguidas, o quiosque se
+    desliga sozinho e a caixa volta para a tela de fábrica.
+  * DOIS DEFEITOS ACHADOS NOS EMULADORES, corrigidos e com teste. No
+    Android 11 a abertura do jogo era descartada quando ele não estava
+    aberto (ao ligar o aparelho): a tela de entrada tinha a mesma
+    afinidade de tarefa do jogo; agora sai com a afinidade vazia. No
+    Android 7.1 e 9 a tecla Home abria uma segunda tela do jogo por cima
+    da primeira e o Godot caía: o pedido agora é o de uma lista de apps
+    comum, com SINGLE_TOP (o jogo aberto é que vem para a frente).
+  * ESPELHO. gerador_apk/ é a cópia do app no commit 07c9a1d (22
+    arquivos).
+
+NA TV BOX. Abrir o jogo uma vez; depois escolher o jogo como tela
+inicial: até o Android 9 a tecla Home pergunta (jogo e "Sempre"); do
+Android 10 em diante, sair das configurações do jogo com QUIOSQUE em SIM
+ou escolher em "App de início", nas configurações do aparelho. Para a
+caixa voltar ao normal: QUIOSQUE em NÃO. O passo a passo está no leia-me
+do Gerador (gerador_apk/README.md, "Modo quiosque").
+
+NADA MUDA NO SITE. Nenhum código do site mudou e VERSAO_MINIMA_APP
+continua 2.1.1: quem está numa versão anterior é levado à 2.1.5 pela
+atualização automática. Os repositórios dos jogos não foram tocados (o
+Gerador só lê); o passo manual do leia-me deles deixa de ser preciso
+para APK montado pelo Gerador.
+
+TESTES. No Gerador, 48 testes novos (o manifesto binário, as entradas do
+quiosque, o complemento pronto, o passo com ferramentas de mentira, a
+montagem inteira e a conferência); 16 estragos propositais no código
+foram todos pegos por eles. Bateria do Gerador: 593, OK (no Linux e no
+Windows). No site, os testes do Gerador (core.tests_gerador_apk, _cadeia
+e _descoberta): 142, OK. A bateria inteira do site não foi rodada:
+nenhum arquivo do site mudou além do espelho e deste texto.
+
+CONFERIDO DE VERDADE. Num Windows do GitHub, com o motor compilado e o
+código criptografado, os quatro Kids saíram com o quiosque dentro:
+manifesto, código Java num arquivo só, alinhamento, assinatura v1 e v2
+da chave do Gerador e a marca de app de TV. O Speed Kids montado pelo
+Gerador foi instalado em emuladores do Android 7.1, 9, 11 e 14 e fez o
+caminho do operador nos quatro: abre; a tecla Home volta para o jogo
+aberto, sem criar outra tela; o Voltar não fecha; fechado à força, abre
+de novo; RELIGADO O APARELHO, ABRE DIRETO NO JOGO; e a saída de
+emergência solta o aparelho na 5ª queda seguida. No 7.1 e no 9 a escolha
+foi feita na pergunta do próprio Android (toque no jogo e em "Sempre");
+no 11 e no 14, que não perguntam, por comando. No 11 e no 14 rodou o APK
+exatamente como o Gerador entrega (o emulador traduz ARM); no 7.1 e no
+9, o mesmo APK com o motor x86 do modelo oficial ao lado. Contraprova: o
+pedido antigo, no 7.1 e no 9, cria a segunda tela e derruba o jogo. O
+.exe da 2.1.5 foi montado no Windows, abriu (janela nativa e modo Edge),
+confirmou que leva o complemento e passou no teste da troca automática.
+LIMITE VISTO: o Android TV "de fábrica" (emulador do 7.1 de TV, com a
+tela inicial da Google) não deixa nenhum app trocar a tela inicial; nele
+o jogo aparece na lista de apps de TV e abre, mas não sozinho ao ligar.
+NÃO CONFERIDO: nenhuma TV Box de verdade; o jogo ativado (no emulador
+ele ficou na tela do serial, e o quiosque funcionou assim mesmo), logo
+também não o QUIOSQUE ligado e desligado pelas configurações do jogo nem
+a pergunta do Android 10 em diante que ele abre; os Androids 8, 10, 12 e
+13; o motor ARM no 7.1 e no 9.

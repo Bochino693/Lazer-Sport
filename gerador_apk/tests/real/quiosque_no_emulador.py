@@ -1,0 +1,713 @@
+"""O MODO QUIOSQUE num Android DE VERDADE (emulador do GitHub Actions, Linux).
+
+Os outros testes conferem o ARQUIVO. Este instala o APK e faz o que o operador faz na TV Box:
+
+  montar  monta o Speed Kids direto do GitHub com o Gerador deste repositório (Godot 3.6 de Linux,
+          modelo oficial, COM a trava do serial e COM o quiosque) e confere o APK com as
+          ferramentas do Android. Faz também uma cópia "para emulador": o MESMO APK com o motor
+          para processador de PC (x86) ao lado do de TV Box (ARM) -- emulador não é ARM.
+
+  provar  com um emulador ligado: instala, abre o jogo pela lista de apps, e confere
+            - antes de abrir, o jogo NÃO se oferece como tela inicial;
+            - o jogo abre e fica aberto (o código Java do motor foi regravado com o complemento);
+            - o jogo ligou o quiosque sozinho (virou candidato a tela inicial);
+            - escolhido como tela inicial: a tecla Home leva ao jogo, o Voltar não fecha,
+              e RELIGAR O APARELHO abre direto no jogo;
+            - saída de emergência: jogo que não fica aberto não prende o aparelho;
+            - aberto de novo, o quiosque volta a se oferecer.
+
+Uso:
+  python tests/real/quiosque_no_emulador.py montar --raiz DIR --godot GODOT --modelo android_release.apk --saida DIR
+  python tests/real/quiosque_no_emulador.py provar --pasta DIR_DOS_APKS --saida DIR_DAS_PROVAS
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import zipfile
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RAIZ))
+sys.path.insert(0, str(RAIZ / "tests"))
+
+JOGO = ("speed-kids", "Speed Kids", "Bochino693/car-beta")
+SERIAL = "KIDS-2345-6789-ABCD"
+TELA_DO_JOGO = "com.godot.game.GodotApp"
+TELA_DE_INICIO = "br.com.lazersport.kids.Inicio"
+
+_inicio = time.monotonic()
+
+
+def log(texto: str = "") -> None:
+    print(f"[{(time.monotonic() - _inicio) / 60:5.1f} min] {texto}", flush=True)
+
+
+# ====================================================================== montar
+def _ligar(atalho: Path, alvo: Path) -> None:
+    atalho.parent.mkdir(parents=True, exist_ok=True)
+    if atalho.is_symlink() or atalho.exists():
+        atalho.unlink()
+    atalho.symlink_to(alvo, target_is_directory=True)
+
+
+def _ferramenta(*comando, env=None) -> str:
+    feito = subprocess.run([str(c) for c in comando], capture_output=True, text=True, env=env, timeout=600)
+    saida = "\n".join(linha for linha in (feito.stdout + feito.stderr).splitlines()
+                      if not linha.startswith("Picked up ") and "not protected by signature" not in linha)
+    if feito.returncode != 0:
+        raise SystemExit(f"FALHOU: {Path(str(comando[0])).name} {comando[1] if len(comando) > 1 else ''}: {saida[-1500:]}")
+    return saida
+
+
+def para_emulador(apk: Path, modelo: Path, destino: Path, onde: dict, fer, senha: str) -> None:
+    """O mesmo APK, mais o motor do Godot para x86 e x86_64 (tirado do modelo oficial), assinado de novo."""
+    from lsgerador import quiosque
+    from lsgerador.ferramentas import ALIAS_ASSINATURA
+
+    cru = destino.with_suffix(".cru.apk")
+    with zipfile.ZipFile(apk) as entrada, zipfile.ZipFile(modelo) as oficial, zipfile.ZipFile(cru, "w") as saida:
+        def gravar(nome, dados, igual_a):
+            info = zipfile.ZipInfo(nome, date_time=igual_a.date_time)
+            info.compress_type = igual_a.compress_type
+            info.external_attr = igual_a.external_attr
+            info.create_system = igual_a.create_system
+            saida.writestr(info, dados, compresslevel=6 if igual_a.compress_type == zipfile.ZIP_DEFLATED else None)
+
+        do_motor = None
+        for info in entrada.infolist():
+            if info.is_dir() or quiosque._ASSINATURA.fullmatch(info.filename):
+                continue
+            if info.filename.endswith("/libgodot_android.so"):
+                do_motor = info
+            gravar(info.filename, entrada.read(info), info)
+        if do_motor is None:
+            raise SystemExit("FALHOU: o APK montado não tem o motor do Godot (lib/.../libgodot_android.so)")
+        postos = 0
+        for info in oficial.infolist():
+            if info.filename.startswith(("lib/x86/", "lib/x86_64/")) and not info.is_dir():
+                gravar(info.filename, oficial.read(info), do_motor)
+                postos += 1
+        if postos < 2:
+            raise SystemExit("FALHOU: o modelo oficial do Godot não trouxe o motor x86")
+    alinhado = destino.with_suffix(".alinhado.apk")
+    env = fer.env()
+    env["LS_SENHA"] = senha
+    _ferramenta(onde["zipalign"], "-f", "-p", "4", cru, alinhado)
+    _ferramenta(onde["java"], "-jar", onde["apksigner"], "sign", "--ks", fer.keystore,
+                "--ks-key-alias", ALIAS_ASSINATURA, "--ks-pass", "env:LS_SENHA", "--key-pass", "env:LS_SENHA",
+                "--out", destino, alinhado, env=env)
+    for sobra in (cru, alinhado, Path(str(destino) + ".idsig")):
+        sobra.unlink(missing_ok=True)
+
+
+def montar(args) -> int:
+    raiz = Path(args.raiz).resolve()
+    saida = Path(args.saida).resolve()
+    saida.mkdir(parents=True, exist_ok=True)
+    os.environ["LSGERADOR_RAIZ"] = str(raiz)
+    os.environ["APPDATA"] = str(raiz / "appdata")
+
+    from ajuda import CHAVE, SiteFalso
+    from validar_real import baixar_do_github
+    from lsgerador import quiosque
+    from lsgerador.axml import Axml
+    from lsgerador.config import Config, Pastas
+    from lsgerador.ferramentas import Ferramentas
+    from lsgerador.montar import Montador, Pedido
+    from lsgerador.verificar import QUIOSQUE_OK
+
+    log(f"=== 1/4 Preparar a pasta do Gerador ({raiz})")
+    pastas = Pastas(raiz).criar()
+    conf = Config(pastas.config)
+    conf["pasta_saida"] = str(raiz / "saida")
+    fer = Ferramentas(pastas, conf, log=log)
+    _ligar(fer.pasta_jdk, Path(os.environ["JAVA_HOME"]))
+    _ligar(fer.sdk, Path(os.environ.get("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"]))
+    godot = fer.pasta_godot("3.6") / Path(args.godot).name
+    godot.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(args.godot, godot)
+    godot.chmod(0o755)
+    oficial = raiz / "appdata" / "Godot" / "templates" / "3.6.stable" / "android_release.apk"
+    oficial.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(args.modelo, oficial)
+    fer.garantir_keystore()
+    fer.configurar_editor("3.6")
+    falta = quiosque.o_que_falta(fer)
+    if falta:
+        log(f"FALHOU: falta para o quiosque: {falta}")
+        return 1
+    onde = quiosque.ferramentas(fer)
+    log("   ferramentas do Android: " + str(onde["d8"].parent.parent))
+
+    slug, titulo, repo = JOGO
+    log(f"=== 2/4 Montar o {titulo} ({repo}) com a trava do serial e com o quiosque")
+    fonte = raiz / f"{slug}.zip"
+    if args.fonte:   # (um .zip do código já baixado: para rodar onde o GitHub não é alcançável)
+        shutil.copy2(args.fonte, fonte)
+        with zipfile.ZipFile(fonte) as z:
+            commit = (z.comment or b"").decode("ascii", "replace")[:40]
+    else:
+        commit = baixar_do_github(repo, fonte)
+    log(f"   commit {commit[:7] or '?'}")
+    # (o Godot de Linux sem tela não fecha sozinho depois de importar: o godot_sem_tela.py fecha)
+    comando_godot = [sys.executable, str(Path(__file__).with_name("godot_sem_tela.py")), str(godot)]
+    site = SiteFalso(fonte, chave=CHAVE, numero=31, serial=SERIAL, jogo=slug)
+    variante = {"id": f"{slug}-android", "nome": titulo, "repo": repo, "ref": "main", "pasta": "",
+                "motor": "3.6", "preset": "", "plataforma": "android"}
+    resultado = Montador(site, fer, pastas, conf, log=log, godot_cmd=comando_godot).montar(
+        Pedido(variante=variante, jogo=slug, titulo=titulo, nova=True, estabelecimento="CI", criptografar=False))
+    print(resultado.relatorio, flush=True)
+    for aviso in resultado.avisos:
+        log(f"aviso: {aviso}")
+    apk = resultado.arquivo
+    log(f"ARQUIVO: {apk.name} ({apk.stat().st_size / 1e6:.1f} MB)")
+    defeitos = []
+    if QUIOSQUE_OK not in resultado.relatorio:
+        defeitos.append("a conferência do Gerador não confirmou o modo quiosque no APK")
+
+    log("=== 3/4 O APK conferido pelas ferramentas do Android")
+    pasta_bt = onde["d8"].parent.parent
+    cracha = _ferramenta(pasta_bt / "aapt2", "dump", "badging", apk)
+    for linha in cracha.splitlines():
+        if linha.startswith(("package:", "sdkVersion", "targetSdkVersion", "launchable-activity",
+                             "leanback-launchable-activity", "native-code", "application-label:")):
+            log("   " + linha[:200])
+    if "leanback-launchable-activity" not in cracha:
+        defeitos.append("o Android não vê o jogo como app de TV (leanback)")
+    if f"launchable-activity: name='{TELA_DO_JOGO}'" not in cracha:
+        defeitos.append("o Android não vê a tela que abre o jogo")
+    _ferramenta(pasta_bt / "zipalign", "-c", "-p", "4", apk)
+    log("   alinhamento: certo")
+    assinatura = _ferramenta(onde["java"], "-jar", onde["apksigner"], "verify", "--verbose",
+                             "--print-certs", apk)
+    for linha in assinatura.splitlines():
+        if "scheme" in linha and "true" in linha or "certificate DN" in linha:
+            log("   " + linha.strip())
+    for esquema in ("v1 scheme (JAR signing): true", "v2 scheme (APK Signature Scheme v2): true"):
+        if esquema not in assinatura:
+            defeitos.append(f"assinatura: faltou “{esquema}”")
+    if "CN=Lazer Sport" not in assinatura:
+        defeitos.append("o APK não saiu assinado com a chave do Gerador")
+    with zipfile.ZipFile(apk) as zf:
+        faltas = quiosque.faltas_no_apk(zf)
+        x = Axml(zf.read("AndroidManifest.xml"))
+        pacote = x.atributo(x.raiz(), "package", android=False)
+        sobras = [n for n in zf.namelist() if n.endswith(".idsig")]
+    if faltas:
+        defeitos.append(f"quiosque incompleto no APK: {faltas}")
+    if sobras or list(apk.parent.glob("*.idsig")):
+        defeitos.append("sobrou arquivo .idsig do assinador")
+    log(f"   pacote: {pacote}")
+
+    log("=== 4/4 A cópia para emulador (o mesmo APK + o motor x86 do modelo oficial)")
+    original = saida / "jogo.apk"
+    emulador = saida / "jogo-emulador.apk"
+    shutil.copy2(apk, original)
+    para_emulador(apk, oficial, emulador, onde, fer, conf.senha_da_assinatura())
+    _ferramenta(onde["java"], "-jar", onde["apksigner"], "verify", emulador)
+    with zipfile.ZipFile(emulador) as zf:
+        motores = sorted(n.split("/")[1] for n in zf.namelist() if n.endswith("/libgodot_android.so"))
+        if quiosque.faltas_no_apk(zf):
+            defeitos.append("a cópia para emulador perdeu o quiosque")
+    log(f"   {emulador.name}: {emulador.stat().st_size / 1e6:.1f} MB, motores: {', '.join(motores)}")
+    (saida / "jogo.json").write_text(json.dumps({"pacote": pacote, "titulo": titulo, "commit": commit,
+                                                  "arquivo": apk.name, "serial": SERIAL}), encoding="utf-8")
+    for defeito in defeitos:
+        log(f"FALHOU: {defeito}")
+    if not defeitos:
+        log("TUDO CERTO")
+    return 1 if defeitos else 0
+
+
+# ====================================================================== provar
+def adb(*args, tempo: int = 60, cru: bool = False):
+    try:
+        feito = subprocess.run(["adb", *[str(a) for a in args]], capture_output=True, timeout=tempo)
+    except subprocess.TimeoutExpired:
+        return b"" if cru else "(sem resposta do aparelho)"
+    if cru:
+        return feito.stdout
+    return (feito.stdout + feito.stderr).decode("utf-8", "replace").replace("\r", "").strip()
+
+
+def sh(*args, tempo: int = 60) -> str:
+    return adb("shell", *args, tempo=tempo)
+
+
+def esperar(condicao, segundos: float, passo: float = 3.0):
+    """Espera `condicao()` dar algo verdadeiro; devolve esse algo (ou o último valor falso)."""
+    limite = time.monotonic() + segundos
+    while True:
+        valor = condicao()
+        if valor or time.monotonic() >= limite:
+            return valor
+        time.sleep(passo)
+
+
+class Aparelho:
+    def __init__(self, pacote: str, provas: Path):
+        self.pacote = pacote
+        self.provas = provas
+        self.inicio = f"{pacote}/{TELA_DE_INICIO}"
+        self._quedas_vistas = set()
+        # Android TV: pelas características de fábrica ou pela marca "leanback" (o emulador de TV só tem a marca)
+        self.de_tv = ("tv" in sh("getprop", "ro.build.characteristics")
+                      or bool(re.search(r"android\.software\.leanback\b", sh("pm", "list", "features"))))
+        self.sdk = int(re.sub(r"\D", "", sh("getprop", "ro.build.version.sdk")) or 0)
+
+    # -- perguntas ao Android
+    def candidatos(self, categoria: str) -> str:
+        return sh("cmd", "package", "query-activities", "--brief", "-a", "android.intent.action.MAIN",
+                  "-c", f"android.intent.category.{categoria}")
+
+    def e_candidato_a_inicio(self) -> bool:
+        return "kids.Inicio" in self.candidatos("HOME")
+
+    def inicio_ligada(self) -> bool:
+        """A tela da tecla Home está ligada (pelo registro do Android, não pela pergunta)?"""
+        texto = sh("dumpsys", "package", self.pacote)
+        achado = re.search(r"enabledComponents:\n((?:[ \t]+[\w.$]+\n?)+)", texto)
+        return bool(achado and TELA_DE_INICIO in achado.group(1))
+
+    def tela_inicial_escolhida(self) -> str:
+        linhas = sh("cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN",
+                    "-c", "android.intent.category.HOME").splitlines()
+        return linhas[-1].strip() if linhas else ""
+
+    def na_frente(self) -> str:
+        """A tela que está na frente agora (pkg/Classe), pela pilha de telas do Android."""
+        texto = sh("dumpsys", "activity", "activities")
+        for padrao in (r"topResumedActivity[=:]\s*ActivityRecord\{\S+ \S+ (\S+)",
+                       r"mResumedActivity[=:]\s*ActivityRecord\{\S+ \S+ (\S+)",
+                       r"ResumedActivity[=:]\s*ActivityRecord\{\S+ \S+ (\S+)"):
+            achado = re.search(padrao, texto)
+            if achado:
+                return achado.group(1).rstrip("}")
+        return ""
+
+    def jogo_na_frente(self) -> bool:
+        return self.na_frente().startswith(f"{self.pacote}/")
+
+    def pid(self) -> str:
+        texto = sh("pidof", self.pacote).strip()
+        return texto.split()[0] if re.fullmatch(r"\d+( \d+)*", texto) else ""
+
+    def mostrar_quedas(self, quando: str) -> bool:
+        """Se o jogo caiu DESDE a última conferência, põe no log o relato do Android. Devolve se caiu."""
+        texto = adb("logcat", "-d", "-v", "brief", "AndroidRuntime:E", "DEBUG:*", "libc:F", "*:S", tempo=120)
+        linhas = texto.splitlines()
+        caiu = False
+        for i, linha in enumerate(linhas):
+            if "FATAL EXCEPTION" not in linha and "Fatal signal" not in linha:
+                continue
+            trecho = linhas[i:i + 70]
+            if not any(self.pacote in t or "godot" in t.lower() or "lazersport" in t for t in trecho[:14]):
+                continue
+            if linha in self._quedas_vistas:
+                continue   # (já contada: o registro do Android só é apagado ao religar)
+            caiu = True
+            self._quedas_vistas.add(linha)
+            log(f"   !!! O JOGO CAIU ({quando}). O relato do Android:")
+            for t in trecho:
+                if "FATAL EXCEPTION" in t and t != linha or "Fatal signal" in t and t != linha:
+                    break
+                log("      | " + t[:230])
+        return caiu
+
+    def marcar(self, passo: str) -> None:
+        """Deixa uma marca no registro do Android: o rastro de um passo começa nela."""
+        sh("log", "-t", "LSPROVA", passo)
+
+    def rastro(self, passo: str, maximo: int = 30) -> list:
+        """O que o ANDROID fez desde a marca `passo`: telas criadas, pedidos entregues, recusas, processos."""
+        texto = adb("logcat", "-d", "-v", "brief", "-b", "main", "-b", "system", "-b", "events", tempo=120)
+        linhas = texto.splitlines()
+        for i in range(len(linhas) - 1, -1, -1):
+            if "LSPROVA" in linhas[i] and linhas[i].rstrip().endswith(passo):
+                linhas = linhas[i + 1:]
+                break
+        do_android = re.compile(r"[aw]m_(create_activity|new_intent|restart_activity|finish_activity|destroy_activity"
+                                r"|task_to_front|create_task|proc_start|proc_died|kill|crash)\b"
+                                r"|START u0 |Start proc|GodotPluginRegistry|LazerQuiosque")
+        recusas = re.compile(r"Background activity start|Activity start request from|Abort background activity")
+        achadas = [linha[:250] for linha in linhas
+                   if recusas.search(linha) or (do_android.search(linha) and self.pacote in linha)
+                   or ("GodotPluginRegistry" in linha or "LazerQuiosque" in linha)]
+        return achadas[-maximo:]
+
+    def copias_do_jogo(self) -> tuple:
+        """(quantas telas do jogo estão ABERTAS, as linhas do Android que falam delas).
+
+        Conta só o histórico das tarefas vivas ("Hist #n"): fora dele o Android 14 ainda cita telas que já
+        fecharam. -1 = este Android escreve a lista de outro jeito e não deu para contar."""
+        texto = sh("dumpsys", "activity", "activities")
+        do_jogo = re.escape(self.pacote) + r"/com\.godot\.game\.GodotApp"
+        linhas = [linha.strip()[:200] for linha in texto.splitlines() if re.search(do_jogo, linha)]
+        vivas = set(re.findall(r"Hist\s+#\d+: ActivityRecord\{(\w+) \S+ " + do_jogo, texto))
+        if not vivas and not re.search(r"Hist\s+#\d+: ActivityRecord\{", texto):
+            return -1, linhas
+        return len(vivas), linhas
+
+    def telas_criadas(self, passo: str) -> tuple:
+        """Desde a marca `passo`: (telas do jogo que o Android CRIOU, pedidos que ele ENTREGOU ao jogo aberto)."""
+        rastro = self.rastro(passo, 400)
+        criadas = sum(1 for linha in rastro if "m_create_activity" in linha and "com.godot.game.GodotApp" in linha)
+        entregues = sum(1 for linha in rastro if "m_new_intent" in linha and "com.godot.game.GodotApp" in linha)
+        return criadas, entregues
+
+    def janela(self) -> list:
+        """O que está escrito na tela agora: [(texto, id, (x, y) do meio, ligado)] (vazio se não deu para ler)."""
+        sh("uiautomator", "dump", "/sdcard/janela.xml", tempo=60)
+        texto = sh("cat", "/sdcard/janela.xml", tempo=60)
+        nos = []
+        for no in re.findall(r"<node [^>]*>", texto):
+            campo = lambda nome: (re.search(rf'\b{nome}="([^"]*)"', no) or [None, ""])[1]
+            cantos = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", campo("bounds"))
+            if cantos:
+                x1, y1, x2, y2 = (int(n) for n in cantos.groups())
+                nos.append((campo("text"), campo("resource-id"), ((x1 + x2) // 2, (y1 + y2) // 2),
+                            campo("enabled") == "true"))
+        return nos
+
+    def tocar(self, ponto: tuple) -> None:
+        sh("input", "tap", ponto[0], ponto[1])
+
+    def registro_do_jogo(self) -> list:
+        texto = adb("logcat", "-d", "-v", "brief", tempo=120)
+        return [linha[:260] for linha in texto.splitlines()
+                if re.search(r"LazerQuiosque|GodotPlugin|godot\s*:|Godot\s*:|kids\.Inicio|kids\.Quiosque", linha)]
+
+    def foto(self, nome: str) -> str:
+        """Guarda a tela e devolve um resumo dela (para o log dizer se o jogo está desenhando)."""
+        dados = adb("exec-out", "screencap", "-p", tempo=60, cru=True)
+        if not dados.startswith(b"\x89PNG"):
+            return "(sem foto)"
+        caminho = self.provas / f"{nome}.png"
+        caminho.write_bytes(dados)
+        try:
+            from PIL import Image
+            imagem = Image.open(caminho).convert("RGB")
+            pequena = imagem.resize((96, 54))
+            cores = len(set(pequena.getdata()))
+            brilho = sum(sum(p) for p in pequena.getdata()) / (96 * 54 * 3)
+            return f"{imagem.width}x{imagem.height}, {cores} cores diferentes, brilho médio {brilho:.0f}/255"
+        except Exception as exc:  # sem o Pillow a foto fica só guardada
+            return f"guardada ({len(dados)} bytes; {type(exc).__name__})"
+
+    # -- o que o operador faz
+    def abrir_pela_lista(self) -> None:
+        sh("monkey", "-p", self.pacote, "-c", "android.intent.category.LAUNCHER", "1")
+
+    def tecla(self, nome: str) -> None:
+        sh("input", "keyevent", f"KEYCODE_{nome}")
+
+    def fechar_a_forca(self) -> None:
+        sh("am", "force-stop", self.pacote)
+
+    def esperar_ligar(self, segundos: int = 420) -> bool:
+        adb("wait-for-device", tempo=segundos)
+        return bool(esperar(lambda: sh("getprop", "sys.boot_completed").strip() == "1", segundos, 5))
+
+
+def provar_um(apk: Path, pacote: str, provas: Path, rotulo: str, titulo: str = "") -> tuple:
+    """Roda o roteiro inteiro com um APK. Devolve (defeitos, limites do aparelho); sem defeitos = tudo certo."""
+    a = Aparelho(pacote, provas)
+    defeitos, limites = [], []
+
+    def mostrar_rastro(passo: str, maximo: int = 30) -> None:
+        for linha in a.rastro(passo, maximo):
+            log("      · " + linha)
+
+    def uma_copia(quando: str) -> bool:
+        copias, linhas = a.copias_do_jogo()
+        if copias < 0:
+            log(f"   (não deu para contar as telas do jogo neste Android: {quando})")
+            return True
+        certo = conferir(copias == 1, f"o Android tem UMA tela do jogo aberta, não duas ({quando})",
+                         f"{copias} telas do jogo")
+        if not certo:
+            for linha in linhas[:14]:
+                log("      > " + linha)
+        return certo
+
+    def conferir(certo, frase, detalhe=""):
+        log(f"   {'✔' if certo else '✘'} {frase}" + (f"  [{detalhe}]" if detalhe and not certo else ""))
+        if not certo:
+            defeitos.append(f"{rotulo}: {frase}" + (f" [{detalhe}]" if detalhe else ""))
+        return bool(certo)
+
+    def sem_queda(quando: str) -> bool:
+        return conferir(not a.mostrar_quedas(quando), f"o jogo não caiu ({quando})")
+
+    def fim():
+        (provas / f"{rotulo}-registro.txt").write_text(adb("logcat", "-d", "-v", "time", tempo=180), encoding="utf-8")
+        adb("uninstall", pacote)
+        return defeitos, limites
+
+    log(f"--- {rotulo}: {apk.name} ({apk.stat().st_size / 1e6:.1f} MB)")
+    adb("uninstall", pacote)
+    adb("logcat", "-c")
+    instalou = adb("install", "-r", apk, tempo=420)
+    if not conferir("Success" in instalou, "o APK instala", instalou[-300:]):
+        return defeitos, limites
+
+    log("1. Recém-instalado, sem abrir")
+    conferir(not a.e_candidato_a_inicio() and not a.inicio_ligada(),
+             "o jogo ainda NÃO se oferece como tela inicial (só depois de aberto)")
+    conferir(f"{pacote}/" in a.candidatos("LAUNCHER"), "o jogo está na lista de apps")
+    if a.sdk >= 21:
+        conferir(f"{pacote}/" in a.candidatos("LEANBACK_LAUNCHER"), "o jogo está na lista de apps de TV")
+    fabrica = a.tela_inicial_escolhida()
+    log(f"   tela inicial de fábrica: {fabrica}")
+
+    log("2. Abrir o jogo pela lista de apps")
+    a.abrir_pela_lista()
+    ligou = esperar(a.inicio_ligada, 150)
+    pid = a.pid()
+    conferir(bool(pid), "o jogo abriu (o processo está vivo)")
+    conferir(ligou, "o jogo ligou o quiosque sozinho (o complemento respondeu ao jogo)",
+             " | ".join(a.registro_do_jogo()[-8:]))
+    if not (pid and ligou):
+        a.mostrar_quedas("ao abrir")
+        for linha in a.registro_do_jogo()[-40:]:
+            log("      " + linha)
+        log("   foto: " + a.foto(f"{rotulo}-falhou"))
+        return fim()
+    conferir(a.e_candidato_a_inicio(), "o Android agora oferece o jogo como tela inicial")
+    time.sleep(25)
+    conferir(a.pid() == pid and a.jogo_na_frente(), "25 segundos depois o jogo continua aberto e na frente",
+             f"na frente: {a.na_frente()}; processo {pid} → {a.pid() or 'nenhum'}")
+    sem_queda("aberto pela lista de apps")
+    log("   foto do jogo aberto: " + a.foto(f"{rotulo}-1-aberto"))
+
+    log("3. Tecla Home logo depois de abrir (antes de escolher a tela inicial)")
+    a.tecla("HOME")
+    time.sleep(6)
+    frente = a.na_frente()
+    pela_pergunta = False
+    if "ResolverActivity" in frente or "Chooser" in frente:
+        log(f"   o Android PERGUNTOU qual tela inicial usar ({frente})")
+        # o operador de verdade: toca no jogo e em "Sempre" (se a tela não der para ler, o passo 4 escolhe)
+        tela = a.janela()
+        do_jogo = [no for no in tela if titulo and no[0] == titulo]
+        log(f"   na pergunta aparece “{titulo}”: {'sim' if do_jogo else 'não deu para ver'}"
+            f" ({', '.join(sorted({no[0] for no in tela if no[0]}))[:160]})")
+        if do_jogo:
+            a.tocar(do_jogo[0][2])
+            time.sleep(3)
+            sempre = [no for no in a.janela() if no[1].endswith("id/button_always") and no[3]]
+            if sempre:
+                a.tocar(sempre[0][2])
+                pela_pergunta = bool(esperar(lambda: "kids.Inicio" in a.tela_inicial_escolhida(), 20, 2))
+            log("   toque no jogo e em “Sempre”: " + ("o Android gravou a escolha" if pela_pergunta
+                                                      else "não deu para escolher pela tela"))
+    elif frente.startswith(f"{pacote}/"):
+        log("   o Android já foi direto para o jogo")
+    else:
+        log(f"   o Android foi para a tela de fábrica sem perguntar ({frente}): neste Android a escolha é "
+            "pelas configurações do jogo (QUIOSQUE) ou do aparelho (App de início)")
+
+    log("4. Escolher o jogo como tela inicial (o “Sempre” do operador)")
+    if pela_pergunta:
+        log("   (já escolhido na pergunta do Android, como o operador faz)")
+        resposta = "pela pergunta"
+        conferir(esperar(a.jogo_na_frente, 30, 2) and a.pid() == pid, "escolhido, o Android volta para o jogo aberto",
+                 f"na frente: {a.na_frente()}; processo {pid} → {a.pid() or 'nenhum'}")
+    else:
+        resposta = sh("cmd", "package", "set-home-activity", a.inicio)
+    escolhida = esperar(lambda: "kids.Inicio" in a.tela_inicial_escolhida(), 20, 2)
+    if not escolhida and a.de_tv:
+        # Android TV de fábrica: a tela inicial da Google tem prioridade e NENHUM app consegue o lugar dela
+        limites.append(f"este aparelho (Android TV de fábrica) não deixa trocar a tela inicial: fica "
+                       f"{a.tela_inicial_escolhida()}. O jogo abre pela lista de apps de TV, mas não sozinho ao ligar")
+        log("   ✱ " + limites[-1])
+        a.abrir_pela_lista()
+        conferir(esperar(a.jogo_na_frente, 30, 2) and a.pid() == pid, "o jogo volta para a frente pela lista de apps")
+        a.tecla("BACK")
+        time.sleep(5)
+        conferir(a.pid() == pid and a.jogo_na_frente(), "o Voltar não fecha o jogo",
+                 f"na frente: {a.na_frente()}; processo {pid} → {a.pid() or 'nenhum'}")
+        sem_queda("depois do Voltar")
+        return fim()
+    conferir(escolhida, "o Android aceitou o jogo como tela inicial", f"{resposta} | {a.tela_inicial_escolhida()}")
+
+    log("5. Tecla Home com o jogo aberto")
+    a.marcar("passo5")
+    a.tecla("HOME")
+    conferir(esperar(a.jogo_na_frente, 30, 2), "a tecla Home leva ao jogo", f"na frente: {a.na_frente()}")
+    conferir(a.pid() == pid, "…e é o mesmo jogo que já estava aberto (não reiniciou)",
+             f"processo {pid} → {a.pid() or 'nenhum'}")
+    uma_copia("depois da tecla Home")
+    time.sleep(8)
+    a.tecla("HOME")       # o operador insiste na tecla
+    time.sleep(8)
+    conferir(a.pid() == pid and a.jogo_na_frente(), "apertar Home de novo não muda nada",
+             f"na frente: {a.na_frente()}; processo {pid} → {a.pid() or 'nenhum'}")
+    uma_copia("depois de duas teclas Home")
+    criadas, entregues = a.telas_criadas("passo5")
+    conferir(criadas == 0 and entregues >= 1,
+             "o Android ENTREGOU a tecla Home ao jogo aberto, sem criar outra tela do jogo",
+             f"{criadas} tela(s) criada(s), {entregues} pedido(s) entregue(s)")
+    sem_queda("depois da tecla Home")
+    mostrar_rastro("passo5", 16)
+
+    log("6. Tecla Voltar")
+    a.tecla("BACK")
+    time.sleep(6)
+    conferir(a.pid() == pid and a.jogo_na_frente(), "o Voltar não fecha o jogo",
+             f"na frente: {a.na_frente()}; processo {pid} → {a.pid() or 'nenhum'}")
+    sem_queda("depois do Voltar")
+
+    log("7. O jogo fechado à força (como uma queda)")
+    a.marcar("passo7")
+    a.fechar_a_forca()
+    time.sleep(3)
+    a.tecla("HOME")
+    voltou = esperar(lambda: a.jogo_na_frente() and a.pid(), 90, 3)
+    conferir(voltou, "o jogo abre de novo sozinho", f"na frente: {a.na_frente()}")
+    time.sleep(30)   # 20 s aberto zeram a conta da saída de emergência
+    conferir(a.jogo_na_frente() and a.pid() and a.inicio_ligada(),
+             "30 segundos depois o jogo reaberto continua na frente e o quiosque ligado", f"na frente: {a.na_frente()}")
+    uma_copia("reaberto pela tecla Home")
+    sem_queda("reaberto pela tecla Home")   # (religar apaga o registro do Android: confere antes)
+    mostrar_rastro("passo7", 16)
+
+    log("8. RELIGAR O APARELHO")
+    adb("reboot")
+    time.sleep(15)
+    if not conferir(a.esperar_ligar(), "o aparelho ligou de novo"):
+        return defeitos, limites
+    direto = esperar(lambda: a.jogo_na_frente() and a.pid(), 240, 4)
+    conferir(direto, "ao ligar, o aparelho abre DIRETO no jogo", f"na frente: {a.na_frente()}")
+    time.sleep(30)
+    conferir(a.jogo_na_frente() and a.pid() and a.inicio_ligada(),
+             "30 segundos depois o jogo continua aberto e o quiosque ligado", f"na frente: {a.na_frente()}")
+    uma_copia("depois de religar")
+    sem_queda("depois de religar")
+    criadas = a.telas_criadas("(o aparelho acabou de ligar: o registro começa do zero)")[0]
+    log(f"   desde que o aparelho ligou, o Android abriu o jogo {criadas} vez(es)"
+        + (" (o jogo fechou no meio da partida do aparelho e a tela de entrada o abriu de novo)" if criadas > 1 else ""))
+    mostrar_rastro("(o aparelho acabou de ligar: o registro começa do zero)", 44)
+    log("   foto depois de religar: " + a.foto(f"{rotulo}-2-religado"))
+
+    log("9. Saída de emergência: o jogo caindo logo depois de abrir, várias vezes seguidas")
+    soltou = False
+    for vez in range(1, 16):
+        a.fechar_a_forca()
+        a.tecla("HOME")
+        time.sleep(7)      # (menos que os 20 s que contam como “abriu”)
+        if not a.inicio_ligada():
+            soltou = True
+            log(f"   na {vez}ª queda seguida o quiosque se desligou")
+            break
+    conferir(soltou, "depois de várias quedas seguidas o quiosque se desliga sozinho")
+    a.fechar_a_forca()
+    a.tecla("HOME")
+    time.sleep(8)
+    frente = a.na_frente()
+    conferir(frente and not frente.startswith(f"{pacote}/") and not a.e_candidato_a_inicio(),
+             "o aparelho volta para a tela de fábrica (não fica preso)", f"na frente: {frente}")
+    log(f"   na frente agora: {frente}")
+
+    log("10. Abrir o jogo de novo pela lista de apps")
+    a.abrir_pela_lista()
+    conferir(esperar(a.inicio_ligada, 150), "aberto de novo, o jogo volta a se oferecer como tela inicial")
+    conferir(bool(a.pid()), "…e está aberto")
+    time.sleep(10)
+    sem_queda("no fim")
+
+    if a.sdk < 31:
+        # CONTRAPROVA (só informa, não reprova): por que a tela de entrada abre o jogo do jeito que abre.
+        # Até o Android 11 a tela do Godot é uma tela comum; um pedido para abrir o jogo que não seja
+        # idêntico ao que o abriu (aqui: o pedido pronto do Android, que leva o nome do pacote junto --
+        # o que a tela de entrada usava antes da correção) faz o Android abrir OUTRA tela do jogo por cima.
+        log("11. Contraprova: o pedido que a tela de entrada NÃO usa mais")
+        a.marcar("passo11")
+        antes = a.copias_do_jogo()[0]
+        sh("am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
+           "-n", f"{pacote}/com.godot.game.GodotApp", "-p", pacote, "-f", "0x10200000")
+        time.sleep(12)
+        depois = a.copias_do_jogo()[0]
+        caiu = a.mostrar_quedas("na contraprova: é o defeito que a correção evita")
+        criou = a.telas_criadas("passo11")[0] > 0
+        if criou or depois > antes:
+            log("   com o pedido antigo o Android CRIOU outra tela do jogo por cima da que estava aberta"
+                + ("; e o jogo CAIU (é a queda que a correção evita)" if caiu else "; o jogo não caiu desta vez"))
+        else:
+            log(f"   neste Android o pedido antigo não criou outra tela do jogo ({antes} antes, {depois} depois)"
+                + ("; mesmo assim o jogo caiu" if caiu else ""))
+        mostrar_rastro("passo11", 10)
+    return fim()
+
+
+def provar(args) -> int:
+    pasta = Path(args.pasta)
+    provas = Path(args.saida)
+    provas.mkdir(parents=True, exist_ok=True)
+    jogo = json.loads((pasta / "jogo.json").read_text(encoding="utf-8"))
+    pacote = jogo["pacote"]
+    adb("wait-for-device", tempo=300)
+    processadores = sh("getprop", "ro.product.cpu.abilist")
+    log(f"=== Android {sh('getprop', 'ro.build.version.release')} (API {sh('getprop', 'ro.build.version.sdk')}), "
+        f"{sh('getprop', 'ro.build.characteristics')}, processadores: {processadores}")
+    log(f"=== {jogo['titulo']} ({pacote}), commit {jogo['commit'][:7]}, montado como {jogo['arquivo']}")
+
+    tentativas = []
+    if "arm64-v8a" in processadores or "armeabi-v7a" in processadores:
+        # este emulador traduz ARM: dá para rodar o APK exatamente como o Gerador entrega
+        tentativas.append((pasta / "jogo.apk", "como-o-Gerador-entrega"))
+    tentativas.append((pasta / "jogo-emulador.apk", "com-motor-x86"))
+
+    resultados = []
+    for apk, rotulo in tentativas:
+        defeitos, limites = provar_um(apk, pacote, provas, rotulo, jogo.get("titulo", ""))
+        resultados.append((rotulo, defeitos, limites))
+        if not defeitos and rotulo == "como-o-Gerador-entrega":
+            break   # o original passou: a cópia para emulador não acrescenta nada
+
+    log("=== RESUMO")
+    for rotulo, defeitos, limites in resultados:
+        log(f"   {rotulo}: " + ("TUDO CERTO" if not defeitos else f"{len(defeitos)} defeito(s)")
+            + (" -- com limite do aparelho" if limites else ""))
+        for limite in limites:
+            log(f"      LIMITE DO APARELHO: {limite}")
+        for defeito in defeitos:
+            log(f"      FALHOU: {defeito}")
+    final = resultados[-1][1]
+    if not final and len(resultados) > 1 and resultados[0][1]:
+        log("   ATENÇÃO: o APK original (só ARM) não passou neste emulador, que TRADUZ o ARM; o mesmo APK com "
+            "o motor x86 passou. Fica valendo como prova do quiosque, não do motor ARM.")
+    log("TUDO CERTO" if not final else "FALHOU")
+    return 1 if final else 0
+
+
+def main() -> int:
+    for fluxo in (sys.stdout, sys.stderr):
+        try:
+            fluxo.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="o_que", required=True)
+    m = sub.add_parser("montar")
+    m.add_argument("--raiz", required=True)
+    m.add_argument("--godot", required=True)
+    m.add_argument("--modelo", required=True)
+    m.add_argument("--saida", required=True)
+    m.add_argument("--fonte", default="")
+    p = sub.add_parser("provar")
+    p.add_argument("--pasta", required=True)
+    p.add_argument("--saida", required=True)
+    args = ap.parse_args()
+    return montar(args) if args.o_que == "montar" else provar(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
