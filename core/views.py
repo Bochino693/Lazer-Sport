@@ -3678,7 +3678,7 @@ class BrinquedoAdmin(AdminOnlyMixin, View):
             ][:3]
             objeto_3d = self._dados_do_objeto_3d(brinquedo)
             adesivos = self._dados_dos_adesivos(brinquedo)
-            brinquedo.painel_adesivos = len(adesivos)
+            brinquedo.painel_adesivos = sum(1 for a in adesivos if a["no_site"])
             # sem nenhuma foto com fundo, o site mostra a que tem: o painel avisa (LEIA-ME 72)
             brinquedo.painel_sem_fundo = conferir_fotos.sem_foto_com_fundo(
                 [f for f in brinquedo.imagens_brinquedo.all() if f.imagem], brinquedo.adesivo_padrao_id
@@ -3920,8 +3920,8 @@ class BrinquedoAdmin(AdminOnlyMixin, View):
         usam). As fotos sem fundo (o recorte para artes e a de fundo branco)
         vêm à parte, em `recortes`: guardadas no adesivo, para baixar.
         """
-        variantes = sorted((v for v in brinquedo.variantes_adesivo.all() if v.ativo),
-                           key=lambda v: (not v.padrao, v.ordem, v.id))
+        # (os adesivos fora do site também vêm, com `no_site` falso: o painel os mostra para voltar)
+        variantes = sorted(brinquedo.variantes_adesivo.all(), key=lambda v: (not v.padrao, v.ordem, v.id))
         todas = sorted((f for f in brinquedo.imagens_brinquedo.all() if f.imagem), key=lambda f: (f.ordem, f.id))
         fotos = [f for f in todas if not f.fora_do_site]
         saida = []
@@ -3941,6 +3941,7 @@ class BrinquedoAdmin(AdminOnlyMixin, View):
                 "id": variante.id,
                 "nome": variante.nome,
                 "padrao": variante.padrao,
+                "no_site": bool(variante.ativo),
                 "arquivo_3d": arquivo_3d,
                 "posicoes": posicoes,
                 "outras": [{"id": f.id, "url": f.imagem.url} for f in dele if not f.tipo][:6],
@@ -4146,6 +4147,30 @@ class BrinquedoAdmin(AdminOnlyMixin, View):
         variante.delete()
         return self._responder_adesivos(request, brinquedo, f"Adesivo {nome} tirado do {brinquedo.nome_brinquedo}.")
 
+    def _adesivo_no_site(self, request):
+        """Tira o adesivo do site ou o põe de volta, sem apagar nada (LEIA-ME-V10, seção 183).
+
+        O dono: o adesivo com fotos que não são da máquina sai do site (a página, a galeria, os cards
+        que giram, o controle de adesivo das áreas 3D, o carrinho) e fica no painel, com as fotos e o
+        3D, até chegar a foto certa. É o `ativo` do adesivo, que o site já respeita em todo lugar.
+        O padrão não sai: é a capa e o card do brinquedo.
+        """
+        from .models import VarianteAdesivo
+
+        variante = get_object_or_404(VarianteAdesivo, pk=request.POST.get("adesivo_id"), brinquedo_id=request.POST.get("id"))
+        no_site = request.POST.get("no_site") in ("1", "on", "true")
+        if variante.padrao and not no_site:
+            raise ErroDeFormulario("O adesivo padrão não sai do site: é a capa e o card do brinquedo. Troque as fotos dele.")
+        if variante.ativo != no_site:
+            variante.ativo = no_site
+            variante.save(update_fields=["ativo", "atualizado"])
+        if no_site:
+            mensagem = f"Adesivo {variante.nome} de volta ao site."
+        else:
+            mensagem = (f"Adesivo {variante.nome} fora do site: as fotos e o 3D ficam guardados aqui no painel "
+                        "até você pôr de volta.")
+        return self._responder_adesivos(request, variante.brinquedo, mensagem)
+
     def _responder_adesivos(self, request, brinquedo, mensagem):
         brinquedo = Brinquedos.objects.prefetch_related("variantes_adesivo", "imagens_brinquedo").get(pk=brinquedo.pk)
         adesivos = self._dados_dos_adesivos(brinquedo)
@@ -4170,6 +4195,9 @@ class BrinquedoAdmin(AdminOnlyMixin, View):
 
             if action == "adesivo_posicao":
                 return self._adesivo_posicao(request)
+
+            if action == "adesivo_no_site":
+                return self._adesivo_no_site(request)
 
             if action != "save":
                 raise ErroDeFormulario("Ação inválida.")

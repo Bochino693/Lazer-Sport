@@ -15433,3 +15433,40 @@ dos que já têm".
    e o cache é limpo). Se falhar, o deploy segue e o aviso diz:
        python manage.py atualizar_capas_categorias
    A foto de antes (o game zone em 3D) fica no histórico do git.
+
+183. O ADESIVO FORA DO SITE (SEM APAGAR) E AS CAPAS SEM ZOOM
+
+O PEDIDO DO DONO: "o Basquete Home preto está estranho, ele não é assim do
+jeito que está" (o adesivo Quadrinhos: todas as fotos dele são renders do
+3D montado da folha de adesivos, e nenhuma foto de verdade da máquina
+preta) e, com o print do card do Balde Giratório (o "Candy" em close,
+cortado): "não quero produtos com zoom; se preciso, remova o fundo e crie
+outro, mas deixe bem visível para os clientes".
+
+1) TIRAR UM ADESIVO DO SITE SEM APAGAR (Gestão de Brinquedos, seção
+   "Adesivos"). Cada adesivo de fora do padrão ganha o botão "Tirar do
+   site" / "Pôr no site" (action "adesivo_no_site", campos id, adesivo_id e
+   no_site = 1 ou 0). É o `ativo` do VarianteAdesivo, que o site já
+   respeitava em todo lugar: a página do produto (o seletor e a galeria), os
+   cards que giram as fotos, o controle "Adesivo: A · B" das áreas 3D, a
+   proposta e o carrinho. O adesivo fora do site continua no painel (a borda
+   tracejada e o selo "Fora do site · só no painel"), com as fotos e o 3D,
+   e não conta no selo "N adesivos" da lista. O padrão não sai (é a capa e
+   o card): o servidor responde 400. "Tirar" (o da lixeira) continua
+   apagando o adesivo com as fotos.
+   Código: core/views.py (BrinquedoAdmin._adesivo_no_site; `no_site` em
+   _dados_dos_adesivos, que agora traz também os de fora),
+   core/static/site/paginas/gestao-brinquedos_adm.js e .css. Teste:
+   core/tests_variantes_produto.py
+   (PainelTests.test_tirar_do_site_sem_apagar_e_por_de_volta).
+
+2) AS CAPAS SEM ZOOM (feitas pelo PAINEL, no site no ar; nada disso mora no
+   repositório). A varredura dos 62 produtos ativos (o card quadrado de
+   /brinquedos/ em 390 e 1366 px; a máquina medida em cada capa pelo
+   recorte automático) achou as capas com a máquina cortada ou em close. Cada
+   uma virou a capa quadrada 1600 x 1600 com a máquina INTEIRA e folga: o
+   recorte da melhor foto do próprio produto (as do dono) EM PÉ NO SHOWROOM
+   do ferramentas/fotos3d (o Cycles, o "cartão" de estudio.cartao_da_foto: a
+   sombra de contato e o reflexo no porcelanato), o mesmo caminho do
+   Basquete Home azul. Nada inventado: a parte que a foto não mostra continua
+   de fora. A capa de antes foi para outra posição do mesmo adesivo.

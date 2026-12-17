@@ -602,8 +602,9 @@
     /* ------------------------------------------------------------------
        OS ADESIVOS (LEIA-ME 72): o mesmo brinquedo com outra arte, com as
        fotos e o 3D de cada um. Incluir e tirar vão à parte (action
-       "adesivo_incluir" / "adesivo_tirar"), e a seção se redesenha com o que
-       o servidor devolve.
+       "adesivo_incluir" / "adesivo_tirar"; "adesivo_no_site" só esconde do
+       site, sem apagar -- seção 183), e a seção se redesenha com o que o
+       servidor devolve.
        ------------------------------------------------------------------ */
     const secaoAdesivos = form.querySelector('[data-adesivos]');
     let brinquedoDosAdesivos = null;
@@ -623,7 +624,8 @@
         const adesivos = (brinquedo && brinquedo.adesivos) || [];
         lista.replaceChildren(...adesivos.map((adesivo) => {
             const item = document.createElement('li');
-            item.className = 'bq-adesivo' + (adesivo.padrao ? ' is-padrao' : '');
+            const foraDoSite = adesivo.no_site === false;
+            item.className = 'bq-adesivo' + (adesivo.padrao ? ' is-padrao' : '') + (foraDoSite ? ' is-fora' : '');
             item.dataset.adesivoId = adesivo.id;
             const topo = document.createElement('div');
             topo.className = 'bq-adesivo-topo';
@@ -636,7 +638,27 @@
                 selo.textContent = 'Padrão · a capa, o card e a Arena';
                 topo.append(selo);
             }
+            if (foraDoSite) {
+                const selo = document.createElement('span');
+                selo.className = 'bq-adesivo-selo bq-adesivo-selo--fora';
+                selo.textContent = 'Fora do site · só no painel';
+                topo.append(selo);
+            }
             if (!adesivo.padrao) {
+                // tirar do site ou pôr de volta, sem apagar nada (LEIA-ME-V10, seção 183)
+                const noSite = document.createElement('button');
+                noSite.type = 'button';
+                noSite.className = 'bq-adesivo-no-site';
+                noSite.innerHTML = foraDoSite
+                    ? '<i class="bi bi-eye" aria-hidden="true"></i> Pôr no site'
+                    : '<i class="bi bi-eye-slash" aria-hidden="true"></i> Tirar do site';
+                noSite.title = foraDoSite
+                    ? 'O adesivo volta à página, à galeria, aos cards e ao 3D'
+                    : 'Some da página, da galeria, dos cards e do 3D; as fotos e o 3D ficam aqui';
+                noSite.addEventListener('click', () => pedirAdesivo({
+                    action: 'adesivo_no_site', adesivo_id: adesivo.id, no_site: foraDoSite ? '1' : '0',
+                }));
+                topo.append(noSite);
                 const tirar = document.createElement('button');
                 tirar.type = 'button';
                 tirar.className = 'bq-adesivo-tirar';

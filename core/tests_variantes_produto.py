@@ -807,6 +807,44 @@ class PainelTests(_ComAdesivos):
         resposta, _dados = self._post({"action": "adesivo_tirar", "id": self.base.pk, "adesivo_id": self.padrao.pk})
         self.assertEqual(resposta.status_code, 400)
 
+    def test_tirar_do_site_sem_apagar_e_por_de_volta(self):
+        """O adesivo com foto que não é da máquina sai do site e fica no painel (LEIA-ME-V10, seção 183)."""
+        fotos_antes = set(self.alien.fotos.values_list("pk", flat=True))
+        resposta, dados = self._post({"action": "adesivo_no_site", "id": self.base.pk, "adesivo_id": self.alien.pk,
+                                      "no_site": "0"})
+        self.assertEqual(dados["status"], "sucesso", dados)
+        self.assertIn("fora do site", dados["msg"])
+        self.alien.refresh_from_db()
+        self.assertFalse(self.alien.ativo)
+        # nada se apaga: o adesivo, as fotos e o 3D continuam, e o painel ainda o mostra (para voltar)
+        self.assertEqual(set(self.alien.fotos.values_list("pk", flat=True)), fotos_antes)
+        self.assertEqual(self.alien.arquivo_estatico_3d, GLB_ALIEN)
+        self.assertEqual([(a["nome"], a["no_site"]) for a in dados["adesivos"]],
+                         [("Astronautas", True), ("Alienígenas", False)])
+        # o site: a página só com o padrão, sem o controle de adesivo do 3D, e o card sem o selo
+        cache.clear()
+        html = self.client.get(reverse("brinquedo_detalhe", args=[self.base.pk])).content.decode()
+        self.assertNotIn('data-adesivo-slug="alienigenas"', html)
+        self.assertNotIn("alienigenas.png", html)
+        self.assertEqual(variantes.modelos_3d(self.base), [])
+        lista = self.client.get(self.ROTA, **self.INTERNO).content.decode()
+        self.assertNotIn("2 adesivos", lista)
+        # e de volta
+        resposta, dados = self._post({"action": "adesivo_no_site", "id": self.base.pk, "adesivo_id": self.alien.pk,
+                                      "no_site": "1"})
+        self.assertEqual(dados["status"], "sucesso", dados)
+        self.alien.refresh_from_db()
+        self.assertTrue(self.alien.ativo)
+        cache.clear()
+        html = self.client.get(reverse("brinquedo_detalhe", args=[self.base.pk])).content.decode()
+        self.assertIn('data-adesivo-slug="alienigenas"', html)
+        # o padrão não sai do site (é a capa e o card)
+        resposta, _dados = self._post({"action": "adesivo_no_site", "id": self.base.pk, "adesivo_id": self.padrao.pk,
+                                       "no_site": "0"})
+        self.assertEqual(resposta.status_code, 400)
+        self.padrao.refresh_from_db()
+        self.assertTrue(self.padrao.ativo)
+
     def test_incluir_e_trocar_a_foto_de_uma_posicao_e_o_3d(self):
         resposta, dados = self._post({"action": "adesivo_posicao", "id": self.base.pk, "adesivo_id": self.alien.pk,
                                       "tipo": "verso", "foto": _imagem("alien-verso.png")})

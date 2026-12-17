@@ -1892,6 +1892,31 @@ body:has(dialog.bq-janela[open]) {
 
 .bq-adesivo-tirar:hover { background: rgba(var(--red-rgb), .1); }
 
+/* o adesivo fora do site (LEIA-ME-V10, seção 183): guardado no painel, apagado de leve */
+.bq-adesivo.is-fora { border-style: dashed; }
+.bq-adesivo.is-fora .bq-adesivo-posicoes,
+.bq-adesivo.is-fora .bq-adesivo-fotos { opacity: .55; }
+
+.bq-adesivo-selo--fora {
+    background: rgba(var(--red-rgb), .14);
+    color: var(--red-claro);
+}
+
+.bq-adesivo-no-site {
+    margin-left: auto;
+    padding: 4px 10px;
+    border: 1px solid var(--line-forte);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: .8rem;
+    cursor: pointer;
+}
+
+.bq-adesivo-no-site:hover { background: rgba(var(--acento-rgb), .1); }
+.bq-adesivo-no-site + .bq-adesivo-tirar { margin-left: 0; }
+
 .bq-adesivo-fotos {
     display: flex;
     flex-wrap: wrap;
