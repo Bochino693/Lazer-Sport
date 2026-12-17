@@ -15125,3 +15125,116 @@ A ORDEM PARA PUBLICAR. Primeiro o Gerador 2.1.1 (main do app-generator: o
 build publica o .exe e grava a versão no título da release); só depois
 este branch no main do site, porque o VERSAO_MINIMA_APP passa a 2.1.1 --
 na ordem inversa o Gerador 2.1.0 seria recusado sem ter para onde ir.
+
+
+179. GERADOR 2.1.2: TODO JOGO COM FOTO (A FOTO SAI DO CÓDIGO DO JOGO)
+==========================================================================
+
+O PEDIDO DO DONO (17/12/2026). "Os jogos novos estão sem a foto no
+gerador, todos devem conter foto."
+
+O QUE ERA. A tela do Gerador só tinha foto para os nove jogos cuja capa
+vem DENTRO do programa (lsgerador/web/img/capas/): Strike Kids, Dragon
+Bowling, Lazer Shot, Super Boxing, Slam Arena, Swish Arena, Gol Flash
+Arena, Craque de Botão e Hit Music. Todo jogo que entrou depois aparecia
+com um cartão de cor e as iniciais: os que entram sozinhos pelo GitHub
+(seção 176) -- Speed Kids, Moto Jet Kids, Sky Kids, Aqua Kids e Galáxia X
+-- e o Grid Blast. Para dar foto a um jogo era preciso pôr um arquivo
+dentro do programa e publicar versão nova: o contrário de "jogo novo
+entra sozinho".
+
+O QUE FOI FEITO. A foto passou a sair do CÓDIGO do próprio jogo, que o
+Gerador já baixa e mantém em dia (pasta obras/), do mesmo jeito que os
+diagramas de montagem. Com isso:
+  * jogo novo aparece COM foto sozinho -- sem versão nova do Gerador e
+    sem mexer no site;
+  * funciona sem internet (é o código já sincronizado);
+  * a foto acompanha o GitHub: mudou a arte lá, muda na tela na
+    conferência seguinte (só o cartão que mudou é redesenhado);
+  * os nove jogos antigos continuam com a capa que vem no programa.
+
+QUAL IMAGEM VIRA A FOTO (lsgerador/capas.py), olhando a pasta do projeto
+-- onde está o project.godot -- e as pastas de arte de um nível (arte,
+art, imagens, images, img, assets, sprites, ui, vitrine, capa):
+  1. capa_gerador.(png|webp|jpg|jpeg|svg) -- para escolher à mão;
+  2. uma capa QUADRADA (capa, vitrine, cover, poster, banner, thumbnail,
+     thumb; até 4:3 conta como quadrada);
+  3. o ÍCONE DO PROJETO (config/icon do project.godot; se o projeto não
+     diz, icon.* ou icone.*);
+  4. uma capa larga (a tela mostra o meio dela).
+O cartão da tela é quadrado, por isso a arte quadrada vem antes da capa
+larga. Nos quatro Kids o capa.png é uma tela do jogo em 960x540: cortado
+em quadrado perdia o veículo; o icon.png (256x256) é a arte com o nome do
+jogo, no mesmo estilo das capas antigas. Não contam como foto: o ícone
+padrão do Godot (o robô que todo projeto novo ganha), imagem com lado
+menor que 96 px (o ícone padrão do Godot 3 tem 64), arquivo com mais de
+12 MB, arquivo que não é a imagem que a extensão diz e atalho que aponta
+para fora do código baixado. As medidas de PNG, JPEG, WebP e SVG são
+lidas do começo do arquivo: nenhuma dependência nova no programa.
+
+JOGO SEM IMAGEM NENHUMA. Fica com o cartão das iniciais e o Gerador
+escreve, uma vez, em Este PC > Detalhes técnicos: qual jogo é e o que pôr
+no repositório (um capa.png quadrado ao lado do project.godot, ou
+escolher o ícone do projeto no Godot). A foto aparece sozinha na
+conferência seguinte. Os seis jogos que estavam sem foto trazem arte que
+serve; nenhum deles cai neste caso.
+
+A SEGURANÇA. A tela pede só "a foto do jogo <slug>" (/capa/<slug> no
+servidor local do Gerador): caminho de arquivo nunca vem do pedido, o
+arquivo entregue é o que o núcleo achou DENTRO do código baixado daquele
+jogo, só com login e só para a janela do próprio Gerador. A imagem sai
+trancada (Content-Security-Policy com sandbox): um SVG com script dentro
+não roda nada. A foto é enfeite: qualquer problema ao procurá-la vira uma
+linha no registro e nem a conferência dos jogos nem a tela param.
+
+O QUE MUDA NESTE REPOSITÓRIO. Só o espelho gerador_apk/, que acompanha o
+app-generator 2.1.2 (commit 521f33a): lsgerador/capas.py (novo),
+nucleo.py, servidor.py, web/app.js, demo.py, o README e os testes
+(test_capas.py e test_nucleo_capas.py, novos; test_servidor.py). A API
+não mudou e o site não manda foto nenhuma. VERSAO_MINIMA_APP continua
+2.1.1: o Gerador 2.1.1 segue aceito -- mostra as iniciais nos jogos novos
+até se trocar sozinho pela 2.1.2, o que ele faz ao ver a versão
+publicada.
+
+UM TROPEÇO NO CAMINHO (registrado porque só aparece no Windows). Na
+primeira rodada do build (50043620655) o teste
+test_conferir_pelo_botao_rele_a_lista_e_jogo_novo_entra_sozinho falhou no
+Windows e passava no Linux. A procura dos jogos sem foto rodava DEPOIS de
+a conferência marcar "terminei"; enquanto ela olhava a pasta dos jogos,
+um pedido de conferência feito naquele instante era respondido com "já
+estou conferindo" sem conferir nada. No disco do Windows o instante é
+longo o bastante para aparecer. A procura passou a acontecer ANTES de
+encerrar a conferência (app-generator 521f33a). Reproduzido no Linux
+atrasando a procura em meio segundo: o commit anterior falha igual; o
+novo passa.
+
+TESTES. gerador_apk/tests: 511 (52 novos; 1 pulado onde o Python não tem
+o módulo zstandard): as medidas dos quatro formatos, a ordem da escolha,
+o catálogo (commit mais novo, repositório de nome parecido, jogo numa
+pasta do repositório, pasta que tenta sair do código baixado), o núcleo
+(sem login não há foto; a foto chega com o código e troca com o commit;
+o aviso sai uma vez; a procura acontece antes de a conferência terminar)
+e a rota (trancada, só com o cookie, caminho no lugar do jogo nem chega
+ao núcleo). core.tests_gerador_apk, core.tests_gerador_cadeia e
+core.tests_gerador_descoberta: 129, OK. O build do app (workflow
+build.yml, rodada 50044716658, na branch de trabalho, sem publicar): os
+511 no Windows, o .exe 2.1.2 abre (janela nativa e modo Edge) e a troca
+automática de versão funciona.
+
+CONFERIDO DE VERDADE. A tela do Gerador aberta num navegador de verdade
+(Chromium), com o núcleo de demonstração e a arte REAL dos seis jogos nos
+commits de 17/12/2026 (car-beta 691a311, moto-beta f712026, air-beta
+9e4145b, lancha-beta 5bb2273, beta900 860a779, beta700 2f11d6a): os seis
+cartões carregaram a foto (Speed Kids, Moto Jet Kids, Sky Kids e Aqua
+Kids: icon.png 256x256; Galáxia X: icon.svg; Grid Blast: icon.png
+512x512 de grid_blast/godot), sem erro no console. Começando sem código
+nenhum, os seis mostram as iniciais; quando o código chega, a foto entra
+sozinha no cartão. Imagem que não abre volta para as iniciais.
+NÃO CONFERIDO: o .exe 2.1.2 num PC do dono com os jogos sincronizados
+pelo site de verdade (a conferência da tela foi com o núcleo de
+demonstração e a arte real copiada dos repositórios); o site no ar.
+
+A ORDEM PARA PUBLICAR. Primeiro o Gerador 2.1.2 (main do app-generator: o
+build publica o .exe e grava a versão no título da release); depois este
+branch no main do site. Aqui a ordem não quebra nada (a versão mínima não
+mudou): o espelho é só a cópia conferida do código do app.

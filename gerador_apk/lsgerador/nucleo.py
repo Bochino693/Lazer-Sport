@@ -29,6 +29,7 @@ from pathlib import Path
 from . import NOME, VERSAO, atualizar
 from .compilar import compilar_pool, compilar_template
 from .config import SITE_PADRAO, caminho_problematico
+from .capas import Capas
 from .diagramas import ABRIR_FORA, IMAGENS, Diagramas
 from .ferramentas import Ferramentas
 from .fonte import nome_da_obra, obra_pronta, obras_do_repo, preparar_fonte
@@ -143,6 +144,9 @@ class Nucleo:
         self._maquinas_cache = None
         self._ultima_sync = 0.0            # quando a última sincronização começou (relógio monotônico)
         self._diagramas = Diagramas(pastas)
+        self._capas = Capas(pastas)        # a foto de cada jogo, tirada do código já baixado
+        self._sem_foto_avisados = set()    # jogos de que já avisei no registro que estão sem foto
+        self._erro_das_fotos = ""          # o último problema ao procurar as fotos (para não repetir o aviso)
         self._exe = atualizar.exe_atual()  # o .exe em uso (None fora do .exe do Windows: aí só avisa)
         self._trocar_e_abrir = atualizar.trocar_e_abrir
         self._baixar_app = baixar
@@ -238,6 +242,7 @@ class Nucleo:
 
     def estado(self) -> dict:
         fer = self.ferramentas(quieto=True)
+        capas = self._fotos_dos_jogos()
         jogos = []
         for j in self.jogos or []:
             variantes = []
@@ -256,6 +261,9 @@ class Nucleo:
                 "slug": j.get("slug", ""), "titulo": j.get("titulo", ""), "maquina": j.get("maquina", ""),
                 "cor": j.get("cor") or "#2f8bff", "variantes": variantes,
                 "sem_montagem": j.get("sem_montagem", ""),
+                # a foto que o jogo traz no próprio código ("" = não traz, ou o código ainda não baixou);
+                # o valor muda quando a foto muda, para a tela trocar
+                "capa": capas.get(j.get("slug", ""), {}).get("marca", ""),
             })
         eu = self.eu or {}
         avisos = []
@@ -888,6 +896,9 @@ class Nucleo:
 
         lista_erros = [{"jogo": j, "erro": e} for j, e in erros.items()]
         resumo = resumo_da_conferencia(len(pares), baixados, atualizados, lista_erros)
+        # olha a pasta dos jogos ANTES de dar a conferência por terminada: depois de "ativo=False" só
+        # pode sobrar o que é instantâneo (quem pedir outra conferência logo em seguida tem que ser atendido)
+        sem_foto = self._jogos_sem_foto()
         with self._trava:
             self.sync.update(ativo=False, fase="", jogo="", pendente=False,
                              quando=time.strftime("%H:%M"), dia=time.strftime("%d/%m"),
@@ -896,6 +907,10 @@ class Nucleo:
                              erros=lista_erros, resumo=resumo)
         if avisar or baixados or atualizados or lista_erros:
             self.log(f"Jogos conferidos ({len(pares)} versões). {resumo}")
+        for titulo in sem_foto:
+            self.log(f"“{titulo}” não traz foto para a tela do Gerador. Ponha no repositório do jogo, ao lado do "
+                     "project.godot, um capa.png quadrado (ou escolha o ícone do projeto no Godot): a foto aparece "
+                     "sozinha na próxima conferência.")
         self.mudou()
 
     # ================================================================ tarefas (uma por vez)
@@ -1172,6 +1187,39 @@ class Nucleo:
         if self.fase != "app":
             return None
         return self._diagramas.imagem(ident)
+
+    def _fotos_dos_jogos(self) -> dict:
+        """{slug: ficha da foto}. A foto é enfeite: problema ao procurá-la nunca derruba a tela."""
+        try:
+            return self._capas.do_catalogo(self.jogos or [])
+        except Exception as exc:
+            self._foto_falhou(exc)
+            return {}
+
+    def _jogos_sem_foto(self) -> list:
+        """Os jogos que ficaram sem foto na tela e de que ainda não avisei (cada um é avisado uma vez só).
+
+        Roda dentro da conferência: problema aqui nunca pode pará-la."""
+        try:
+            faltam = self._capas.sem_foto(self.jogos or [])
+        except Exception as exc:
+            self._foto_falhou(exc)
+            return []
+        novos = [titulo for titulo in faltam if titulo not in self._sem_foto_avisados]
+        self._sem_foto_avisados.update(novos)
+        return novos
+
+    def _foto_falhou(self, exc):
+        texto = repr(exc)
+        if texto != self._erro_das_fotos:       # uma vez por problema, não a cada desenho da tela
+            self._erro_das_fotos = texto
+            self.log(f"Não consegui procurar as fotos dos jogos (a tela mostra as iniciais): {texto}")
+
+    def capa_do_jogo(self, slug):
+        """(arquivo, tipo) da foto de um jogo, tirada do código já baixado, ou None."""
+        if self.fase != "app":
+            return None
+        return self._capas.de(self.jogos or [], slug)
 
     def abrir_diagrama(self, ident, pasta=False) -> dict:
         """Abre um arquivo de diagrama no programa padrão do Windows, ou mostra onde ele está."""
