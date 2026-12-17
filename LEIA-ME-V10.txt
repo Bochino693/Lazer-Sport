@@ -15542,3 +15542,132 @@ desenho da página. No terceiro build o .exe da 2.1.4 foi montado, abriu
 (janela nativa e modo Edge) e passou no teste da troca automática.
 NÃO CONFERIDO: o .exe no PC do dono; a montagem física (os pinos saem do
 programa e do desenho do jogo: aqui ninguém ligou os fios).
+
+
+185. 12x SEM JUROS, SEM ACRÉSCIMO DO CARTÃO, POR OBJETO (OS SIMULADORES KIDS)
+==========================================================================
+
+O PEDIDO DO DONO (17/12/2026). As artes de lançamento dos quatro
+simuladores (Moto, Carro, Lancha e Avião Kids, brinquedos 86 a 89, e as
+promoções deles, 12 a 15, todos a R$ 5.990,00) dizem "em até 12x sem juros
+no cartão" = 12x de R$ 499,17. O site mostrava "R$ 6.708,80 no cartão ...
+10x de R$ 670,88": a regra do site inteiro (seções 98 e 99) põe + 12% no
+cartão e para em 10x. Perguntado, o dono respondeu: "Liberar 12x sem
+juros" -- só para esses simuladores e as promoções deles. O resto do site
+NÃO muda.
+
+A CAUSA. core/parcelas_texto.py tinha um teto só (PARCELAS_NO_MAXIMO = 10)
+e um acréscimo só (ACRESCIMO_CARTAO = 12%) para todo objeto.
+
+A REGRA NOVA (core/parcelas_texto.py; a conta continua uma só, para a tela,
+o servidor e a conferência do pagamento):
+  * `parcelas_sem_juros` de cada objeto vai de 1 a 12 (antes 1 a 10;
+    SEM_JUROS_NO_MAXIMO = 12). 13 é recusado no painel.
+  * o campo novo `cartao_sem_acrescimo` ("Sem acréscimo do cartão",
+    padrão desligado = a regra de sempre, + 12%) em Brinquedos,
+    PecasReposicao, Combos e Promocoes. Ligado, o cartão custa o mesmo que
+    o Pix: a Lazer & Sport assume a taxa do cartão.
+  * o máximo de vezes de um item é max(10, as vezes sem juros dele): só o
+    objeto liberado com 11x ou 12x passa de 10x. Um objeto sem mexer no
+    painel continua exatamente como era (+ 12%, sem juros até 6x ou 10x,
+    no máximo 10x) -- os testes de antes passam sem mudar a expectativa
+    (só os dois que diziam "11 é inválido" passaram a dizer "13").
+  * PEDIDO MISTO: cada parte com a sua regra -- o acréscimo dela (12% ou
+    nada) e os juros Price acima das vezes sem juros dela. O pedido vai
+    até o maior máximo entre as partes. Ex.: um simulador (12x, sem
+    acréscimo) + um brinquedo comum de R$ 5.990 (6x): R$ 12.698,80 no
+    cartão (5.990 + 6.708,80), sem juros até 6x e, de 7x a 12x, com juros
+    só na parte do brinquedo comum.
+  * As vezes de um objeto andam com a regra junto: `Vezes`, um int (6, 10,
+    12) com o atributo `sem_acrescimo`. sem_juros_do_objeto(objeto) e a
+    propriedade .sem_juros_no_cartao de cada modelo devolvem Vezes; assim
+    os cards, as páginas, a vitrine da home, a loja, o carrinho e o
+    checkout recebem a regra pelo mesmo caminho por onde já recebiam as
+    vezes (nada a mudar nos 15 lugares que chamam o bloco de preço). As
+    partes de um pedido aceitam (valor, vezes) ou (valor, vezes, sem
+    acréscimo). O Vezes passa pelo cache (pickle) com a regra.
+  * O PEDIDO GUARDA A REGRA: ItemPedido.cartao_sem_acrescimo (junto das
+    parcelas_sem_juros, na hora da reserva). Mudar o produto depois não
+    muda o pedido reservado; pedidos antigos: falso (+ 12%).
+  * As migrações antigas (0195, 0199) e a Black Friday chamam
+    condicoes_em_6x sem a regra: continuam iguais.
+
+NA TELA.
+  * O bloco de preço (core/templatetags/precos.py,
+    partials/preco_pix_cartao.html): o objeto sem acréscimo mostra "Mesmo
+    preço no Pix e no cartão" no lugar do cartão riscado (quando não há o
+    "de" da promoção), o Pix grande e "ou em até 12x de R$ 499,17 sem juros
+    no cartão" -- sem o preço de cartão maior e sem desconto inventado. Com
+    o "de", o "de" continua riscado. {% preco_pix_cartao %} aceita também
+    sem_acrescimo=True. CSS novo no fim do ls-tema.css.
+  * As condições das promoções: "Em até 12x sem juros" numa promoção 12x
+    sem acréscimo vira "Em até 12x de R$ 499,17 sem juros no cartão" (e não
+    10x de R$ 670,88). As promoções 12 a 15 de hoje nem falam de parcelas.
+  * O carrinho (CarrinhoView, carrinho.html): o acréscimo do carrinho
+    inteiro sai da conta do pagamento (12%, nada, ou o meio-termo de um
+    carrinho misto), com as vezes sem juros e o máximo. Só sem acréscimo:
+    "ou em até 12x de R$ 499,17 sem juros no cartão".
+  * O pagamento (PaymentView, payment.html): o "no cartão" é a 1x das
+    opções (antes, o total + 12% fixo); "ou o mesmo valor no cartão de
+    crédito, em até 12x ..."; a grade "Em quantas vezes?" vai até 12x (com
+    12 botões, 4 colunas no PC -- 3 fileiras inteiras; 2 no celular).
+
+O PAINEL (gestao/includes/sem_juros.html, nos cadastros de brinquedos,
+peças, combos e promoções): os chips "11x" e "12x" e a chave "Sem acréscimo
+do cartão" ("O cartão custa o mesmo que o Pix, sem os 12%: a Lazer & Sport
+assume a taxa do cartão"). O editar preenche a chave (JSON do brinquedo e
+da peça; data-sem-acrescimo no combo e na promoção). CSS novo no fim do
+gestao_integrada.css, só com as variáveis do tema (sol, lua, eclipse). A
+caixa desmarcada não vai no POST: desmarcar volta os 12%.
+
+O MERCADO PAGO. O código não muda de jeito: o Brick abre com o total das
+vezes escolhidas e min = max = essas vezes; processar_cartao aceita só as
+vezes possíveis do pedido (agora até 12) e manda o total delas
+(transaction_amount 5990.00, installments 12); pagamento_confere_com_pedido
+confere pela mesma conta. Na CONTA do Mercado Pago o dono precisa liberar o
+"Parcelamento sem juros" (o vendedor assume) ATÉ 12x -- Seu negócio >
+Custos > Taxas e parcelas > Checkout (o mesmo lugar das seções 98 e 99, que
+pediam "até 10x"), sem valor mínimo por parcela. Sem isso, em 11x e 12x o
+Mercado Pago põe os juros DELE em cima do cliente (ou o cartão nem oferece
+essas vezes). Os outros produtos continuam parando em 10x pelo site. O
+custo do 12x sai da margem da Lazer & Sport (é o "vendedor assume").
+
+APLICAR NOS SIMULADORES (depois do deploy, pelo painel; não foi feito no
+banco do ar por este commit): o script de ensaio aplicar_12x.cjs abre o
+"Editar" de cada brinquedo (86 a 89) e de cada promoção (12 a 15), marca
+"12x" e liga "Sem acréscimo do cartão", salva pelo formulário inteiro e
+confere o site público no PC e no celular. Ensaiado num servidor local com
+dados sintéticos: os 8 salvos sem perder nenhum outro campo e as 16 telas
+"OK".
+
+Arquivos: core/parcelas_texto.py, core/models.py, core/migrations/
+0249_cartao_sem_acrescimo_e_ate_12x.py (só esquema, sem RunPython),
+core/checkout.py, core/views.py, core/views_gestao_produtos.py,
+core/templatetags/precos.py, core/templates/partials/preco_pix_cartao.html,
+core/templates/carrinho.html, core/templates/payment.html,
+core/templates/gestao/includes/sem_juros.html, combos_adm.html,
+promocoes_adm.html, core/static/site/paginas/gestao-{brinquedos,pecas,
+combos,promocoes}_adm.js, core/static/site/ls-tema.css,
+core/static/site/paginas/payment.css,
+sistema_interno/static/interno/gestao_integrada.css.
+
+TESTES. core/tests_12x_sem_acrescimo.py (25): 12x sem acréscimo (R$
+5.990,00 em 12x de R$ 499,17), 12x com acréscimo, o padrão que não mudou,
+os limites (12 vale, 13 não; a chave), o Vezes pelo cache, o pedido misto
+(com um brinquedo 6x e com uma promoção 10x), as condições da promoção, o
+bloco de preço (card, com o "de", o comum igual), o painel -> a loja e a
+página (brinquedo, promoção, peça; 13x recusado sem mudar nada; desligar
+volta os 12%; os quatro formulários com a chave e o 12x), o carrinho, a
+reserva que guarda a regra, a conferência do pagamento (5.990 confere;
+6.708,80 não), a tela de pagamento (até 12x) e o processar_cartao
+(installments 12 e transaction_amount 5990.00; 13x recusado; o brinquedo
+comum continua parando em 10x).
+  DJANGO_SETTINGS_MODULE=lazer.settings_test /home/user/.venv-ls/bin/python \
+    manage.py test core sistema_interno contas rh --parallel 1
+
+CONFERIDO NA TELA (servidor local, dados sintéticos; 1366 e 390 px): o card
+na loja, no catálogo e nas ofertas da home, a página do produto e da
+promoção, o carrinho só com o simulador e misto, a grade do pagamento (12
+botões) e o formulário do painel nos temas lua, sol e eclipse.
+NÃO CONFERIDO: o pagamento de verdade em 12x no Mercado Pago (depende da
+conta liberar o 12x).

@@ -13,6 +13,18 @@ A regra (LEIA-ME seções 98 e 99):
     (settings.JUROS_CARTAO_AO_MES, padrão 2,99%) sobre o valor do cartão;
   * cada parcela de pelo menos R$ 5,00 (o mínimo do Mercado Pago).
 
+O 12x SEM ACRÉSCIMO (LEIA-ME seção 185): um objeto pode ir até 12x sem juros
+(`parcelas_sem_juros` de 1 a 12) e ter o campo `cartao_sem_acrescimo` ligado
+-- aí o cartão custa o mesmo que o Pix (a Lazer & Sport assume a taxa). O
+máximo de vezes de um item é max(10, as vezes sem juros dele): só quem foi
+liberado no painel passa de 10x. O dono, sobre os simuladores Kids: "Liberar
+12x sem juros". O resto do site continua + 12% em até 10x.
+
+As vezes sem juros de um objeto andam com a regra do acréscimo junto: `Vezes`
+é um número inteiro (o mesmo de antes, para as telas e as contas) que sabe se
+o objeto é "sem acréscimo". Assim o card, a página, o carrinho e o checkout
+recebem a regra inteira pelo mesmo caminho por onde já recebiam as vezes.
+
 Quem cobra os juros é o SITE, não o Mercado Pago: lá o parcelamento fica todo
 "sem juros" (o vendedor assume) até 10x, e o site manda o total certo de cada
 número de parcelas. Assim cada objeto tem a sua regra, coisa que a conta do
@@ -32,7 +44,8 @@ import re
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 ACRESCIMO_CARTAO = Decimal("0.12")
-PARCELAS_NO_MAXIMO = 10
+PARCELAS_NO_MAXIMO = 10     # o site: até 10x (o item liberado no painel vai até as vezes dele)
+SEM_JUROS_NO_MAXIMO = 12    # um objeto vai até 12x sem juros (seção 185)
 PARCELA_MINIMA = Decimal("5.00")
 SEM_JUROS_PADRAO = 6        # brinquedos, peças e combos
 SEM_JUROS_PROMOCAO = 10     # promoções
@@ -80,13 +93,45 @@ def juros_ao_mes():
 # ----------------------------------------------------------------------
 # Quantas vezes sem juros
 # ----------------------------------------------------------------------
-def normalizar_sem_juros(valor, padrao=SEM_JUROS_PADRAO):
-    """De 1 a 10; vazio ou inválido, o padrão."""
+class Vezes(int):
+    """As vezes sem juros de um objeto, com a regra do acréscimo junto.
+
+    É um int (6, 10, 12...) para tudo que já fazia conta com as vezes; o
+    atributo `sem_acrescimo` diz se o cartão deste objeto custa o mesmo que
+    o Pix (seção 185). Um int comum vale como "com acréscimo" (+ 12%).
+    """
+
+    def __new__(cls, vezes, sem_acrescimo=False):
+        numero = super().__new__(cls, vezes)
+        numero.sem_acrescimo = bool(sem_acrescimo)
+        return numero
+
+
+def e_sem_acrescimo(sem_juros, sem_acrescimo=None):
+    """A regra do acréscimo: a dita (`sem_acrescimo`), ou a que vem nas vezes."""
+    if sem_acrescimo is not None:
+        return bool(sem_acrescimo)
+    return bool(getattr(sem_juros, "sem_acrescimo", False))
+
+
+def acrescimo(sem_acrescimo=False):
+    """O acréscimo do cartão: 12%, ou nada para o objeto "sem acréscimo"."""
+    return Decimal(0) if sem_acrescimo else ACRESCIMO_CARTAO
+
+
+def normalizar_sem_juros(valor, padrao=SEM_JUROS_PADRAO, sem_acrescimo=None):
+    """De 1 a 12; vazio ou inválido, o padrão. Guarda a regra do acréscimo (Vezes)."""
+    regra = e_sem_acrescimo(valor, sem_acrescimo)
     try:
         numero = int(valor)
     except (TypeError, ValueError):
-        return padrao
-    return max(1, min(PARCELAS_NO_MAXIMO, numero))
+        numero = int(padrao)
+    return Vezes(max(1, min(SEM_JUROS_NO_MAXIMO, numero)), regra)
+
+
+def maximo_do_item(sem_juros):
+    """Até quantas vezes um item vai no cartão: 10, ou as vezes sem juros dele (11x, 12x)."""
+    return max(PARCELAS_NO_MAXIMO, int(sem_juros))
 
 
 def padrao_do_tipo(tipo):
@@ -95,37 +140,49 @@ def padrao_do_tipo(tipo):
 
 
 def sem_juros_do_objeto(objeto):
-    """As vezes sem juros de um brinquedo, peça, combo ou promoção (o campo, ou o padrão)."""
+    """As vezes sem juros de um brinquedo, peça, combo ou promoção (o campo, ou o padrão).
+
+    Devolve `Vezes`: o número, com o "sem acréscimo do cartão" do objeto junto.
+    """
     if objeto is None:
-        return SEM_JUROS_PADRAO
+        return Vezes(SEM_JUROS_PADRAO)
     meta = getattr(objeto, "_meta", None)
     padrao = padrao_do_tipo(getattr(meta, "model_name", "") or type(objeto).__name__)
-    return normalizar_sem_juros(getattr(objeto, "parcelas_sem_juros", None), padrao)
+    return normalizar_sem_juros(
+        getattr(objeto, "parcelas_sem_juros", None), padrao,
+        sem_acrescimo=bool(getattr(objeto, "cartao_sem_acrescimo", False)),
+    )
 
 
 def ler_sem_juros(texto):
-    """O campo do painel: "" (o padrão) ou de 1 a 10. Devolve None para o padrão."""
+    """O campo do painel: "" (o padrão) ou de 1 a 12. Devolve None para o padrão."""
     texto = str(texto or "").strip().lower().rstrip("x").strip()
     if not texto or texto in ("padrao", "padrão"):
         return None
+    erro = f"As parcelas sem juros vão de 1 a {SEM_JUROS_NO_MAXIMO}."
     try:
         numero = int(texto)
     except ValueError:
-        raise ValueError("As parcelas sem juros vão de 1 a 10.")
-    if not 1 <= numero <= PARCELAS_NO_MAXIMO:
-        raise ValueError("As parcelas sem juros vão de 1 a 10.")
+        raise ValueError(erro)
+    if not 1 <= numero <= SEM_JUROS_NO_MAXIMO:
+        raise ValueError(erro)
     return numero
+
+
+def ler_sem_acrescimo(valor):
+    """A chave "Sem acréscimo do cartão" do painel (checkbox: "on", "1", "true")."""
+    return str(valor or "").strip().lower() in ("1", "on", "true", "sim")
 
 
 # ----------------------------------------------------------------------
 # O total no cartão
 # ----------------------------------------------------------------------
-def no_cartao(preco):
-    """O preço no cartão sem juros: + 12%."""
+def no_cartao(preco, sem_acrescimo=False):
+    """O preço no cartão sem juros: + 12% (ou o próprio preço, sem acréscimo)."""
     preco = _decimal(preco)
     if preco is None:
         return None
-    return _centavos(preco * (1 + ACRESCIMO_CARTAO))
+    return _centavos(preco * (1 + acrescimo(sem_acrescimo)))
 
 
 def fator_de_juros(parcelas, sem_juros, juros=None):
@@ -139,29 +196,51 @@ def fator_de_juros(parcelas, sem_juros, juros=None):
     return parcelas * i / (1 - 1 / (1 + i) ** parcelas)
 
 
-def total_no_cartao(partes, parcelas, juros=None):
-    """O total no cartão em `parcelas` vezes. `partes`: [(valor no Pix, vezes sem juros), ...]."""
-    soma = Decimal(0)
-    for valor, sem_juros in partes:
-        valor = _decimal(valor)
-        if valor is None:
+def _partes(partes):
+    """[(valor, Vezes)]: cada parte com a regra dela.
+
+    Uma parte é (valor no Pix, vezes sem juros) ou (valor, vezes, sem acréscimo);
+    sem o terceiro, a regra vem nas vezes (Vezes) ou é a de sempre (+ 12%).
+    """
+    lista = []
+    for parte in partes:
+        valor, sem_juros = parte[0], parte[1]
+        regra = parte[2] if len(parte) > 2 else None
+        if _decimal(valor) is None:
             continue
-        soma += valor * (1 + ACRESCIMO_CARTAO) * fator_de_juros(parcelas, sem_juros, juros)
+        lista.append((valor, normalizar_sem_juros(sem_juros, sem_acrescimo=e_sem_acrescimo(sem_juros, regra))))
+    return lista
+
+
+def total_no_cartao(partes, parcelas, juros=None):
+    """O total no cartão em `parcelas` vezes.
+
+    `partes`: [(valor no Pix, vezes sem juros[, sem acréscimo]), ...]. Cada parte
+    com o acréscimo dela (12% ou nada) e os juros acima das vezes dela.
+    """
+    soma = Decimal(0)
+    for valor, sem_juros in _partes(partes):
+        soma += (
+            _decimal(valor) * (1 + acrescimo(sem_juros.sem_acrescimo))
+            * fator_de_juros(parcelas, sem_juros, juros)
+        )
     return _centavos(soma)
 
 
 def opcoes_de_parcelas(partes, juros=None):
     """Cada número de parcelas possível: [{parcelas, total, parcela, sem_juros}, ...].
 
-    Vai de 1x até 10x, enquanto a parcela der pelo menos R$ 5,00. `sem_juros` é
-    verdadeiro quando nenhuma parte paga juros naquele número de vezes.
+    Vai de 1x até 10x -- ou até as vezes sem juros da parte que vai mais longe
+    (11x, 12x; seção 185) --, enquanto a parcela der pelo menos R$ 5,00.
+    `sem_juros` é verdadeiro quando nenhuma parte paga juros naquele número de vezes.
     """
-    partes = [(v, normalizar_sem_juros(s)) for v, s in partes if _decimal(v) is not None]
+    partes = _partes(partes)
     if not partes:
         return []
+    maximo = max(maximo_do_item(s) for _, s in partes)
     opcoes = []
     a_vista = total_no_cartao(partes, 1, juros)
-    for n in range(1, PARCELAS_NO_MAXIMO + 1):
+    for n in range(1, maximo + 1):
         total = total_no_cartao(partes, n, juros)
         parcela = (total / n).quantize(CENTAVO, rounding=ROUND_HALF_UP)
         if n > 1 and parcela < PARCELA_MINIMA:
@@ -176,17 +255,20 @@ def opcoes_de_parcelas(partes, juros=None):
     return opcoes
 
 
-def resumo_do_cartao(preco, sem_juros=SEM_JUROS_PADRAO, juros=None):
+def resumo_do_cartao(preco, sem_juros=SEM_JUROS_PADRAO, juros=None, sem_acrescimo=None):
     """O que o card diz de um objeto: o cartão, até quantas vezes sem juros e o máximo com juros."""
     preco = _decimal(preco)
     if preco is None:
         return None
-    opcoes = opcoes_de_parcelas([(preco, sem_juros)], juros)
+    regra = e_sem_acrescimo(sem_juros, sem_acrescimo)
+    opcoes = opcoes_de_parcelas([(preco, sem_juros, regra)], juros)
     livres = [o for o in opcoes if o["sem_juros"]]
     ultima_livre = livres[-1]
     ultima = opcoes[-1]
     return {
         "cartao": opcoes[0]["total"],
+        # o cartão custa o mesmo que o Pix (seção 185)
+        "sem_acrescimo": regra,
         "vezes": ultima_livre["parcelas"],
         "parcela": ultima_livre["parcela"],
         "vezes_com_juros": ultima["parcelas"] if not ultima["sem_juros"] else 0,

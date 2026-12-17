@@ -280,12 +280,18 @@ class Brinquedos(Prime):
         null=True,
         blank=True,
     )
-    # Até quantas vezes SEM JUROS no cartão (LEIA-ME seção 99). Vazio: o padrão
-    # do site (6x). Acima disso, com juros (core/parcelas_texto.py).
+    # Até quantas vezes SEM JUROS no cartão (LEIA-ME seções 99 e 185: de 1 a 12).
+    # Vazio: o padrão do site (6x). Acima disso, com juros (core/parcelas_texto.py).
     parcelas_sem_juros = models.PositiveSmallIntegerField(
         "Parcelas sem juros no cartão", null=True, blank=True,
-        validators=[MinValueValidator(1), MaxValueValidator(10)],
+        validators=[MinValueValidator(1), MaxValueValidator(12)],
         help_text="Vazio: o padrão do site (6x). Acima disso, com juros.",
+    )
+    # O 12x SEM ACRÉSCIMO (LEIA-ME seção 185): ligado, o cartão custa o mesmo
+    # que o Pix (sem os 12%) -- a Lazer & Sport assume a taxa do cartão.
+    cartao_sem_acrescimo = models.BooleanField(
+        "Sem acréscimo do cartão", default=False,
+        help_text="Ligado: o cartão custa o mesmo que o Pix; a Lazer & Sport assume a taxa do cartão.",
     )
 
     @property
@@ -1617,12 +1623,18 @@ class PecasReposicao(Prime):
     )
     preco_venda = models.DecimalField(decimal_places=2, max_digits=9, null=True, blank=True)
     preco_fornecedor = models.DecimalField(decimal_places=2, max_digits=9, null=True, blank=True)
-    # Até quantas vezes SEM JUROS no cartão (LEIA-ME seção 99). Vazio: o padrão
-    # do site (6x). Acima disso, com juros (core/parcelas_texto.py).
+    # Até quantas vezes SEM JUROS no cartão (LEIA-ME seções 99 e 185: de 1 a 12).
+    # Vazio: o padrão do site (6x). Acima disso, com juros (core/parcelas_texto.py).
     parcelas_sem_juros = models.PositiveSmallIntegerField(
         "Parcelas sem juros no cartão", null=True, blank=True,
-        validators=[MinValueValidator(1), MaxValueValidator(10)],
+        validators=[MinValueValidator(1), MaxValueValidator(12)],
         help_text="Vazio: o padrão do site (6x). Acima disso, com juros.",
+    )
+    # O 12x SEM ACRÉSCIMO (LEIA-ME seção 185): ligado, o cartão custa o mesmo
+    # que o Pix (sem os 12%) -- a Lazer & Sport assume a taxa do cartão.
+    cartao_sem_acrescimo = models.BooleanField(
+        "Sem acréscimo do cartão", default=False,
+        help_text="Ligado: o cartão custa o mesmo que o Pix; a Lazer & Sport assume a taxa do cartão.",
     )
 
     @property
@@ -1872,12 +1884,18 @@ class Combos(Prime):
         related_name='combos'
     )
     valor_combo = models.DecimalField(decimal_places=2, max_digits=10)
-    # Até quantas vezes SEM JUROS no cartão (LEIA-ME seção 99). Vazio: o padrão
-    # do site (6x). Acima disso, com juros (core/parcelas_texto.py).
+    # Até quantas vezes SEM JUROS no cartão (LEIA-ME seções 99 e 185: de 1 a 12).
+    # Vazio: o padrão do site (6x). Acima disso, com juros (core/parcelas_texto.py).
     parcelas_sem_juros = models.PositiveSmallIntegerField(
         "Parcelas sem juros no cartão", null=True, blank=True,
-        validators=[MinValueValidator(1), MaxValueValidator(10)],
+        validators=[MinValueValidator(1), MaxValueValidator(12)],
         help_text="Vazio: o padrão do site (6x). Acima disso, com juros.",
+    )
+    # O 12x SEM ACRÉSCIMO (LEIA-ME seção 185): ligado, o cartão custa o mesmo
+    # que o Pix (sem os 12%) -- a Lazer & Sport assume a taxa do cartão.
+    cartao_sem_acrescimo = models.BooleanField(
+        "Sem acréscimo do cartão", default=False,
+        help_text="Ligado: o cartão custa o mesmo que o Pix; a Lazer & Sport assume a taxa do cartão.",
     )
 
     @property
@@ -1963,12 +1981,18 @@ class Promocoes(Prime):
     # O último dia da promoção (inclusive). Depois dele ela some do site
     # sozinha; vazia, vale até ser desligada.
     valida_ate = models.DateField(null=True, blank=True, verbose_name="Válida até")
-    # Até quantas vezes SEM JUROS no cartão (LEIA-ME seção 99). Vazio: o padrão
-    # do site (promoções em 10x). Acima disso, com juros (core/parcelas_texto.py).
+    # Até quantas vezes SEM JUROS no cartão (LEIA-ME seções 99 e 185: de 1 a 12).
+    # Vazio: o padrão do site (promoções em 10x). Acima disso, com juros (core/parcelas_texto.py).
     parcelas_sem_juros = models.PositiveSmallIntegerField(
         "Parcelas sem juros no cartão", null=True, blank=True,
-        validators=[MinValueValidator(1), MaxValueValidator(10)],
+        validators=[MinValueValidator(1), MaxValueValidator(12)],
         help_text="Vazio: o padrão do site (promoções em 10x). Acima disso, com juros.",
+    )
+    # O 12x SEM ACRÉSCIMO (LEIA-ME seção 185): ligado, o cartão custa o mesmo
+    # que o Pix (sem os 12%) -- a Lazer & Sport assume a taxa do cartão.
+    cartao_sem_acrescimo = models.BooleanField(
+        "Sem acréscimo do cartão", default=False,
+        help_text="Ligado: o cartão custa o mesmo que o Pix; a Lazer & Sport assume a taxa do cartão.",
     )
 
     @property
@@ -3134,12 +3158,17 @@ class ItemPedido(Prime):
     # cartão cobra os juros deste item só acima delas. Vazio (pedidos antigos):
     # o padrão do tipo (promoção 10x, o resto 6x).
     parcelas_sem_juros = models.PositiveSmallIntegerField("Parcelas sem juros", null=True, blank=True)
+    # O cartão deste item saiu sem os 12% (o objeto "sem acréscimo" na hora do
+    # pedido; LEIA-ME seção 185). Pedidos antigos: falso (a regra de sempre).
+    cartao_sem_acrescimo = models.BooleanField("Sem acréscimo do cartão", default=False)
 
     @property
     def sem_juros_no_cartao(self):
         from .parcelas_texto import normalizar_sem_juros, padrao_do_tipo
 
-        return normalizar_sem_juros(self.parcelas_sem_juros, padrao_do_tipo(self.tipo_item))
+        return normalizar_sem_juros(
+            self.parcelas_sem_juros, padrao_do_tipo(self.tipo_item), sem_acrescimo=self.cartao_sem_acrescimo,
+        )
 
     def __str__(self):
         return f"{self.nome_item} (x{self.quantidade})"

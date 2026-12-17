@@ -99,6 +99,7 @@
                 data-description="{{ combo.descricao|escape }}"
                 data-price="{{ combo.valor_combo|unlocalize }}"
                 data-sem-juros="{{ combo.parcelas_sem_juros|default_if_none:'' }}"
+                data-sem-acrescimo="{{ combo.cartao_sem_acrescimo|yesno:'1,0' }}"
                 data-toys="{% for brinquedo in combo.brinquedos.all %}{{ brinquedo.id }}{% if not forloop.last %},{% endif %}{% endfor %}"
                 data-active="{{ combo.ativo|yesno:'true,false' }}"
                 data-image="{% if combo.imagem_combo %}{{ combo.imagem_combo.url }}{% endif %}"

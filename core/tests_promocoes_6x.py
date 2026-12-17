@@ -61,7 +61,9 @@ class VezesSemJurosPorObjetoTests(SimpleTestCase):
         self.assertIsNone(ler_sem_juros("padrão"))
         self.assertEqual(ler_sem_juros("8"), 8)
         self.assertEqual(ler_sem_juros("8x"), 8)
-        for ruim in ("0", "11", "dez"):
+        # até 12x (seção 185); 13 já não vale
+        self.assertEqual(ler_sem_juros("12"), 12)
+        for ruim in ("0", "13", "dez"):
             with self.assertRaises(ValueError):
                 ler_sem_juros(ruim)
 

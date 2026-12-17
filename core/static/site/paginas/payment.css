@@ -879,3 +879,13 @@
             "cid  cid  cid  cid  uf   uf";
     }
 }
+
+/* ======================================================================
+   AS 12 VEZES (LEIA-ME seção 185): com um item liberado até 12x, a grade
+   "Em quantas vezes?" tem 12 botões. Em 4 colunas ficam 3 fileiras
+   inteiras (em 5, sobravam 2 botões sozinhos na última); no celular
+   continuam as 2 colunas (6 fileiras inteiras).
+   ====================================================================== */
+@media (min-width: 521px) {
+    .ck-parcelas-grade[data-vezes="12"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

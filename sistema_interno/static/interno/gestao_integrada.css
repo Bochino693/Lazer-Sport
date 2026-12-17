@@ -768,3 +768,35 @@
   .gestao-integrada .ls-content .sc-acoes>form{flex:1 1 140px}
   .gestao-integrada .ls-content .sc-botao{width:100%}
 }
+
+/* ----------------------------------------------------------------------
+   "SEM ACRÉSCIMO DO CARTÃO" (LEIA-ME seção 185, gestao/includes/sem_juros.html)
+   A chave embaixo das parcelas sem juros, nos cadastros de promoções,
+   brinquedos, peças e combos. Ligada, o cartão custa o mesmo que o Pix (a
+   Lazer & Sport assume a taxa). Só variáveis do tema: o trilho no verniz,
+   verde quando ligada, o acento no foco.
+   ---------------------------------------------------------------------- */
+.gestao-integrada .ls-content .sj-chave{
+  position:relative;display:flex;align-items:flex-start;gap:12px;margin:4px 0 0;padding:12px 14px;
+  border-radius:16px;border:1.5px dashed var(--line);cursor:pointer;user-select:none;min-width:0;
+  transition:border-color .15s ease,background .15s ease;
+}
+.gestao-integrada .ls-content .sj-chave:hover{border-color:var(--green-linha)}
+.gestao-integrada .ls-content .sj-chave:has(input:checked){
+  border-style:solid;border-color:var(--green-linha);background:rgba(var(--green-rgb),.08);
+}
+.gestao-integrada .ls-content .sj-chave input{position:absolute;opacity:0;width:1px!important;height:1px!important;pointer-events:none}
+.gestao-integrada .ls-content .sj-chave-trilho{
+  position:relative;flex:0 0 auto;width:46px;height:26px;margin-top:1px;border-radius:999px;
+  background:rgba(var(--verniz-rgb),.16);transition:background .2s ease;
+}
+.gestao-integrada .ls-content .sj-chave-trilho::after{
+  content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;
+  background:var(--text-2);box-shadow:0 2px 6px rgba(var(--sombra-rgb),.3);transition:transform .2s ease,background .2s ease;
+}
+.gestao-integrada .ls-content .sj-chave input:checked+.sj-chave-trilho{background:var(--green)}
+.gestao-integrada .ls-content .sj-chave input:checked+.sj-chave-trilho::after{transform:translateX(20px);background:var(--green-tinta)}
+.gestao-integrada .ls-content .sj-chave input:focus-visible+.sj-chave-trilho{outline:3px solid var(--acento-claro);outline-offset:2px}
+.gestao-integrada .ls-content .sj-chave-texto{display:grid;gap:2px;min-width:0}
+.gestao-integrada .ls-content .sj-chave-texto strong{font-weight:850;font-size:.92rem;color:var(--text)}
+.gestao-integrada .ls-content .sj-chave-texto small{font-size:.8rem;color:var(--muted);line-height:1.35}

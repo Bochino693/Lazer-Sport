@@ -94,6 +94,7 @@
                 data-preco-de="{{ promo.preco_de|default_if_none:''|unlocalize }}"
                 data-validade="{{ promo.valida_ate|date:'Y-m-d' }}"
                 data-sem-juros="{{ promo.parcelas_sem_juros|default_if_none:'' }}"
+                data-sem-acrescimo="{{ promo.cartao_sem_acrescimo|yesno:'1,0' }}"
                 data-condicoes="{{ promo.condicoes }}"
                 data-busca="{{ promo.descricao|lower }} {{ promo.brinquedos.nome_brinquedo|lower }}{% for extra in promo.brinquedos_extras.all %} {{ extra.nome_brinquedo|lower }}{% endfor %}"
             >

@@ -14,6 +14,11 @@ o card promete exatamente o que o pagamento cobra.
     {% preco_pix_cartao peca.preco_venda compacto=True sem_juros=peca.sem_juros_no_cartao %}
 
 Sem `sem_juros`, vale o padrão dos brinquedos (6x).
+
+O 12x SEM ACRÉSCIMO (seção 185): `sem_juros_no_cartao` já traz a regra do
+objeto junto (parcelas_texto.Vezes); `sem_acrescimo=True` força a regra. Sem
+acréscimo, o cartão custa o mesmo que o Pix: no lugar do cartão riscado, "o
+mesmo preço no cartão", e embaixo "ou em até 12x de R$ X sem juros no cartão".
 """
 
 from django import template
@@ -28,15 +33,17 @@ def _valor(valor):
     return v if v is not None and v > 0 else None
 
 
-def _sem_juros(sem_juros):
-    return parcelas_texto.normalizar_sem_juros(sem_juros, parcelas_texto.SEM_JUROS_PADRAO)
+def _sem_juros(sem_juros, sem_acrescimo=None):
+    return parcelas_texto.normalizar_sem_juros(
+        sem_juros, parcelas_texto.SEM_JUROS_PADRAO, sem_acrescimo=sem_acrescimo,
+    )
 
 
 @register.filter
-def no_cartao(valor):
-    """O preço no cartão de crédito sem juros: + 12%."""
+def no_cartao(valor, sem_juros=None):
+    """O preço no cartão de crédito sem juros: + 12% (ou o preço, no objeto sem acréscimo)."""
     v = _valor(valor)
-    return checkout.valor_no_cartao(v) if v else None
+    return parcelas_texto.no_cartao(v, parcelas_texto.e_sem_acrescimo(sem_juros)) if v else None
 
 
 @register.filter
@@ -53,30 +60,35 @@ def parcela_cartao(valor, sem_juros=None):
     return resumo["parcela"] if resumo else None
 
 
-def dados_do_preco(valor, de=None, sem_juros=None):
+def dados_do_preco(valor, de=None, sem_juros=None, sem_acrescimo=None):
     """O que o bloco de preço mostra (também usado pelo JSON da vitrine)."""
     pix = _valor(valor)
     if not pix:
         return None
-    resumo = parcelas_texto.resumo_do_cartao(pix, _sem_juros(sem_juros))
+    resumo = parcelas_texto.resumo_do_cartao(pix, _sem_juros(sem_juros, sem_acrescimo))
     cartao = resumo["cartao"]
+    # o cartão pelo preço do Pix (seção 185): nada a riscar além do "de"
+    igual = cartao <= pix
     de = _valor(de)
-    # o riscado: o "de" da promoção (o preço normal), se houver; senão, o próprio cartão
-    riscado = de if de and de > pix else cartao
+    tem_de = bool(de and de > pix)
+    # o riscado: o "de" da promoção (o preço normal), se houver; senão, o próprio
+    # cartão -- e, sem acréscimo, nenhum (o "mesmo preço no cartão" no lugar)
+    riscado = de if tem_de else (None if igual else cartao)
     return {
         "pix": pix,
         "cartao": cartao,
+        "cartao_igual_pix": igual,
         "vezes": resumo["vezes"],
         "parcela": resumo["parcela"],
         "vezes_com_juros": resumo["vezes_com_juros"],
         "parcela_com_juros": resumo["parcela_com_juros"],
         "riscado": riscado,
-        "riscado_e_cartao": not (de and de > pix),
-        "desconto": int(round((1 - pix / riscado) * 100)) if riscado > pix else 0,
+        "riscado_e_cartao": not tem_de and not igual,
+        "desconto": int(round((1 - pix / riscado) * 100)) if riscado and riscado > pix else 0,
     }
 
 
 @register.inclusion_tag("partials/preco_pix_cartao.html")
-def preco_pix_cartao(valor, de=None, compacto=False, rotulo="", sem_juros=None):
-    dados = dados_do_preco(valor, de, sem_juros) or {}
+def preco_pix_cartao(valor, de=None, compacto=False, rotulo="", sem_juros=None, sem_acrescimo=None):
+    dados = dados_do_preco(valor, de, sem_juros, sem_acrescimo) or {}
     return {"p": dados, "compacto": compacto, "rotulo": rotulo}

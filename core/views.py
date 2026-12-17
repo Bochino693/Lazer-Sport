@@ -33,7 +33,6 @@ from sistema_interno.utils import ErroDeFormulario as ErroDeCadastroCliente
 from django.templatetags.static import static
 
 # Ciclo carrinho -> pedido reservado -> pedido pago.
-from . import parcelas_texto
 from . import checkout
 from . import conferencia_pagamento
 from . import arena, mapa_estados, painel_publico
@@ -334,9 +333,10 @@ class HomeView(View):
                 "descricao",
                 "avaliacao",
                 "valor_brinquedo",
-                # as vezes sem juros do card (LEIA-ME seção 99): fora do `only`,
-                # uma consulta por brinquedo
+                # as vezes sem juros do card (LEIA-ME seção 99) e o "sem acréscimo
+                # do cartão" (seção 185): fora do `only`, uma consulta por brinquedo
                 "parcelas_sem_juros",
+                "cartao_sem_acrescimo",
                 "voltz",
                 "altura_m",
                 "largura_m",
@@ -2971,8 +2971,9 @@ class PromocaoAdminView(AdminOnlyMixin, View):
                 messages.error(request, "A data de validade não está certa.")
                 return redirect("promocoes_admin")
 
-        # as vezes sem juros desta promoção (seção 99): vazio, o padrão (10x)
-        from .parcelas_texto import ler_sem_juros
+        # as vezes sem juros desta promoção (seção 99; até 12x, seção 185): vazio,
+        # o padrão (10x); e a chave "Sem acréscimo do cartão"
+        from .parcelas_texto import ler_sem_acrescimo, ler_sem_juros
 
         try:
             sem_juros = ler_sem_juros(request.POST.get("parcelas_sem_juros"))
@@ -2984,6 +2985,7 @@ class PromocaoAdminView(AdminOnlyMixin, View):
         promocao.preco_promocao = preco
         promocao.preco_de = preco_de
         promocao.parcelas_sem_juros = sem_juros
+        promocao.cartao_sem_acrescimo = ler_sem_acrescimo(request.POST.get("cartao_sem_acrescimo"))
         promocao.condicoes = condicoes
         promocao.valida_ate = valida_ate
         promocao.brinquedos = brinquedo
@@ -3699,6 +3701,7 @@ class BrinquedoAdmin(AdminOnlyMixin, View):
                 "nome_brinquedo": brinquedo.nome_brinquedo or "",
                 "descricao": brinquedo.descricao or "",
                 "parcelas_sem_juros": brinquedo.parcelas_sem_juros or "",
+                "cartao_sem_acrescimo": bool(brinquedo.cartao_sem_acrescimo),
                 "valor_brinquedo": (
                     formatar_decimal_br(
                         brinquedo.valor_brinquedo,
@@ -4678,8 +4681,9 @@ class BrinquedoAdmin(AdminOnlyMixin, View):
                 f"Voltagem: use no máximo {limite_voltz} caracteres."
             )
 
-        # as vezes sem juros deste brinquedo (seção 99): vazio, o padrão (6x)
-        from .parcelas_texto import ler_sem_juros
+        # as vezes sem juros deste brinquedo (seção 99; até 12x, seção 185): vazio,
+        # o padrão (6x); e a chave "Sem acréscimo do cartão"
+        from .parcelas_texto import ler_sem_acrescimo, ler_sem_juros
 
         try:
             sem_juros = ler_sem_juros(request.POST.get("parcelas_sem_juros"))
@@ -4690,6 +4694,7 @@ class BrinquedoAdmin(AdminOnlyMixin, View):
         brinquedo.descricao = descricao
         brinquedo.valor_brinquedo = preco
         brinquedo.parcelas_sem_juros = sem_juros
+        brinquedo.cartao_sem_acrescimo = ler_sem_acrescimo(request.POST.get("cartao_sem_acrescimo"))
         brinquedo.avaliacao = avaliacao if avaliacao is not None else Decimal("0")
         brinquedo.voltz = voltz
         # O SISTEMA DE FICHA POR MÁQUINA (seção 148): "sim", "nao" ou vazio
@@ -6616,14 +6621,20 @@ class CarrinhoView(LoginRequiredMixin, View):
             'valor_frete': carrinho.valor_frete,
             'total_final': carrinho.total_final,
             'pagamento_em_andamento': pagamento_em_andamento,
-            'acrescimo_cartao': str(checkout.ACRESCIMO_CARTAO),
-            # até quantas vezes o carrinho inteiro sai sem juros (seção 99): a menor
-            # das vezes dos itens; acima, com juros, até 10x
-            'sem_juros_carrinho': min(
-                (parcelas_texto.sem_juros_do_objeto(i.item) for i in carrinho.itens.all()),
-                default=checkout.SEM_JUROS_PADRAO,
-            ),
         }
+        # O cartão do carrinho (seções 99 e 185), pela mesma conta do pagamento
+        # (os itens já estão na memória: nenhuma consulta a mais). O acréscimo
+        # é o do carrinho inteiro -- 12%, nada (só itens "sem acréscimo") ou o
+        # meio-termo de um carrinho misto --, para a tela refazer a conta
+        # quando o cupom muda o total; até quantas vezes sem juros e o máximo.
+        opcoes = checkout.opcoes_do_carrinho(carrinho)
+        total = checkout.valor_monetario(carrinho.total_final) or Decimal("0.00")
+        acrescimo = (opcoes[0]["total"] / total - 1) if opcoes and total > 0 else checkout.ACRESCIMO_CARTAO
+        context.update({
+            'acrescimo_cartao': f"{max(Decimal('0'), acrescimo):.6f}",
+            'sem_juros_carrinho': checkout.sem_juros_ate(opcoes) if opcoes else checkout.SEM_JUROS_PADRAO,
+            'maximo_carrinho': opcoes[-1]["parcelas"] if opcoes else checkout.PARCELAS_NO_MAXIMO,
+        })
 
         return render(request, 'carrinho.html', context)
 
@@ -7071,14 +7082,20 @@ class PaymentView(LoginRequiredMixin, View):
             "total_itens": len(itens) if isinstance(itens, list) else itens.count(),
             "somente_pix": not request.user.is_authenticated,
             "mp_public_key": settings.MP_PUBLIC_KEY,
-            # Pix: o preço; cartão de crédito: + 12%, sem juros até as vezes de
-            # cada item e com juros acima (seções 98 e 99)
-            "total_cartao": checkout.valor_no_cartao(total_final),
             "acrescimo_cartao_pct": int(checkout.ACRESCIMO_CARTAO * 100),
             "cartao_minimo": cartao_minimo,
-            "cartao_liberado": cartao_minimo is None or checkout.valor_no_cartao(total_final) >= cartao_minimo,
         }
+        # Pix: o preço; cartão de crédito: + 12% (ou o preço, no item "sem
+        # acréscimo"), sem juros até as vezes de cada item e com juros acima
+        # (seções 98, 99 e 185): o cartão à vista é a 1x das opções
         opcoes = checkout.opcoes_do_pedido(reserva) if reserva else checkout.opcoes_do_carrinho(carrinho)
+        total_cartao = opcoes[0]["total"] if opcoes else checkout.valor_no_cartao(total_final)
+        context.update({
+            "total_cartao": total_cartao,
+            # o pedido todo "sem acréscimo": o cartão custa o mesmo que o Pix
+            "cartao_igual_pix": bool(opcoes) and total_cartao == checkout.valor_monetario(total_final),
+            "cartao_liberado": cartao_minimo is None or total_cartao >= cartao_minimo,
+        })
         sem_juros = checkout.sem_juros_ate(opcoes)
         livre = checkout.opcao_escolhida(opcoes, sem_juros) or {"parcela": context["total_cartao"]}
         context.update({
@@ -9126,8 +9143,9 @@ class ComboAdminView(AdminOnlyMixin, View):
             )
             return redirect("combos_admin")
 
-        # as vezes sem juros deste combo (seção 99): vazio, o padrão (6x)
-        from .parcelas_texto import ler_sem_juros
+        # as vezes sem juros deste combo (seção 99; até 12x, seção 185): vazio,
+        # o padrão (6x); e a chave "Sem acréscimo do cartão"
+        from .parcelas_texto import ler_sem_acrescimo, ler_sem_juros
 
         try:
             sem_juros = ler_sem_juros(request.POST.get("parcelas_sem_juros"))
@@ -9139,6 +9157,7 @@ class ComboAdminView(AdminOnlyMixin, View):
         combo.valor_combo = valor_combo
         combo.ativo = ativo
         combo.parcelas_sem_juros = sem_juros
+        combo.cartao_sem_acrescimo = ler_sem_acrescimo(request.POST.get("cartao_sem_acrescimo"))
 
         if imagem:
             combo.imagem_combo = imagem

@@ -1,7 +1,10 @@
 {% comment %}
-  "Parcelas sem juros no cartão" (LEIA-ME seção 99): chips de rádio, como o
-  resto do painel (nada de <select>). Vazio = o padrão do site ({{ padrao }}x);
-  de 1x a 10x, o deste objeto. Acima das vezes escolhidas, o cartão cobra juros.
+  "Parcelas sem juros no cartão" (LEIA-ME seções 99 e 185): chips de rádio, como
+  o resto do painel (nada de <select>). Vazio = o padrão do site ({{ padrao }}x);
+  de 1x a 12x, o deste objeto (11x e 12x levam o cartão deste objeto além dos
+  10x do site). Acima das vezes escolhidas, o cartão cobra juros.
+  A chave "Sem acréscimo do cartão" (seção 185): ligada, o cartão custa o mesmo
+  que o Pix -- a Lazer & Sport assume a taxa do cartão. Desligada, + 12%.
   Uso: {% include "gestao/includes/sem_juros.html" with padrao=6 rotulo_id="toySemJurosRotulo" %}
 {% endcomment %}<div class="sj-campo">
   <span class="sj-rotulo" id="{{ rotulo_id }}"><i class="bi bi-credit-card-2-front" aria-hidden="true"></i> Parcelas sem juros no cartão</span>
@@ -9,6 +12,16 @@
     <label class="sj-chip sj-chip--padrao"><input type="radio" name="parcelas_sem_juros" value="" checked><span>Padrão · {{ padrao }}x</span></label>
     {% for n in "123456789"|make_list %}<label class="sj-chip"><input type="radio" name="parcelas_sem_juros" value="{{ n }}"><span>{{ n }}x</span></label>{% endfor %}
     <label class="sj-chip"><input type="radio" name="parcelas_sem_juros" value="10"><span>10x</span></label>
+    <label class="sj-chip"><input type="radio" name="parcelas_sem_juros" value="11"><span>11x</span></label>
+    <label class="sj-chip"><input type="radio" name="parcelas_sem_juros" value="12"><span>12x</span></label>
   </div>
-  <p class="sj-ajuda">No Pix, o preço. No cartão, o preço + 12%: sem juros até aqui e, acima, com juros (até 10x).</p>
+  <p class="sj-ajuda">No Pix, o preço. No cartão, o preço + 12%: sem juros até aqui e, acima, com juros (até 10x; com 11x ou 12x, este objeto vai até essas vezes).</p>
+  <label class="sj-chave">
+    <input type="checkbox" name="cartao_sem_acrescimo" value="1" data-sem-acrescimo>
+    <span class="sj-chave-trilho" aria-hidden="true"></span>
+    <span class="sj-chave-texto">
+      <strong>Sem acréscimo do cartão</strong>
+      <small>O cartão custa o mesmo que o Pix, sem os 12%: a Lazer &amp; Sport assume a taxa do cartão. Ex.: R$ 5.990,00 no Pix ou 12x de R$ 499,17 sem juros.</small>
+    </span>
+  </label>
 </div>

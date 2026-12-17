@@ -294,8 +294,12 @@ def reservar_pedido(carrinho, usuario=None):
         mp_fingerprint=assinatura,
     )
 
-    ItemPedido.objects.bulk_create([
-        ItemPedido(
+    linhas = []
+    for item in travado.itens.select_related("content_type"):
+        # as vezes sem juros do objeto agora (seção 99) e se o cartão dele sai
+        # sem os 12% (seção 185): o cartão deste pedido segue esta regra
+        regra = _parcelas.sem_juros_do_objeto(item.item)
+        linhas.append(ItemPedido(
             pedido=pedido,
             content_type=item.content_type,
             object_id=item.object_id,
@@ -305,11 +309,10 @@ def reservar_pedido(carrinho, usuario=None):
             preco_unitario=valor_monetario(item.preco_unitario) or Decimal("0.00"),
             quantidade=item.quantidade,
             subtotal=valor_monetario(item.subtotal) or Decimal("0.00"),
-            # as vezes sem juros do objeto agora (seção 99): o cartão deste pedido segue esta
-            parcelas_sem_juros=_parcelas.sem_juros_do_objeto(item.item),
-        )
-        for item in travado.itens.select_related("content_type")
-    ])
+            parcelas_sem_juros=int(regra),
+            cartao_sem_acrescimo=regra.sem_acrescimo,
+        ))
+    ItemPedido.objects.bulk_create(linhas)
 
     # O carrinho se esvazia aqui: a partir de agora o compromisso está no
     # pedido, e é ele que o cliente vê em Meus Pedidos.
@@ -380,14 +383,16 @@ def referencia_do_pedido(pedido):
     return f"pedido:{pedido.id}"
 
 
-# O PREÇO DO SITE (LEIA-ME seções 98 e 99; a conta mora em core/parcelas_texto.py).
+# O PREÇO DO SITE (LEIA-ME seções 98, 99 e 185; a conta mora em core/parcelas_texto.py).
 # Pix (e qualquer forma à vista): o preço cadastrado. Cartão de crédito: o
 # total + 12%, em até 10x; SEM JUROS até as vezes de cada objeto (promoções
 # 10x, brinquedos, peças e combos 6x, ou o que o painel disser no objeto) e,
-# acima, com os juros da tabela Price -- cobrados pelo site, item a item. No
-# Mercado Pago o parcelamento fica todo "sem juros" (o vendedor assume) até 10x,
-# sem valor mínimo por parcela: o site manda o total certo de cada número de
-# vezes. A regra vale na tela, no servidor e na conferência do pagamento.
+# acima, com os juros da tabela Price -- cobrados pelo site, item a item. O
+# objeto liberado no painel vai até 12x sem juros e pode sair "sem acréscimo"
+# (o cartão pelo preço do Pix): cada item com a regra dele. No Mercado Pago o
+# parcelamento fica todo "sem juros" (o vendedor assume) até 12x, sem valor
+# mínimo por parcela: o site manda o total certo de cada número de vezes. A
+# regra vale na tela, no servidor e na conferência do pagamento.
 ACRESCIMO_CARTAO = _parcelas.ACRESCIMO_CARTAO
 PARCELAS_NO_MAXIMO = _parcelas.PARCELAS_NO_MAXIMO
 PARCELA_MINIMA = _parcelas.PARCELA_MINIMA
@@ -435,7 +440,7 @@ def partes_do_carrinho(carrinho):
 
 
 def opcoes_do_pedido(pedido):
-    """[{parcelas, total, parcela, sem_juros}, ...] do pedido, de 1x até 10x."""
+    """[{parcelas, total, parcela, sem_juros}, ...] do pedido, de 1x até 10x (ou 12x, seção 185)."""
     return _parcelas.opcoes_de_parcelas(partes_do_pedido(pedido))
 
 

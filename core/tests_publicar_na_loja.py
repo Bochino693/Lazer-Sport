@@ -79,7 +79,7 @@ class PublicarNaLojaTests(TestCase):
         self.client.force_login(self.equipe)
         self.client.post("/site/promocoes/", {
             "acao": "criar", "descricao": "Errada", "brinquedos": [str(self.brinquedo.pk)],
-            "preco_promocao": "5.990,00", "ativo": "on", "parcelas_sem_juros": "11",
+            "preco_promocao": "5.990,00", "ativo": "on", "parcelas_sem_juros": "13",  # até 12x (seção 185)
         }, **INTERNO)
         self.assertFalse(Promocoes.objects.exists())
 

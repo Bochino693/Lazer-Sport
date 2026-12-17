@@ -3076,3 +3076,24 @@ html.ls-escuro:not(#_):not(#__) .card-mini .img-area .ls-kit-selo,
     html.ls-escuro:not(#_):not(#__) .card-mini .img-area .ls-kit-selo { top: 7px; left: 7px; padding: 3px 7px 3px 6px; font-size: .58rem; }
     .ls-kit-itens { font-size: .68rem; }
 }
+
+/* ======================================================================
+   O CARTÃO PELO PREÇO DO PIX (LEIA-ME seção 185)
+
+   O objeto "sem acréscimo do cartão" (os simuladores Kids em 12x sem juros):
+   o cartão custa o mesmo que o Pix, então não há cartão para riscar. No
+   lugar do riscado, a mesma linha diz "Mesmo preço no Pix e no cartão" --
+   o card guarda a altura dos vizinhos e a vantagem fica dita.
+   partials/preco_pix_cartao.html.
+   ====================================================================== */
+.ls-preco-de--igual {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    max-width: 100%;
+    color: #ffd86b;
+    line-height: 1.25;
+}
+
+.ls-preco-de--igual i { font-size: .9em; opacity: .9; }

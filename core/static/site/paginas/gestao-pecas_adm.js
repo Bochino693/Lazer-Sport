@@ -68,7 +68,7 @@
       document.getElementById("pecaDescricao").value = peca.descricao_peca || "";
       document.getElementById("pecaVenda").value = peca.preco_venda || "";
       document.getElementById("pecaFornecedor").value = peca.preco_fornecedor || "";
-      marcarSemJuros(form, peca.parcelas_sem_juros);
+      marcarSemJuros(form, peca.parcelas_sem_juros, Boolean(peca.cartao_sem_acrescimo));
       document.getElementById("pecaAtivo").checked = !!peca.ativo;
 
       var ids = peca.categorias_ids || [];
@@ -206,9 +206,12 @@
 })();
 
 // As vezes sem juros (LEIA-ME seção 99): os chips de rádio do cadastro.
-function marcarSemJuros(raiz, valor) {
+// E a chave "Sem acréscimo do cartão" (seção 185): o cartão pelo preço do Pix.
+function marcarSemJuros(raiz, valor, semAcrescimo) {
     var alvo = String(valor || "");
     var chips = (raiz || document).querySelectorAll('input[name="parcelas_sem_juros"]');
     chips.forEach(function (chip) { chip.checked = chip.value === alvo; });
     if (![].some.call(chips, function (chip) { return chip.checked; }) && chips[0]) chips[0].checked = true;
+    var chave = (raiz || document).querySelector('input[name="cartao_sem_acrescimo"]');
+    if (chave) chave.checked = semAcrescimo === true || semAcrescimo === "1" || semAcrescimo === "true";
 }

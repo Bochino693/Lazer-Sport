@@ -75,7 +75,7 @@
                     R$ {{ total_final|moeda }}
                 </strong>
                 <small class="ck-pagar-cartao">
-                    ou R$ {{ total_cartao|moeda }} no cartão de crédito{% if sem_juros_ate > 1 %}, em até {{ sem_juros_ate }}x de R$ {{ valor_parcela_sem_juros|moeda }} sem juros{% endif %}{% if com_juros %} (ou até {{ max_parcelas }}x com juros){% endif %}
+                    {% if cartao_igual_pix %}{# sem acréscimo (seção 185): o cartão pelo preço do Pix #}ou o mesmo valor no cartão de crédito{% else %}ou R$ {{ total_cartao|moeda }} no cartão de crédito{% endif %}{% if sem_juros_ate > 1 %}, em até {{ sem_juros_ate }}x de R$ {{ valor_parcela_sem_juros|moeda }} sem juros{% endif %}{% if com_juros %} (ou até {{ max_parcelas }}x com juros){% endif %}
                 </small>
             </div>
 
@@ -192,7 +192,7 @@
                 </div>
                 {% else %}
                 <ul class="card-limit ck-selos" aria-label="Condições do cartão">
-                    <li><i class="fa-regular fa-credit-card" aria-hidden="true"></i> R$ {{ total_cartao|moeda }} no cartão</li>
+                    <li><i class="fa-regular fa-credit-card" aria-hidden="true"></i> R$ {{ total_cartao|moeda }} no cartão{% if cartao_igual_pix %}, o mesmo do Pix{% endif %}</li>
                     {% if sem_juros_ate > 1 %}
                     <li><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Em até {{ sem_juros_ate }}x de R$ {{ valor_parcela_sem_juros|moeda }} sem juros</li>
                     {% if com_juros %}<li><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Até {{ max_parcelas }}x com juros</li>{% endif %}
@@ -213,7 +213,7 @@
                         <strong><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Em quantas vezes?</strong>
                         <small>Sem juros até {{ sem_juros_ate }}x{% if com_juros %} · de {{ sem_juros_ate|add:1 }}x a {{ max_parcelas }}x com juros de {{ juros_ao_mes_pct }}% ao mês{% endif %}</small>
                     </div>
-                    <div class="ck-parcelas-grade" role="radiogroup" aria-label="Em quantas vezes no cartão">
+                    <div class="ck-parcelas-grade" role="radiogroup" aria-label="Em quantas vezes no cartão" data-vezes="{{ opcoes_cartao|length }}">
                         {% for o in opcoes_cartao %}
                         <button type="button" role="radio"
                                 class="ck-parcela {% if o.sem_juros %}ck-parcela--livre{% else %}ck-parcela--juros{% endif %}{% if o.parcelas == sem_juros_ate %} is-ativa{% endif %}"

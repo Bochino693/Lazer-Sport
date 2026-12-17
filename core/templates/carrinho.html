@@ -841,11 +841,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const linhaFrete = document.getElementById('linha-frete');
     const totalPedido = document.getElementById('totalPedido');
 
-    // A mesma regra do servidor (core/parcelas_texto.py, seções 98 e 99): no
-    // cartão, o total + 12%, sem juros até as vezes dos itens (parcela mínima de
-    // R$ 5) e, acima, com juros até 10x -- o total com juros sai no pagamento.
+    // A mesma regra do servidor (core/parcelas_texto.py, seções 98, 99 e 185):
+    // no cartão, o total + o acréscimo do carrinho (12%; nada se todos os itens
+    // são "sem acréscimo"), sem juros até as vezes dos itens (parcela mínima de
+    // R$ 5) e, acima, com juros até o máximo (10x, ou 12x com um item liberado)
+    // -- o total com juros sai no pagamento.
     const ACRESCIMO_CARTAO = {{ acrescimo_cartao|default:"0.12" }};
     const SEM_JUROS = {{ sem_juros_carrinho|default:6 }};
+    const MAXIMO = {{ maximo_carrinho|default:10 }};
     function atualizarParcelamento() {
         const alvo = document.getElementById('parcelamentoCarrinho');
         if (!alvo || !totalPedido) return;
@@ -853,12 +856,18 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace('R$', '').replace(/\s/g, '').replace(/\./g, '').replace(',', '.')) || 0;
         const cartao = Math.round(total * (1 + ACRESCIMO_CARTAO) * 100) / 100;
         const parcelas = Math.max(1, Math.min(SEM_JUROS, Math.floor(cartao / 5)));
-        const comJuros = SEM_JUROS < 10 && cartao / (SEM_JUROS + 1) >= 5;
+        const comJuros = SEM_JUROS < MAXIMO && cartao / (SEM_JUROS + 1) >= 5;
         const fmt = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-        const extra = comJuros ? ` <small>· ou até 10x com juros</small>` : '';
+        const icone = '<i class="fa-solid fa-credit-card" aria-hidden="true"></i>';
+        const extra = comJuros ? ` <small>· ou até ${MAXIMO}x com juros</small>` : '';
+        const parcela = fmt(Math.round(cartao / parcelas * 100) / 100);
+        // sem acréscimo (o cartão pelo preço do Pix): só as vezes, sem repetir o total
+        const igual = Math.abs(cartao - total) < 0.005;
         alvo.innerHTML = total <= 0 ? '' : parcelas > 1
-            ? `<i class="fa-solid fa-credit-card" aria-hidden="true"></i> ou <strong>${fmt(cartao)}</strong> no cartão, em até <strong>${parcelas}x de ${fmt(Math.round(cartao / parcelas * 100) / 100)}</strong> sem juros${extra}`
-            : `<i class="fa-solid fa-credit-card" aria-hidden="true"></i> ou <strong>${fmt(cartao)}</strong> à vista no cartão${extra}`;
+            ? (igual
+                ? `${icone} ou em até <strong>${parcelas}x de ${parcela}</strong> sem juros no cartão${extra}`
+                : `${icone} ou <strong>${fmt(cartao)}</strong> no cartão, em até <strong>${parcelas}x de ${parcela}</strong> sem juros${extra}`)
+            : `${icone} ou <strong>${fmt(cartao)}</strong> à vista no cartão${extra}`;
     }
     atualizarParcelamento();
     new MutationObserver(atualizarParcelamento).observe(totalPedido, { childList: true, characterData: true, subtree: true });
