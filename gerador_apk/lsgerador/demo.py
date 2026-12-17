@@ -6,9 +6,13 @@ qualquer coisa, os jogos são de exemplo e o GERAR só faz de conta.
 """
 from __future__ import annotations
 
+import shutil
+import threading
 import time
 
-from .nucleo import PASSOS_GERAR, Nucleo, rotulo_plataforma
+from . import VERSAO, desenho
+from .diagramas import ler_sketch
+from .nucleo import PASSOS_GERAR, Nucleo, resumo_da_conferencia, rotulo_plataforma
 from .site import ErroSite
 from .util import Cancelado, ErroGerador
 
@@ -45,6 +49,97 @@ JOGOS = [
     {"slug": "grid-blast", "titulo": "GRID BLAST", "maquina": "Jogo novo (em teste)", "cor": "#22d3ee", "variantes": [
         _v("grid-blast", "GRID BLAST — TV Box", "3.6", "android", "TV Box Android")]},
 ]
+
+for _jogo in JOGOS:   # cada jogo de exemplo no "repositório" dele (é assim que os diagramas se separam)
+    for _variante in _jogo["variantes"]:
+        _variante["repo"] = f"exemplo/{_jogo['slug']}"
+
+#: Eletrônica de exemplo (página Diagramas): pasta, nome do programa, (pino, valor, para que serve) e
+#: se o "jogo" já traz o desenho (quando não traz, é o Gerador que desenha, como nos jogos de verdade).
+_PISTA = [("SENSOR_1_PINO", "2", "sensor da pista, esquerda"), ("SENSOR_2_PINO", "3", "sensor da pista, centro"),
+          ("SENSOR_3_PINO", "4", "sensor da pista, direita"), ("LED_PINO", "6", "fita de LED (DIN)")]
+_PAINEL = [("START_PINO", "A1", "botão START"), ("FICHA_PINO", "A2", "moedeiro")]
+_ELETRONICA = {
+    "strike-kids": [
+        ("arduino/1_RELE_principal", "strike_kids_rele", _PISTA + [("RELE_PINO", "8", "relé da cancela")] + _PAINEL,
+         True),
+        ("arduino/2_PONTE_H", "strike_kids_ponte_h",
+         _PISTA + [("PONTE_IN1", "10", "ponte H, motor da cancela"), ("PONTE_IN2", "12", "ponte H, motor da cancela")]
+         + _PAINEL, True)],
+    "slam-arena": [("arduino", "slam_arena", [
+        ("PINO_FITA_1", "2", "fita de LED da tabela"), ("PINO_FITA_2", "3", "fita de LED do aro"),
+        ("PINO_SENSOR", "4", "sensor da cesta")], False)],
+    "grid-blast": [("esp32", "grid_blast_mesa", [
+        ("PINO_SDA", "21", "sensores de toque (I2C)"), ("PINO_SCL", "22", "sensores de toque (I2C)"),
+        ("PINO_SAIDA_1", "25", "fita de LED, 1º pedaço"), ("PINO_SAIDA_2", "26", "fita de LED, 2º pedaço")], False)],
+}
+#: A tabela dos botões da placa Zero Delay, do jeito que os jogos declaram.
+_BOTOES = {"strike-kids": [("input_start", "STR  ·  START"), ("input_z", "QUADRADO  ·  JOGADA ESQUERDA"),
+                           ("input_c", "BOLINHA  ·  CENTRO"), ("input_b", "R1  ·  JOGADA DIREITA"),
+                           ("input_credit", "SELECT  ·  CRÉDITO"), ("input_teste", "R2  ·  CONFIGURAÇÃO")]}
+
+
+def criar_eletronica_de_exemplo(pastas):
+    """Põe na pasta do demo o que a página Diagramas mostra (como se os jogos já estivessem baixados)."""
+    titulos = {j["slug"]: j["titulo"] for j in JOGOS}
+    for slug, programas in _ELETRONICA.items():
+        obra = pastas.obras / f"exemplo-{slug}-{'0' * 12}"
+        shutil.rmtree(obra, ignore_errors=True)
+        try:
+            for pasta, nome, pinos, com_desenho in programas:
+                base = obra / pasta
+                (base / nome).mkdir(parents=True, exist_ok=True)
+                largura = max(len(n) for n, _, _ in pinos)
+                sketch = ["// Programa de exemplo (demonstração do Gerador).", "#include <Adafruit_NeoPixel.h>", ""]
+                sketch += [f"#define {n.ljust(largura)} {v}   // {s}" for n, v, s in pinos]
+                sketch += ["", "void setup() {", "  Serial.begin(115200);" if "esp32" in pasta else "  Serial.begin(9600);",
+                           "}", "", "void loop() {}", ""]
+                texto = "\n".join(sketch)
+                (base / nome / f"{nome}.ino").write_text(texto, encoding="utf-8")
+                if com_desenho:
+                    programa = ler_sketch(texto, f"{pasta}/{nome}/{nome}.ino")
+                    programa.update(nome=nome, arquivo=f"{nome}.ino")
+                    (base / f"ligacao_{nome}.svg").write_text(
+                        desenho.prancha_da_placa(titulos.get(slug, slug), programa, "", f"{pasta}/{nome}/{nome}.ino"),
+                        encoding="utf-8")
+                    (base / "LEIA-ME.txt").write_text("Exemplo: o passo a passo desta montagem.\n", encoding="utf-8")
+            if slug in _BOTOES:
+                (obra / "autoload").mkdir(parents=True, exist_ok=True)
+                linhas = ["## Os comandos do jogo vêm da placa Zero Delay.", "const SEQUENCIA: Array = ["]
+                linhas += [f'\t["{acao}", "{rotulo}"],' for acao, rotulo in _BOTOES[slug]]
+                (obra / "autoload" / "ArcadeControls.gd").write_text("\n".join(linhas + ["]", ""]), encoding="utf-8")
+                (obra / "arduino").mkdir(parents=True, exist_ok=True)
+                (obra / "arduino" / "LEIA-ME.txt").write_text("Exemplo: qual montagem escolher.\n", encoding="utf-8")
+            (obra / ".lsgerador_extraido").write_text("0" * 40, encoding="utf-8")
+        except OSError:
+            pass
+
+
+#: A arte que um jogo "novo" traz no próprio repositório: o GRID BLAST não tem capa dentro do programa,
+#: então a foto dele na tela sai daqui, como nos jogos que entram sozinhos pelo GitHub (ver capas.py).
+_CORES_DA_GRADE = ["#22d3ee", "#3b82f6", "#8b5cf6", "#3b82f6", "#ffffff", "#ec4899", "#8b5cf6", "#ec4899", "#22d3ee"]
+
+
+def criar_fotos_de_exemplo(pastas):
+    """Põe na pasta do demo o ícone do projeto do GRID BLAST (como se o código dele já estivesse baixado)."""
+    obra = pastas.obras / f"exemplo-grid-blast-{'0' * 12}"
+    quadrados = "".join(
+        f'<rect x="{104 + (i % 3) * 108}" y="{104 + (i // 3) * 108}" width="88" height="88" rx="22" fill="{cor}"/>'
+        for i, cor in enumerate(_CORES_DA_GRADE))
+    arte = ('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">'
+            '<defs><radialGradient id="f" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#3b1d6e"/>'
+            '<stop offset="1" stop-color="#0b1020"/></radialGradient></defs>'
+            f'<rect width="512" height="512" fill="url(#f)"/>{quadrados}</svg>')
+    try:
+        obra.mkdir(parents=True, exist_ok=True)
+        (obra / "icon.svg").write_text(arte, encoding="utf-8")
+        (obra / "project.godot").write_text(
+            'config_version=4\n\n[application]\n\nconfig/name="GRID BLAST"\nconfig/icon="res://icon.svg"\n',
+            encoding="utf-8")
+        (obra / ".lsgerador_extraido").write_text("0" * 40, encoding="utf-8")
+    except OSError:
+        pass
+
 
 _ESTABS = ["Bar do Zé", "Shopping Estação", "Parque da Criança", "Buffet Alegria", "Boliche Center", "Arena Kids",
            "Lanchonete Central", "Clube Náutico"]
@@ -87,10 +182,10 @@ class SiteDemo:
     def alcancavel(self, timeout=5.0):
         return True
 
-    def eu(self):
+    def eu(self, na_hora=False):
         return {"usuario": "demo", "nome": "Leandro (demonstração)", "superusuario": True, "chave_configurada": True,
                 "digital_chave": "", "github_configurado": True, "versao_minima_app": "1.0.0", "link_app": "",
-                "motores": ["3.6", "4.6.1"]}
+                "versao_app": VERSAO, "motores": ["3.6", "4.6.1"]}
 
     def jogos(self):
         return JOGOS
@@ -125,6 +220,12 @@ class NucleoDemo(Nucleo):
         super().__init__(pastas, conf, fabrica_site=SiteDemo, auto_sincronizar=False, vigiar_conexao=False)
         self._rapido = rapido
         self._pool_demo = {}
+        self._conferencias_demo = 0
+        versoes = sum(len(j["variantes"]) for j in JOGOS)
+        self.sync.update(quando=time.strftime("%H:%M"), dia=time.strftime("%d/%m"), n=1, versoes=versoes,
+                         resumo="Todos os jogos estão em dia.")
+        criar_eletronica_de_exemplo(pastas)
+        criar_fotos_de_exemplo(pastas)
 
     def _dormir(self, segundos):
         fim = time.monotonic() + (segundos * (0.12 if self._rapido else 1))
@@ -143,11 +244,38 @@ class NucleoDemo(Nucleo):
                 v["pool"] = self._pool_demo.get((v["motor"], v["plataforma"]), 0)
         for p in e["pc"]["pool"]:
             p["compiladas"] = self._pool_demo.get((p["motor"], p["plataforma"]), 0)
-        e["sync"] = {"ativo": False, "feitos": 14, "total": 14, "quando": time.strftime("%H:%M"), "pendente": False}
         e["demo"] = True
         return e
 
-    def sincronizar(self, forcar=False):
+    def sincronizar(self, forcar=False, catalogo=None):
+        """A conferência de faz de conta: confere, e de vez em quando "acha" uma atualização."""
+        if self._sync_thread is not None and self._sync_thread.is_alive():
+            return {"ok": True, "ja_conferindo": True}
+
+        def _trabalho():
+            self._conferencias_demo += 1
+            achou = self._conferencias_demo % 2 == 0      # a segunda conferência traz novidade
+            jogo = JOGOS[self._conferencias_demo % len(JOGOS)]["titulo"]
+            with self._trava:
+                self.sync.update(ativo=True, fase="conferindo", jogo="", feitos=0, total=0, pendente=False)
+            self.mudou()
+            time.sleep(0.25 if self._rapido else 1.3)
+            if achou:
+                with self._trava:
+                    self.sync.update(fase="baixando", jogo=jogo, total=1)
+                self.mudou()
+                time.sleep(0.25 if self._rapido else 1.6)
+            atualizados = [jogo] if achou else []
+            with self._trava:
+                self.sync.update(ativo=False, fase="", jogo="", feitos=len(atualizados),
+                                 quando=time.strftime("%H:%M"), dia=time.strftime("%d/%m"),
+                                 n=self.sync["n"] + 1, baixados=[], atualizados=atualizados, erros=[],
+                                 resumo=resumo_da_conferencia(self.sync["versoes"], [], atualizados, []))
+            self.log(f"Jogos conferidos ({self.sync['versoes']} versões). {self.sync['resumo']}")
+            self.mudou()
+
+        self._sync_thread = threading.Thread(target=_trabalho, daemon=True, name="ls-sync-demo")
+        self._sync_thread.start()
         return {"ok": True}
 
     def gerar(self, d):
@@ -155,13 +283,17 @@ class NucleoDemo(Nucleo):
         v = next((x for x in (jogo or {}).get("variantes", []) if x["id"] == d.get("variante")), None)
         if not jogo or not v:
             return {"ok": False, "erro": "Escolha o jogo e a versão."}
+        sem_trava = d.get("sem_trava") is True
         nova = bool(d.get("nova", True))
         estab = (d.get("estabelecimento") or "").strip()
-        if nova and not estab:
-            return {"ok": False, "campo": "estabelecimento", "erro": "Digite o nome do estabelecimento."}
-        if not nova and not (d.get("busca") or "").strip():
-            return {"ok": False, "campo": "busca", "erro": "Digite o serial ou o Nº da máquina."}
+        if not sem_trava:
+            if nova and not estab:
+                return {"ok": False, "campo": "estabelecimento", "erro": "Digite o nome do estabelecimento."}
+            if not nova and not (d.get("busca") or "").strip():
+                return {"ok": False, "campo": "busca", "erro": "Digite o serial ou o Nº da máquina."}
         cripto = bool(d.get("criptografar", True))
+        if sem_trava and not cripto:
+            return {"ok": False, "erro": "Sem a trava do serial a criptografia é obrigatória."}
         tipo = rotulo_plataforma(v["plataforma"])
         chave_pool = (v["motor"], v["plataforma"])
 
@@ -184,37 +316,45 @@ class NucleoDemo(Nucleo):
                 else:
                     self.progresso("Conferindo a criptografia")
                     self._dormir(0.6)
-            self._passo("serial")
-            self.progresso("Gerando o serial da máquina no site")
-            self._dormir(0.8)
-            if nova:
-                lic = self.site.criar_licenca(jogo["slug"], estab, (d.get("apelido") or "").strip())
-            else:
-                try:
-                    lic = self.site.buscar_licenca(d.get("busca") or "")
-                except ErroSite as exc:
-                    raise ErroGerador(str(exc)) from exc
-            self.log(f"Máquina Nº {lic['numero_maquina']:04d} — serial {lic['serial']}")
-            self._passo("codigo")
+            self._passo("codigo")   # o código vem antes do serial, como no Gerador de verdade
             for i in range(0, 101, 5):
                 self.progresso("Baixando o código do jogo", i, 100)
                 self._dormir(0.05)
+            if sem_trava:
+                lic = None
+                self.log("SEM A TRAVA DO SERIAL: nenhuma máquina e nenhum serial são criados no site.")
+            else:
+                self._passo("serial")
+                self.progresso("Gerando o serial da máquina no site")
+                self._dormir(0.8)
+                if nova:
+                    lic = self.site.criar_licenca(jogo["slug"], estab, (d.get("apelido") or "").strip())
+                else:
+                    try:
+                        lic = self.site.buscar_licenca(d.get("busca") or "")
+                    except ErroSite as exc:
+                        raise ErroGerador(str(exc)) from exc
+                self.log(f"Máquina Nº {lic['numero_maquina']:04d} — serial {lic['serial']}")
             self._passo("montar")
             self.progresso(f"Montando o {tipo} no Godot {v['motor']}")
             self._dormir(2.2)
-            if nova and "falha" in estab.lower():  # para ver a tela de erro
+            if lic and nova and "falha" in estab.lower():  # para ver a tela de erro
                 criada["lic"] = lic
                 raise ErroGerador("O Godot não conseguiu exportar o jogo: o preset “Android” não existe "
                                   "no export_presets.cfg deste projeto.")
             self._passo("conferir")
             self.progresso("Conferindo o arquivo pronto")
             self._dormir(0.8)
-            nome = f"{v['id'].upper()}-N{lic['numero_maquina']:04d}." + ("apk" if tipo == "APK" else "exe")
+            marca = f"N{lic['numero_maquina']:04d}" if lic else "SEM-TRAVA"
+            nome = f"{v['id'].upper()}-{marca}." + ("apk" if tipo == "APK" else "exe")
             pasta = str(self.conf.pasta_de_saida())
+            avisos = [] if lic else [f"SEM A TRAVA DO SERIAL (como foi pedido): este {tipo} abre em QUALQUER aparelho, "
+                                     "sem pedir serial, e pode ser copiado. Nenhum serial foi gravado nele."]
             self.resultado = {
-                "numero": f"{lic['numero_maquina']:04d}", "serial": lic["serial"], "arquivo": f"{pasta}\\{nome}",
+                "numero": f"{lic['numero_maquina']:04d}" if lic else "", "serial": lic["serial"] if lic else "",
+                "arquivo": f"{pasta}\\{nome}", "sem_trava": not lic,
                 "nome_arquivo": nome, "pasta": pasta, "tamanho": "48,3 MB", "criptografado": cripto,
-                "jogo": jogo["titulo"], "slug": jogo["slug"], "versao": v["nome"], "tipo": tipo, "avisos": [],
+                "jogo": jogo["titulo"], "slug": jogo["slug"], "versao": v["nome"], "tipo": tipo, "avisos": avisos,
                 "quando": time.strftime("%H:%M"),
             }
             return self.resultado
@@ -225,8 +365,9 @@ class NucleoDemo(Nucleo):
 
         _tarefa.ao_falhar = _ao_falhar
         self.resultado = None
-        passos = [p for p in PASSOS_GERAR if cripto or p[0] != "cripto"]
-        return self._iniciar_tarefa("gerar", f"Montando {v['nome']}", _tarefa, passos)
+        passos = [p for p in PASSOS_GERAR if (cripto or p[0] != "cripto") and not (sem_trava and p[0] == "serial")]
+        return self._iniciar_tarefa("gerar", f"Montando {v['nome']}" + (" SEM a trava" if sem_trava else ""),
+                                    _tarefa, passos)
 
     def preparar(self):
         def _tarefa():
@@ -266,6 +407,9 @@ class NucleoDemo(Nucleo):
         return {"ok": True, "linhas": linhas}
 
     def abrir_pasta(self, pasta="", selecionar=""):
+        return {"ok": True}
+
+    def abrir_diagrama(self, ident, pasta=False):
         return {"ok": True}
 
     def escolher_pasta(self):

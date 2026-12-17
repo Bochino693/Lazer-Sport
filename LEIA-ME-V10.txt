@@ -14746,7 +14746,646 @@ JavaScript. NÃO CONFERIDO: o tema claro do celular (a folha é papel
 branco nos dois) e uma impressora de verdade.
 
 
-176. AS FOTOS DO SHOWROOM NO CATÁLOGO, A CHAVE "APARECE NO SITE" E A ARTE DAS CABINES KIDS
+==========================================================================
+176. GERADOR: JOGO NOVO ENTRA SOZINHO, A CONFERÊNCIA DIZ A VERDADE E O
+     PROGRAMA SABE QUAL É A VERSÃO PUBLICADA
+==========================================================================
+
+OS PEDIDOS DO DONO. "Verifique meu novo jogo Galáxia X, ponha no nosso
+launcher (...) e quando ele atualizar, a própria versão deve dizer e se
+auto-atualizar sem necessidade de baixar de novo." "Estou lançando mais 3
+jogos, no git, poderiam ir automaticamente pro launcher." "A verificação
+de atualização dos jogos também está bugada, deve ser real e concisa."
+
+Esta seção é a parte do SITE. O programa de Windows (app-generator,
+espelhado em gerador_apk/) é quem mostra, baixa e se troca.
+
+A) JOGO NOVO DO GITHUB ENTRA SOZINHO NO GERADOR
+
+  ANTES. Jogo novo só aparecia no Gerador depois de alguém escrever a
+  ficha dele à mão em core/gerador_apk.VARIANTES (repositório, pasta,
+  motor, preset) e publicar o site.
+
+  AGORA. core/gerador_descoberta.py olha o GitHub:
+    1. lista os repositórios do dono (GERADOR_GITHUB_DONOS, padrão
+       "Bochino693"; vários, separados por vírgula; VAZIO desliga);
+    2. em cada repositório que ainda não conhece, ou que recebeu código
+       novo (o `pushed_at` mudou), procura o `project.godot` até 3 pastas
+       de profundidade (o mais raso vence);
+    3. achou: lê o nome (config/name), o motor (config_version 4 = Godot
+       3.6; 5 = Godot 4.6.1; salvo em Godot mais novo que o 4.6 = entra na
+       lista, mas com o aviso de que o Gerador não monta) e os presets de
+       Android e de Windows do export_presets.cfg.
+  O jogo passa a sair em GET /api/v1/gerador/jogos/ com "automatico":
+  true, no MESMO formato dos outros. Plataforma sem preset no projeto vai
+  com "preset": "" -- o Gerador (2.1.0 em diante) cria o preset e coloca a
+  trava de licença na hora de montar. Sem preset: Godot 3 sai para TV Box
+  e Windows; Godot 4 sai para Windows, e para TV Box só se o projeto usa o
+  renderizador de celular ou o de compatibilidade (Forward+ é de
+  computador).
+
+  QUANDO PROCURA. Quando o Gerador pede a lista de jogos e a última
+  procura foi há mais de 10 minutos; `?atualizar=1` procura na hora (no
+  máximo uma vez a cada 30 s). No máximo 12 repositórios abertos por
+  procura, os de envio mais recente primeiro (o resto fica para a
+  próxima). Se o GitHub falhar, nada quebra: vale a lista que o site já
+  conhece, e a procura seguinte vem em 3 minutos.
+
+  O QUE FICA DE FORA. Repositório arquivado, fork, os que já têm ficha
+  fixa em VARIANTES, o do próprio Gerador (GERADOR_APP_REPO) e a lista de
+  ignorados (beta-advanced, boliche2-and e beta-13 no código;
+  GERADOR_GITHUB_IGNORAR soma outros).
+
+  ONDE FICA GUARDADO. core.models.JogoDescoberto (migração 0245): um
+  registro por repositório OLHADO, inclusive os que não são jogo (para não
+  serem abertos de novo a cada procura). O SLUG é dado uma vez e não muda
+  mais -- é ele que vai na licença de cada máquina; o NOME acompanha o
+  projeto, a não ser que tenha sido trocado no painel. Repositório que
+  muda de nome no GitHub continua o mesmo jogo (reconhecido pelo número
+  dele no GitHub).
+
+  OS QUATRO PRIMEIROS (migração 0246, só dados). Já entram semeados, para
+  aparecerem mesmo que o GitHub esteja fora do ar na primeira procura:
+    galaxia-x       Galáxia X       Bochino693/beta900    Godot 4.6, só
+                                                          Windows (preset
+                                                          "Windows")
+    sky-kids        Sky Kids        Bochino693/air-beta   Godot 3.6, TV Box
+    moto-jet-kids   Moto Jet Kids   Bochino693/moto-beta  e Windows, sem
+    speed-kids      Speed Kids      Bochino693/car-beta   preset
+  Os três lançamentos trocaram de nome no GitHub em 15/12/2026 (eram
+  Pilotinho do Céu, Zum Zum Entregas e Turbo Turminha): valem os nomes que
+  estavam no project.godot nesse dia. Se trocarem de novo, o nome no
+  Gerador acompanha sozinho; o slug fica.
+
+  NO PAINEL. Licenças das máquinas ganhou o bloco "Jogos que entraram
+  sozinhos pelo GitHub": cada jogo com o estado (no Gerador / oculto / o
+  Gerador não monta, e por quê), o campo para trocar o nome, Ocultar /
+  Mostrar no Gerador e o botão "Procurar agora". Ocultar tira o jogo do
+  Gerador; as máquinas que já têm serial dele continuam no catálogo, com
+  o nome certo. Os jogos novos (e o GRID BLAST, que só saía pelo Gerador)
+  também aparecem nos cartões de gerar serial. Nada aqui leva ao admin do
+  Django.
+
+  PARA QUEM MEXE NO CÓDIGO. "Todas as versões" e "a versão com este id"
+  agora são gerador_apk.todas_as_variantes() e
+  gerador_apk.variante_por_id(): VARIANTES / VARIANTES_POR_ID são só as
+  fichas fixas. A lista dos descobertos fica 20 s na memória do servidor
+  (um SELECT por pedido, no máximo) e é esquecida quando algo muda.
+
+  O TOKEN. A listagem de repositórios só existe na API do GitHub, que sem
+  token dá 60 consultas por hora por endereço (dividido com quem mais
+  sair pelo mesmo endereço do Render). Uma procura em que nada mudou
+  custa UMA consulta por dono. Com o GERADOR_GITHUB_TOKEN a cota deixa de
+  ser assunto e os repositórios podem ser PRIVADOS (sem token, repositório
+  privado nem aparece na listagem).
+
+B) A CONFERÊNCIA DOS JOGOS ("SAIU CÓDIGO NOVO?") SEM GASTAR A COTA
+
+  ANTES. Para saber se um jogo tinha código novo, o Gerador pedia o link
+  de download de CADA versão (15 pedidos ao site, cada um com 2 consultas
+  à API do GitHub). Sem token, a cota de 60 por hora estourava "do nada",
+  uma versão falhava e o cartão inteiro ficava em "aguardando".
+
+  AGORA. GET /api/v1/gerador/commits/ responde, numa pergunta só,
+  {"commits": {id da versão: commit}, "erros": {id: motivo}}. O site
+  pergunta o commit de cada branch pelo protocolo do git (o mesmo do
+  `git ls-remote`), que NÃO gasta a cota da API; cada repositório é
+  consultado uma vez, todos ao mesmo tempo, e lembrado por 20 s. A API do
+  GitHub fica só de reserva. Sem token, o link do zip é o endereço público
+  do commit (codeload), também sem consulta. Um repositório com problema
+  vai em "erros" com o motivo e não atrapalha os outros. Os jogos que
+  entraram sozinhos fazem parte da conferência.
+
+C) A VERSÃO PUBLICADA DO PRÓPRIO GERADOR
+
+  GET /api/v1/gerador/app/ (só o superadministrador, como o resto):
+    {"versao": "2.1.0", "arquivo": "GeradorLazerSport.exe",
+     "tamanho": bytes, "sha256": "64 hex ou vazio",
+     "url": "link temporário https", "publicado_em": "data ISO"}
+  A versão sai do TÍTULO da release do app-generator ("Gerador Lazer &
+  Sport 2.1.0", posto pelo build); título sem número = "versao" vazia (o
+  Gerador não se atualiza às cegas). O sha256 é o que o GitHub calcula do
+  arquivo. Problema com o GitHub = HTTP 502 com o motivo.
+
+  GET /api/v1/gerador/eu/ ganhou "versao_app": a versão publicada, lembrada
+  por 10 minutos. Se o GitHub não responder, vem vazia (e a falha é
+  lembrada por 2 minutos): o login do Gerador não depende do GitHub.
+
+  VERSAO_MINIMA_APP passou a "2.1.0": Gerador mais velho recebe o aviso
+  de baixar a versão nova. Por isso a ORDEM DE PUBLICAR é: primeiro o
+  Gerador 2.1.0 (app-generator), depois este site. Quem tem o 2.0.1
+  instalado baixa o 2.1.0 à mão uma última vez; dali em diante ele se
+  atualiza sozinho.
+
+O QUE MUDOU (ARQUIVOS).
+  * core/gerador_descoberta.py (novo) -- a procura e a leitura do projeto.
+  * core/gerador_apk.py -- descobertos(), todas_as_variantes(),
+    variante_por_id(); jogo_existe/titulo_do_jogo/jogos_do_gerador e
+    commits_das_variantes conhecem os descobertos; versao_da_release(),
+    versao_publicada_do_app(); link_do_app devolve também "versao".
+  * core/api/gerador_views.py, core/api/urls.py -- gerador/app/,
+    "versao_app" no eu/, a procura no jogos/, VERSAO_MINIMA_APP.
+  * core/models.py + migrações 0245 (tabela) e 0246 (os quatro jogos).
+  * lazer/settings.py -- GERADOR_GITHUB_DONOS e GERADOR_GITHUB_IGNORAR.
+  * sistema_interno/views_licencas.py, templates/licencas_inner.html,
+    static/interno/interno_modern.css -- o bloco do painel.
+
+TESTES. core/tests_gerador_descoberta.py (o GitHub de mentira: leitura do
+projeto e dos presets, as versões de cada caso, a procura -- o que entra,
+o que fica de fora, slug sem colisão, o que é aberto de novo e o que não
+é, falhas do GitHub --, a API com jogo descoberto, gerador/app/ e
+versao_app), sistema_interno/tests_jogos_descobertos.py (o bloco do
+painel) e core/tests_gerador_apk.py (a conferência). Nenhum deles sai
+para a rede.
+
+CONFERIDO DE VERDADE (15/12/2026). Os leitores de project.godot e de
+export_presets.cfg contra os arquivos reais dos 11 repositórios do
+catálogo fixo: motor e preset batem com as 15 fichas escritas à mão. Os
+quatro jogos novos lidos direto do GitHub (endereço público dos arquivos):
+Galáxia X (Godot 4.6, Forward+, preset "Windows"), Sky Kids, Moto Jet Kids
+e Speed Kids (Godot 3.6, GLES2, sem export_presets.cfg). O bloco do painel
+aberto no Chromium (1366 px e 390 px, tema escuro): sem rolagem lateral e
+sem erro de JavaScript.
+NÃO CONFERIDO: a listagem de repositórios e a árvore de arquivos na API
+do GitHub de verdade (do ambiente de desenvolvimento a API do GitHub é
+recusada; estão provadas com o GitHub simulado); a release com a versão
+no título (o build do Gerador 2.1.0 ainda não rodou); o site no ar (este
+branch não foi publicado no main); os temas claro e intermediário do
+bloco novo (só variáveis do tema, conferido pelo tests_temas).
+
+O ESPELHO (gerador_apk/). Acompanha o app-generator 2.1.0 (commit
+62313dd): lsgerador/atualizar.py (a troca do próprio .exe e o desfazer),
+trava.py + modelos/ (a trava de licença que o Gerador coloca no jogo que
+chega sem ela), diagramas.py + desenho.py (a página Diagramas) e os testes
+deles. Com o espelho novo: gerador_apk/tests 348 testes; core.tests_gerador_apk,
+core.tests_gerador_cadeia, core.tests_gerador_descoberta e
+sistema_interno.tests_jogos_descobertos 137; tests_licencas_inner,
+tests_gerador_baixar e tests_temas 56.
+
+A TROCA DE VERDADE NO WINDOWS. O build do app-generator (workflow
+build.yml, rodado na branch de trabalho, sem publicar) monta o .exe 2.1.0
+e um .exe "antigo" (0.0.1) e prova os dois caminhos: com um programa que
+não abre no lugar do novo, a troca é desfeita, o antigo continua valendo e
+o motivo fica anotado; com o .exe de verdade, ele entra no lugar, abre
+dizendo de qual versão veio e apaga o que sobrou. O título da release com
+a versão só é gravado quando o build roda na main do app-generator.
+
+A ORDEM PARA PUBLICAR. Primeiro o Gerador 2.1.0 (main do app-generator: o
+build publica o .exe e grava a versão no título da release); só depois
+este branch no main do site, porque o VERSAO_MINIMA_APP passa a 2.1.0.
+Quem tem o Gerador 2.0.1 baixa o 2.1.0 pelo painel uma última vez (o 2.0.1
+não sabia se atualizar); dali em diante a troca é sozinha.
+
+
+==========================================================================
+177. GERADOR: O AQUA KIDS ENTRA E OS QUATRO KIDS USAM O PRESET DO JOGO
+==========================================================================
+
+O PEDIDO DO DONO (16/12/2026). "Adicionei mais 4 jogos de avião, de carro,
+de moto e de jet ski, coloque os 4 já na versão atual."
+
+O QUE ERA. Três dos quatro já estavam no Gerador desde a seção 176 (Sky
+Kids = air-beta, Moto Jet Kids = moto-beta, Speed Kids = car-beta),
+semeados pela migração 0246. O de jet ski -- AQUA KIDS, repositório
+Bochino693/lancha-beta -- só entraria quando a procura no GitHub rodasse e
+conseguisse olhar o repositório. E os três semeados estavam gravados "sem
+preset": era verdade em 15/12, quando chegaram só com o código.
+
+O QUE MUDOU NOS REPOSITÓRIOS. Em 16/12 os quatro passaram a trazer
+export_presets.cfg com dois presets -- "Android (TV Box Mali-450)" e
+"Windows Desktop" --, com ícone e com o nome de pacote do Android que o
+jogo escolheu (br.com.lazersport.speedkids, ...motojetkids, ...skykids,
+...aquakids). O nome de pacote é o que diz à TV Box que dois APKs são o
+MESMO jogo: se uma montagem saísse com o preset criado pelo Gerador
+(com.lazersport.<jogo>) e a seguinte com o do repositório, a box ficaria
+com dois aplicativos. Tem que ser sempre o do jogo.
+
+O QUE FOI FEITO. Migração 0247 (só dados):
+  * cria o Aqua Kids (slug aqua-kids, Godot 3.6, GLES2, TV Box e
+    Windows), se o repositório e o slug ainda não estão na tabela;
+  * grava os dois presets nos três Kids da 0246 que a procura AINDA NÃO
+    conferiu (pushed_at vazio e sem preset gravado). Linha que a procura
+    já olhou fica como está: ali quem manda é o que está no GitHub.
+Não mexe em código: a procura (core/gerador_descoberta.py) já lia os
+presets do repositório; a migração só garante o mesmo resultado para o
+caso de a procura não ter conseguido rodar. Vale para o Gerador que já
+está instalado (2.1.0): ele recebe o nome do preset na lista de jogos.
+
+A TRAVA DE LICENÇA. Nenhum dos quatro traz a trava (não têm autoload
+nenhum). O Gerador coloca a trava padrão na hora de montar (seção 176) e
+desfaz no fim; o serial continua obrigatório -- no Gerador não existe
+montar sem serial.
+
+TESTES. core/tests_gerador_descoberta.py: SemeadosTests (os cinco jogos,
+com o preset de cada um; a primeira procura confirma sem duplicar) e
+MigracaoDoAquaKidsTests (o banco nasce certo; rodar de novo não muda nada;
+banco que só tinha a 0246 ganha o jogo e os presets; linha já conferida
+pela procura e presets gravados por alguém não são trocados; não cria se o
+repositório ou o slug já existem). sistema_interno/tests_jogos_descobertos.py:
+o bloco do painel com o Aqua Kids. Rodados: 201 testes
+(tests_gerador_descoberta, tests_jogos_descobertos, tests_gerador_apk,
+tests_gerador_cadeia, tests_migracoes, tests_licencas_inner,
+tests_gerador_baixar, tests_temas) e makemigrations --check.
+
+CONFERIDO DE VERDADE (16/12/2026). Os quatro repositórios lidos direto do
+GitHub: nome do projeto, Godot 3.6 GLES2, os dois presets e o nome de
+pacote de cada um.
+A montagem de verdade: a validação real do Gerador (repositório
+app-generator, workflow "validar-real", rodada 49865371576, na branch do
+Gerador 2.1.1) baixou os quatro direto do GitHub -- nos commits que o dono
+subiu no mesmo dia (car-beta 1a9ab5b, moto-beta 2f1d7b6, air-beta 2560de5,
+lancha-beta 3a92d36) --, montou cada um como APK e como EXE com o Godot
+3.6 de verdade, com o preset do próprio jogo, e a conferência achou a
+licença e a trava dentro, criptografadas, e o motor com a chave da
+máquina. No Windows cada EXE ficou aberto 20 s sem fechar sozinho.
+NÃO CONFERIDO: os jogos rodando numa TV Box de verdade (a validação não
+tem aparelho Android); o que a procura já gravou no banco de produção
+(precisa de login).
+
+
+178. GERADOR 2.1.1: MOTOR BLINDADO, TRAVA CONFERIDA DE VERDADE E A OPÇÃO
+     "SEM A TRAVA" (SÓ NO APP, DESLIGADA POR PADRÃO)
+==========================================================================
+
+O PEDIDO DO DONO (16/12/2026). "Me diga se existe a opção de gerar sem
+código serial, se ela não está como padrão e veja se todos os jogos
+realmente têm a trava com o serial e não pode ser quebrada." Depois:
+"somente através do app deve ter isso, faça mas não esqueça de por padrão
+ser com a trava e ainda, garanta que todas as travas funcionem, impeça
+qualquer um de roubar os jogos, reverter o código fonte."
+
+CORRIGE A SEÇÃO 177. Lá está escrito que "no Gerador não existe montar
+sem serial". Era verdade até a 2.1.0. A partir da 2.1.1 existe, a pedido
+do dono, SÓ no programa (nada no site, nada na API): "Gerar sem a trava do
+serial", nas opções avançadas. Nasce desligada, nunca é guardada, pede
+confirmação a cada vez, desliga sozinha depois de cada pedido (feito ou
+desistido), o arquivo sai com SEM-TRAVA no nome, a criptografia é
+obrigatória e nenhuma máquina é criada no site. O padrão continua sendo
+com serial, sempre. Para o site nada muda: sem trava não há licença, e o
+Gerador não registra nada no histórico de APKs.
+
+A FALHA ACHADA (e medida no Godot de verdade). O Godot lê, ao abrir um
+jogo exportado, um arquivo "override.cfg" que esteja AO LADO do
+executável, e deixa esse arquivo trocar qualquer configuração do jogo --
+inclusive a lista de autoloads, onde a trava de licença é registrada. Na
+validação real (app-generator, rodada 49937083403, motores de antes): um
+override.cfg de duas linhas ao lado do EXE abriu o jogo SEM pedir serial,
+no Godot 3.6 e no 4.6.1, e pôs um script de fora para rodar dentro do
+jogo; no 3.6 a linha de comando também rodava um script de fora (-s) e
+trocava o pacote do jogo (--main-pack). Não precisa de ferramenta: um
+arquivo de texto. Vale para todo EXE gerado até a 2.1.0. No APK o mesmo
+caminho não existe (não há "pasta ao lado"); lá seria preciso desmontar,
+trocar e assinar de novo.
+
+O CONSERTO. O Gerador já compila o motor do Godot; na 2.1.1 ele troca,
+antes de compilar, os trechos do código do Godot que abrem essas portas:
+o motor exportado nunca lê override.cfg (3.6 e 4.6.1) e, no 3.6, deixa de
+reconhecer -s/--script, --main-pack, --path, --remote-fs e --remote-debug
+(no 4.6.1 o motor de exportação já vem sem). Se um trecho não estiver como
+esperado, nada é compilado. O motor blindado carrega uma marca; o Gerador
+confere a marca ao compilar, antes de montar e no arquivo pronto (motor
+sem ela reprova o arquivo). O motor guardado no PC de antes da 2.1.1 é
+compilado de novo sozinho na primeira montagem (só os arquivos trocados:
+minutos, uma vez por motor).
+PROVADO (rodadas 49939212490 e 49942558371, os quatro alvos, "TUDO
+CERTO"): os mesmos testes que antes abriam o jogo agora dão destravou=não
+e código de fora rodou=não, no 3.6 e no 4.6.1; os motores de Windows e de
+Android saem com a marca.
+O QUE FAZER COM O QUE JÁ FOI ENTREGUE: para fechar a porta numa máquina
+de Windows já instalada, gerar o jogo dela de novo ("Já existe", com o
+mesmo Nº -- não cria serial novo) e reinstalar.
+
+O QUE MAIS A 2.1.1 FECHOU (achados de uma revisão independente, cada um
+com teste):
+  * o registro da trava agora é LIDO nas configurações do jogo exportado
+    (project.binary): tem que ser exatamente o autoload "Licenca"
+    apontando para autoload/Licenca.gd, sem desvio ("Licenca.standalone",
+    que no Godot 3 trocaria o registro no jogo exportado). Antes a
+    conferência só procurava o texto no arquivo;
+  * o que o repositório do jogo disser sobre a "Licenca" na seção
+    [autoload] (registro em outra posição, desvios) sai na montagem; fica
+    uma linha, a do Gerador, na frente dos outros autoloads;
+  * a trava que vai para a máquina é SEMPRE a do Gerador (a cópia do
+    repositório não é usada): um atalho escrito no repositório -- existe
+    um, a marca "sem_ativador" do Grid Blast -- não chega à máquina;
+  * todos os scripts do jogo têm que sair criptografados, não só os da
+    licença; Godot 3: jogo com código escrito DENTRO de cena ou recurso
+    (inclusive cena binária compactada) ou com script de extensão fora do
+    padrão (Fase.GD) não monta -- esse código sairia legível;
+  * o motor tem que carregar a chave da máquina. Na 2.1.0 o Godot 4.6.1
+    para Windows deixava o motor da 2ª chave do pool em diante com a chave
+    da 1ª: o EXE saía "aprovado" e não abria. Quem gerou EXE de Galáxia X,
+    Gol Flash Arena, Dragon Bowling ou Hit Music num PC com mais de uma
+    chave compilada (ou com "Chave única") gera de novo;
+  * o código do jogo é baixado e olhado ANTES de criar o serial: nada que
+    dê para saber de antemão deixa mais uma máquina criada à toa no site.
+
+O QUE MUDA NESTE REPOSITÓRIO.
+  * core/api/gerador_views.py -- VERSAO_MINIMA_APP passa de 2.1.0 a 2.1.1:
+    o Gerador 2.1.0 deixa de ser aceito, se troca sozinho pela 2.1.1 (ele
+    já sabe se atualizar) e nenhum arquivo novo sai com o motor antigo.
+  * gerador_apk/ -- o espelho acompanha o app-generator 2.1.1 (commit
+    03ec1c7): verificar.py (a conferência), compilar.py (a blindagem),
+    trava.py, montar.py, aes.py (novo: abre o que o Godot 4 criptografa) e
+    os testes. tests/test_fonte_verificar_site.py virou test_fonte_site.py
+    e test_verificar.py.
+  * core/tests_gerador_cadeia.py -- a cadeia inteira por HTTP (seção 169)
+    compilava um motor de mentira que era só um texto. O Gerador 2.1.1
+    recusa esse motor (não tem a chave da máquina dentro); o teste passou a
+    gravar o motor como a compilação de verdade deixa: com a chave e com a
+    marca da blindagem (gerador_apk/tests/pacotes.py).
+A API não mudou: o Gerador 2.1.1 fala com o site do mesmo jeito.
+
+O LIMITE HONESTO (dito ao dono). A trava e a criptografia fecham os
+caminhos SEM ferramenta: copiar o arquivo para outro aparelho, largar um
+arquivo ao lado, passar uma opção na linha de comando, abrir o pacote e
+ler o código. Não existe como impedir, num jogo 100% offline, quem tem o
+aparelho na mão, tempo e ferramentas de engenharia reversa: a chave tem
+que estar dentro do motor para o jogo abrir os próprios scripts, e quem a
+extrai lê o código daquela máquina; quem desmonta o arquivo, troca as
+configurações lá dentro e monta de novo (no APK, assinando outra vez)
+tira a trava daquela cópia. A barreira é alta, não intransponível. O
+serial continua sendo a senha: quem tem o APK e o serial ativa em outro
+aparelho antes da primeira ativação. Um arquivo SEM-TRAVA não tem
+proteção contra cópia. E quem escreve no repositório do jogo pode
+escrever código que ignora a trava: o acesso de escrita é só da empresa.
+
+TESTES. gerador_apk/tests: 459 (1 pulado onde o Python não tem o módulo
+zstandard). core.tests_gerador_descoberta (VERSAO_MINIMA_APP 2.1.1) e
+core.tests_gerador_cadeia (o site de teste e o núcleo 2.1.1 conversando
+por HTTP: login, serial, código, montagem, conferência, registro, painel).
+A bateria inteira do site (core, sistema_interno, contas, rh): 4278, OK.
+O build do app (workflow build.yml, rodada 49943053863, na branch de
+trabalho, sem publicar): os 459 no Windows, o .exe 2.1.1 abre, abre cena
+compactada em Zstandard e a troca automática de versão funciona.
+NÃO CONFERIDO: o jogo rodando numa TV Box de verdade (a validação não tem
+aparelho Android: no APK vale a conferência do arquivo); o site no ar.
+
+A ORDEM PARA PUBLICAR. Primeiro o Gerador 2.1.1 (main do app-generator: o
+build publica o .exe e grava a versão no título da release); só depois
+este branch no main do site, porque o VERSAO_MINIMA_APP passa a 2.1.1 --
+na ordem inversa o Gerador 2.1.0 seria recusado sem ter para onde ir.
+
+
+179. GERADOR 2.1.2: TODO JOGO COM FOTO (A FOTO SAI DO CÓDIGO DO JOGO)
+==========================================================================
+
+O PEDIDO DO DONO (17/12/2026). "Os jogos novos estão sem a foto no
+gerador, todos devem conter foto."
+
+O QUE ERA. A tela do Gerador só tinha foto para os nove jogos cuja capa
+vem DENTRO do programa (lsgerador/web/img/capas/): Strike Kids, Dragon
+Bowling, Lazer Shot, Super Boxing, Slam Arena, Swish Arena, Gol Flash
+Arena, Craque de Botão e Hit Music. Todo jogo que entrou depois aparecia
+com um cartão de cor e as iniciais: os que entram sozinhos pelo GitHub
+(seção 176) -- Speed Kids, Moto Jet Kids, Sky Kids, Aqua Kids e Galáxia X
+-- e o Grid Blast. Para dar foto a um jogo era preciso pôr um arquivo
+dentro do programa e publicar versão nova: o contrário de "jogo novo
+entra sozinho".
+
+O QUE FOI FEITO. A foto passou a sair do CÓDIGO do próprio jogo, que o
+Gerador já baixa e mantém em dia (pasta obras/), do mesmo jeito que os
+diagramas de montagem. Com isso:
+  * jogo novo aparece COM foto sozinho -- sem versão nova do Gerador e
+    sem mexer no site;
+  * funciona sem internet (é o código já sincronizado);
+  * a foto acompanha o GitHub: mudou a arte lá, muda na tela na
+    conferência seguinte (só o cartão que mudou é redesenhado);
+  * os nove jogos antigos continuam com a capa que vem no programa.
+
+QUAL IMAGEM VIRA A FOTO (lsgerador/capas.py), olhando a pasta do projeto
+-- onde está o project.godot -- e as pastas de arte de um nível (arte,
+art, imagens, images, img, assets, sprites, ui, vitrine, capa):
+  1. capa_gerador.(png|webp|jpg|jpeg|svg) -- para escolher à mão;
+  2. uma capa QUADRADA (capa, vitrine, cover, poster, banner, thumbnail,
+     thumb; até 4:3 conta como quadrada);
+  3. o ÍCONE DO PROJETO (config/icon do project.godot; se o projeto não
+     diz, icon.* ou icone.*);
+  4. uma capa larga (a tela mostra o meio dela).
+O cartão da tela é quadrado, por isso a arte quadrada vem antes da capa
+larga. Nos quatro Kids o capa.png é uma tela do jogo em 960x540: cortado
+em quadrado perdia o veículo; o icon.png (256x256) é a arte com o nome do
+jogo, no mesmo estilo das capas antigas. Não contam como foto: o ícone
+padrão do Godot (o robô que todo projeto novo ganha), imagem com lado
+menor que 96 px (o ícone padrão do Godot 3 tem 64), arquivo com mais de
+12 MB, arquivo que não é a imagem que a extensão diz e atalho que aponta
+para fora do código baixado. As medidas de PNG, JPEG, WebP e SVG são
+lidas do começo do arquivo: nenhuma dependência nova no programa.
+
+JOGO SEM IMAGEM NENHUMA. Fica com o cartão das iniciais e o Gerador
+escreve, uma vez, em Este PC > Detalhes técnicos: qual jogo é e o que pôr
+no repositório (um capa.png quadrado ao lado do project.godot, ou
+escolher o ícone do projeto no Godot). A foto aparece sozinha na
+conferência seguinte. Os seis jogos que estavam sem foto trazem arte que
+serve; nenhum deles cai neste caso.
+
+A SEGURANÇA. A tela pede só "a foto do jogo <slug>" (/capa/<slug> no
+servidor local do Gerador): caminho de arquivo nunca vem do pedido, o
+arquivo entregue é o que o núcleo achou DENTRO do código baixado daquele
+jogo, só com login e só para a janela do próprio Gerador. A imagem sai
+trancada (Content-Security-Policy com sandbox): um SVG com script dentro
+não roda nada. A foto é enfeite: qualquer problema ao procurá-la vira uma
+linha no registro e nem a conferência dos jogos nem a tela param.
+
+O QUE MUDA NESTE REPOSITÓRIO. Só o espelho gerador_apk/, que acompanha o
+app-generator 2.1.2 (commit 521f33a): lsgerador/capas.py (novo),
+nucleo.py, servidor.py, web/app.js, demo.py, o README e os testes
+(test_capas.py e test_nucleo_capas.py, novos; test_servidor.py). A API
+não mudou e o site não manda foto nenhuma. VERSAO_MINIMA_APP continua
+2.1.1: o Gerador 2.1.1 segue aceito -- mostra as iniciais nos jogos novos
+até se trocar sozinho pela 2.1.2, o que ele faz ao ver a versão
+publicada.
+
+UM TROPEÇO NO CAMINHO (registrado porque só aparece no Windows). Na
+primeira rodada do build (50043620655) o teste
+test_conferir_pelo_botao_rele_a_lista_e_jogo_novo_entra_sozinho falhou no
+Windows e passava no Linux. A procura dos jogos sem foto rodava DEPOIS de
+a conferência marcar "terminei"; enquanto ela olhava a pasta dos jogos,
+um pedido de conferência feito naquele instante era respondido com "já
+estou conferindo" sem conferir nada. No disco do Windows o instante é
+longo o bastante para aparecer. A procura passou a acontecer ANTES de
+encerrar a conferência (app-generator 521f33a). Reproduzido no Linux
+atrasando a procura em meio segundo: o commit anterior falha igual; o
+novo passa.
+
+TESTES. gerador_apk/tests: 511 (52 novos; 1 pulado onde o Python não tem
+o módulo zstandard): as medidas dos quatro formatos, a ordem da escolha,
+o catálogo (commit mais novo, repositório de nome parecido, jogo numa
+pasta do repositório, pasta que tenta sair do código baixado), o núcleo
+(sem login não há foto; a foto chega com o código e troca com o commit;
+o aviso sai uma vez; a procura acontece antes de a conferência terminar)
+e a rota (trancada, só com o cookie, caminho no lugar do jogo nem chega
+ao núcleo). core.tests_gerador_apk, core.tests_gerador_cadeia e
+core.tests_gerador_descoberta: 129, OK. O build do app (workflow
+build.yml, rodada 50044716658, na branch de trabalho, sem publicar): os
+511 no Windows, o .exe 2.1.2 abre (janela nativa e modo Edge) e a troca
+automática de versão funciona.
+
+CONFERIDO DE VERDADE. A tela do Gerador aberta num navegador de verdade
+(Chromium), com o núcleo de demonstração e a arte REAL dos seis jogos nos
+commits de 17/12/2026 (car-beta 691a311, moto-beta f712026, air-beta
+9e4145b, lancha-beta 5bb2273, beta900 860a779, beta700 2f11d6a): os seis
+cartões carregaram a foto (Speed Kids, Moto Jet Kids, Sky Kids e Aqua
+Kids: icon.png 256x256; Galáxia X: icon.svg; Grid Blast: icon.png
+512x512 de grid_blast/godot), sem erro no console. Começando sem código
+nenhum, os seis mostram as iniciais; quando o código chega, a foto entra
+sozinha no cartão. Imagem que não abre volta para as iniciais.
+NÃO CONFERIDO: o .exe 2.1.2 num PC do dono com os jogos sincronizados
+pelo site de verdade (a conferência da tela foi com o núcleo de
+demonstração e a arte real copiada dos repositórios); o site no ar.
+
+A ORDEM PARA PUBLICAR. Primeiro o Gerador 2.1.2 (main do app-generator: o
+build publica o .exe e grava a versão no título da release); depois este
+branch no main do site. Aqui a ordem não quebra nada (a versão mínima não
+mudou): o espelho é só a cópia conferida do código do app.
+
+
+180. GERADOR: O DRAGON BOWLING SAI DO REPOSITÓRIO DELE (E A CONFERÊNCIA
+     PARA DE ACUSAR ERRO)
+==========================================================================
+
+O PEDIDO DO DONO (17/12/2026). Mandou a foto do Gerador com o aviso "Não
+consegui conferir Dragon Bowling: O GitHub não achou
+Bochino693/boliche-and-raiz (branch main)" e escreveu: "ainda tive um
+erro no dragon bowling (...)/Bochino693/DragonBowling1-android7.1 este
+deve ser o dragon bowling".
+
+O QUE ERA. O Dragon Bowling tinha três versões no catálogo
+(core/gerador_apk.VARIANTES), de DOIS repositórios:
+  * TV Box Android 7 (Godot 3.6) -- Bochino693/DragonBowling1-android7.1;
+  * Pro Ultra 4K, Android 10 (Godot 4.6.1) -- Bochino693/boliche-and-raiz;
+  * Windows .exe (Godot 4.6.1) -- Bochino693/boliche-and-raiz.
+O boliche-and-raiz está PRIVADO no GitHub (conferido em 17/12/2026 na API
+do GitHub: "private": true; os outros dez repositórios do catálogo fixo
+estão públicos). Sem acesso de leitura a ele, o site recebe "não achei"
+do GitHub: a conferência dos jogos acusava erro no Dragon Bowling a cada
+vez e as duas versões desse repositório não baixavam. A versão TV Box
+nunca teve problema.
+
+O QUE FOI FEITO. O Dragon Bowling do Gerador passou a ser só o do
+repositório que o dono indicou: a versão TV Box Android 7, do
+DragonBowling1-android7.1. As duas versões que vinham do boliche-and-raiz
+saíram do Gerador e foram GUARDADAS (core/gerador_apk.VARIANTES_GUARDADAS,
+novo). Variante guardada:
+  * não aparece no Gerador, não entra na conferência e o Gerador não
+    recebe o código dela (a API responde "Variante desconhecida");
+  * continua com NOME no histórico: a ficha da máquina no painel mostra
+    "Dragon Bowling — Pro Ultra 4K (Android 10)" e "Dragon Bowling —
+    Windows (.exe)" nas montagens já feitas, e sabe qual é APK e qual é
+    EXE;
+  * o repositório dela continua conhecido: se o site voltar a enxergar o
+    boliche-and-raiz, a procura de jogos novos (seção 176) NÃO o põe na
+    tela como um segundo "Dragon Bowling";
+  * a montagem que estava em andamento na hora da troca ainda é
+    registrada.
+Para uma versão voltar: mover a ficha de VARIANTES_GUARDADAS de volta
+para VARIANTES (e o site precisa conseguir ler o repositório).
+
+NADA MUDA para as máquinas: a licença é do JOGO (dragon-bowling), não da
+versão; seriais e ativações continuam como estão. Os diagramas de
+montagem do Dragon Bowling (relé, ponte H, sensor da cancela, Zero Delay)
+estão no DragonBowling1-android7.1 e continuam na página Diagramas. O
+Gerador não precisa de versão nova: o catálogo vem do site, e todo
+Gerador aberto passa a ver a lista nova na conferência seguinte.
+
+O QUE FICA DE FORA (dito ao dono). Enquanto as fichas estiverem
+guardadas, o Gerador não monta o Dragon Bowling Pro Ultra 4K (Android 10)
+nem o Dragon Bowling para Windows. Com o repositório privado já não
+montava: o código não baixava. Para ter as duas de volta há dois
+caminhos: deixar o boliche-and-raiz público de novo, ou configurar
+GERADOR_GITHUB_TOKEN no servidor com leitura dele -- e devolver as fichas
+a VARIANTES.
+
+VALE PARA QUALQUER REPOSITÓRIO QUE FOR TRANCADO. O site lê repositório
+público sem token. Repositório privado só é lido com GERADOR_GITHUB_TOKEN
+(token de LEITURA) configurado no servidor e com acesso àquele
+repositório. Antes de trancar os repositórios dos jogos: configurar o
+token. Sem ele, cada jogo trancado passa a dar este mesmo erro e para de
+baixar no Gerador.
+
+TESTES. core.tests_gerador_apk: VariantesGuardadasTests (novo, 7 testes)
+e o Dragon Bowling com uma versão só, do repositório dele; a conferência
+não pergunta ao GitHub pelo repositório guardado. core.tests_gerador_
+descoberta: o boliche-and-raiz fica de fora da procura de jogos novos.
+sistema_interno.tests_licencas_inner: o histórico guarda o nome das duas
+versões. A bateria inteira do site (core, sistema_interno, contas, rh):
+4287, OK.
+
+CONFERIDO DE VERDADE. O código do site, perguntando ao GitHub de verdade
+e SEM token: o DragonBowling1-android7.1 respondeu o commit atual
+(74a83dd) e o link de download; a conferência das 13 versões fixas do
+catálogo novo voltou sem nenhum erro.
+NÃO CONFERIDO: o erro em si não foi reproduzido na validação (o ambiente
+dela tem acesso ao repositório privado; a causa vem da visibilidade que
+o GitHub informa e da mensagem do site, que é a do repositório que ele
+não consegue ler); o site no ar; se o servidor tem ou não o token.
+
+
+181. GERADOR 2.1.3: O "CONFERIR AGORA" CONFERE NA HORA (NÃO DE MEMÓRIA)
+==========================================================================
+
+O PEDIDO DO DONO (17/12/2026). Mandou a foto da página "Este PC" do
+Gerador 2.1.1 com o cartão "Você está na versão mais nova. Conferido às
+09:16" e escreveu: "o conferir agora diz que estou na versao atual mas vc
+acabou de lançar uma nova."
+
+O QUE ERA. A 2.1.2 (seção 179) tinha sido publicada às 09:13. O botão
+"Conferir agora" do Gerador não pergunta ao GitHub: pergunta ao site
+(gerador/eu/, campo versao_app), e o site LEMBRAVA a versão publicada por
+dez minutos (core/gerador_apk.LEMBRAR_VERSAO_S) para o login do Gerador
+não depender do GitHub. Às 09:16 o site ainda lembrava a 2.1.1, respondeu
+a 2.1.1, e a tela disse com toda a honestidade uma coisa errada. Passados
+os dez minutos o Gerador achou a 2.1.2 sozinho -- mas um botão que se
+chama "Conferir agora" não pode repetir resposta velha.
+
+O QUE FOI FEITO.
+  * SITE. gerador/eu/?atualizar=1 é o pedido "na hora": a versão não sai
+    da memória, o site pergunta de novo ao GitHub antes de responder
+    (gerador_apk.versao_publicada_do_app(na_hora=True)). Só não pergunta
+    se a última consulta tem menos de 30 segundos (VERSAO_NA_HORA_MIN_S):
+    clicar sem parar não gasta a cota de consultas do servidor, e resposta
+    de segundos atrás ainda é "agora". Se o GitHub falhar no pedido na
+    hora, a resposta é versão vazia ("não deu para saber"): o site não
+    repete a versão antiga como se fosse a de agora, e o login continua
+    sem depender do GitHub.
+  * SITE. A memória da versão caiu de dez para DOIS minutos. É o que vale
+    para quem não pede na hora: o login, a conferência que o Gerador faz
+    sozinho de meia em meia hora e todo Gerador até a 2.1.2, que não sabe
+    pedir. Pedir o programa (gerador/app/) continua atualizando a memória.
+  * GERADOR 2.1.3. O botão "Conferir agora" e o "Tentar de novo" da
+    atualização mandam o pedido marcado (lsgerador/site.Site.eu(na_hora=
+    True); nucleo.conferir_versao(na_hora=True)). Abrir o programa e o
+    vigia continuam aceitando o que o site lembra.
+  * ESPELHO. gerador_apk/ é a cópia do app no commit 93ff239 (10
+    arquivos).
+
+AS DUAS METADES FUNCIONAM SOZINHAS. Site antigo ignora a marca e responde
+como antes; Gerador antigo no site novo ganha a memória de dois minutos.
+VERSAO_MINIMA_APP não mudou (2.1.1): quem está na 2.1.1 ou na 2.1.2 é
+levado à 2.1.3 pela atualização automática, sem baixar nada à mão.
+
+TESTES. core.tests_gerador_descoberta.VersaoDoAppTests: 5 testes novos (o
+pedido na hora pergunta de novo; em seguida não gasta outra consulta; com
+o GitHub fora não derruba e não inventa; só o valor 1 pede na hora; pedir
+o programa conta como consulta de agora) e a memória de dois minutos. No
+Gerador, 5 testes novos: o botão chega ao núcleo pedindo na hora, o núcleo
+pede ao site na hora, o vigia e o login não, o "Tentar de novo" também, e
+o endereço sai com ?atualizar=1. Os testes novos falham no código de
+antes. Bateria do Gerador: 516, OK (no Linux e no Windows). Bateria
+inteira do site (core, sistema_interno, contas, rh): 4292, OK.
+
+CONFERIDO DE VERDADE. De ponta a ponta, refazendo as 09:16: o cliente do
+Gerador 2.1.3 falando por HTTP com o site (servidor de teste), o site
+"lembrando" a 2.1.1 e perguntando ao GitHub de verdade. Sem pedir na
+hora: 2.1.1. Pedindo na hora: 2.1.2. Na consulta seguinte, já de memória:
+2.1.2. O .exe da 2.1.3 foi montado no Windows, abriu (janela nativa e
+modo Edge) e passou no teste da troca automática.
+NÃO CONFERIDO: o site no ar; o .exe no PC do dono; quantos processos o
+servidor usa (a memória é de cada processo: com mais de um, cada um
+lembra a sua -- o pedido na hora resolve isso para a 2.1.3, e para as
+anteriores a espera máxima é de dois minutos por processo).
+
+182. AS FOTOS DO SHOWROOM NO CATÁLOGO, A CHAVE "APARECE NO SITE" E A ARTE DAS CABINES KIDS
 
 O PEDIDO DO DONO: "refazer ou tentar buscar as imagens perdidas, dos combos,
 dos clientes e também dos brinquedos que estão desatualizadas, feias ou

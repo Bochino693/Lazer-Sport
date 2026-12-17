@@ -27,13 +27,20 @@ SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
 def instalar_pool_falso(fer, motor, plataforma, mestra=CHAVE, tamanho=8):
     """Escreve templates de mentira para cada chave do pool (como se tivessem sido compilados)."""
     for _, chave, digital in pool_de(mestra, tamanho):
-        instalar_template_falso(fer, motor, plataforma, digital)
+        instalar_template_falso(fer, motor, plataforma, digital, chave)
 
 
-def instalar_template_falso(fer, motor, plataforma, digital):
+def instalar_template_falso(fer, motor, plataforma, digital, chave="", blindado=True):
+    """Um template como a compilação deixa: o motor, com a `chave` gravada dentro ("" = sem chave nenhuma).
+
+    `blindado=False`: o motor que um Gerador de antes da blindagem deixou neste PC."""
+    import pacotes
     tpl = fer.template_por_digital(motor, plataforma, digital)
     tpl.parent.mkdir(parents=True, exist_ok=True)
-    tpl.write_bytes(b"template de mentira " + digital.encode())
+    if plataforma == "android":
+        pacotes.modelo_apk(tpl, chave, blindado=blindado)
+    else:
+        tpl.write_bytes(pacotes.motor_falso(chave, blindado=blindado))
     return tpl
 
 
@@ -76,14 +83,16 @@ def zip_github(destino: Path, arquivos: dict, topo="Bochino693-jogo-a1b2c3d"):
 
 
 def arquivos_de_jogo(motor="3.6", presets="presets_grid_blast_36.cfg", com_trava=True, pasta=""):
+    """Os arquivos de um jogo. presets=None = jogo novo, que chegou sem export_presets.cfg."""
     pre = f"{pasta}/" if pasta else ""
     licenca = "licenca_local_36.gd" if motor.startswith("3.") else "licenca_local_461.gd"
     arqs = {
         f"{pre}project.godot": PROJECT_GODOT_COM_TRAVA if com_trava else PROJECT_GODOT_SEM_TRAVA,
-        f"{pre}export_presets.cfg": fixture(presets),
         f"{pre}main.gd": "extends Node\n",
         "README.md": "jogo\n",
     }
+    if presets:
+        arqs[f"{pre}export_presets.cfg"] = fixture(presets)
     if com_trava:
         arqs[f"{pre}autoload/Licenca.gd"] = "extends Node\n# trava de licença\n"
         arqs[f"{pre}licenca_local.gd"] = fixture(licenca)

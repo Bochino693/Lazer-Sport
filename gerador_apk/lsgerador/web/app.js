@@ -8,7 +8,9 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ico = (nome) => `<svg><use href="#i-${nome}"/></svg>`;
 
-// capas que vêm no programa (jogo novo sem capa ganha um cartão com a cor e as iniciais)
+// As capas dos jogos da casa vêm no programa. Jogo que entrou depois (sozinho, pelo GitHub) mostra a foto
+// que traz no próprio código (jogo.capa, que o núcleo acha no código já baixado). Só quem não tem nenhuma
+// das duas fica com o cartão da cor e das iniciais.
 const CAPAS = new Set(["strike-kids", "dragon-bowling", "lazer-shot", "super-boxing", "slam-arena", "swish-arena",
   "gol-flash-arena", "craque-de-botao", "hit-music"]);
 const CAPA_INTEIRA = new Set(["strike-kids", "slam-arena"]);  // arte com fundo transparente: mostra inteira
@@ -24,6 +26,7 @@ let prefsAplicadas = false;
 let demora = false;
 let logLinhas = [];
 let maquinas = { carregado: false, sujo: true, linhas: [] };
+let diag = { dados: null, assinatura: "", jogo: "", pedindo: false, marca: "", modulo: {} };
 let avisouPronta = false;
 
 // ------------------------------------------------------------------ falar com o programa
@@ -52,7 +55,9 @@ function toast(texto, tipo = "") {
   setTimeout(() => { el.classList.add("saindo"); setTimeout(() => el.remove(), 320); }, tipo === "ruim" ? 6000 : 3200);
 }
 
-function confirmar({ titulo, texto = "", sim = "Continuar", nao = "Cancelar", atencao = false, soAviso = false }) {
+// `perigo`: a pergunta é séria (gerar sem a trava). O botão do "sim" fica vermelho, quem nasce
+// escolhido é o "Cancelar" e o Enter solto NÃO confirma -- só o clique (ou Enter em cima do botão).
+function confirmar({ titulo, texto = "", sim = "Continuar", nao = "Cancelar", atencao = false, soAviso = false, perigo = false }) {
   return new Promise((resolver) => {
     $("#dlg-titulo").textContent = titulo;
     $("#dlg-texto").textContent = texto;
@@ -61,6 +66,7 @@ function confirmar({ titulo, texto = "", sim = "Continuar", nao = "Cancelar", at
     $("#dlg-nao").hidden = soAviso;
     $("#dlg-ico").className = "dialogo-ico" + (atencao ? " atencao" : "");
     $("#dlg-ico").innerHTML = ico(atencao ? "alerta" : "info");
+    $("#dlg-sim").classList.toggle("perigo", perigo);
     $("#veu").hidden = false;
     const fechar = (valor) => {
       $("#veu").hidden = true;
@@ -68,11 +74,11 @@ function confirmar({ titulo, texto = "", sim = "Continuar", nao = "Cancelar", at
       document.removeEventListener("keydown", tecla);
       resolver(valor);
     };
-    const tecla = (e) => { if (e.key === "Escape") fechar(false); if (e.key === "Enter") fechar(true); };
+    const tecla = (e) => { if (e.key === "Escape") fechar(false); if (e.key === "Enter" && !perigo) fechar(true); };
     $("#dlg-sim").onclick = () => fechar(true);
     $("#dlg-nao").onclick = () => fechar(false);
     document.addEventListener("keydown", tecla);
-    $("#dlg-sim").focus();
+    (perigo ? $("#dlg-nao") : $("#dlg-sim")).focus();
   });
 }
 
@@ -119,10 +125,12 @@ function desenhar() {
   document.title = E.app.nome;
   if (E.fase === "login") desenharLogin();
   if (E.fase === "app") desenharApp();
+  desenharTroca();
 }
 
 // ------------------------------------------------------------------ login
 function desenharLogin() {
+  conferencia.vista = -1; conferencia.pedida = false; conferencia.erroAvisado = "";
   $("#login-versao").textContent = `versão ${E.app.versao}`;
   $("#login-offline").hidden = E.online !== false;
   const usuario = $("#login-usuario");
@@ -134,6 +142,8 @@ function desenharLogin() {
   prefsAplicadas = false;
   vista = "form";
   maquinas = { carregado: false, sujo: true, linhas: [] };
+  diag = { dados: null, assinatura: "", jogo: "", pedindo: false, marca: "", modulo: {} };
+  fecharVisor();
 }
 
 $("#login-olho").addEventListener("click", () => {
@@ -183,23 +193,22 @@ function desenharApp() {
   $("#faixa-offline").hidden = !semRede;
   $(".lateral-marca span").textContent = E.demo ? "Lazer & Sport · demo" : "Lazer & Sport";
 
-  // jogos sempre atualizados
-  const s = E.sync || {};
-  const icone = $("#sync-ico");
-  icone.className = "sync-ico" + (s.ativo ? " rodando" : (semRede || s.pendente) ? " parado" : "");
-  $("#sync-titulo").textContent = s.ativo ? "Atualizando os jogos" : (semRede || s.pendente) ? "Jogos: aguardando" : "Jogos atualizados";
-  $("#sync-sub").textContent = s.ativo ? `${s.feitos} de ${s.total}` :
-    semRede ? "volta com a internet" : s.pendente ? "tento de novo em instantes" : s.quando ? `conferido às ${s.quando}` : "confere sozinho";
+  // a conferência dos jogos: o cartão diz só o que é verdade agora
+  desenharConferencia(semRede);
 
-  // avisos importantes
+  // a versão do próprio Gerador e os avisos importantes
+  desenharVersao(semRede);
   $("#avisos").innerHTML = (E.avisos || []).map((a) => `
-    <div class="faixa faixa-aviso">${ico("alerta")}<span>${esc(a.texto)}</span>
-    ${a.tipo === "versao" ? '<button class="btn btn-fantasma btn-pequeno" data-acao="versao">Baixar a nova</button>' : ""}</div>`).join("");
+    <div class="faixa faixa-aviso">${ico("alerta")}<span>${esc(a.texto)}</span></div>`).join("");
 
   desenharGerar();
   desenharPC();
   desenharDoca();
   if (pagina === "maquinas" && maquinas.sujo) carregarMaquinas();
+  // os diagramas saem do código baixado: quando a sincronização anda, a página se refaz sozinha
+  const s = E.sync || {};
+  const marca = `${s.ativo ? 1 : 0}|${s.feitos}|${s.n}|${(E.jogos || []).length}`;
+  if (pagina === "diagramas" && marca !== diag.marca) carregarDiagramas();
 }
 
 function irPara(nova) {
@@ -209,6 +218,7 @@ function irPara(nova) {
   $(".principal").scrollTop = 0;
   if (nova === "maquinas") carregarMaquinas();
   if (nova === "historico") carregarHistorico();
+  if (nova === "diagramas") carregarDiagramas();
   if (nova === "pc") { desenharPC(); pintarLog(); }
   desenharDoca();
 }
@@ -234,16 +244,218 @@ $("#btn-reconectar").addEventListener("click", async (e) => {
   carregarEstado();
 });
 
+// ---- a conferência dos jogos (cartão embaixo, à esquerda)
+// O cartão mostra o que o programa está fazendo e, parado, o resultado da ÚLTIMA
+// conferência de verdade: em dia, o que atualizou, ou o que deu erro e por quê.
+const conferencia = { vista: -1, pedida: false, erroAvisado: "" };
+
+function quandoConferiu(s) {
+  const d = new Date();
+  const hoje = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return s.dia && s.dia !== hoje ? `em ${s.dia} às ${s.quando}` : `às ${s.quando}`;
+}
+
+function desenharConferencia(semRede) {
+  const s = E.sync || {};
+  const erros = s.erros || [], novos = (s.baixados || []).length + (s.atualizados || []).length;
+  let classe = "", titulo, sub, dica = "Conferir agora se saiu versão nova dos jogos";
+  if (s.ativo) {
+    classe = " rodando";
+    if (s.fase === "baixando" && s.total) {
+      titulo = "Baixando atualização";
+      sub = `${s.jogo || "jogo"} · ${Math.min((s.feitos || 0) + 1, s.total)} de ${s.total}`;
+    } else {
+      titulo = "Conferindo os jogos";
+      sub = s.total ? `${s.feitos || 0} de ${s.total}` : "vendo se saiu versão nova";
+    }
+    dica = "Conferindo agora…";
+  } else if (semRede) {
+    classe = " parado"; titulo = "Jogos sem conferir"; sub = "volta com a internet";
+    dica = s.quando ? `Última conferência ${quandoConferiu(s)}. Sem internet não dá para conferir.` : "Sem internet não dá para conferir.";
+  } else if (s.pendente) {
+    classe = " parado"; titulo = "Conferência interrompida"; sub = "tento de novo em 5 min";
+    dica = "A conferência parou no meio. Clique para tentar agora.";
+  } else if (!s.quando) {
+    titulo = "Jogos"; sub = "ainda não conferidos";
+  } else if (erros.length) {
+    classe = " parado";
+    titulo = erros.length === 1 ? `${erros[0].jogo || "Jogos"}: erro` : `${erros.length} jogos com erro`;
+    sub = `conferido ${quandoConferiu(s)}`;
+    dica = `${s.resumo} Clique para conferir de novo.`;
+  } else {
+    titulo = "Jogos em dia";
+    sub = novos ? `${novos === 1 ? "1 atualizado" : novos + " atualizados"} ${quandoConferiu(s)}` : `conferido ${quandoConferiu(s)}`;
+    dica = `${s.resumo || "Todos os jogos estão em dia."} Clique para conferir de novo.`;
+  }
+  $("#sync-ico").className = "sync-ico" + classe;
+  $("#sync-titulo").textContent = titulo;
+  $("#sync-sub").textContent = sub;
+  $("#sync-cartao").dataset.dica = dica;
+
+  // terminou uma conferência: conta o resultado (a pedida, sempre; a automática, só se houve novidade)
+  const n = s.n || 0;
+  if (conferencia.vista < 0) conferencia.vista = n;
+  else if (n !== conferencia.vista && !s.ativo) {
+    conferencia.vista = n;
+    const textoErros = erros.map((e) => `${e.jogo}|${e.erro}`).join("\n");
+    const novidade = novos > 0 || (erros.length && textoErros !== conferencia.erroAvisado);
+    if (conferencia.pedida || novidade) toast(s.resumo || "Jogos conferidos.", erros.length ? "ruim" : "bom");
+    conferencia.erroAvisado = textoErros;
+    conferencia.pedida = false;
+  }
+}
+
 $("#sync-cartao").addEventListener("click", async () => {
   const r = await POST("/api/sincronizar");
-  toast(r.ok ? "Conferindo se há versão nova dos jogos…" : (r.erro || "Não consegui atualizar agora."), r.ok ? "" : "ruim");
+  if (!r.ok) return void toast(r.erro || "Não consegui conferir agora.", "ruim");
+  conferencia.pedida = true;   // o resultado aparece quando a conferência terminar
 });
 
-$("#avisos").addEventListener("click", async (e) => {
-  if (e.target.closest('[data-acao="versao"]')) {
-    const r = await POST("/api/versao-nova");
-    if (!r.ok) toast(r.erro, "ruim");
+// ---- a versão do próprio Gerador
+// O programa confere sozinho (ao entrar e de tempos em tempos) se o site publicou versão nova,
+// baixa, confere o arquivo e se troca. Aqui a tela só mostra em que pé isso está.
+const TEM_NOVA = new Set(["manual", "baixando", "pronta", "aplicando", "reabrindo", "erro"]);
+let avisouAtualizado = false;
+
+const megas = (n) => `${(n / 1048576).toFixed(1).replace(".", ",")} MB`;
+const porcento = (a) => (a.total ? Math.min(100, Math.floor((a.feito / a.total) * 100)) : 0);
+
+function textoDaVersao(a, semRede) {
+  const v = E.app.versao, veio = E.app.atualizado_de;
+  switch (a.fase) {
+    case "manual": return `Saiu a versão ${a.versao}. Este programa não se troca sozinho: baixe a nova.`;
+    case "baixando": return `Saiu a versão ${a.versao}. Baixando… ${a.total ? porcento(a) + "%" : ""}`;
+    case "pronta": return `A versão ${a.versao} está baixada e conferida. A troca leva alguns segundos.`;
+    case "aplicando": return `Trocando o programa pela versão ${a.versao}…`;
+    case "reabrindo": return `Abrindo a versão ${a.versao}…`;
+    case "erro": return a.erro || `Não consegui atualizar para a versão ${a.versao}.`;
+    default:
+      if (a.obrigatoria) return "Esta versão não funciona mais com o site. Baixe a nova para continuar.";
+      if (a.sabe) return `Você está na versão mais nova${veio ? ` (atualizada agora; era a ${veio})` : ""}. Conferido às ${a.conferido}.`;
+      if (semRede) return `Versão ${v}. Sem internet não dá para conferir se saiu outra.`;
+      return a.conferido ? `Versão ${v}. O site não informou qual é a versão publicada.` : `Versão ${v}.`;
   }
+}
+
+function desenharVersao(semRede) {
+  const a = E.atualizacao || {}, v = E.app.versao;
+  const nova = TEM_NOVA.has(a.fase), ruim = a.fase === "erro" || (!nova && a.obrigatoria);
+  const ocupado = a.fase === "aplicando" || a.fase === "reabrindo";
+
+  // a etiqueta ao lado do nome
+  const chip = $("#versao-chip");
+  chip.textContent = `v${v}`;
+  chip.classList.toggle("nova", nova || !!a.obrigatoria);
+  chip.dataset.dica = nova ? `Saiu a versão ${a.versao} do Gerador` : a.sabe ? "Você está na versão mais nova" : "Versão do Gerador";
+
+  // a faixa no alto (só quando há o que fazer; o download em segundo plano não incomoda)
+  const botao = (acao, texto, primario) => `<button class="btn ${primario ? "btn-primario" : "btn-fantasma"} btn-pequeno" data-acao="${acao}">${texto}</button>`;
+  const fimDaFrase = a.obrigatoria ? " Esta versão já não funciona com o site." : "";
+  let faixa = "";
+  if (a.fase === "pronta") {
+    faixa = `${ico("brilho")}<span><b>A versão ${esc(a.versao)} do Gerador está pronta.</b> A troca leva alguns segundos e o programa reabre sozinho.${fimDaFrase}</span>${botao("aplicar", "Reiniciar e atualizar", true)}`;
+  } else if (a.fase === "erro") {
+    faixa = `${ico("alerta")}<span><b>${a.etapa === "trocar" ? "Não consegui trocar para a" : "Não consegui baixar a"} versão ${esc(a.versao)} do Gerador.</b> ${esc(a.erro)}${fimDaFrase}</span>` +
+      botao("aplicar", "Tentar de novo") + (a.etapa === "trocar" || a.obrigatoria ? botao("site", "Baixar pelo site") : "");
+  } else if (a.fase === "manual") {
+    faixa = `${ico("brilho")}<span><b>Saiu a versão ${esc(a.versao)} do Gerador.</b>${fimDaFrase}</span>${botao("site", "Baixar a nova", true)}`;
+  } else if (a.fase === "baixando" && !a.ao_entrar && a.obrigatoria) {
+    faixa = `${ico("baixar")}<span><b>Baixando a versão ${esc(a.versao)} do Gerador.</b>${fimDaFrase}</span>`;
+  } else if (!nova && a.obrigatoria) {
+    faixa = `${ico("alerta")}<span><b>Esta versão do Gerador não funciona mais com o site.</b> Baixe a nova para continuar.</span>${botao("site", "Baixar a nova")}`;
+  }
+  $("#faixa-versao").innerHTML = faixa ? `<div class="faixa faixa-versao${ruim ? " ruim" : ""}">${faixa}</div>` : "";
+
+  // o cartão em Este PC
+  $("#pc-versao").className = `cartao vidro cartao-largo cartao-versao${ruim ? " ruim" : nova ? " nova" : ""}`;
+  $("#ver-ico").className = `cartao-ico${a.fase === "baixando" || ocupado ? " rodando" : ""}`;
+  $("#ver-ico").innerHTML = ico(ruim ? "alerta" : a.fase === "baixando" || ocupado ? "atualizar" : nova ? "brilho" : "ok");
+  $("#ver-titulo").textContent = `Gerador ${v}`;
+  $("#ver-estado").textContent = textoDaVersao(a, semRede);
+  $("#ver-barra").hidden = a.fase !== "baixando";
+  $("#ver-barra").classList.toggle("indefinida", !a.total);
+  $("#ver-barra i").style.width = `${porcento(a)}%`;
+  const aplicar = $("#ver-aplicar"), conferir = $("#ver-conferir");
+  const rotulo = { pronta: "Reiniciar e atualizar", erro: "Tentar de novo", manual: "Baixar a nova" }[a.fase] || (a.obrigatoria ? "Baixar a nova" : "");
+  aplicar.hidden = !rotulo;
+  aplicar.dataset.acao = a.fase === "manual" || (!nova && a.obrigatoria) ? "site" : "aplicar";
+  $("span", aplicar).textContent = rotulo;
+  conferir.hidden = a.fase === "baixando" || ocupado;
+  conferir.disabled = !!semRede;
+}
+
+// a troca em andamento (vale em qualquer tela) e o aviso de que o programa acabou de se atualizar
+function desenharTroca() {
+  const a = E.atualizacao || {};
+  const baixando = a.fase === "baixando" && a.ao_entrar && E.fase === "app";
+  const trocando = a.fase === "aplicando" || a.fase === "reabrindo";
+  const veu = $("#veu-versao");
+  veu.hidden = !(baixando || trocando);
+  if (!veu.hidden) {
+    $("#vv-texto").textContent = baixando ? `Saiu a versão ${a.versao}. Baixando…`
+      : a.fase === "aplicando" ? `Trocando o programa pela versão ${a.versao}…`
+        : `Pronto. Abrindo a versão ${a.versao}…`;
+    $("#vv-depois").hidden = !baixando;
+    pintarDownloadDaVersao();
+  }
+  if (E.app.atualizado_de && !avisouAtualizado && E.fase !== "abrindo") {
+    avisouAtualizado = true;
+    toast(`Gerador atualizado para a versão ${E.app.versao}.`, "bom");
+  }
+}
+
+function pintarDownloadDaVersao() {
+  const a = E?.atualizacao || {};
+  const baixando = a.fase === "baixando";
+  const barra = $("#vv-barra");
+  barra.classList.toggle("indefinida", !(baixando && a.total));
+  $("i", barra).style.width = baixando ? `${porcento(a)}%` : "";
+  $("#vv-conta").textContent = baixando && a.total ? `${megas(a.feito)} de ${megas(a.total)}` : "";
+  if (baixando) {
+    $("#ver-barra i").style.width = `${porcento(a)}%`;
+    if (E.fase === "app") $("#ver-estado").textContent = textoDaVersao(a, false);
+  }
+}
+
+async function pedirTroca(botao) {
+  if (botao) botao.disabled = true;
+  const r = await POST("/api/atualizacao-aplicar");
+  if (botao) botao.disabled = false;
+  if (!r.ok) toast(r.erro || "Não consegui atualizar agora.", "ruim");
+  carregarEstado();
+}
+
+async function baixarPeloSite() {
+  const r = await POST("/api/versao-nova");
+  if (!r.ok) toast(r.erro || "Não consegui abrir o download.", "ruim");
+}
+
+$("#faixa-versao").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-acao]");
+  if (!b) return;
+  if (b.dataset.acao === "aplicar") pedirTroca(b);
+  else baixarPeloSite();
+});
+$("#ver-aplicar").addEventListener("click", (e) => {
+  if (e.currentTarget.dataset.acao === "site") baixarPeloSite();
+  else pedirTroca(e.currentTarget);
+});
+$("#ver-conferir").addEventListener("click", async (e) => {
+  const b = e.currentTarget;
+  b.disabled = true; b.classList.add("rodando");
+  const r = await POST("/api/atualizacao-conferir");
+  b.disabled = false; b.classList.remove("rodando");
+  if (!r.ok) toast(r.erro || "Não consegui conferir agora.", "ruim");
+  else if (r.fase) toast(`Saiu a versão ${r.versao} do Gerador.`, "bom");
+  else if (r.sabe) toast(`Você já está na versão mais nova (${E.app.versao}).`, "bom");
+  else toast("O site não informou qual é a versão publicada.");
+  carregarEstado();
+});
+$("#versao-chip").addEventListener("click", () => irPara("pc"));
+$("#vv-depois").addEventListener("click", async () => {
+  await POST("/api/atualizacao-depois");
+  toast("Tudo bem. A versão nova fica pronta e entra na próxima vez que o Gerador abrir.");
+  carregarEstado();
 });
 
 // ------------------------------------------------------------------ GERAR: formulário
@@ -260,8 +472,15 @@ function capaHtml(jogo) {
   if (CAPAS.has(jogo.slug)) {
     return `<img${CAPA_INTEIRA.has(jogo.slug) ? ' class="inteira"' : ""} src="img/capas/${esc(jogo.slug)}.webp" alt="" draggable="false">`;
   }
+  if (jogo.capa) {  // a foto do próprio jogo; "v" muda quando a foto muda (commit novo) e a tela troca
+    return `<img src="capa/${encodeURIComponent(jogo.slug)}?v=${encodeURIComponent(jogo.capa)}" alt="" draggable="false" data-sigla="${esc(siglaDe(jogo.titulo))}">`;
+  }
   return `<span class="jogo-sigla">${esc(siglaDe(jogo.titulo))}</span>`;
 }
+// a foto enche o cartão? (as artes de fundo transparente aparecem inteiras; as iniciais não são foto)
+const fotoCheia = (jogo) => (CAPAS.has(jogo.slug) ? !CAPA_INTEIRA.has(jogo.slug) : !!jogo.capa);
+// qual foto está desenhada: mudou o jogo OU a foto dele, desenha de novo
+const chaveDaCapa = (jogo) => `${jogo.slug}|${jogo.capa || ""}`;
 
 function desenharGerar() {
   const jogos = E.jogos || [];
@@ -283,12 +502,13 @@ function desenharGerar() {
       const primeiro = jogos.find((j) => j.variantes.length);
       sel.jogo = primeiro ? primeiro.slug : "";
       sel.variante = primeiro ? primeiro.variantes[0].id : "";
+      $("#g-semtrava").checked = false;  // o jogo escolhido saiu da lista: a seleção nova nasce COM a trava
     }
     $("#jogos").innerHTML = jogos.map((j, i) => `
-      <button class="jogo${j.variantes.length ? "" : " sem"}" data-slug="${esc(j.slug)}" style="--cor:${esc(j.cor)};animation-delay:${i * 35}ms"
+      <button class="jogo${j.variantes.length ? "" : " sem"}" data-slug="${esc(j.slug)}" data-capa="${esc(j.capa || "")}" style="--cor:${esc(j.cor)};animation-delay:${i * 35}ms"
               ${j.variantes.length ? "" : `data-dica="${esc(j.sem_montagem || "Ainda não dá para montar este jogo.")}" aria-disabled="true"`}>
         <span class="jogo-ok">${ico("ok")}</span>
-        <span class="jogo-capa${CAPA_INTEIRA.has(j.slug) || !CAPAS.has(j.slug) ? "" : " cheia"}">${capaHtml(j)}</span>
+        <span class="jogo-capa${fotoCheia(j) ? " cheia" : ""}">${capaHtml(j)}</span>
         <span class="jogo-nome">${esc(j.titulo)}</span>
       </button>`).join("") || `<p class="suave">Nenhum jogo disponível ainda.</p>`;
     // a grade escolhe sozinha quantas colunas usar (ver .jogos no CSS): aqui vão as linhas de cada opção
@@ -296,6 +516,16 @@ function desenharGerar() {
       $("#jogos").style.setProperty(`--r${colunas}`, Math.max(1, Math.ceil(jogos.length / colunas)));
     }
     desenharVersoes();
+  }
+  // a foto que chega depois (o código do jogo acabou de baixar, ou a arte mudou no GitHub) entra no
+  // cartão dela, sem redesenhar a grade inteira
+  for (const cartao of $$("#jogos .jogo")) {
+    const j = jogos.find((x) => x.slug === cartao.dataset.slug);
+    if (!j || (cartao.dataset.capa || "") === (j.capa || "")) continue;
+    cartao.dataset.capa = j.capa || "";
+    const capa = $(".jogo-capa", cartao);
+    capa.classList.toggle("cheia", fotoCheia(j));
+    capa.innerHTML = capaHtml(j);
   }
   $$("#jogos .jogo").forEach((b) => b.classList.toggle("ativo", b.dataset.slug === sel.jogo));
   atualizarOpcoes();
@@ -322,8 +552,34 @@ function desenharVersoes() {
     </button>`).join("");
 }
 
+// "Sem a trava do serial": NUNCA vem das preferências nem fica guardada. Nasce desligada e volta a
+// ficar desligada depois de cada pedido (feito ou desistido), quando se troca de jogo e quando se
+// pede "gerar de novo" o jogo de uma máquina; e o pedido só sai com um "sim".
+function semTrava() { return $("#g-semtrava").checked; }
+function desligarSemTrava() {
+  if (!semTrava()) return;
+  $("#g-semtrava").checked = false;
+  atualizarOpcoes();
+}
+
 function atualizarOpcoes() {
   const v = varianteAtual();
+  const livre = semTrava();
+  if (livre) { $("#g-cripto").checked = true; $("#g-unica").checked = false; }  // sem trava: criptografia obrigatória
+  $("#g-cripto").disabled = livre;
+  $("#g-unica").disabled = livre;
+  $("#g-cripto").closest(".linha-opcao").classList.toggle("travada", livre);
+  $("#g-unica").closest(".linha-opcao").classList.toggle("travada", livre);
+  $("#linha-semtrava").classList.toggle("perigo", livre);
+  $("#semtrava-info").textContent = livre
+    ? "LIGADA: o arquivo abre em qualquer aparelho. Desliga sozinha depois de gerar."
+    : "Desligada: o jogo sai com a trava, como deve ser. Ligue só para demonstração.";
+  $("#aviso-semtrava").hidden = !livre;
+  $("#titulo-maquina").textContent = livre ? "Sem máquina (demonstração)" : "De quem é a máquina?";
+  $("#seg-maquina").hidden = livre;
+  $("#campos-nova").hidden = livre || sel.modo !== "nova";
+  $("#campos-existe").hidden = livre || sel.modo !== "existe";
+  $("#btn-gerar").classList.toggle("sem-trava", livre);
   const cripto = $("#g-cripto").checked;
   const unica = $("#g-unica").checked;
   const info = $("#cripto-info");
@@ -337,14 +593,14 @@ function atualizarOpcoes() {
   } else {
     info.className = "info"; info.textContent = "Primeira vez deste motor: o Gerador prepara sozinho (30 a 60 min, uma vez só).";
   }
-  $("#btn-gerar-texto").textContent = v ? `Gerar ${tipoDe(v)}` : "Gerar";
+  $("#btn-gerar-texto").textContent = v ? `Gerar ${tipoDe(v)}${livre ? " sem a trava" : ""}` : "Gerar";
   $("#btn-gerar").disabled = !v;
   const jogo = jogoAtual();
   const resumo = $("#resumo");
   resumo.classList.toggle("vazio-resumo", !(v && jogo));
   if (v && jogo) {
     resumo.style.setProperty("--cor", jogo.cor);
-    if (resumo.dataset.slug !== jogo.slug) { resumo.dataset.slug = jogo.slug; $("#resumo-capa").innerHTML = capaHtml(jogo); }
+    if (resumo.dataset.slug !== chaveDaCapa(jogo)) { resumo.dataset.slug = chaveDaCapa(jogo); $("#resumo-capa").innerHTML = capaHtml(jogo); }
     $("#resumo-jogo").textContent = jogo.titulo;
     $("#resumo-detalhe").textContent = v.aparelho || v.nome;
     $("#resumo-tipo").innerHTML = `${ico(v.plataforma === "android" ? "android" : "windows")}${tipoDe(v)}`;
@@ -352,7 +608,8 @@ function atualizarOpcoes() {
     resumo.dataset.slug = ""; $("#resumo-capa").innerHTML = ""; $("#resumo-tipo").innerHTML = "";
     $("#resumo-jogo").textContent = "Escolha um jogo"; $("#resumo-detalhe").textContent = "para começar";
   }
-  $("#gerar-resumo").textContent = "Sai pronto para instalar, com o serial dentro.";
+  $("#gerar-resumo").textContent = livre ? "Sai SEM a trava: abre em qualquer aparelho. O código continua criptografado."
+                                         : "Sai pronto para instalar, com o serial dentro.";
 }
 
 $("#jogos").addEventListener("click", (e) => {
@@ -361,6 +618,7 @@ $("#jogos").addEventListener("click", (e) => {
   sel.jogo = b.dataset.slug;
   sel.variante = jogoAtual()?.variantes[0]?.id || "";
   $$("#jogos .jogo").forEach((x) => x.classList.toggle("ativo", x === b));
+  $("#g-semtrava").checked = false;  // outro jogo: volta a ser COM a trava
   desenharVersoes();
   atualizarOpcoes();
 });
@@ -369,6 +627,7 @@ $("#versoes").addEventListener("click", (e) => {
   if (!b) return;
   sel.variante = b.dataset.id;
   $$("#versoes .versao").forEach((x) => x.classList.toggle("ativo", x === b));
+  $("#g-semtrava").checked = false;  // outro aparelho: volta a ser COM a trava
   atualizarOpcoes();
 });
 
@@ -376,8 +635,8 @@ function definirModo(modo) {
   sel.modo = modo;
   $("#seg-maquina").dataset.valor = modo;
   $$("#seg-maquina button").forEach((b) => b.classList.toggle("ativo", b.dataset.valor === modo));
-  $("#campos-nova").hidden = modo !== "nova";
-  $("#campos-existe").hidden = modo !== "existe";
+  $("#campos-nova").hidden = modo !== "nova" || semTrava();
+  $("#campos-existe").hidden = modo !== "existe" || semTrava();
   limparErroGerar();
 }
 $("#seg-maquina").addEventListener("click", (e) => {
@@ -386,6 +645,8 @@ $("#seg-maquina").addEventListener("click", (e) => {
 });
 $("#g-cripto").addEventListener("change", atualizarOpcoes);
 $("#g-unica").addEventListener("change", atualizarOpcoes);
+$("#g-semtrava").addEventListener("change", () => { limparErroGerar(); atualizarOpcoes(); });
+$("#btn-comtrava").addEventListener("click", desligarSemTrava);
 ["g-estab", "g-apelido", "g-busca"].forEach((id) => $("#" + id).addEventListener("input", limparErroGerar));
 ["g-estab", "g-apelido", "g-busca"].forEach((id) => $("#" + id).addEventListener("keydown", (e) => { if (e.key === "Enter") gerar(); }));
 
@@ -408,14 +669,32 @@ function erroGerar(texto, campo) {
 }
 
 function montarPedido() {
+  const pasta_saida = $("#g-pasta").value.trim();
+  if (semTrava()) {  // sem máquina, sem serial; criptografia obrigatória
+    return { jogo: sel.jogo, variante: sel.variante, sem_trava: true, nova: true, estabelecimento: "", apelido: "",
+             busca: "", criptografar: true, modo_chave: "pool", pasta_saida };
+  }
   const nova = sel.modo === "nova";
   return {
-    jogo: sel.jogo, variante: sel.variante, nova,
+    jogo: sel.jogo, variante: sel.variante, sem_trava: false, nova,
     estabelecimento: $("#g-estab").value.trim(), apelido: $("#g-apelido").value.trim(),
     busca: $("#g-busca").value.trim(),
     criptografar: $("#g-cripto").checked, modo_chave: $("#g-unica").checked ? "unica" : "pool",
-    pasta_saida: $("#g-pasta").value.trim(),
+    pasta_saida,
   };
+}
+
+// O "sim" de quem pediu sem a trava. Sem ele o pedido não sai -- nem no "Tentar de novo".
+function confirmarSemTrava(jogo, v, primeiraVez) {
+  const tipo = v ? tipoDe(v) : "arquivo";
+  const linhas = [
+    `O ${tipo} de ${jogo ? jogo.titulo : "este jogo"} vai abrir em QUALQUER aparelho, sem pedir serial, e pode ser copiado à vontade.`,
+    "\nNenhuma máquina é criada e o arquivo sai com SEM-TRAVA no nome. O código continua criptografado.",
+    "\nUse só para demonstração. Para máquina de cliente, cancele e gere com a trava.",
+  ];
+  if (primeiraVez) linhas.push("\nÉ a primeira vez deste motor neste PC: antes, preparo a criptografia (30 a 60 minutos, uma vez só).");
+  return confirmar({ titulo: "Gerar SEM a trava do serial?", texto: linhas.join("\n"), atencao: true, perigo: true,
+                     sim: "Gerar sem a trava", nao: "Cancelar" });
 }
 
 async function gerar() {
@@ -424,6 +703,12 @@ async function gerar() {
   const jogo = jogoAtual(), v = varianteAtual();
   if (!jogo || !v) return erroGerar("Escolha o jogo e o aparelho.");
   const p = montarPedido();
+  if (p.sem_trava) {
+    const sim = await confirmarSemTrava(jogo, v, !(v.pool > 0));
+    desligarSemTrava();  // vale para ESTE pedido só (e desistir desliga): a próxima montagem volta a ser com a trava
+    if (!sim) return;
+    return enviarPedido(p);
+  }
   if (p.nova && !p.estabelecimento) return erroGerar("Digite o nome do estabelecimento.", "estabelecimento");
   if (!p.nova && !p.busca) return erroGerar("Digite o Nº da máquina ou o serial.", "busca");
 
@@ -477,13 +762,14 @@ function desenharAndamento(t) {
   const jogo = (E.jogos || []).find((j) => j.slug === (pedido.jogo || sel.jogo)) || jogoAtual();
   const v = jogo?.variantes.find((x) => x.id === (pedido.variante || sel.variante));
   const capa = $("#and-capa");
-  if (jogo && capa.dataset.slug !== jogo.slug) {
-    capa.dataset.slug = jogo.slug;
+  if (jogo && capa.dataset.slug !== chaveDaCapa(jogo)) {
+    capa.dataset.slug = chaveDaCapa(jogo);
     capa.style.setProperty("--cor", jogo.cor);
     capa.innerHTML = `${capaHtml(jogo)}<div class="capa-rotulo"><b>${esc(jogo.titulo)}</b>${esc(v ? (v.aparelho || v.nome) : "")}</div>`;
   }
   $("#and-sobre").textContent = v ? `Gerando ${tipoDe(v)}` : "Gerando";
-  $("#and-titulo").textContent = pedido.nova === false ? `Máquina ${pedido.busca}` : (pedido.estabelecimento || t.titulo);
+  $("#and-titulo").textContent = pedido.sem_trava ? "Sem a trava do serial"
+    : pedido.nova === false ? `Máquina ${pedido.busca}` : (pedido.estabelecimento || t.titulo);
   const lista = $("#and-passos");
   const chaves = t.passos.map((p) => p.chave).join(",");
   if (lista.dataset.chaves !== chaves) {
@@ -532,18 +818,25 @@ function desenharPronto(r) {
   const caixa = $("#gerar-pronto");
   if (caixa.dataset.arquivo === r.arquivo + r.quando) return;
   caixa.dataset.arquivo = r.arquivo + r.quando;
+  const livre = !!r.sem_trava;
+  $("#pronto-sobre").textContent = livre ? "Pronto · só para demonstração" : "Pronto para instalar";
   $("#pronto-jogo").textContent = r.jogo;
+  $("#pronto-maquina").hidden = livre;
+  $("#pronto-serial").hidden = livre;
+  $("#pronto-semtrava").hidden = !livre;
   $("#pronto-numero").textContent = r.numero ? `Nº ${r.numero}` : "Sem Nº";
   $("#pronto-serial span").textContent = r.serial;
   $("#pronto-serial").classList.remove("copiado");
   $("#pronto-chips").innerHTML = [
     `<span class="chip chip-azul">${ico(r.tipo === "APK" ? "android" : "windows")}${esc(r.tipo)}</span>`,
+    livre ? `<span class="chip chip-vermelho">${ico("cadeado-aberto")}Sem trava</span>` : "",
     r.criptografado ? `<span class="chip chip-verde">${ico("cadeado")}Criptografado</span>`
                     : `<span class="chip chip-amarelo">${ico("cadeado-aberto")}Sem criptografia</span>`,
     r.tamanho ? `<span class="chip">${esc(r.tamanho)}</span>` : "",
     `<span class="chip chip-mono">${esc(r.nome_arquivo)}</span>`,
   ].join("");
-  $("#pronto-lembrete").textContent = r.numero ? `Escreva o Nº ${r.numero} dentro da máquina.` : "Anote o serial junto da máquina.";
+  $("#pronto-lembrete").textContent = livre ? "Só para demonstração: não instale este arquivo em máquina de cliente."
+    : r.numero ? `Escreva o Nº ${r.numero} dentro da máquina.` : "Anote o serial junto da máquina.";
   $("#pronto-avisos").innerHTML = (r.avisos || []).map((a) => `<div>⚠ ${esc(a)}</div>`).join("");
   // confete
   const cores = ["#3fd0ff", "#2f8bff", "#2ee59d", "#ffd23f", "#ff2d46", "#ffffff"];
@@ -583,9 +876,15 @@ function mostrarFalha(fim) {
   }
   desenharGerar();
 }
-$("#falha-denovo").addEventListener("click", () => {
+$("#falha-denovo").addEventListener("click", async () => {
   const maq = ultimaFalha?.maquina;
   const p = { ...(ultimoPedido || montarPedido()) };
+  if (p.sem_trava) {  // pedir de novo sem a trava é confirmar de novo
+    const jogo = (E.jogos || []).find((j) => j.slug === p.jogo);
+    const v = jogo?.variantes.find((x) => x.id === p.variante);
+    if (!(await confirmarSemTrava(jogo, v, false))) return;
+    return enviarPedido(p);
+  }
   if (maq) {
     p.nova = false;
     p.busca = String(maq.numero || maq.serial);
@@ -659,6 +958,7 @@ $("#maq-corpo").addEventListener("click", (e) => {
   sel.variante = (jogo.variantes.find((v) => v.id === tr.dataset.variante) || jogo.variantes[0]).id;
   assinaturaJogos = "";
   vista = "form";
+  $("#g-semtrava").checked = false;  // gerar de novo o jogo de UMA máquina é sempre com a trava (o serial dela)
   definirModo("existe");
   $("#g-busca").value = tr.dataset.numero || tr.dataset.serial;
   irPara("gerar");
@@ -677,13 +977,13 @@ async function carregarHistorico() {
     <tr style="animation-delay:${Math.min(i, 14) * 18}ms" data-arquivo="${esc(l.arquivo)}">
       <td>${esc(l.data)}</td>
       <td><span class="n-maq">${esc(l.numero || "—")}</span></td>
-      <td class="mono">${esc(l.serial)}</td>
+      <td class="mono">${l.serial === "SEM TRAVA" ? `<span class="chip chip-vermelho" data-dica="Gerado sem a trava do serial: abre em qualquer aparelho">${ico("cadeado-aberto")}Sem trava</span>` : esc(l.serial)}</td>
       <td>${esc(l.jogo)}</td>
       <td><span class="chip chip-azul">${ico(l.plataforma === "APK" ? "android" : "windows")}${esc(l.plataforma)}</span>
           ${l.criptografado === "sim" ? "" : `<span class="chip chip-amarelo chip-so-ico" data-dica="Gerado sem criptografia">${ico("cadeado-aberto")}</span>`}</td>
       <td data-dica="${esc(l.estabelecimento)}" data-so-cortado>${esc(l.estabelecimento || "—")}</td>
       <td class="c-acao"><span class="acoes-linha">
-        <button class="btn-icone" data-acao="copiar" data-serial="${esc(l.serial)}" data-dica="Copiar o serial" aria-label="Copiar o serial">${ico("copiar")}</button>
+        ${l.serial === "SEM TRAVA" ? "" : `<button class="btn-icone" data-acao="copiar" data-serial="${esc(l.serial)}" data-dica="Copiar o serial" aria-label="Copiar o serial">${ico("copiar")}</button>`}
         ${l.existe ? `<button class="btn-icone" data-acao="abrir" data-dica="Mostrar o arquivo na pasta" aria-label="Mostrar o arquivo na pasta">${ico("pasta")}</button>` : ""}
       </span></td></tr>`).join("");
   const vazio = $("#hist-vazio");
@@ -701,6 +1001,294 @@ $("#hist-corpo").addEventListener("click", async (e) => {
 $("#hist-pasta").addEventListener("click", async () => {
   const r = await POST("/api/abrir-pasta", { pasta: "@saida" });
   if (!r.ok) toast(r.erro, "ruim");
+});
+
+// ------------------------------------------------------------------ Diagramas
+// Desenhos de ligação e pinos da placa de cada jogo. O programa tira tudo do código
+// que já baixou (funciona sem internet); a tela só recebe um id por arquivo.
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+async function carregarDiagramas() {
+  if (!E || E.fase !== "app" || diag.pedindo) return;
+  const s = E.sync || {};
+  diag.marca = `${s.ativo ? 1 : 0}|${s.feitos}|${s.n}|${(E.jogos || []).length}`;
+  diag.pedindo = true;
+  const r = await GET("/api/diagramas");
+  diag.pedindo = false;
+  if (!r || r.ok === false) {
+    diag.dados = null; diag.assinatura = "";
+    $("#diag-lista").innerHTML = "";
+    $("#diag-conteudo").innerHTML = `<div class="vazio">${ico("alerta")}<b>Não consegui carregar</b>${esc(r?.erro || "")}</div>`;
+    return;
+  }
+  const assinatura = JSON.stringify([r.jogos, r.sincronizando]);
+  if (assinatura === diag.assinatura) return;
+  diag.assinatura = assinatura;
+  diag.dados = r;
+  desenharDiagramas();
+}
+
+function textoDoJogo(j) {
+  return [j.titulo, ...j.desenhos.map((d) => d.titulo), ...j.outros.map((o) => o.titulo),
+    ...(j.modulos || []).flatMap((m) => [m.titulo, m.etiqueta]),
+    ...(j.portas || []).flatMap((t) => t.itens.flatMap((p) => [p.porta, p.funcao, p.obs])),
+    ...j.sketches.flatMap((k) => [k.nome, k.placa, ...k.pinos.flatMap((p) => [p.pino, p.pino.replace(" ", ""), p.nome, p.obs, p.codigo])])]
+    .join(" ").toLowerCase();
+}
+
+function contagemDe(j) {
+  if (!j.baixado) return "ainda não baixado";
+  if (!j.tem) return "sem placa no código";
+  const partes = [];
+  if (j.desenhos.length) partes.push(plural(j.desenhos.length, "desenho", "desenhos"));
+  const placas = j.sketches.filter((k) => !k.teste).length;
+  if (placas) partes.push(plural(placas, "programa", "programas"));
+  else if (j.sketches.length) partes.push(plural(j.sketches.length, "teste", "testes"));
+  if (!partes.length && (j.portas || []).length) partes.push("bornes da placa");
+  if (!partes.length && j.outros.length) partes.push(plural(j.outros.length, "arquivo", "arquivos"));
+  return partes.join(" · ");
+}
+
+function desenharDiagramas() {
+  const dados = diag.dados;
+  if (!dados) return;
+  const q = $("#diag-busca").value.trim().toLowerCase();
+  const todos = dados.jogos || [];
+  const visiveis = q ? todos.filter((j) => textoDoJogo(j).includes(q)) : todos;
+  const com = visiveis.filter((j) => j.tem), sem = visiveis.filter((j) => !j.tem);
+  if (!visiveis.some((j) => j.slug === diag.jogo)) diag.jogo = (com[0] || sem[0] || {}).slug || "";
+
+  const r = dados.resumo || {};
+  $("#diag-sub").textContent = r.com
+    ? `${plural(r.com, "jogo com diagrama", "jogos com diagrama")} · ${plural(r.desenhos, "desenho", "desenhos")} · ${plural(r.sketches, "programa de placa", "programas de placa")}. Sempre do código atual, mesmo sem internet.`
+    : "A montagem da eletrônica de cada jogo: desenhos de ligação e os pinos da placa.";
+
+  const linha = (j) => `
+    <button class="diag-jogo${j.tem ? "" : " sem"}${j.slug === diag.jogo ? " ativo" : ""}" data-slug="${esc(j.slug)}" style="--cor:${esc(j.cor)}">
+      <i class="diag-cor">${esc(siglaDe(j.titulo))}</i>
+      <span class="diag-jogo-txt"><b>${esc(j.titulo)}</b><small>${esc(contagemDe(j))}</small></span>
+    </button>`;
+  $("#diag-lista").innerHTML = (com.map(linha).join("") +
+    (sem.length ? `<p class="diag-separa">${com.length ? "Sem diagrama" : "Jogos"}</p>` + sem.map(linha).join("") : "")) ||
+    `<p class="diag-separa">Nada encontrado</p>`;
+  desenharJogoDoDiagrama();
+}
+
+function pinoHtml(p) {
+  const classe = p.pino.startsWith("A") ? " analogico" : p.pino.startsWith("GPIO") ? " gpio" : "";
+  const dica = [p.pino, p.nome, p.obs, p.placa ? `só em ${p.placa}` : "", `no programa: ${p.codigo}`].filter(Boolean).join(" — ");
+  return `<div class="pino" data-dica="${esc(dica)}">
+    <span class="pino-num${classe}">${esc(p.pino)}</span>
+    <span class="pino-txt"><b>${esc(p.nome)}</b>${p.obs ? `<small>${esc(p.obs)}</small>` : ""}</span>
+    ${p.placa ? `<span class="pino-placa">${esc(p.placa.replace("Arduino ", ""))}</span>` : ""}</div>`;
+}
+
+function sketchHtml(k, i) {
+  const chips = [`<span class="chip chip-azul">${ico("chip")}${esc(k.placa)}</span>`];
+  if (k.firmware) chips.push(`<span class="chip">Firmware ${esc(k.firmware)}</span>`);
+  if (k.serial) chips.push(`<span class="chip" data-dica="Velocidade da porta serial (monitor serial da IDE)">Serial ${esc(k.serial)}</span>`);
+  for (const b of k.bibliotecas || []) chips.push(`<span class="chip chip-mono" data-dica="Biblioteca que precisa estar instalada na IDE do Arduino">${esc(b)}</span>`);
+  if (k.de && k.de.length) chips.push(`<span class="chip chip-amarelo" data-dica="Este programa é só desta versão do jogo">${esc(k.de.join(", "))}</span>`);
+  return `<article class="diag-sketch vidro" style="animation-delay:${Math.min(i, 8) * 40}ms">
+    <div class="diag-sketch-topo">
+      <span class="cartao-ico">${ico("chip")}</span>
+      <div><h4 data-dica="${esc(k.nome)}" data-so-cortado>${esc(k.nome)}</h4><p data-dica="${esc((k.local ? k.local + "/" : "") + k.arquivo)}" data-so-cortado>${esc((k.local ? k.local + "/" : "") + k.arquivo)}</p></div>
+      <button class="btn btn-fantasma btn-pequeno" data-acao="pasta" data-id="${esc(k.id)}" data-dica="Mostra o arquivo para abrir na IDE do Arduino e gravar na placa">${ico("pasta")}Mostrar na pasta</button>
+    </div>
+    <div class="diag-chips">${chips.join("")}</div>
+    ${k.pinos.length ? `<div class="diag-pinos">${k.pinos.map(pinoHtml).join("")}</div>`
+                     : `<p class="diag-nada">Este programa não declara os pinos com nome; veja o desenho ou abra o arquivo.</p>`}
+  </article>`;
+}
+
+const classeDaEtiqueta = (e) => (!e ? "" : /livre/i.test(e) ? " mod-livre" : " mod-credito");
+const icoDoModulo = (m) => (m.tipo === "zero-delay" ? "controle" : m.tipo === "geral" ? "documento" : "chip");
+
+function portasHtml(t, i) {
+  const chips = [`<span class="chip chip-azul">${ico("controle")}${plural(t.itens.length, "borne", "bornes")}</span>`,
+    `<span class="chip" data-dica="É a ordem em que o jogo pede cada botão na configuração dos botões da placa">na ordem que o jogo pede</span>`];
+  if (t.de && t.de.length) chips.push(`<span class="chip chip-amarelo" data-dica="Esta tabela é só desta versão do jogo">${esc(t.de.join(", "))}</span>`);
+  const onde = (t.local ? t.local + "/" : "") + t.arquivo;
+  return `<article class="diag-sketch vidro" style="animation-delay:${Math.min(i, 8) * 40}ms">
+    <div class="diag-sketch-topo">
+      <span class="cartao-ico">${ico("controle")}</span>
+      <div><h4>Bornes da placa de botões</h4><p data-dica="${esc(onde)}" data-so-cortado>${esc(onde)}</p></div>
+      <button class="btn btn-fantasma btn-pequeno" data-acao="pasta" data-id="${esc(t.id)}" data-dica="Mostra o arquivo do jogo de onde esta tabela saiu">${ico("pasta")}Mostrar na pasta</button>
+    </div>
+    <div class="diag-chips">${chips.join("")}</div>
+    <div class="diag-pinos">${t.itens.map((p, n) => `
+      <div class="pino${p.opcional ? " opcional" : ""}" data-dica="${esc([p.porta ? "Borne " + p.porta : "O jogo aprende o borne na configuração", p.funcao, p.obs, p.opcional ? "opcional" : "", "no jogo: " + p.acao].filter(Boolean).join(" — "))}">
+        <span class="pino-num borne">${esc(p.porta || `${n + 1}º`)}</span>
+        <span class="pino-txt"><b>${esc(p.funcao)}</b>${p.obs ? `<small>${esc(p.obs)}</small>` : ""}</span>
+        ${p.opcional ? `<span class="pino-placa">opcional</span>` : ""}</div>`).join("")}</div>
+  </article>`;
+}
+
+// As seções de um módulo (ou do jogo inteiro, quando a montagem é de um jeito só: chave = null).
+function conteudoDoModulo(j, chave) {
+  const do_modulo = (x) => chave === null || x.modulo === chave;
+  const desenhos = j.desenhos.filter(do_modulo), portas = (j.portas || []).filter(do_modulo);
+  const sketches = j.sketches.filter(do_modulo), outros = j.outros.filter(do_modulo);
+  const principais = sketches.filter((k) => !k.teste), testes = sketches.filter((k) => k.teste);
+  const partes = [];
+  if (desenhos.length) {
+    partes.push(`<section><h3 class="diag-sec">${ico("imagem")}Desenhos de ligação</h3><div class="diag-grade">` +
+      desenhos.map((d, i) => `
+        <figure class="diag-desenho${d.gerado ? " gerado" : ""}" style="animation-delay:${Math.min(i, 10) * 35}ms">
+          <button class="diag-img" data-acao="ver" data-indice="${j.desenhos.indexOf(d)}" aria-label="Ampliar ${esc(d.titulo)}">
+            <img src="/diagrama/${esc(d.id)}" alt="" loading="lazy" draggable="false"><span class="diag-lupa">${ico("ampliar")}</span>
+            ${d.gerado ? `<span class="diag-selo" data-dica="O jogo ainda não trazia este desenho: o Gerador desenhou no mesmo padrão, só com o que está no código">desenho do Gerador</span>` : ""}</button>
+          <figcaption class="diag-legenda">
+            <span class="diag-legenda-txt"><b data-dica="${esc(d.titulo)}" data-so-cortado>${esc(d.titulo)}</b>
+              <small${d.de && d.de.length ? ' class="diag-de"' : ""}>${esc(d.de && d.de.length ? "só " + d.de.join(", ") : d.gerado ? "tirado do código do jogo" : d.local || "na raiz do jogo")}</small></span>
+            <span class="diag-botoes">${(d.extras || []).map((x) =>
+              `<button class="diag-mini" data-acao="abrir" data-id="${esc(x.id)}" data-dica="${x.rotulo === "PDF" ? "Abrir o PDF (bom para imprimir)" : "Abrir fora do Gerador"}">${esc(x.rotulo)}</button>`).join("")}
+              ${d.gerado ? `<button class="diag-mini" data-acao="abrir" data-id="${esc(d.id)}" data-dica="Abrir no navegador (bom para imprimir)">Abrir</button>` : ""}
+              <button class="diag-mini" data-acao="pasta" data-id="${esc(d.id)}" data-dica="Mostrar o arquivo na pasta" aria-label="Mostrar o arquivo na pasta">${ico("pasta")}</button></span>
+          </figcaption>
+        </figure>`).join("") + `</div></section>`);
+  }
+  if (portas.length) {
+    partes.push(`<section><h3 class="diag-sec">${ico("controle")}Placa de botões: função de cada borne</h3>` + portas.map(portasHtml).join("") + `</section>`);
+  }
+  if (sketches.length) {
+    partes.push(`<section><h3 class="diag-sec">${ico("chip")}Programa da placa e pinos</h3>` +
+      principais.map(sketchHtml).join("") +
+      (testes.length ? `<details class="diag-testes"${principais.length ? "" : " open"}><summary>${plural(testes.length, "programa de teste", "programas de teste")} (bancada)${ico("seta-baixo")}</summary>${testes.map(sketchHtml).join("")}</details>` : "") +
+      `</section>`);
+  }
+  if (outros.length) {
+    const icone = { "Vídeo": "olho", "Página": "abrir", "PDF": "documento", "Texto": "documento" };
+    partes.push(`<section><h3 class="diag-sec">${ico("documento")}Instruções e outros arquivos</h3><div class="diag-outros">` +
+      outros.map((o) => `
+        <button class="diag-outro" data-acao="abrir" data-id="${esc(o.id)}" data-dica="Abrir ${esc(o.arquivo)}">
+          ${ico(icone[o.tipo] || "documento")}<span><b>${esc(o.titulo)}</b><small>${esc(o.tipo)} · ${esc(o.local || "na raiz do jogo")}${o.de && o.de.length ? " · só " + esc(o.de.join(", ")) : ""}</small></span>${ico("abrir")}
+        </button>`).join("") + `</div></section>`);
+  }
+  return partes.join("");
+}
+
+function desenharJogoDoDiagrama() {
+  const dados = diag.dados;
+  const alvo = $("#diag-conteudo");
+  const j = (dados?.jogos || []).find((x) => x.slug === diag.jogo);
+  $$("#diag-lista .diag-jogo").forEach((b) => b.classList.toggle("ativo", b.dataset.slug === diag.jogo));
+  if (!j) {
+    const q = $("#diag-busca").value.trim();
+    alvo.innerHTML = q ? `<div class="vazio">${ico("busca")}<b>Nada encontrado</b>Nenhum jogo, pino ou desenho com “${esc(q)}”.</div>`
+      : `<div class="vazio">${ico("chip")}<b>Nenhum jogo ainda</b>Os diagramas aparecem aqui assim que os jogos forem baixados.</div>`;
+    return;
+  }
+  if (!j.tem) {
+    alvo.innerHTML = !j.baixado
+      ? `<div class="vazio">${ico(dados.sincronizando ? "atualizar" : "baixar")}<b>${dados.sincronizando ? "Baixando o código deste jogo…" : "O código deste jogo ainda não foi baixado"}</b>${dados.sincronizando ? "O diagrama aparece aqui sozinho, em instantes." : "Clique em “Jogos” (embaixo, à esquerda) para atualizar. Precisa de internet só nessa hora."}</div>`
+      : `<div class="vazio">${ico("chip")}<b>${esc(j.titulo)} não traz diagrama no código</b>Este jogo não usa placa, ou o desenho ainda não foi guardado junto do jogo.<br>Quando ele entrar na pasta <span class="mono">arduino/</span> ou <span class="mono">docs/</span> do jogo, aparece aqui sozinho.</div>`;
+    return;
+  }
+  const principais = j.sketches.filter((k) => !k.teste), testes = j.sketches.filter((k) => k.teste);
+  const modulos = j.modulos || [];
+  const partes = [`<div class="diag-topo"><h2>${esc(j.titulo)}</h2>
+    ${j.desenhos.length ? `<span class="chip chip-azul">${ico("imagem")}${plural(j.desenhos.length, "desenho", "desenhos")}</span>` : ""}
+    ${principais.length ? `<span class="chip chip-verde">${ico("chip")}${plural(principais.length, "programa de placa", "programas de placa")}</span>` : ""}
+    ${testes.length ? `<span class="chip" data-dica="Programas pequenos, só para testar uma peça na bancada">${plural(testes.length, "de teste", "de teste")}</span>` : ""}</div>`];
+  if (!modulos.length) {
+    partes.push(conteudoDoModulo(j, null));
+  } else {
+    // a mesma máquina montada de mais de um jeito: um bloco por módulo, com um atalho para cada
+    if (!modulos.some((m) => m.chave === diag.modulo[j.slug])) delete diag.modulo[j.slug];
+    const escolhido = diag.modulo[j.slug] || "";
+    partes.push(`<div class="diag-mods" role="tablist">
+      <button class="diag-mod${escolhido ? "" : " ativo"}" data-acao="modulo" data-modulo="">${ico("grade")}<span><b>Tudo</b><small>${plural(modulos.length, "parte", "partes")} da montagem</small></span></button>` +
+      modulos.map((m) => `
+      <button class="diag-mod${m.chave === escolhido ? " ativo" : ""}${classeDaEtiqueta(m.etiqueta)}" data-acao="modulo" data-modulo="${esc(m.chave)}" data-dica="${esc(m.resumo)}">
+        ${ico(icoDoModulo(m))}<span><b>${esc(m.titulo)}</b><small>${esc(m.etiqueta || (m.tipo === "geral" ? "para a máquina toda" : m.tipo === "zero-delay" ? "placa de botões" : "programa de placa"))}</small></span></button>`).join("") + `</div>`);
+    for (const m of modulos) {
+      if (escolhido && m.chave !== escolhido) continue;
+      partes.push(`<section class="diag-bloco${classeDaEtiqueta(m.etiqueta)}">
+        <header class="diag-bloco-topo"><span class="cartao-ico">${ico(icoDoModulo(m))}</span>
+          <div><h3>${esc(m.titulo)}${m.etiqueta ? `<span class="etiqueta">${esc(m.etiqueta)}</span>` : ""}</h3>${m.resumo ? `<p>${esc(m.resumo)}</p>` : ""}</div></header>
+        ${conteudoDoModulo(j, m.chave)}</section>`);
+    }
+  }
+  alvo.innerHTML = partes.join("");
+  alvo.scrollTop = 0;
+}
+
+async function abrirDiagrama(id, pasta) {
+  const r = await POST("/api/diagrama-abrir", { id, pasta: !!pasta });
+  if (!r.ok) toast(r.erro || "Não consegui abrir.", "ruim");
+}
+
+$("#diag-lista").addEventListener("click", (e) => {
+  const b = e.target.closest(".diag-jogo");
+  if (!b) return;
+  diag.jogo = b.dataset.slug;
+  desenharJogoDoDiagrama();
+});
+let diagBuscaTimer = null;
+$("#diag-busca").addEventListener("input", () => { clearTimeout(diagBuscaTimer); diagBuscaTimer = setTimeout(desenharDiagramas, 160); });
+$("#diag-conteudo").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-acao]");
+  if (!b) return;
+  if (b.dataset.acao === "ver") return void abrirVisor(Number(b.dataset.indice));
+  if (b.dataset.acao === "modulo") {
+    if (b.dataset.modulo) diag.modulo[diag.jogo] = b.dataset.modulo; else delete diag.modulo[diag.jogo];
+    return void desenharJogoDoDiagrama();
+  }
+  abrirDiagrama(b.dataset.id, b.dataset.acao === "pasta");
+});
+
+// ---- o desenho em tela cheia (clique amplia para o tamanho real; setas trocam de desenho)
+const visor = { indice: 0 };
+const desenhosDoVisor = () => (diag.dados?.jogos || []).find((x) => x.slug === diag.jogo)?.desenhos || [];
+function abrirVisor(indice) {
+  const lista = desenhosDoVisor();
+  if (!lista.length) return;
+  visor.indice = (indice + lista.length) % lista.length;
+  const d = lista[visor.indice];
+  const jogo = (diag.dados.jogos || []).find((x) => x.slug === diag.jogo);
+  $("#visor").classList.remove("ampliado");
+  $("#visor-titulo").textContent = d.titulo;
+  $("#visor-sub").textContent = `${jogo ? jogo.titulo : ""}${d.gerado ? " · desenho do Gerador, tirado do código" : ""}${lista.length > 1 ? ` · ${visor.indice + 1} de ${lista.length}` : ""}`;
+  $("#visor-acoes").innerHTML = (d.extras || []).map((x) =>
+    `<button class="btn btn-fantasma btn-pequeno" data-id="${esc(x.id)}">${ico(x.rotulo === "PDF" ? "documento" : "abrir")}${x.rotulo === "PDF" ? "Abrir o PDF" : "Abrir " + esc(x.rotulo.toLowerCase())}</button>`).join("") +
+    `<button class="btn btn-fantasma btn-pequeno" data-id="${esc(d.id)}" data-pasta="1">${ico("pasta")}Mostrar na pasta</button>`;
+  $("#visor-antes").hidden = $("#visor-depois").hidden = lista.length < 2;
+  $("#visor-dica").textContent = "Clique no desenho para ampliar";
+  const img = $("#visor-img");
+  img.style.animation = "none"; void img.offsetWidth; img.style.animation = "";
+  img.src = `/diagrama/${d.id}`;
+  $("#visor").hidden = false;
+}
+function fecharVisor() { $("#visor").hidden = true; $("#visor-img").removeAttribute("src"); }
+$("#visor-fechar").addEventListener("click", fecharVisor);
+$("#visor-antes").addEventListener("click", () => abrirVisor(visor.indice - 1));
+$("#visor-depois").addEventListener("click", () => abrirVisor(visor.indice + 1));
+$("#visor-acoes").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-id]");
+  if (b) abrirDiagrama(b.dataset.id, !!b.dataset.pasta);
+});
+$("#visor-palco").addEventListener("click", (e) => {
+  if (e.target.id !== "visor-img") return void fecharVisor();   // clicou fora do desenho
+  const v = $("#visor"), palco = $("#visor-palco"), img = e.target;
+  if (v.classList.contains("ampliado")) {
+    v.classList.remove("ampliado");
+    $("#visor-dica").textContent = "Clique no desenho para ampliar";
+    return;
+  }
+  // amplia para o tamanho real, mantendo debaixo do mouse o ponto em que a pessoa clicou
+  const caixa = img.getBoundingClientRect();
+  const fx = (e.clientX - caixa.left) / caixa.width, fy = (e.clientY - caixa.top) / caixa.height;
+  v.classList.add("ampliado");
+  palco.scrollLeft = Math.max(0, img.offsetWidth * fx - palco.clientWidth / 2);
+  palco.scrollTop = Math.max(0, img.offsetHeight * fy - palco.clientHeight / 2);
+  $("#visor-dica").textContent = "Tamanho real — role para andar pelo desenho; clique para voltar";
+});
+document.addEventListener("keydown", (e) => {
+  if ($("#visor").hidden || !$("#veu").hidden) return;
+  if (e.key === "Escape") fecharVisor();
+  if (e.key === "ArrowLeft") abrirVisor(visor.indice - 1);
+  if (e.key === "ArrowRight") abrirVisor(visor.indice + 1);
 });
 
 // ------------------------------------------------------------------ Este PC
@@ -813,6 +1401,13 @@ function ligarEventos() {
     if (!$("#doca").hidden) atualizarDoca(t);
   });
   fonte.addEventListener("fim", (e) => aoTerminar(JSON.parse(e.data)));
+  fonte.addEventListener("atualizacao", (e) => {
+    const d = JSON.parse(e.data);
+    if (d.falhou) return void toast(d.erro || "Não consegui trocar para a versão nova.", "ruim");
+    if (!E?.atualizacao) return;
+    Object.assign(E.atualizacao, { feito: d.feito, total: d.total });
+    pintarDownloadDaVersao();
+  });
 }
 
 // a janela pergunta antes de fechar no meio de uma montagem
@@ -873,6 +1468,17 @@ document.documentElement.addEventListener("mouseleave", esconderBalao);
 // nada de menu de navegador nem de arrastar imagem: é um programa
 document.addEventListener("contextmenu", (e) => { if (!e.target.closest("input,.console,.mono,.falha-texto")) e.preventDefault(); });
 document.addEventListener("dragstart", (e) => e.preventDefault());
+// a foto de um jogo não abriu (o código saiu do PC no meio do caminho)? volta o cartão das iniciais
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.dataset.sigla) return;
+  const sigla = document.createElement("span");
+  sigla.className = "jogo-sigla";
+  sigla.textContent = img.dataset.sigla;
+  const moldura = img.closest(".jogo-capa");
+  if (moldura) moldura.classList.toggle("cheia", false);
+  img.replaceWith(sigla);
+}, true);
 
 (async () => {
   const log = await GET("/api/log");

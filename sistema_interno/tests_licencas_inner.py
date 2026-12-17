@@ -169,6 +169,15 @@ class FichaDaMaquinaTests(TestCase):
         self.assertNotContains(r, "Ainda não montado pelo Gerador")
         self.assertNotContains(r, "Nenhuma montagem registrada")
 
+    def test_historico_guarda_o_nome_da_versao_que_saiu_do_gerador(self):
+        """LEIA-ME 180: as versões do Dragon Bowling guardadas continuam com nome (e APK/EXE certo) na ficha."""
+        ApkGerado.objects.create(licenca=self.lic, variante="dragon-bowling-pro-ultra", criptografado=True)
+        ApkGerado.objects.create(licenca=self.lic, variante="dragon-bowling-windows", criptografado=True)
+        r = self._abrir()
+        self.assertEqual([m.e_exe for m in r.context["montagens"]], [True, False])  # a mais nova primeiro
+        self.assertContains(r, "Dragon Bowling — Pro Ultra 4K (Android 10)")
+        self.assertContains(r, "Dragon Bowling — Windows (.exe)")
+
     def test_dados_do_uso_antigo_aparecem_so_para_leitura(self):
         LicencaMaquina.objects.filter(pk=self.lic.pk).update(device="aparelho-sintetico-123", ultimo_ip="203.0.113.7")
         r = self._abrir()

@@ -1,7 +1,6 @@
 import io
 import json
 import os
-import struct
 import time
 import unittest
 import urllib.error
@@ -11,7 +10,6 @@ from ajuda import SHA, CasoComPasta, SiteFalso, arquivos_de_jogo, zip_github
 from lsgerador.fonte import _limpar_antigos, preparar_fonte
 from lsgerador.site import ErroSite, Site, versao_ok
 from lsgerador.util import ErroGerador, extrair_zip
-from lsgerador.verificar import verificar
 
 VARIANTE = {"id": "grid-blast", "nome": "GRID BLAST", "repo": "Bochino693/grid-blast", "ref": "main",
             "pasta": "", "motor": "3.6", "preset": "Android (TV Box)", "plataforma": "android"}
@@ -70,97 +68,6 @@ class TestFonte(CasoComPasta):
                                   "bochino693-beta700-eeeeeeeeeeee"])
 
 
-def _apk(caminho, arquivos):
-    with zipfile.ZipFile(caminho, "w") as z:
-        z.writestr("AndroidManifest.xml", b"\x03\x00" + b"x" * 100)
-        z.writestr("lib/arm64-v8a/libgodot_android.so", b"\x7fELF" + b"\0" * 100)
-        z.writestr("META-INF/CERT.SF", "ok")
-        for nome, dados in arquivos.items():
-            z.writestr(nome, dados)
-    return caminho
-
-
-def _exe(caminho, conteudo_pck=b"", flags=0, versao=3, embutido=True):
-    pck = b"GDPC" + struct.pack("<IIIII", versao, 4, 6, 1, flags) + b"\0" * 16 + conteudo_pck
-    with open(caminho, "wb") as f:
-        f.write(b"MZ" + b"\0" * 2000)
-        if embutido:
-            f.write(pck + struct.pack("<Q", len(pck)) + b"GDPC")
-    return caminho
-
-
-H = "ab" * 32
-S = "cd" * 16
-
-
-class TestVerificar(CasoComPasta):
-    def test_apk_godot3_criptografado_ok(self):
-        apk = _apk(self.tmp / "a.apk", {"assets/licenca_local.gde": os.urandom(200),
-                                         "assets/main.gde": os.urandom(50)})
-        rel = verificar(apk, "android", "3.6", True, H, S)
-        self.assertTrue(rel.ok, rel.texto())
-
-    def test_apk_godot3_hash_aberto_reprova(self):
-        texto = f'extends Reference\nfunc hash_serial() -> String: return "{H}"\nfunc salt() -> String: return "{S}"\n'
-        apk = _apk(self.tmp / "a.apk", {"assets/licenca_local.gde": texto})
-        rel = verificar(apk, "android", "3.6", True, H, S)
-        self.assertFalse(rel.ok)
-        self.assertTrue(any("texto aberto" in e for e in rel.erros))
-
-    def test_apk_hash_em_utf32_tambem_e_achado(self):
-        apk = _apk(self.tmp / "a.apk", {"assets/licenca_local.gde": os.urandom(10),
-                                         "assets/project.binary": H.encode("utf-32-le")})
-        self.assertFalse(verificar(apk, "android", "3.6", True, H, S).ok)
-
-    def test_apk_godot3_sem_gde_reprova(self):
-        apk = _apk(self.tmp / "a.apk", {"assets/licenca_local.gdc": os.urandom(100)})
-        self.assertFalse(verificar(apk, "android", "3.6", True, H, S).ok)
-
-    def test_apk_sem_licenca_reprova(self):
-        apk = _apk(self.tmp / "a.apk", {"assets/main.gde": os.urandom(100)})
-        rel = verificar(apk, "android", "3.6", True, H, S)
-        self.assertTrue(any("NÃO está dentro" in e for e in rel.erros))
-
-    def test_apk_godot4(self):
-        ok = _apk(self.tmp / "ok.apk", {"assets/licenca_local.gd": b"GDEC" + os.urandom(100),
-                                         "assets/licenca_local.gd.remap": '[remap]\npath="res://licenca_local.gdc"\n'})
-        self.assertTrue(verificar(ok, "android", "4.6.1", True, H, S).ok)
-        aberto = _apk(self.tmp / "ab.apk", {"assets/licenca_local.gdc": b"GDSC" + os.urandom(100)})
-        self.assertFalse(verificar(aberto, "android", "4.6.1", True, H, S).ok)
-
-    def test_apk_sem_cripto_so_avisa(self):
-        texto = f'"{H}" "{S}"'
-        apk = _apk(self.tmp / "a.apk", {"assets/licenca_local.gdc": texto})
-        rel = verificar(apk, "android", "3.6", False, H, S)
-        self.assertTrue(rel.ok)
-        self.assertTrue(rel.avisos)
-
-    def test_apk_corrompido(self):
-        ruim = self.tmp / "r.apk"
-        ruim.write_bytes(b"isto nao e zip")
-        self.assertFalse(verificar(ruim, "android", "3.6", True, H, S).ok)
-
-    def test_exe_godot4(self):
-        self.assertTrue(verificar(_exe(self.tmp / "a.exe", os.urandom(300), flags=1), "windows", "4.6.1", True, H, S).ok)
-        rel = verificar(_exe(self.tmp / "b.exe", b"res://licenca_local.gd", flags=0), "windows", "4.6.1", True, H, S)
-        self.assertFalse(rel.ok)
-        vaza = verificar(_exe(self.tmp / "c.exe", H.encode(), flags=1), "windows", "4.6.1", True, H, S)
-        self.assertFalse(vaza.ok)
-
-    def test_exe_godot3(self):
-        ok = _exe(self.tmp / "a.exe", b"res://licenca_local.gde" + os.urandom(100), versao=1)
-        self.assertTrue(verificar(ok, "windows", "3.6", True, H, S).ok)
-        ruim = _exe(self.tmp / "b.exe", b"res://licenca_local.gdc" + os.urandom(100), versao=1)
-        self.assertFalse(verificar(ruim, "windows", "3.6", True, H, S).ok)
-
-    def test_exe_invalido_e_sem_pacote(self):
-        p = self.tmp / "x.exe"
-        p.write_bytes(b"ELF" + b"\0" * 100)
-        self.assertFalse(verificar(p, "windows", "4.6.1", True, H, S).ok)
-        sem = verificar(_exe(self.tmp / "s.exe", embutido=False), "windows", "4.6.1", False, H, S)
-        self.assertTrue(any("embutido" in a for a in sem.avisos))
-
-
 class _Resposta(io.BytesIO):
     def __enter__(self):
         return self
@@ -192,6 +99,14 @@ class TestSite(unittest.TestCase):
         site.eu()
         self.assertEqual(self.pedidos[1].get_header("Authorization"), "Token tok123")
         self.assertEqual(self.pedidos[1].full_url, "https://exemplo.test/api/v1/gerador/eu/")
+
+    def test_conferir_agora_vai_marcado_para_o_site(self):
+        """`na_hora` (o botão "Conferir agora") pede ao site para perguntar de novo ao GitHub; o resto, não."""
+        site = self._site([{"versao_app": "2.1.2"}, {"versao_app": "2.1.3"}], token="t")
+        self.assertEqual(site.eu()["versao_app"], "2.1.2")
+        self.assertEqual(site.eu(na_hora=True)["versao_app"], "2.1.3")
+        self.assertEqual(self.pedidos[0].full_url, "https://exemplo.test/api/v1/gerador/eu/")
+        self.assertEqual(self.pedidos[1].full_url, "https://exemplo.test/api/v1/gerador/eu/?atualizar=1")
 
     def test_buscar_vai_na_query(self):
         site = self._site([{"serial": "X"}], token="t")

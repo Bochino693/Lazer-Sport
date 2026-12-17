@@ -4,14 +4,29 @@ A ordem:
   1. confere se o PC tem o Godot certo (e Java/SDK para Android);
   2. criptografia: pega a chave no site e confere que o template deste PC
      foi compilado com ela (a digital tem que bater) -- senão, para;
-  3. gera o serial da máquina nova no site (ou acha a que já existe);
-  4. baixa o código do jogo (commit atual) pelo link do site;
-  5. grava licenca_local.gd (só hash + sal) e ajusta o export_presets.cfg;
+  3. baixa o código do jogo (commit atual) pelo link do site e confere o que
+     dá para saber só de olhar o código: trava do jogo pela metade; no Godot 3
+     com criptografia, script embutido em cena ou com extensão fora do padrão
+     (esse código sairia legível). Se algo impede a montagem, para AQUI --
+     antes do serial, para não ficar uma máquina criada à toa no site;
+  4. gera o serial da máquina nova no site (ou acha a que já existe);
+  5. coloca a TRAVA DE LICENÇA PADRÃO do Gerador (trava.py) -- sempre, mesmo que
+     o jogo traga uma: a trava que vai para a máquina é a daqui, igual em todos
+     os jogos, e nenhum atalho escrito no repositório do jogo a desliga --,
+     grava licenca_local.gd (só hash + sal) e ajusta o export_presets.cfg
+     (o preset do jogo; se ele não traz, o Gerador cria -- presets.py);
   6. roda o Godot para exportar;
   7. DESFAZ os passos do item 5 (sempre, mesmo se der erro);
   8. confere o arquivo pronto (verificar.py) e registra no site + histórico.
 A chave nunca fica no disco no Godot 4 (vai por variável de ambiente); no
 Godot 3 ela fica no export_presets.cfg só enquanto o Godot roda.
+
+SEM TRAVA (Pedido.sem_trava): opção avançada, DESLIGADA por padrão, que a tela
+só manda depois de a pessoa confirmar -- e que não fica guardada de uma vez
+para a outra. Aí não existe o passo 4 (nenhum serial, nenhuma máquina no
+site), o passo 5 TIRA a trava que o jogo trouxer em vez de pôr a padrão, o
+arquivo sai com SEM-TRAVA no nome e a criptografia é obrigatória (o código
+não sai aberto). O arquivo abre em qualquer aparelho: é para demonstração.
 """
 from __future__ import annotations
 
@@ -23,15 +38,16 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import VERSAO
+from . import VERSAO, trava
 from .chaves import (TAMANHO_POOL_PADRAO, chave_do_serial, chave_pool, digital_da_chave, indice_pool, pool_de)
 from .compilar import compilar_template
-from .fonte import preparar_fonte
+from .fonte import descartar_obra, preparar_fonte
 from .ferramentas import ALIAS_ASSINATURA
 from .licenca import conteudo_licenca_local, hash_serial, novo_sal, validar
-from .presets import aplicar_montagem
+from .presets import PRESET_AUTOMATICO, aplicar_montagem, garantir_preset, pacote_android, preset_do_jogo
 from .util import Cancelado, ErroGerador, rodar, sha256_arquivo, tamanho_legivel
-from .verificar import verificar
+from .verificar import (motor_blindado, motor_tem_a_chave, scripts_com_outra_extensao, scripts_embutidos,
+                        verificar)
 
 TEMPO_IMPORTAR = 30 * 60
 TEMPO_EXPORTAR = 45 * 60
@@ -41,6 +57,7 @@ TEMPO_EXPORTAR = 45 * 60
 class Pedido:
     variante: dict                 # do site (gerador/jogos/)
     jogo: str                      # slug do jogo
+    titulo: str = ""               # nome do jogo (vai na trava padrão, quando o Gerador a coloca)
     nova: bool = True              # True: gera serial novo; False: máquina que já existe
     estabelecimento: str = ""
     apelido: str = ""
@@ -48,6 +65,7 @@ class Pedido:
     criptografar: bool = True
     modo_chave: str = "pool"       # "pool": rápido (chaves pré-compiladas); "unica": recompila por máquina
     pasta_saida: Path | None = None
+    sem_trava: bool = False        # SEM a trava do serial (abre em qualquer aparelho). O padrão é COM a trava.
 
 
 @dataclass
@@ -60,13 +78,36 @@ class Resultado:
     commit: str
     relatorio: str = ""
     avisos: list = field(default_factory=list)
+    sem_trava: bool = False
 
 
-def nome_do_arquivo(variante: dict, numero) -> str:
+#: Como a montagem sem trava aparece no histórico deste PC (no lugar do serial).
+MARCA_SEM_TRAVA = "SEM TRAVA"
+
+
+def nome_do_arquivo(variante: dict, numero, sem_trava: bool = False) -> str:
     base = re.sub(r"[^A-Za-z0-9]+", "-", variante["id"]).strip("-").upper()
     ext = ".apk" if variante["plataforma"] == "android" else ".exe"
+    if sem_trava:  # o nome avisa quem pegar o arquivo: este abre em qualquer aparelho
+        return f"{base}-SEM-TRAVA{ext}"
     num = f"N{int(numero):04d}" if numero else "SEM-NUMERO"
     return f"{base}-{num}{ext}"
+
+
+def _alguns(nomes, limite: int = 5) -> str:
+    """Os primeiros nomes de uma lista, para caber numa mensagem: "a, b, c (e mais 4)"."""
+    resto = len(nomes) - limite
+    return ", ".join(nomes[:limite]) + (f" (e mais {resto})" if resto > 0 else "")
+
+
+def _devolver(arquivo: Path, original, com_uid: bool = False):
+    """Devolve um arquivo do projeto ao que era antes da montagem (`original` None = não existia)."""
+    if original is None:
+        arquivo.unlink(missing_ok=True)
+        if com_uid:  # o Godot 4 cria um ".uid" ao lado de cada script novo
+            arquivo.with_name(arquivo.name + ".uid").unlink(missing_ok=True)
+    else:
+        arquivo.write_bytes(original)
 
 
 def _comando_godot(godot_cmd, motor, *args):
@@ -133,8 +174,10 @@ class Montador:
                 if self.fer.tem_template(motor, plataforma, digital)]
 
     def _resolver_cripto(self, mestra: str, serial: str, pedido, motor: str, plataforma: str):
-        """Depois do serial: escolhe a chave do build e garante o template dela."""
-        if pedido.modo_chave == "unica":
+        """Depois do serial: escolhe a chave do build e garante o template dela.
+
+        Sem trava não há serial: vale a primeira chave do pool que este PC tem."""
+        if pedido.modo_chave == "unica" and not pedido.sem_trava:
             chave = chave_do_serial(mestra, serial)
             digital = digital_da_chave(chave)
             if not self.fer.tem_template(motor, plataforma, digital):
@@ -145,11 +188,29 @@ class Montador:
             if not pares:  # alguém apagou a pasta no meio do caminho: refaz a primeira chave
                 self._garantir_pool(mestra, motor, plataforma)
                 pares = self._pool_compilado(mestra, motor, plataforma)
-            chave, digital = pares[indice_pool(serial, len(pares))]
+            chave, digital = pares[0] if pedido.sem_trava else pares[indice_pool(serial, len(pares))]
         template = self.fer.template_por_digital(motor, plataforma, digital)
         if not template.exists():
             raise ErroGerador("O motor criptografado não ficou onde devia depois de compilar. "
                               "Tente de novo; se repetir, mande o log da pasta “logs”.")
+        # O motor guardado carrega mesmo a chave desta máquina? Com outra chave o jogo montado não abre.
+        if motor_tem_a_chave(template, chave) is False:
+            self._etapa("O motor guardado neste PC para esta máquina está com outra chave: compilando de novo "
+                        "(alguns minutos; até 1 h se este PC não tiver mais a compilação anterior)", "cripto")
+            self._compilar_fn(self.fer, motor, plataforma, chave)
+            if motor_tem_a_chave(template, chave) is not True:
+                raise ErroGerador("O motor criptografado deste PC não ficou com a chave desta máquina nem depois "
+                                  "de compilar de novo (o jogo não abriria). Nada foi gerado. Mande o log da "
+                                  "pasta “logs”.")
+        # E é o motor BLINDADO? O de antes lia um "override.cfg" ao lado do jogo, que tirava a trava.
+        if motor_blindado(template) is False:
+            self._etapa("Atualizando a proteção do motor guardado neste PC (compila de novo: alguns minutos; "
+                        "até 1 h se este PC não tiver mais a compilação anterior)", "cripto")
+            self._compilar_fn(self.fer, motor, plataforma, chave)
+            if motor_blindado(template) is not True:
+                raise ErroGerador("O motor criptografado deste PC não ficou blindado nem depois de compilar de "
+                                  "novo (um “override.cfg” ao lado do jogo tiraria a trava). Nada foi gerado. "
+                                  "Mande o log da pasta “logs”.")
         return chave, digital, template
 
     def _garantir_pool(self, mestra: str, motor: str, plataforma: str):
@@ -175,6 +236,9 @@ class Montador:
         motor, plataforma = v["motor"], v["plataforma"]
         avisos = []
         self.ultima_licenca = None
+        if pedido.sem_trava and not pedido.criptografar:
+            raise ErroGerador("Sem a trava do serial a criptografia é obrigatória: senão o jogo sairia sem "
+                              "proteção nenhuma. Ligue “Criptografar o jogo”.")
 
         # 1. o PC está pronto? (se faltar alguma ferramenta, baixa agora -- uma vez só)
         self._etapa("Conferindo o PC", "pc")
@@ -208,7 +272,7 @@ class Montador:
             # ESTA chave-mestra. Se não tem (primeira vez, ou a chave do site mudou),
             # compila agora -- ANTES de gastar um serial, para um erro aqui não deixar
             # uma máquina criada à toa no site.
-            if pedido.modo_chave != "unica":
+            if pedido.modo_chave != "unica" or pedido.sem_trava:
                 self._garantir_pool(mestra, motor, plataforma)
         else:
             template_oficial = self.fer.template_oficial(motor, plataforma)
@@ -217,7 +281,23 @@ class Montador:
                                   "(Editor → Gerenciar modelos de exportação). Melhor: compile a criptografia.")
             avisos.append("APK/EXE SEM criptografia: o serial fica protegido pelo hash, mas o código do jogo pode ser lido.")
 
-        # 3. a máquina (serial)
+        # 3. o código do jogo -- ANTES do serial: se o download falhar, ou o código tiver algo que
+        #    impede a montagem, nenhuma máquina fica criada à toa no site
+        self._etapa("Baixando o código do jogo", "codigo")
+        if self._trava_fonte is not None:
+            with self._trava_fonte:  # não colidir com a sincronização em segundo plano
+                projeto, commit = preparar_fonte(self.site, v, self.p, self.log, self.progresso, self.cancelar)
+        else:
+            projeto, commit = preparar_fonte(self.site, v, self.p, self.log, self.progresso, self.cancelar)
+        self._conferir_o_codigo(projeto, pedido, avisos)
+        fonte = (projeto, commit)
+
+        # 4. a máquina (serial) -- sem trava não tem: nada é criado no site
+        if pedido.sem_trava:
+            self.log("SEM A TRAVA DO SERIAL: nenhuma máquina e nenhum serial são criados no site.")
+            chave, digital, template = self._resolver_cripto(mestra, "", pedido, motor, plataforma)
+            return self._montar_maquina(pedido, None, chave, digital, template, plataforma == "android",
+                                        godot_cmd, avisos, fonte)
         if pedido.nova:
             if not pedido.estabelecimento.strip():
                 raise ErroGerador("Digite o nome do estabelecimento.")
@@ -234,13 +314,14 @@ class Montador:
         numero = lic.get("numero_maquina")
         self.log(f"Máquina Nº {int(numero):04d} — serial {serial}" if numero else f"Serial {serial}")
         try:
-            # 3b. a chave desta máquina (derivada da mestra) e o template dela
+            # 4b. a chave desta máquina (derivada da mestra) e o template dela
             if pedido.criptografar:
                 chave, digital, template = self._resolver_cripto(mestra, serial, pedido, motor, plataforma)
                 template_so_arm = plataforma == "android"
             else:
                 chave, digital, template, template_so_arm = "", "", template_oficial, False
-            return self._montar_maquina(pedido, lic, chave, digital, template, template_so_arm, godot_cmd, avisos)
+            return self._montar_maquina(pedido, lic, chave, digital, template, template_so_arm, godot_cmd, avisos,
+                                        fonte)
         except ErroGerador as exc:
             if pedido.nova:
                 ref = f"Nº {int(numero):04d}" if numero else f"serial {serial}"
@@ -248,40 +329,75 @@ class Montador:
                                   f"sem criar outro, escolha “Máquina que já existe” e digite {numero or serial}.") from exc
             raise
 
-    def _montar_maquina(self, pedido, lic, chave, digital, template, template_so_arm, godot_cmd, avisos) -> Resultado:
+    def _conferir_o_codigo(self, projeto: Path, pedido, avisos: list):
+        """O que dá para saber só olhando o código baixado -- antes de criar a máquina no site."""
+        motor = pedido.variante["motor"]
+        if trava.situacao(projeto) == "incompleta":
+            raise ErroGerador("A trava de licença deste jogo (neste commit) está PELA METADE: falta o autoload "
+                              "“Licenca”, o autoload/Licenca.gd ou o licenca_local.gd. Sem ela inteira o serial "
+                              "não protege nada: não vou montar. Tire os pedaços (o Gerador coloca a trava "
+                              "padrão) ou complete a do jogo.")
+        if not (pedido.criptografar and motor.startswith("3.")):
+            return
+        # O Godot 3 só criptografa os arquivos .gd: código escrito DENTRO de uma cena sairia legível.
+        nao_lidos = []
+        embutidos = scripts_embutidos(projeto, nao_lidos=nao_lidos)
+        if embutidos:
+            raise ErroGerador(
+                f"Este jogo tem código escrito DENTRO de cena ou recurso ({_alguns(embutidos)}). O Godot {motor} "
+                "só criptografa os arquivos .gd: esse código sairia legível para quem abrir o arquivo. Passe "
+                "cada script embutido para um arquivo .gd, envie para o GitHub e gere de novo. Nada foi gerado.")
+        estranhos = scripts_com_outra_extensao(projeto)
+        if estranhos:
+            raise ErroGerador(
+                f"Este jogo tem script com a extensão fora do padrão ({_alguns(estranhos)}). O Godot {motor} só "
+                "criptografa os arquivos terminados em “.gd”, em minúsculas: esse código sairia legível para "
+                "quem abrir o arquivo. Renomeie para “.gd”, envie para o GitHub e gere de novo. Nada foi gerado.")
+        if nao_lidos:
+            avisos.append(f"Não consegui olhar dentro de {len(nao_lidos)} cena(s)/recurso(s) compactado(s) "
+                          f"({_alguns(nao_lidos, 3)}) para ver se têm código escrito dentro deles. O Godot "
+                          f"{motor} só criptografa os arquivos .gd.")
+
+    def _montar_maquina(self, pedido, lic, chave, digital, template, template_so_arm, godot_cmd, avisos,
+                        fonte) -> Resultado:
         v = pedido.variante
         motor, plataforma = v["motor"], v["plataforma"]
-        serial = lic["serial"]
-        numero = lic.get("numero_maquina")
-
-        # 4. o código
-        self._etapa("Baixando o código do jogo", "codigo")
-        if self._trava_fonte is not None:
-            with self._trava_fonte:  # não colidir com a sincronização em segundo plano
-                projeto, commit = preparar_fonte(self.site, v, self.p, self.log, self.progresso, self.cancelar)
-        else:
-            projeto, commit = preparar_fonte(self.site, v, self.p, self.log, self.progresso, self.cancelar)
+        sem_trava = lic is None
+        serial = "" if sem_trava else lic["serial"]
+        numero = None if sem_trava else lic.get("numero_maquina")
+        projeto, commit = fonte
 
         # 5..7. grava, exporta, desfaz
         saida_dir = Path(pedido.pasta_saida or self.config.pasta_de_saida())
         saida_dir.mkdir(parents=True, exist_ok=True)
-        destino = saida_dir / nome_do_arquivo(v, numero)
+        destino = saida_dir / nome_do_arquivo(v, numero, sem_trava)
         temporario = destino.with_name(destino.stem + ".montando" + destino.suffix)
         temporario.unlink(missing_ok=True)
 
-        sal = novo_sal()
-        hash_hex = hash_serial(serial, sal)
+        sal = "" if sem_trava else novo_sal()
+        hash_hex = "" if sem_trava else hash_serial(serial, sal)
         arq_presets = projeto / "export_presets.cfg"
         arq_licenca = projeto / "licenca_local.gd"
         credenciais = projeto / ".godot" / "export_credentials.cfg"
-        if not arq_presets.exists():
+        # preset vazio no catálogo = "o Gerador resolve": usa o que o jogo traz para esta
+        # plataforma; se não traz (jogo novo, sem export_presets.cfg), cria um
+        preset = (v.get("preset") or "").strip()
+        preset_automatico = not preset
+        if preset_automatico:
+            try:
+                preset = preset_do_jogo(arq_presets.read_text(encoding="utf-8"), plataforma) \
+                    if arq_presets.exists() else ""
+            except (OSError, UnicodeDecodeError):
+                preset = ""
+            if preset:
+                preset_automatico = False
+                self.log(f"Usando o preset “{preset}”, que o jogo traz.")
+            else:
+                preset = PRESET_AUTOMATICO[plataforma]
+        elif not arq_presets.exists():
             raise ErroGerador("O jogo não tem export_presets.cfg.")
-        tem_trava = re.search(r'(?m)^Licenca\s*=\s*"\*res://autoload/Licenca\.gd"',
-                              (projeto / "project.godot").read_text(encoding="utf-8", errors="replace"))
-        if not tem_trava or not (projeto / "autoload" / "Licenca.gd").exists() or not arq_licenca.exists():
-            raise ErroGerador("Este jogo (neste commit) NÃO tem a trava de licença (autoload Licenca + "
-                              "licenca_local.gd). Sem ela o serial não protege nada: não vou montar.")
-        original_presets = arq_presets.read_bytes()
+        estado_trava = trava.situacao(projeto)
+        original_presets = arq_presets.read_bytes() if arq_presets.exists() else None
         original_licenca = arq_licenca.read_bytes() if arq_licenca.exists() else None
         original_credenciais = credenciais.read_bytes() if credenciais.exists() else None
 
@@ -293,12 +409,32 @@ class Montador:
             env["GODOT_ANDROID_KEYSTORE_RELEASE_USER"] = ALIAS_ASSINATURA
             env["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"] = self.config.senha_da_assinatura()
 
+        trava_posta = None
         try:
-            self._etapa("Gravando o serial (hash) e ligando a criptografia", "montar")
-            arq_licenca.write_text(conteudo_licenca_local(motor, hash_hex, sal), encoding="utf-8", newline="\n")
-            texto = original_presets.decode("utf-8")
+            if sem_trava:
+                self._etapa("Ligando a criptografia (SEM a trava do serial)", "montar")
+                if estado_trava != "nenhuma":
+                    self.log("Tirando a trava de licença que veio no código do jogo (só nesta montagem).")
+                trava_posta = trava.tirar(projeto)
+            else:
+                self._etapa("Gravando o serial (hash) e ligando a criptografia", "montar")
+                # A trava que vai para a máquina é SEMPRE a do Gerador. A que vem no código
+                # do jogo não é conferida linha a linha -- é trocada: assim todos os jogos
+                # saem com a mesma trava, e um atalho no repositório não a desliga.
+                if estado_trava == "nenhuma":
+                    self.log("Este jogo não traz a trava de licença: colocando a trava padrão do Gerador.")
+                else:
+                    self.log("Trava de licença: a padrão do Gerador entra no lugar da que veio no código do jogo.")
+                trava_posta = trava.por(projeto, motor, pedido.titulo or v.get("nome") or pedido.jogo)
+                arq_licenca.write_text(conteudo_licenca_local(motor, hash_hex, sal), encoding="utf-8",
+                                       newline="\n")
+            texto = original_presets.decode("utf-8") if original_presets is not None else ""
+            if preset_automatico:
+                self.log(f"Este jogo não traz preset de exportação: criando “{preset}”.")
+                texto = garantir_preset(texto, nome=preset, motor=motor, plataforma=plataforma,
+                                        pacote=pacote_android(pedido.jogo or v["id"]))
             novo = aplicar_montagem(
-                texto, preset=v["preset"], motor=motor, plataforma=plataforma, cripto=bool(chave),
+                texto, preset=preset, motor=motor, plataforma=plataforma, cripto=bool(chave),
                 chave=chave, template=template, template_so_arm=template_so_arm,
                 keystore=self.fer.keystore if (plataforma == "android" and motor.startswith("3.")) else None,
                 keystore_usuario=ALIAS_ASSINATURA,
@@ -329,7 +465,7 @@ class Montador:
 
                 self._etapa(f"Montando o {'APK' if plataforma == 'android' else 'EXE'} no Godot {motor}")
                 flag = "--export" if motor.startswith("3.") else "--export-release"
-                codigo = rodar(_comando_godot(godot_cmd, motor, "--path", projeto, flag, v["preset"], temporario),
+                codigo = rodar(_comando_godot(godot_cmd, motor, "--path", projeto, flag, preset, temporario),
                                cwd=projeto, env=env, saida=_saida, cancelar=self.cancelar, timeout=TEMPO_EXPORTAR)
             if codigo != 0 or not temporario.exists() or temporario.stat().st_size < 1024:
                 if pistas["sem_video"]:
@@ -341,20 +477,26 @@ class Montador:
                 raise ErroGerador(f"O Godot não conseguiu montar (código {codigo}).{motivo} "
                                   f"O log completo está em {log_godot.name} (pasta “logs”).")
         finally:
-            # 7. desfaz SEMPRE: o serial e a chave não ficam no código
-            arq_presets.write_bytes(original_presets)
-            if original_licenca is None:
-                arq_licenca.unlink(missing_ok=True)
-            else:
-                arq_licenca.write_bytes(original_licenca)
-            if original_credenciais is None:
-                credenciais.unlink(missing_ok=True)
-            else:
-                credenciais.write_bytes(original_credenciais)
+            # 7. desfaz SEMPRE: o serial e a chave não ficam no código. Cada arquivo é devolvido por si:
+            #    um que não deixe (antivírus segurando, disco cheio) não impede a devolução dos outros.
+            sobrou = []
+            for arquivo, original, com_uid in ((arq_presets, original_presets, False),
+                                               (arq_licenca, original_licenca, True),   # ".uid": Godot 4
+                                               (credenciais, original_credenciais, False)):
+                try:
+                    _devolver(arquivo, original, com_uid)
+                except OSError as exc:
+                    sobrou.append(f"{arquivo.name} ({exc.__class__.__name__})")
+            if trava_posta is not None:
+                trava_posta.desfazer()
+            if sobrou:
+                self.log("ATENÇÃO: não consegui devolver ao estado original: " + ", ".join(sobrou) +
+                         ". O código deste jogo será baixado de novo na próxima montagem.")
+                descartar_obra(projeto)
 
         # 8. confere e registra
         self._etapa("Conferindo o arquivo pronto", "conferir")
-        rel = verificar(temporario, plataforma, motor, bool(chave), hash_hex, sal)
+        rel = verificar(temporario, plataforma, motor, bool(chave), hash_hex, sal, chave, sem_trava=sem_trava)
         self.log(rel.texto())
         if not rel.ok:
             ruim = destino.with_name(destino.stem + ".REPROVADO" + destino.suffix)
@@ -367,26 +509,28 @@ class Montador:
 
         tamanho = destino.stat().st_size
         sha = sha256_arquivo(destino)
-        try:
-            self.site.registrar_apk({
-                "licenca": lic["id"], "variante": v["id"], "commit": commit, "criptografado": bool(chave),
-                "digital_chave": digital, "sha256_apk": sha, "tamanho": tamanho,
-                "computador": platform.node()[:120], "versao_app": VERSAO,
-            })
-        except Exception as exc:  # o arquivo está bom; só o histórico do site falhou
-            avisos.append(f"Não consegui registrar no histórico do site: {exc}")
+        if not sem_trava:  # o histórico do site é das máquinas: sem trava não há máquina
+            try:
+                self.site.registrar_apk({
+                    "licenca": lic["id"], "variante": v["id"], "commit": commit, "criptografado": bool(chave),
+                    "digital_chave": digital, "sha256_apk": sha, "tamanho": tamanho,
+                    "computador": platform.node()[:120], "versao_app": VERSAO,
+                })
+            except Exception as exc:  # o arquivo está bom; só o histórico do site falhou
+                avisos.append(f"Não consegui registrar no histórico do site: {exc}")
         _gravar_historico(self.p, {
             "data": time.strftime("%d/%m/%Y %H:%M"),
             "numero": f"{int(numero):04d}" if numero else "",
-            "serial": serial,
+            "serial": MARCA_SEM_TRAVA if sem_trava else serial,
             "jogo": v["nome"],
             "plataforma": "APK" if plataforma == "android" else "EXE",
             "criptografado": "sim" if chave else "NÃO",
-            "estabelecimento": lic.get("estabelecimento", ""),
+            "estabelecimento": "" if sem_trava else lic.get("estabelecimento", ""),
             "arquivo": str(destino),
             "commit": commit[:7],
             "sha256": sha,
         })
         self.log(f"PRONTO: {destino} ({tamanho_legivel(tamanho)})")
-        return Resultado(arquivo=destino, serial=serial, numero=numero, licenca_id=lic["id"],
-                         criptografado=bool(chave), commit=commit, relatorio=rel.texto(), avisos=avisos)
+        return Resultado(arquivo=destino, serial=serial, numero=numero, licenca_id=0 if sem_trava else lic["id"],
+                         criptografado=bool(chave), commit=commit, relatorio=rel.texto(), avisos=avisos,
+                         sem_trava=sem_trava)

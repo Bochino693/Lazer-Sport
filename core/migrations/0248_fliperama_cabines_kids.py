@@ -1,4 +1,4 @@
-"""A foto da categoria Fliperama vira a arte das quatro cabines do showroom (LEIA-ME-V10, seção 176).
+"""A foto da categoria Fliperama vira a arte das quatro cabines do showroom (LEIA-ME-V10, seção 182).
 
 A arte sai da foto do dono (as cabines Sonic, Corrida dos Minions, Spider-Man e
 Pink Panther lado a lado, no showroom), com a faixa azul da marca, o título
@@ -19,7 +19,7 @@ def subir(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("core", "0244_numerar_maquinas_sem_numero"),
+        ("core", "0247_aqua_kids_e_presets_dos_kids"),
     ]
 
     operations = [

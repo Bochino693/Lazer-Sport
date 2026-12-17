@@ -10,8 +10,15 @@ tudo o que precisa saber sobre os jogos vem DESTE arquivo, pela API
 muda aqui e todos os PCs passam a ver, sem atualizar o programa.
 
 Cada jogo da casa (core/arena.JOGOS) tem uma ou mais VARIANTES de montagem
-(ex.: o Dragon Bowling tem a versão de TV Box Android 7 em Godot 3.6 e a
-Pro Ultra 4K em Godot 4.6.1, em repositórios diferentes).
+(ex.: o Strike Kids tem a versão de TV Box e a de Windows; o Gol Flash Arena
+é Godot 4.6.1 e o Strike Kids é Godot 3.6). Uma variante pode ser GUARDADA:
+sai do Gerador sem o site esquecer o que ela foi (VARIANTES_GUARDADAS).
+
+JOGO NOVO ENTRA SOZINHO: além das fichas fixas deste arquivo, o catálogo
+soma os jogos que o site descobriu no GitHub (core/gerador_descoberta.py,
+tabela JogoDescoberto). Por isso quem precisa de "todas as versões" ou de
+"a versão com este id" usa todas_as_variantes() e variante_por_id() -- e
+não VARIANTES / VARIANTES_POR_ID, que são só as fixas.
 
 Os dois segredos ficam SÓ no ambiente do servidor (Render), nunca no
 código nem nos repositórios dos jogos:
@@ -29,11 +36,14 @@ código nem nos repositórios dos jogos:
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import re
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 from django.conf import settings
+from django.core.cache import cache
 
 from core import arena
 
@@ -62,11 +72,6 @@ VARIANTES = [
         "id": "dragon-bowling-tvbox", "jogo": "dragon-bowling", "nome": "Dragon Bowling — TV Box Android 7 (Mali-450)",
         "repo": "Bochino693/DragonBowling1-android7.1", "ref": "main", "pasta": "",
         "motor": "3.6", "preset": "Android", "plataforma": "android", "aparelho": "TV Box Android 7.1 (Mali-450)",
-    },
-    {
-        "id": "dragon-bowling-pro-ultra", "jogo": "dragon-bowling", "nome": "Dragon Bowling — Pro Ultra 4K (Android 10)",
-        "repo": "Bochino693/boliche-and-raiz", "ref": "main", "pasta": "",
-        "motor": "4.6.1", "preset": "Pro Ultra 4K Android 10", "plataforma": "android", "aparelho": "TV Box Android 10 (4K)",
     },
     {
         "id": "lazer-shot", "jogo": "lazer-shot", "nome": "Lazer Shot — TV Box (Mali-450)",
@@ -119,14 +124,34 @@ VARIANTES = [
         "motor": "4.6.1", "preset": "Olho no Lance - Windows", "plataforma": "windows", "aparelho": "PC Windows 64 bits",
     },
     {
-        "id": "dragon-bowling-windows", "jogo": "dragon-bowling", "nome": "Dragon Bowling — Windows (.exe)",
-        "repo": "Bochino693/boliche-and-raiz", "ref": "main", "pasta": "",
-        "motor": "4.6.1", "preset": "Windows Desktop", "plataforma": "windows", "aparelho": "PC Windows 64 bits",
-    },
-    {
         "id": "hit-music-windows", "jogo": "hit-music", "nome": "Hit Music — Windows (.exe)",
         "repo": "Bochino693/hit-music-game", "ref": "main", "pasta": "",
         "motor": "4.6.1", "preset": "Windows Desktop", "plataforma": "windows", "aparelho": "PC Windows 64 bits (quiosque)",
+    },
+]
+
+#: Variantes GUARDADAS: já saíram pelo Gerador e hoje estão FORA dele. O
+#: Gerador não as mostra, não confere e não baixa. O site continua sabendo:
+#:   * o NOME delas -- o histórico dos APKs/EXEs já montados não fica mudo;
+#:   * de qual REPOSITÓRIO vinham -- a procura de jogos novos no GitHub não
+#:     toma esse repositório por um jogo novo (seria um "Dragon Bowling"
+#:     repetido na tela do Gerador).
+#: Para uma variante voltar: mover a ficha de volta para VARIANTES.
+#:
+#: Dragon Bowling (17/12/2026): o repositório do jogo é o
+#: DragonBowling1-android7.1 (dito pelo dono). O boliche-and-raiz ficou
+#: PRIVADO no GitHub e o site não o lê: a conferência dos jogos acusava
+#: erro no Dragon Bowling a cada vez e as duas versões abaixo não baixavam.
+VARIANTES_GUARDADAS = [
+    {
+        "id": "dragon-bowling-pro-ultra", "jogo": "dragon-bowling", "nome": "Dragon Bowling — Pro Ultra 4K (Android 10)",
+        "repo": "Bochino693/boliche-and-raiz", "ref": "main", "pasta": "",
+        "motor": "4.6.1", "preset": "Pro Ultra 4K Android 10", "plataforma": "android", "aparelho": "TV Box Android 10 (4K)",
+    },
+    {
+        "id": "dragon-bowling-windows", "jogo": "dragon-bowling", "nome": "Dragon Bowling — Windows (.exe)",
+        "repo": "Bochino693/boliche-and-raiz", "ref": "main", "pasta": "",
+        "motor": "4.6.1", "preset": "Windows Desktop", "plataforma": "windows", "aparelho": "PC Windows 64 bits",
     },
 ]
 
@@ -144,31 +169,89 @@ PLATAFORMAS = ("android", "windows")
 SEM_MONTAGEM = {}
 
 VARIANTES_POR_ID = {v["id"]: v for v in VARIANTES}
+_GUARDADAS_POR_ID = {v["id"]: v for v in VARIANTES_GUARDADAS}
 _EXTRAS_POR_SLUG = {j["slug"]: j for j in EXTRAS}
 
 _HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 _REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_REF = re.compile(r"^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$")
+
+
+#: O que o Gerador recebe de cada variante (o "jogo" vai um nível acima).
+_CAMPOS_DA_VARIANTE = ("id", "nome", "repo", "ref", "pasta", "motor", "preset", "plataforma", "aparelho")
+
+
+def descobertos(incluir_ocultos: bool = False) -> list:
+    """Os jogos que entraram sozinhos pelo GitHub (core/gerador_descoberta.jogos_descobertos)."""
+    from core import gerador_descoberta
+
+    return gerador_descoberta.jogos_descobertos(incluir_ocultos)
+
+
+def todas_as_variantes(incluir_ocultos: bool = False) -> list:
+    """As variantes fixas (VARIANTES) mais as dos jogos descobertos no GitHub."""
+    return list(VARIANTES) + [v for j in descobertos(incluir_ocultos) for v in j["variantes"]]
+
+
+def variante_por_id(ident: str, incluir_ocultos: bool = False):
+    """A variante com esse id (fixa ou de jogo descoberto); None se não existe.
+
+    `incluir_ocultos` é para quem só quer o NOME de uma montagem antiga
+    (histórico do painel): acha também a de um jogo que foi ocultado e a
+    que foi guardada (VARIANTES_GUARDADAS). Sem ele, variante guardada é
+    desconhecida: o Gerador não recebe o código dela.
+    """
+    ident = (ident or "").strip()
+    fixa = VARIANTES_POR_ID.get(ident)
+    if fixa is not None or not ident:
+        return fixa
+    if incluir_ocultos and ident in _GUARDADAS_POR_ID:
+        return _GUARDADAS_POR_ID[ident]
+    return next((v for j in descobertos(incluir_ocultos) for v in j["variantes"] if v["id"] == ident), None)
+
+
+def repositorios_com_ficha() -> set:
+    """Os repositórios (em minúsculas) que têm ficha escrita à mão: os das variantes e os das guardadas.
+
+    A procura de jogos novos (core/gerador_descoberta) não olha nenhum deles como jogo novo."""
+    return {v["repo"].lower() for v in list(VARIANTES) + list(VARIANTES_GUARDADAS)}
+
+
+def ids_com_ficha() -> set:
+    """Os ids de variante já usados por uma ficha (em uso ou guardada): jogo novo não pode repetir."""
+    return set(VARIANTES_POR_ID) | set(_GUARDADAS_POR_ID)
 
 
 def jogo_existe(slug: str) -> bool:
-    """O slug é de um jogo que o Gerador conhece (arena ou extra)?"""
-    return slug in arena.JOGOS_POR_SLUG or slug in _EXTRAS_POR_SLUG
+    """O slug é de um jogo que o Gerador conhece (arena, extra ou descoberto que aparece no Gerador)?"""
+    if slug in arena.JOGOS_POR_SLUG or slug in _EXTRAS_POR_SLUG:
+        return True
+    return bool(slug) and any(j["slug"] == slug for j in descobertos())
 
 
 def titulo_do_jogo(slug: str) -> str:
-    """Nome legível de um jogo do Gerador (arena primeiro, depois os extras)."""
+    """Nome legível de um jogo do Gerador (arena primeiro, depois os extras e os descobertos)."""
     info = arena.JOGOS_POR_SLUG.get(slug) or _EXTRAS_POR_SLUG.get(slug)
+    if info is None and slug:
+        # mesmo oculto: a máquina que já tem licença dele continua com o nome certo
+        info = next((j for j in descobertos(incluir_ocultos=True) if j["slug"] == slug), None)
     return info["titulo"] if info else slug
 
 
 def jogos_do_gerador():
-    """A lista que o Gerador mostra: cada jogo com as suas variantes."""
+    """A lista que o Gerador mostra: cada jogo com as suas variantes.
+
+    Primeiro os da casa e os extras (fichas fixas), depois os que entraram
+    sozinhos pelo GitHub ("automatico": True). Variante com "preset" vazio =
+    o jogo não trouxe preset para aquela plataforma: o Gerador cria o
+    preset e coloca a trava de licença na hora de montar.
+    """
     jogos = []
     todos = list(arena.JOGOS) + [j for j in EXTRAS if j["slug"] not in arena.JOGOS_POR_SLUG]
     for jogo in todos:
         variantes = [
-            {k: v[k] for k in ("id", "nome", "repo", "ref", "pasta", "motor", "preset", "plataforma", "aparelho")}
+            {k: v[k] for k in _CAMPOS_DA_VARIANTE}
             for v in VARIANTES if v["jogo"] == jogo["slug"]
         ]
         jogos.append({
@@ -178,6 +261,18 @@ def jogos_do_gerador():
             "cor": jogo.get("cor") or "#ff6b1a",
             "variantes": variantes,
             "sem_montagem": "" if variantes else SEM_MONTAGEM.get(jogo["slug"], "Sem montagem cadastrada no Gerador."),
+            "automatico": False,
+        })
+    for jogo in descobertos():
+        variantes = [{k: v[k] for k in _CAMPOS_DA_VARIANTE} for v in jogo["variantes"]]
+        jogos.append({
+            "slug": jogo["slug"],
+            "titulo": jogo["titulo"],
+            "maquina": jogo["maquina"],
+            "cor": jogo["cor"],
+            "variantes": variantes,
+            "sem_montagem": "" if variantes else (jogo["sem_montagem"] or "Sem montagem cadastrada no Gerador."),
+            "automatico": True,
         })
     return jogos
 
@@ -224,21 +319,72 @@ def _cabecalhos_github():
     return cab
 
 
-def link_da_fonte(variante: dict, timeout: float = 8.0) -> dict:
-    """O commit atual da branch e um link de download (zip) desse commit.
+#: Por quantos segundos o site lembra o commit de uma branch. É só o bastante
+#: para várias versões do MESMO repositório (TV Box e Windows) custarem uma
+#: consulta: a conferência continua vendo o que foi enviado agora há pouco.
+LEMBRAR_COMMIT_S = 20
 
-    Com GERADOR_GITHUB_TOKEN o GitHub devolve um link TEMPORÁRIO (vale
-    poucos minutos) que já leva a autorização dentro: o Gerador baixa sem
-    nunca ver o token, e o repositório pode ser privado. Sem o token só
-    funciona com repositório público.
+
+def _ler_refs(corpo: bytes) -> dict:
+    """{nome do ref: commit} do anúncio do git -- o que o `git ls-remote` lê.
+
+    O formato é o "pkt-line": cada linha vem com 4 dígitos hexadecimais do
+    tamanho na frente; "0000" separa os blocos. A primeira linha de refs
+    traz, depois de um byte zero, as capacidades do servidor (ignoradas).
     """
-    repo, ref = variante["repo"], variante["ref"]
-    if not _REPO.match(repo):
-        raise ErroFonte("Repositório inválido no catálogo.")
-    base = f"https://api.github.com/repos/{repo}"
+    refs, i, n = {}, 0, len(corpo)
+    while i + 4 <= n:
+        try:
+            tamanho = int(corpo[i:i + 4], 16)
+        except ValueError:
+            break
+        if tamanho == 0:
+            i += 4
+            continue
+        if tamanho < 4:
+            break
+        linha = corpo[i + 4:i + tamanho].split(b"\0", 1)[0].rstrip(b"\n")
+        i += tamanho
+        sha, _, nome = linha.partition(b" ")
+        sha = sha.decode("ascii", "replace").lower()
+        if nome and _SHA.match(sha):
+            refs[nome.decode("utf-8", "replace")] = sha
+    return refs
+
+
+def _commit_pelo_git(repo: str, ref: str, timeout: float) -> str:
+    """O commit atual da branch, perguntado como o `git ls-remote` pergunta.
+
+    Este caminho NÃO gasta a cota da API do GitHub (60 consultas por hora
+    sem token, dividida com todo mundo que sai pelo mesmo endereço do
+    servidor). Era ela que fazia a conferência dos jogos falhar "do nada".
+    Devolve "" se por aqui não deu (quem chamou tenta a API).
+    """
+    cab = {"User-Agent": "git/2.40 (lazer-sport-gerador)", "Accept": "*/*"}
+    token = _token_github()
+    if token:
+        cab["Authorization"] = "Basic " + base64.b64encode(f"x-access-token:{token}".encode()).decode()
     try:
-        r = requests.get(f"{base}/commits/{ref}", headers={**_cabecalhos_github(), "Accept": "application/vnd.github.sha"},
-                         timeout=timeout)
+        r = requests.get(f"https://github.com/{repo}.git/info/refs?service=git-upload-pack",
+                         headers=cab, timeout=timeout)
+    except requests.RequestException:
+        return ""
+    if r.status_code != 200:
+        return ""
+    refs = _ler_refs(getattr(r, "content", b"") or b"")
+    if not refs:
+        return ""
+    # tag anotada: o commit é o da linha "^{}"
+    sha = refs.get(f"refs/heads/{ref}") or refs.get(f"refs/tags/{ref}^{{}}") or refs.get(f"refs/tags/{ref}")
+    if not sha:
+        raise ErroFonte(f"O repositório {repo} não tem a branch {ref}.")
+    return sha
+
+
+def _commit_pela_api(repo: str, ref: str, timeout: float) -> str:
+    try:
+        r = requests.get(f"https://api.github.com/repos/{repo}/commits/{ref}",
+                         headers={**_cabecalhos_github(), "Accept": "application/vnd.github.sha"}, timeout=timeout)
     except requests.RequestException as exc:
         raise ErroFonte(f"GitHub fora do ar ou lento: {exc.__class__.__name__}.") from exc
     if r.status_code == 404:
@@ -246,6 +392,9 @@ def link_da_fonte(variante: dict, timeout: float = 8.0) -> dict:
             f"O GitHub não achou {repo} (branch {ref}). Se o repositório é privado, "
             "configure GERADOR_GITHUB_TOKEN no servidor com acesso de leitura a ele."
         )
+    if r.status_code in (403, 429) and str((r.headers or {}).get("x-ratelimit-remaining", "")) == "0":
+        raise ErroFonte("O GitHub limitou as consultas do servidor por agora (cota por hora). "
+                        "Tente de novo em alguns minutos; com o GERADOR_GITHUB_TOKEN isso não acontece.")
     if r.status_code in (401, 403):
         raise ErroFonte(f"O GitHub recusou o acesso a {repo} (HTTP {r.status_code}). Confira o GERADOR_GITHUB_TOKEN.")
     if r.status_code != 200:
@@ -253,16 +402,83 @@ def link_da_fonte(variante: dict, timeout: float = 8.0) -> dict:
     sha = r.text.strip().lower()
     if not _SHA.match(sha):
         raise ErroFonte("O GitHub devolveu um commit em formato inesperado.")
+    return sha
 
+
+def commit_atual(repo: str, ref: str, timeout: float = 8.0) -> str:
+    """O commit em que a branch está AGORA no GitHub (40 hex)."""
+    if not _REPO.match(repo or "") or not _REF.match(ref or ""):
+        raise ErroFonte("Repositório inválido no catálogo.")
+    if _SHA.match(ref):
+        return ref
+    chave = f"gerador:commit:{repo.lower()}@{ref}"
+    sha = cache.get(chave)
+    if sha:
+        return sha
+    sha = _commit_pelo_git(repo, ref, timeout) or _commit_pela_api(repo, ref, timeout)
+    cache.set(chave, sha, LEMBRAR_COMMIT_S)
+    return sha
+
+
+def _link_do_zip(repo: str, sha: str, timeout: float) -> str:
+    """De onde o Gerador baixa o zip deste commit.
+
+    Com GERADOR_GITHUB_TOKEN o GitHub devolve um link TEMPORÁRIO (vale
+    poucos minutos) que já leva a autorização dentro: o Gerador baixa sem
+    nunca ver o token, e o repositório pode ser privado. Sem o token só
+    funciona com repositório público, e o link é o endereço público do zip
+    (não gasta consulta nenhuma).
+    """
+    if not _token_github():
+        return f"https://codeload.github.com/{repo}/zip/{sha}"
     try:
-        z = requests.get(f"{base}/zipball/{sha}", headers=_cabecalhos_github(),
+        z = requests.get(f"https://api.github.com/repos/{repo}/zipball/{sha}", headers=_cabecalhos_github(),
                          allow_redirects=False, timeout=timeout)
     except requests.RequestException as exc:
         raise ErroFonte(f"GitHub fora do ar ou lento: {exc.__class__.__name__}.") from exc
-    url = z.headers.get("Location", "")
+    url = (z.headers or {}).get("Location", "")
     if z.status_code not in (301, 302, 303, 307, 308) or not url.startswith("https://"):
         raise ErroFonte(f"O GitHub não entregou o link do zip de {repo} (HTTP {z.status_code}).")
-    return {"repo": repo, "ref": ref, "sha": sha, "url": url}
+    return url
+
+
+def link_da_fonte(variante: dict, timeout: float = 8.0) -> dict:
+    """O commit atual da branch e um link de download (zip) desse commit."""
+    repo, ref = variante["repo"], variante["ref"]
+    sha = commit_atual(repo, ref, timeout)
+    return {"repo": repo, "ref": ref, "sha": sha, "url": _link_do_zip(repo, sha, timeout)}
+
+
+def commits_das_variantes(variantes=None, timeout: float = 6.0) -> dict:
+    """O commit atual de TODAS as versões (fixas e descobertas), de uma vez: {"commits": {id: sha}, "erros": {id: motivo}}.
+
+    É a conferência do Gerador ("saiu código novo?"). Cada repositório é
+    consultado uma vez só, todos ao mesmo tempo; um repositório com
+    problema não atrapalha os outros -- ele vai em "erros", com o motivo.
+    """
+    variantes = list(todas_as_variantes() if variantes is None else variantes)
+    fontes = {}
+    for v in variantes:
+        fontes.setdefault((v["repo"], v["ref"]), []).append(v["id"])
+
+    def consultar(par):
+        try:
+            return par, commit_atual(par[0], par[1], timeout), ""
+        except ErroFonte as exc:
+            return par, "", str(exc)
+        except Exception as exc:  # nada pode derrubar a conferência inteira
+            return par, "", f"Erro ao consultar o GitHub: {exc.__class__.__name__}."
+
+    commits, erros = {}, {}
+    if fontes:
+        with ThreadPoolExecutor(max_workers=min(8, len(fontes))) as turma:
+            for par, sha, erro in turma.map(consultar, list(fontes)):
+                for ident in fontes[par]:
+                    if sha:
+                        commits[ident] = sha
+                    else:
+                        erros[ident] = erro
+    return {"commits": commits, "erros": erros}
 
 
 def github_configurado() -> bool:
@@ -287,6 +503,94 @@ def _pedir_ao_github(url: str, timeout: float, **extra):
         raise ErroFonte(f"GitHub fora do ar ou lento: {exc.__class__.__name__}.") from exc
 
 
+#: "Gerador Lazer & Sport 2.1.0" -> 2.1.0 (o título que o build dá à release).
+_VERSAO = re.compile(r"(?<![\d.])(\d+\.\d+\.\d+)(?![\d.])")
+
+#: Por quanto tempo o site lembra a versão publicada do Gerador (e uma falha ao perguntar).
+#: Eram dez minutos: versão recém-publicada demorava a aparecer para quem
+#: ainda usa um Gerador que não sabe pedir "na hora" (até a 2.1.2).
+LEMBRAR_VERSAO_S = 2 * 60
+LEMBRAR_FALHA_DA_VERSAO_S = 2 * 60
+#: O botão "Conferir agora" do Gerador (gerador/eu/?atualizar=1) não aceita a
+#: versão lembrada: o site pergunta de novo ao GitHub. Só não pergunta se
+#: acabou de perguntar -- o botão não pode gastar a cota de consultas do
+#: servidor, e uma resposta de segundos atrás ainda é "agora".
+VERSAO_NA_HORA_MIN_S = 30
+_CHAVE_VERSAO = "gerador:app:versao"
+_CHAVE_VERSAO_RECENTE = "gerador:app:versao:recente"
+
+
+def versao_da_release(release) -> str:
+    """A versão escrita no título da release ("" se o título não traz versão)."""
+    if not isinstance(release, dict):
+        return ""
+    achou = _VERSAO.search(str(release.get("name") or ""))
+    return achou.group(1) if achou else ""
+
+
+def _release_do_app(timeout: float):
+    """(endereço da API do repositório, a release publicada do Gerador como o GitHub a devolve)."""
+    repo = (getattr(settings, "GERADOR_APP_REPO", "") or "").strip()
+    tag = (getattr(settings, "GERADOR_APP_TAG", "") or "").strip()
+    if not _REPO.match(repo) or not _TAG.match(tag):
+        raise ErroFonte("GERADOR_APP_REPO ou GERADOR_APP_TAG inválido no servidor.")
+
+    base = f"https://api.github.com/repos/{repo}"
+    r = _pedir_ao_github(f"{base}/releases/tags/{tag}", timeout, headers=_cabecalhos_github())
+    if r.status_code == 404:
+        raise ErroFonte(
+            f"O GitHub não achou a versão publicada do Gerador ({repo}, release “{tag}”). "
+            "Se o repositório é privado, dê ao GERADOR_GITHUB_TOKEN do servidor acesso de leitura a ele."
+        )
+    if r.status_code in (403, 429) and str((r.headers or {}).get("x-ratelimit-remaining", "")) == "0":
+        raise ErroFonte("O GitHub limitou as consultas do servidor por agora (cota por hora). "
+                        "Tente de novo em alguns minutos; com o GERADOR_GITHUB_TOKEN isso não acontece.")
+    if r.status_code in (401, 403):
+        raise ErroFonte(f"O GitHub recusou o acesso a {repo} (HTTP {r.status_code}). Confira o GERADOR_GITHUB_TOKEN.")
+    if r.status_code != 200:
+        raise ErroFonte(f"O GitHub respondeu HTTP {r.status_code} ao procurar a versão publicada do Gerador.")
+    try:
+        release = r.json()
+        release.get("assets")
+    except (ValueError, AttributeError) as exc:
+        raise ErroFonte("O GitHub devolveu a versão do Gerador em formato inesperado.") from exc
+    return base, release
+
+
+def _lembrar_versao(versao: str, por: int):
+    """Guarda a versão que o GitHub acabou de dizer (e que a consulta é de agora)."""
+    cache.set(_CHAVE_VERSAO, versao, por)
+    cache.set(_CHAVE_VERSAO_RECENTE, 1, VERSAO_NA_HORA_MIN_S)
+
+
+def versao_publicada_do_app(timeout: float = 3.0, na_hora: bool = False) -> str:
+    """A versão do Gerador que está publicada agora ("" se não deu para saber).
+
+    É o que o Gerador compara com a versão dele para se atualizar sozinho.
+    Vai junto no gerador/eu/, então NUNCA levanta erro nem demora: o site
+    lembra a resposta por LEMBRAR_VERSAO_S e, se o GitHub falhar, devolve ""
+    (o login do Gerador não depende do GitHub).
+
+    `na_hora` é a pessoa clicando em "Conferir agora": a versão lembrada não
+    serve -- o site pergunta de novo ao GitHub, a menos que a última
+    consulta tenha sido há menos de VERSAO_NA_HORA_MIN_S. (Em 17/12 a 2.1.2
+    saiu, o dono clicou três minutos depois e ouviu "você está na versão
+    mais nova": era a 2.1.1 que o site ainda lembrava.)
+    """
+    lembrada = cache.get(_CHAVE_VERSAO)
+    if lembrada is not None and (not na_hora or cache.get(_CHAVE_VERSAO_RECENTE)):
+        return lembrada
+    try:
+        versao = versao_da_release(_release_do_app(timeout)[1])
+        _lembrar_versao(versao, LEMBRAR_VERSAO_S)
+    except ErroFonte:
+        versao = ""
+        _lembrar_versao(versao, LEMBRAR_FALHA_DA_VERSAO_S)
+    except Exception:  # nada aqui pode derrubar o login do Gerador
+        versao = ""
+    return versao
+
+
 def link_do_app(arquivo: str = "exe", timeout: float = 8.0) -> dict:
     """Um link TEMPORÁRIO para baixar o próprio Gerador (o .exe ou o .zip).
 
@@ -304,26 +608,10 @@ def link_do_app(arquivo: str = "exe", timeout: float = 8.0) -> dict:
     nome = ARQUIVOS_DO_APP.get(arquivo)
     if not nome:
         raise ErroFonte("Arquivo do Gerador desconhecido.")
-    repo = (getattr(settings, "GERADOR_APP_REPO", "") or "").strip()
-    tag = (getattr(settings, "GERADOR_APP_TAG", "") or "").strip()
-    if not _REPO.match(repo) or not _TAG.match(tag):
-        raise ErroFonte("GERADOR_APP_REPO ou GERADOR_APP_TAG inválido no servidor.")
-
-    base = f"https://api.github.com/repos/{repo}"
-    r = _pedir_ao_github(f"{base}/releases/tags/{tag}", timeout, headers=_cabecalhos_github())
-    if r.status_code == 404:
-        raise ErroFonte(
-            f"O GitHub não achou a versão publicada do Gerador ({repo}, release “{tag}”). "
-            "Se o repositório é privado, dê ao GERADOR_GITHUB_TOKEN do servidor acesso de leitura a ele."
-        )
-    if r.status_code in (401, 403):
-        raise ErroFonte(f"O GitHub recusou o acesso a {repo} (HTTP {r.status_code}). Confira o GERADOR_GITHUB_TOKEN.")
-    if r.status_code != 200:
-        raise ErroFonte(f"O GitHub respondeu HTTP {r.status_code} ao procurar a versão publicada do Gerador.")
-    try:
-        anexos = r.json().get("assets") or []
-    except (ValueError, AttributeError) as exc:
-        raise ErroFonte("O GitHub devolveu a versão do Gerador em formato inesperado.") from exc
+    base, release = _release_do_app(timeout)
+    anexos = release.get("assets") or []
+    if not isinstance(anexos, list):
+        anexos = []
     anexo = next((a for a in anexos if isinstance(a, dict) and a.get("name") == nome), None)
     if not anexo or not isinstance(anexo.get("id"), int):
         raise ErroFonte(
@@ -342,10 +630,14 @@ def link_do_app(arquivo: str = "exe", timeout: float = 8.0) -> dict:
     if z.status_code not in (301, 302, 303, 307, 308) or not url.startswith("https://"):
         raise ErroFonte(f"O GitHub não entregou o link do {nome} (HTTP {z.status_code}).")
     digital = str(anexo.get("digest") or "")
+    sha256 = digital[7:].lower() if digital.startswith("sha256:") else ""
+    versao = versao_da_release(release)
+    _lembrar_versao(versao, LEMBRAR_VERSAO_S)               # aproveita a consulta
     return {
         "nome": nome,
         "url": url,
         "tamanho": anexo.get("size") or 0,
         "atualizado": anexo.get("updated_at") or "",
-        "sha256": digital[7:] if digital.startswith("sha256:") else "",
+        "sha256": sha256 if _HEX64.match(sha256) else "",
+        "versao": versao,
     }

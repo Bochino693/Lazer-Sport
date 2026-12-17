@@ -94,6 +94,63 @@
   </div>
 </section>
 
+{# Jogo novo entra sozinho no Gerador (core/gerador_descoberta.py; LEIA-ME-V10, seção 176). #}
+<section class="mb-4" id="jogos-novos">
+  <div class="ls-lic-cabeca-maquinas">
+    <div class="ls-lic-novos-cabeca">
+      <h2 class="ls-lic-titulo"><i class="bi bi-github"></i> Jogos que entraram sozinhos pelo GitHub</h2>
+      <p class="ls-lic-sub">Repositório novo com um projeto Godot vira jogo do Gerador sem ninguém cadastrar. {{ procura.texto }}</p>
+    </div>
+    {% if procura.ligada %}
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="acao" value="procurar">
+      <button type="submit" class="ls-lic-pagina"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Procurar agora</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if procura.erro %}
+  <div class="ls-lic-estado alerta ls-lic-novos-erro"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><span>{{ procura.erro }}</span></div>
+  {% endif %}
+  {% if descobertos %}
+  <div class="ls-lic-novos">
+    {% for novo in descobertos %}
+    <article class="ls-lic-novo{% if novo.oculto %} ls-lic-novo--oculto{% endif %}" style="--cor: {{ novo.cor }}">
+      <span class="ls-lic-novo-faixa" aria-hidden="true"></span>
+      <div class="ls-lic-novo-topo">
+        <b>{{ novo.titulo }}</b>
+        <span class="ls-lic-novo-repo"><i class="bi bi-git" aria-hidden="true"></i> {{ novo.repo }}</span>
+      </div>
+      <div class="ls-lic-estado {{ novo.estado_classe }}">
+        <i class="bi {% if novo.estado_classe == 'ok' %}bi-check-circle-fill{% elif novo.oculto %}bi-eye-slash{% else %}bi-exclamation-triangle-fill{% endif %}" aria-hidden="true"></i>
+        <span>{{ novo.estado }}{% if novo.estado_classe == 'ok' %} · {{ novo.motor }} · {{ novo.plataformas|join:" e " }}{% endif %}</span>
+      </div>
+      {% if novo.sem_montagem %}<p class="ls-lic-novo-nota">{{ novo.sem_montagem }}</p>
+      {% elif novo.sem_preset and novo.e_jogo %}<p class="ls-lic-novo-nota">O jogo chegou sem preset de exportação: o Gerador cria o preset e coloca a trava de licença na hora de montar.</p>{% endif %}
+      <p class="ls-lic-novo-nota">{{ novo.n_licencas }} seria{{ novo.n_licencas|pluralize:"l,is" }} gerado{{ novo.n_licencas|pluralize }}</p>
+      <form method="post" class="ls-lic-novo-acoes">
+        {% csrf_token %}
+        <input type="hidden" name="slug" value="{{ novo.slug }}">
+        <label class="visually-hidden" for="ls-novo-{{ novo.slug }}">Nome de {{ novo.titulo }} no Gerador</label>
+        <input class="form-control" id="ls-novo-{{ novo.slug }}" type="text" name="titulo" value="{{ novo.titulo }}" maxlength="120" autocomplete="off">
+        <button type="submit" name="acao" value="renomear" class="ls-lic-pagina" title="Trocar o nome que aparece no Gerador"><i class="bi bi-pencil" aria-hidden="true"></i> Salvar nome</button>
+        {% if novo.oculto %}
+        <button type="submit" name="acao" value="mostrar" class="ls-lic-pagina"><i class="bi bi-eye" aria-hidden="true"></i> Mostrar no Gerador</button>
+        {% else %}
+        <button type="submit" name="acao" value="ocultar" class="ls-lic-pagina"><i class="bi bi-eye-slash" aria-hidden="true"></i> Ocultar</button>
+        {% endif %}
+      </form>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="ls-lic-vazio">
+    <i class="bi bi-github" aria-hidden="true"></i>
+    <p>Nenhum jogo entrou sozinho ainda. Quando um repositório novo com projeto Godot aparecer no GitHub, ele vem para cá e para o Gerador.</p>
+  </div>
+  {% endif %}
+</section>
+
 <section class="mb-4" id="maquinas">
   <div class="ls-lic-cabeca-maquinas">
     <div>

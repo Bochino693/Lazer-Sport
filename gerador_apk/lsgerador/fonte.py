@@ -9,6 +9,7 @@ deixa a segunda montagem bem mais rápida.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from .util import ErroGerador, apagar_pasta, baixar, extrair_zip
 
@@ -18,6 +19,38 @@ GUARDAR_POR_REPO = 2  # quantos commits antigos de cada repositório ficam no ca
 
 def _nome_repo(repo: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]+", "-", repo.lower()).strip("-")
+
+
+def nome_da_obra(repo: str, sha: str) -> str:
+    """O nome da pasta (em obras/) onde fica o código de um commit deste repositório."""
+    return f"{_nome_repo(repo)}-{(sha or '').lower()[:12]}"
+
+
+def obra_pronta(pastas, variante: dict, sha: str) -> bool:
+    """O código DESTE commit já está neste PC, extraído e inteiro?
+
+    É o que deixa a conferência barata: sabendo o commit atual de cada jogo,
+    quem já está em dia não precisa baixar nem pedir link nenhum.
+    """
+    if not re.fullmatch(r"[0-9a-f]{40}", (sha or "").lower()):
+        return False
+    obra = pastas.obras / nome_da_obra(variante.get("repo") or "", sha)
+    if not (obra / MARCA_OK).exists():
+        return False
+    pasta = (variante.get("pasta") or "").strip("/")
+    return ((obra / pasta) if pasta else obra).joinpath("project.godot").exists()
+
+
+def obras_do_repo(pastas, repo: str) -> set:
+    """Os nomes das pastas (commits) deste repositório que já estão extraídas."""
+    base = _nome_repo(repo or "")
+    if not base:
+        return set()
+    exato = re.compile(rf"^{re.escape(base)}-[0-9a-f]{{12}}$")
+    try:
+        return {p.name for p in pastas.obras.iterdir() if exato.match(p.name) and (p / MARCA_OK).exists()}
+    except OSError:
+        return set()
 
 
 def _limpar_antigos(pastas, base: str, manter: str, log):
@@ -38,6 +71,23 @@ def _limpar_antigos(pastas, base: str, manter: str, log):
                     apagar_pasta(item)
                 else:
                     item.unlink(missing_ok=True)
+
+
+def descartar_obra(projeto) -> bool:
+    """Marca o código extraído onde está `projeto` para ser extraído DE NOVO na próxima montagem.
+
+    Serve para quando a montagem não conseguiu devolver algum arquivo ao que era (o serial ou a chave
+    poderiam ter ficado na cópia de trabalho): sem a marca, a pasta é apagada e refeita a partir do zip."""
+    pasta = Path(projeto)
+    for candidata in (pasta, *pasta.parents[:6]):
+        marca = candidata / MARCA_OK
+        if marca.exists():
+            try:
+                marca.unlink()
+                return True
+            except OSError:
+                return False
+    return False
 
 
 def preparar_fonte(site, variante: dict, pastas, log, progresso=None, cancelar=None):

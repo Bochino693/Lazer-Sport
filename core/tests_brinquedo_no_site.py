@@ -1,4 +1,4 @@
-"""A chave "Aparece no site" do cadastro de brinquedos (LEIA-ME-V10, seção 176).
+"""A chave "Aparece no site" do cadastro de brinquedos (LEIA-ME-V10, seção 182).
 
 O brinquedo cadastrado de dentro do orçamento nasce com ativo=False (fora do
 site: página, busca, API) e o cadastro do painel não tinha onde ligá-lo.

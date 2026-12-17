@@ -1,14 +1,5 @@
 # Gerador Lazer & Sport
 
-> **Esta pasta é um ESPELHO.** O programa que o dono baixa (botão “Baixar o
-> Gerador” do painel, com o login de superadministrador) é montado e
-> publicado pelo repositório **Bochino693/app-generator**. Esta cópia (de
-> `app-generator@e8738e1`, versão 2.0.1) fica no site para o teste de
-> integração da cadeia site + Gerador (`core/tests_gerador_cadeia.py`) e para
-> os testes do workflow `.github/workflows/gerador.yml`, que aqui **só testa**
-> (não monta nem publica .exe). Mudou o Gerador? Mude no app-generator e
-> copie para cá (LEIA-ME-V10, seção 169).
-
 Programa de Windows que monta o jogo de **uma máquina**: o **APK** (TV Box
 Android) ou o **EXE** (PC com Windows), já com o serial daquela máquina e
 com o código do jogo **criptografado**. Qualquer funcionário autorizado
@@ -47,6 +38,10 @@ funcionam (para qualquer pessoa, sem login):
 
 > O Windows pode mostrar “O Windows protegeu o computador” (o programa não
 > tem assinatura digital paga). Clique em **Mais informações → Executar assim mesmo**.
+
+**Baixar é só na primeira vez.** Da versão 2.1.0 em diante o Gerador se
+atualiza sozinho (veja “O Gerador se atualiza sozinho”, abaixo). Quem ainda
+tem a 2.0.1 baixa a nova por aqui uma última vez.
 
 ## Quem pode usar
 
@@ -101,6 +96,35 @@ exclusiva dela (derivada do serial). É o máximo de proteção, mas a montagem
 demora bem mais por causa da recompilação. A chave é a mesma toda vez que
 você remonta a MESMA máquina, então remontar não recompila de novo.
 
+### Gerar sem a trava do serial (só para demonstração)
+
+**O padrão é sempre COM a trava.** Em **Gerar → Opções avançadas** existe a
+caixa **“Gerar sem a trava do serial”**, que nasce **desligada**. Ligada, o
+arquivo abre em **qualquer aparelho**, sem pedir serial, e pode ser copiado —
+serve para mostrar um jogo, nunca para máquina de cliente. Por isso:
+
+- ela **não é preferência**: não fica guardada, volta a ficar desligada
+  depois de cada montagem, ao trocar de jogo ou de aparelho e toda vez que o
+  Gerador abre;
+- antes de gerar o Gerador **pergunta** (“Gerar SEM a trava do serial?”); o
+  botão de confirmar é vermelho, quem nasce escolhido é o “Cancelar” e o
+  Enter solto não confirma. “Tentar de novo” pergunta outra vez;
+- **nenhuma máquina e nenhum serial** são criados no site, e nada vai para o
+  histórico de máquinas dele. No **Histórico** deste PC a linha aparece como
+  “Sem trava”;
+- o arquivo sai com **SEM-TRAVA** no nome (ex.: `SKY-KIDS-TVBOX-SEM-TRAVA.apk`)
+  e a tela do resultado diz o mesmo em letras grandes;
+- a **criptografia é obrigatória** nesse modo (o código não sai aberto) e a
+  “chave única” não se aplica (não há serial): vale a primeira chave do
+  pool deste PC;
+- a conferência do arquivo continua valendo, ao contrário na parte da trava:
+  se sobrar **qualquer pedaço** dela dentro do arquivo (o jogo pediria um
+  serial que não existe), ele sai `...REPROVADO`.
+
+Só existe pelo Gerador, e o Gerador só abre para quem entra com a conta de
+administrador do site. O modelo da trava continua sem atalho nenhum: “sem
+trava” é **não pôr** a trava — não é uma trava que se desliga.
+
 ### Os jogos se atualizam sozinhos
 
 O Gerador **baixa/atualiza sozinho**, em segundo plano, o código de todos os
@@ -110,6 +134,86 @@ novo daquele jogo — então nunca sai um arquivo desatualizado. O cache é por
 commit: o que já está em dia não baixa nada. O cartão no canto de baixo, à
 esquerda (“Jogos atualizados”), mostra a última conferência; clicar nele
 confere na hora.
+
+### Jogo novo entra sozinho
+
+Não precisa mexer no Gerador (nem no site) para lançar um jogo. O site olha
+os repositórios do GitHub da conta da empresa e todo repositório que for um
+**projeto Godot** (`project.godot` na raiz) aparece no Gerador sozinho, com
+o nome que está no próprio projeto. O Gerador coloca a trava de licença na
+hora de montar e usa o preset de exportação que o jogo traz (é nele que
+estão o ícone e o nome de pacote do Android); se o jogo não traz preset, o
+Gerador cria um. O repositório do jogo não precisa trazer nada disso pronto.
+
+No painel interno, em **Licenças das máquinas → Jogos que entraram sozinhos
+pelo GitHub**, dá para procurar na hora, trocar o nome que aparece e
+**ocultar** um repositório que não é jogo de máquina.
+
+### Todo jogo com foto
+
+Cada cartão da tela de jogos mostra a **foto do jogo**. Os jogos mais
+antigos trazem a capa dentro do programa; **jogo que entra depois — sozinho,
+pelo GitHub — mostra a arte que está no próprio repositório dele**, sem
+versão nova do Gerador e sem mexer no site. A foto sai do código que o
+Gerador já baixou (funciona sem internet) e acompanha o GitHub: trocou a
+arte lá, troca aqui na conferência seguinte.
+
+Qual imagem vira a foto, olhando a pasta do projeto (onde está o
+`project.godot`), nesta ordem:
+
+1. `capa_gerador.png` — para escolher à mão a foto que aparece no Gerador;
+2. uma capa **quadrada** (`capa.png`, `vitrine.png`, `cover.png`…);
+3. o **ícone do projeto** (o que está em *Projeto → Configurações →
+   Aplicativo → Ícone* no Godot) — a arte quadrada com o nome do jogo;
+4. uma capa larga (a tela mostra o meio dela).
+
+Vale PNG, WebP, JPG e SVG, na raiz do projeto ou numa pasta de arte
+(`arte/`, `imagens/`, `assets/`…). O cartão é quadrado, por isso a arte
+quadrada vem antes da capa larga. O ícone padrão do Godot e imagem miúda
+(menos de 96 px) não contam como foto. **Se um jogo chegar sem nenhuma
+imagem que sirva**, ele aparece com as iniciais e a página **Este PC**, em
+*Detalhes técnicos*, diz qual jogo é e o que pôr no repositório — a foto
+aparece sozinha na conferência seguinte.
+
+### Diagramas de montagem
+
+A página **Diagramas** mostra a eletrônica de cada jogo: os desenhos de
+ligação, o mapa de pinos de cada placa (tirado do próprio programa `.ino`)
+e a função de cada borne da placa Zero Delay. A montagem vem separada em
+**módulos** — por exemplo, nos boliches: *máquina sempre livre* (só a placa
+Zero Delay) e *máquina de crédito* (Arduino com moedeiro e cancela). Tudo
+sai do código que o Gerador já baixou: funciona sem internet e é sempre o
+diagrama do código que vai ser montado. Onde o jogo ainda não tem desenho, o
+Gerador desenha a prancha no mesmo padrão, só com o que está no código.
+
+### O Gerador se atualiza sozinho
+
+A versão aparece ao lado do nome, no canto de cima, e na página **Este PC**.
+Quando sai uma versão nova, o Gerador:
+
+1. **avisa** (uma faixa no alto da tela e o cartão da versão em “Este PC”);
+2. **baixa sozinho**, em segundo plano, pelo site — com o mesmo login, sem
+   link para copiar — e confere o arquivo (tamanho, SHA-256 e a versão
+   gravada dentro do `.exe`);
+3. **troca e reabre**: ao entrar, se nada estiver sendo montado, a troca é
+   automática; no meio do trabalho ele espera você clicar em **Reiniciar e
+   atualizar** (ou troca na próxima vez que o programa for aberto).
+
+O Gerador confere a versão ao entrar e, aberto o dia todo, de meia em meia
+hora. O botão **Conferir agora** (página “Este PC”) pergunta **na hora**: o
+site não responde de memória, consulta de novo qual versão está publicada
+antes de responder. (Até a 2.1.2 o botão aceitava a resposta que o site
+lembrava, e uma versão recém-publicada podia levar até dez minutos para
+aparecer.)
+
+O arquivo continua no mesmo lugar e com o mesmo nome (o atalho não muda), e
+os jogos baixados, as ferramentas e o login ficam como estavam. Se a versão
+nova não abrir naquele PC, o Gerador **desfaz a troca** e continua na
+versão que já funcionava; depois de duas tentativas ele para de insistir e
+deixa o botão **Baixar pelo site**.
+
+Para funcionar, o programa precisa poder gravar na pasta onde está (Área de
+Trabalho, Documentos e Downloads funcionam; “Arquivos de Programas” não).
 
 ## Sem internet
 
@@ -140,16 +244,22 @@ Página **Gerar**:
    depois de uma atualização do jogo).
 4. Clique em **Gerar APK** / **Gerar EXE** e confirme.
 
-A tela mostra cada etapa (este PC, criptografia, serial, código do jogo,
-montagem, conferência). No fim aparecem o **Nº da máquina**, o serial (com
+A tela mostra cada etapa (este PC, criptografia, código do jogo, serial,
+montagem, conferência). O código é baixado e olhado **antes** de criar o
+serial: se o download falhar, ou o código tiver algo que impede a montagem,
+nenhuma máquina fica criada à toa no site. No fim aparecem o **Nº da máquina**, o serial (com
 botão de copiar) e o botão **Abrir a pasta**. **Escreva o Nº dentro da
 máquina.** O arquivo sai em `Documentos\Jogos Lazer Sport` com o nome do
 jogo e o Nº (ex.: `GRID-BLAST-N0007.apk`); a pasta pode ser trocada em
 **Opções avançadas → Salvar em**.
 
-Antes de entregar o arquivo o Gerador confere se a licença está dentro do
-jogo e se o código saiu mesmo criptografado. Se algo deu errado o arquivo
-sai como `...REPROVADO.apk` e **não deve ser instalado**.
+Antes de entregar o arquivo o Gerador confere se a licença e a **trava de
+licença** estão dentro do jogo (e se a trava está registrada para abrir
+junto com ele), se **todos os scripts** do jogo saíram mesmo criptografados
+(não só os da licença), se o **motor do jogo carrega a chave desta
+máquina** (sem ela o jogo nem abre) e se o motor é o **blindado** (veja
+“Segurança”). Se algo deu errado o arquivo sai como `...REPROVADO.apk` e
+**não deve ser instalado**.
 
 Se a montagem de uma máquina NOVA falhar depois de o serial ter sido criado,
 a tela de erro já oferece **Tentar de novo** com o mesmo Nº — não é criado
@@ -180,6 +290,8 @@ deploy**. O processo `worker` do Procfile não precisa delas.
 | `GERADOR_GITHUB_TOKEN` | token *fine-grained* do GitHub, só **Contents: Read-only**, nos repositórios dos jogos **e neste** (`app-generator`) — é com ele que o site busca o código dos jogos e o próprio Gerador |
 | `GERADOR_APP_REPO`, `GERADOR_APP_TAG` | (opcionais) de qual repositório e release o site busca o Gerador; o padrão é `Bochino693/app-generator` e `app` |
 | `GERADOR_APP_URL` | (opcional) saída de emergência: um endereço fixo de download, sem passar pelo login do painel. Deixe **sem criar** para valer o download protegido |
+| `GERADOR_GITHUB_DONOS` | (opcional) de quais contas do GitHub o site procura jogos novos; o padrão é `Bochino693`. Vazio desliga a procura |
+| `GERADOR_GITHUB_IGNORAR` | (opcional) repositórios que nunca devem virar jogo, separados por vírgula |
 
 As tabelas do Gerador (`core/migrations/0243_gerador_apk.py` e seguintes)
 entram sozinhas: o site aplica as migrações que faltarem ao subir no Render
@@ -212,8 +324,72 @@ GitHub.
 
 ## Segurança — o que protege e o que não protege
 
+- **O padrão é com serial, sempre.** Toda montagem cria (ou busca) a licença
+  da máquina no site e grava o hash dela no jogo. Sair sem a trava só
+  acontece pela opção avançada **“Gerar sem a trava do serial”** (acima):
+  desligada por padrão, nunca guardada, pedida e confirmada a cada vez, e
+  com o arquivo marcado SEM-TRAVA. Um arquivo assim **não tem proteção
+  contra cópia** — quem o recebe instala onde quiser. É decisão de quem
+  gera; o Gerador só garante que ninguém faça isso sem querer.
+- **A trava de licença é sempre a do Gerador** (`lsgerador/modelos/`), a
+  mesma em todos os jogos. A cópia que alguns repositórios trazem em
+  `autoload/Licenca.gd` não é usada na montagem: o Gerador põe a dele no
+  lugar e devolve a do repositório no fim. Assim um atalho escrito no
+  repositório do jogo (já houve: uma marca de exportação que abria sem
+  serial) não chega à máquina. A trava padrão **não tem atalho nenhum** —
+  nem “modo editor”.
+- **O arquivo pronto só passa se a trava está dentro dele**: o Gerador abre
+  o APK/EXE montado e confere o script da trava e o registro dela. O
+  registro é **lido** nas configurações do jogo exportado (`project.binary`):
+  tem que ser exatamente o autoload “Licenca” apontando para
+  `autoload/Licenca.gd`, e sem **desvio** nenhum (`Licenca.standalone=...`,
+  que no Godot 3 trocaria o registro no jogo exportado). O que o repositório
+  do jogo disser sobre a “Licenca” na seção `[autoload]` — registro em outra
+  posição, desvios — sai na montagem; fica uma linha só, a do Gerador, na
+  frente de todos os outros autoloads. No Godot 4 o Gerador decifra o índice
+  do pacote com a chave da máquina — o que também prova que o pacote abre
+  com ela.
+- **O motor é blindado.** O motor do Godot que vai dentro do jogo é
+  compilado pelo Gerador, e a partir da 2.1.1 ele é compilado **sem as
+  portas que tiravam a trava sem ferramenta nenhuma**: não lê o arquivo
+  `override.cfg` (duas linhas num arquivo de texto ao lado do EXE tiravam a
+  trava da inicialização, ou punham um script de fora para rodar dentro do
+  jogo — medido no Godot de verdade, no 3.6 e no 4.6.1) e, no Godot 3.6, não
+  aceita as opções de linha de comando que rodam um script de fora ou trocam
+  o pacote do jogo (`-s`, `--main-pack`, `--path`, `--remote-fs`,
+  `--remote-debug`; no 4.6.1 o motor de exportação já vem sem elas). O motor
+  blindado carrega uma marca; o Gerador confere a marca ao compilar, antes
+  de montar e no arquivo pronto. **Motor guardado no PC de antes da 2.1.1 é
+  compilado de novo sozinho** na primeira montagem (alguns minutos; é uma
+  vez só por motor). **Os arquivos gerados antes da 2.1.1 têm o motor
+  antigo:** para fechar a porta numa máquina já entregue, gere o jogo dela
+  de novo (“Já existe”, com o mesmo Nº) e reinstale.
+- **O motor tem que carregar a chave da máquina.** O jogo só abre o que foi
+  criptografado se o motor dentro do APK/EXE foi compilado com a mesma
+  chave. O Gerador prova isso três vezes: ao compilar (motor que não saiu com
+  a chave pedida não é instalado), antes de montar (motor guardado com outra
+  chave é recompilado sozinho) e no arquivo pronto (reprovado se o motor não
+  carregar a chave). Na 2.1.0 isso não era conferido, e o Godot 4.6.1 para
+  Windows deixava o motor da 2ª chave do pool em diante com a chave da 1ª —
+  o EXE saía “aprovado” e não abria.
 - O serial **não entra** no jogo: só o hash (SHA-256 com sal novo a cada montagem).
-- Com criptografia, os scripts do jogo ficam cifrados com AES-256 dentro do APK/EXE.
+- Com criptografia, os scripts do jogo ficam cifrados com AES-256 dentro do
+  APK/EXE — e o Gerador **confere todos** no arquivo pronto: no Godot 3 cada
+  script tem que ter virado `.gde`; no Godot 4, cada script tem que estar
+  marcado como criptografado no pacote (EXE) ou ilegível (APK). Um único
+  script aberto reprova o arquivo.
+- **Godot 3: código só em arquivo `.gd`.** O Godot 3 criptografa os scripts
+  `.gd` e mais nada; um script escrito **dentro** de uma cena (`.tscn`) ou de
+  um recurso (`.tres`) sairia legível. Por isso a montagem criptografada do
+  Godot 3 para, antes de criar o serial, se o jogo tiver script embutido — com
+  o nome dos arquivos, para passar o código a um `.gd`. Cena ou recurso
+  binário que o editor gravou compactado (`.scn`/`.res`) é aberto para olhar
+  dentro; pasta com `.gdignore` fica de fora, como no Godot. Também para se
+  houver script com a extensão fora do padrão (`Fase.GD`): o Godot 3 abre,
+  mas não criptografa. Script vazio não conta — não há código nele. (Cenas, imagens e sons
+  de um jogo do Godot 3 **não** são criptografados: dá para extraí-los do
+  arquivo. O que fica protegido é o código. No Godot 4 cenas e recursos de
+  texto também entram na criptografia; mídia grande fica de fora.)
 - **Cada máquina tem uma chave diferente.** O site guarda só a chave-mestra;
   a chave que cifra cada máquina é **derivada** dela (HMAC) — no modo pool,
   da mestra + um índice; no modo única, da mestra + o serial. A chave-mestra
@@ -224,20 +400,42 @@ GitHub.
   enquanto o Godot roda — o arquivo original volta no fim, mesmo se der erro).
 - **Limite honesto:** a chave precisa estar dentro do motor do jogo para ele
   conseguir abrir os próprios scripts. Um especialista em engenharia reversa,
-  com tempo, consegue extraí-la do binário. A criptografia sobe muito a
-  barreira (copiar o APK de uma máquina para outra não funciona, e ler o
-  código deixa de ser trivial), mas não é impossível de quebrar.
+  com tempo e ferramentas, consegue extraí-la do binário — e aí lê o código
+  **daquela máquina**. Do mesmo jeito, quem desmonta o arquivo, troca as
+  configurações do jogo lá dentro e monta de novo (no APK, assinando outra
+  vez) consegue tirar a trava daquela cópia: nenhum programa que roda 100%
+  offline no aparelho de quem o tem na mão consegue impedir isso. O que o
+  Gerador garante é que **não existe caminho sem ferramenta** (copiar o
+  arquivo, largar um arquivo de texto ao lado, passar uma opção na linha de
+  comando) e que o código não sai legível. A barreira é alta, não
+  intransponível.
+- **O serial é a senha.** Quem tem o APK **e** o serial daquela máquina
+  consegue ativar em outro aparelho, e o jogo (que é 100% offline) não tem
+  como avisar. O serial fica só com a empresa: digite na instalação e não
+  deixe anotado na máquina.
+- **Quem escreve o código do jogo está dentro da cerca.** A trava protege
+  contra quem recebe o arquivo pronto. Um script do próprio jogo, escrito de
+  propósito para ignorar a trava, é coisa de quem tem acesso ao repositório
+  — por isso o acesso de escrita aos repositórios dos jogos é só da empresa.
 
 ## Problemas comuns
 
 | Mensagem | O que fazer |
 |---|---|
 | “…não conseguiu usar o vídeo deste PC (precisa de OpenGL)” | O Godot 3.6 precisa de vídeo de verdade para montar. Abra o Gerador direto no PC (sem Área de Trabalho Remota nem máquina virtual) ou atualize o driver de vídeo |
-| “NÃO tem a trava de licença” | Esse jogo/commit ainda não tem o `autoload/Licenca.gd` + `licenca_local.gd` |
+| “A trava de licença deste jogo está PELA METADE” | O repositório tem um pedaço da trava e não o resto (o autoload “Licenca” sem o `autoload/Licenca.gd`, ou sem o `licenca_local.gd`). Tire os pedaços do repositório (o Gerador coloca a trava inteira) ou complete |
+| “A TRAVA DE LICENÇA NÃO está dentro do APK/EXE” (arquivo `REPROVADO`) | O preset de exportação do jogo deixou o script da trava de fora (filtro “exclude” pegando `autoload/` ou `*.gd`). Corrija o filtro no `export_presets.cfg` do jogo e gere de novo |
+| O jogo montado (EXE do Godot 4) abre com “Couldn't load project data… Is the .pck file missing?” | Foi montado pela 2.1.0 com um motor que carregava a chave de outra máquina. Gere de novo com a 2.1.1 ou mais nova: ela confere o motor, recompila sozinha (alguns minutos) e só entrega arquivo que abre |
+| “O motor deste EXE/APK é de ANTES da blindagem” (arquivo `REPROVADO`) | O arquivo saiu com um motor que ainda lia o `override.cfg`. Gere de novo (o Gerador compila o motor blindado sozinho); se repetir, mande o log da pasta `logs` |
+| “Este jogo tem código escrito DENTRO de cena ou recurso” / “…script com a extensão fora do padrão” | Só Godot 3 com criptografia: esse código sairia legível. Passe o script embutido para um arquivo `.gd` (ou renomeie `Fase.GD` para `Fase.gd`), envie para o GitHub e gere de novo. Nenhum serial foi criado |
+| Aviso “Não consegui olhar dentro de N cena(s)/recurso(s) compactado(s)” | O Gerador não conseguiu abrir uma cena binária compactada para ver se tem código dentro (o jogo foi montado). Se aparecer, mande o log da pasta `logs` |
+| “O motor deste EXE/APK NÃO carrega a chave desta máquina” (arquivo `REPROVADO`) | O arquivo saiu com um motor compilado com outra chave. Gere de novo (o Gerador recompila o motor sozinho); se repetir, mande o log da pasta `logs` |
 | Aviso de que o site está sem o token do GitHub | Configure `GERADOR_GITHUB_TOKEN` no site (veja acima) |
 | “A compilação do Godot falhou” / “O Gradle falhou…” | A mensagem já traz o motivo; o registro completo fica em `C:\LazerSport\gerador\logs\` (o nome do arquivo aparece no erro). Falta de espaço em disco é a causa mais comum |
 | “O Gerador não conseguiu abrir” | Os detalhes ficam em `C:\LazerSport\gerador\logs\erro-ao-abrir.log`. O programa usa o Microsoft Edge/WebView2, que já vem no Windows 10 e 11 |
-| O programa pede versão nova | Baixe de novo pelos links de “Baixar” |
+| “A versão nova não abriu neste PC” | O Gerador já voltou sozinho para a versão anterior e continua funcionando. Clique em **Tentar de novo**; se repetir, use **Baixar pelo site** e troque o arquivo à mão |
+| “Não consegui gravar a versão nova em…” / “O Windows não deixou trocar o programa…” | O Gerador está numa pasta onde não pode gravar (ou o antivírus segurou o arquivo). Mova o `GeradorLazerSport.exe` para a Área de Trabalho (ou Documentos) e abra de novo |
+| O programa pede versão nova e não atualiza sozinho | É a 2.0.1 (ou mais antiga), que ainda não sabia se atualizar: baixe a nova uma vez pelo painel, em “Baixar” |
 
 ## Para quem mexe no código
 
@@ -248,7 +446,9 @@ python -m unittest discover -s tests -v
 Os testes usam um site, um Godot, um SCons e um Gradle de mentira
 (`tests/godot_falso.py`) e montam APK e EXE de Godot 3.6 e 4.6.1 de ponta a
 ponta; também cobrem o núcleo do programa e o servidor local. Só biblioteca
-padrão do Python (3.10+).
+padrão do Python (3.10+); o `zstandard` é opcional (com ele o Gerador abre
+as cenas binárias compactadas do Godot 3 para procurar código embutido — o
+`.exe` publicado já leva).
 
 **Como o programa é feito** (pasta `lsgerador/`):
 
@@ -256,6 +456,10 @@ padrão do Python (3.10+).
 - `servidor.py` — um servidor **local** (`127.0.0.1`, porta sorteada) que
   liga a tela ao núcleo. Só a janela do próprio Gerador fala com ele: o
   endereço de entrada vale uma vez só e entrega um cookie de sessão.
+- `atualizar.py` — a troca do próprio `.exe` pela versão nova (e o desfazer).
+- `diagramas.py` e `desenho.py` — os diagramas de montagem, lidos do código
+  dos jogos, e as pranchas desenhadas no padrão da casa.
+- `capas.py` — a foto de cada jogo na tela, tirada do código já baixado.
 - `web/` — a tela (HTML/CSS/JS, com as fontes e imagens junto).
 - `janela.py` — mostra a tela numa janela própria (WebView2; se não houver,
   o Edge em modo aplicativo).
@@ -270,19 +474,42 @@ python GeradorLazerSport.py --demo --janela=navegador
 (`.github/workflows/build.yml`) a cada push na `main` e publicado na release
 `app`, marcada como *latest* — por isso os links de “Baixar” acima sempre
 pegam a versão mais nova. Antes de publicar, o próprio workflow **abre o
-`.exe`** (janela nativa e modo Edge) e confere que a tela carrega. Para
-montar na mão (no Windows):
+`.exe`** (janela nativa e modo Edge), confere que a tela carrega e **testa a
+atualização automática de verdade**: monta um `.exe` “antigo”, deixa o novo
+baixado e confere que ele se troca sozinho (e que desfaz a troca quando o
+novo não abre). Para montar na mão (no Windows):
 
 ```bash
 pip install "pyinstaller>=6.10,<7" "pywebview>=5.4,<7"
-pyinstaller --onefile --windowed --name GeradorLazerSport --icon assets/icone.ico --add-data "lsgerador/web;lsgerador/web" GeradorLazerSport.py
+pyinstaller --onefile --windowed --name GeradorLazerSport --icon assets/icone.ico --add-data "lsgerador/web;lsgerador/web" --add-data "lsgerador/modelos;lsgerador/modelos" GeradorLazerSport.py
 ```
+
+**Como os Geradores instalados ficam sabendo da versão nova.** O workflow
+grava a versão no **título** da release (`Gerador Lazer & Sport 2.1.0`),
+depois de subir os arquivos. O site lê esse título e informa a versão a cada
+Gerador; o Gerador baixa pelo site e só aceita o arquivo se a versão gravada
+dentro do `.exe` for a anunciada. Ou seja: para lançar uma versão, basta
+subir a `VERSAO` em `lsgerador/__init__.py` e publicar na `main`.
 
 **Validação real.** O workflow `validar-real.yml` (rodado à mão, em
 *Actions*) compila o motor do Godot de verdade num Windows do GitHub, monta
-um mini-jogo criptografado e confere o resultado — para os quatro alvos
-(Godot 3.6 e 4.6.1 × APK e EXE). Use depois de mexer em `compilar.py`.
+mini-jogos criptografados e confere o resultado — para os quatro alvos
+(Godot 3.6 e 4.6.1 × APK e EXE). Um dos mini-jogos traz no “repositório” uma
+trava com atalho e um preset que se diz “editor”: tem que sair travado. Nos
+alvos de Windows ele **abre o jogo montado** e prova a trava: sem ativar
+fica congelado; com o comprovante deste aparelho abre; com o comprovante de
+outro aparelho (ou de outro serial) fica congelado. Compila **duas** chaves
+do pool e confere que o motor de cada uma carrega a chave dela (e só ela);
+os dois mini-jogos usam chaves diferentes, então um motor trocado aparece
+como jogo que não abre. Nos alvos do Godot 3.6 monta também os quatro jogos
+da linha Kids direto do GitHub. No fim monta os dois mini-jogos **sem trava**
+(nada é criado no “site”, nenhum pedaço da trava dentro, código
+criptografado; no Windows o jogo abre direto) e depois monta de novo do
+jeito normal, provando que a trava voltou. A entrada `cache: nao` compila do zero, sem
+o cache de compilação, como no PC de quem usa o Gerador (demora bem mais).
+Use depois de mexer em `compilar.py`, `montar.py`, `verificar.py` ou nos
+modelos da trava.
 
-Mudou algo que quebra a conversa com o site? Suba a `VERSAO` em
-`lsgerador/__init__.py` e o `VERSAO_MINIMA_APP` em `core/api/gerador_views.py`:
-quem estiver com o Gerador antigo é avisado para baixar o novo.
+Mudou algo que quebra a conversa com o site? Suba também o
+`VERSAO_MINIMA_APP` em `core/api/gerador_views.py`: o Gerador antigo deixa
+de montar até se atualizar (o que ele faz sozinho ao entrar).
