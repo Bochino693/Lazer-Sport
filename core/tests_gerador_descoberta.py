@@ -829,8 +829,13 @@ class VersaoDoAppTests(TestCase):
         self.dono = User.objects.create_superuser("dono", "dono@exemplo.invalid", "senha-forte-1")
         self.token = Token.objects.create(user=self.dono)
 
-    def get(self, nome, token=None):
-        return self.client.get(reverse(f"api:{nome}"), HTTP_AUTHORIZATION=f"Token {(token or self.token).key}")
+    def get(self, nome, token=None, **params):
+        return self.client.get(reverse(f"api:{nome}"), params or None,
+                               HTTP_AUTHORIZATION=f"Token {(token or self.token).key}")
+
+    def passou_meio_minuto(self):
+        """Como se a última consulta ao GitHub já tivesse mais de VERSAO_NA_HORA_MIN_S."""
+        cache.delete(gerador_apk._CHAVE_VERSAO_RECENTE)
 
     def test_versao_sai_do_titulo_da_release(self):
         for titulo, versao in (("Gerador Lazer & Sport 2.1.0", "2.1.0"), ("Gerador Lazer & Sport v10.20.3 (estável)", "10.20.3"),
@@ -879,7 +884,7 @@ class VersaoDoAppTests(TestCase):
             self.assertEqual(self.get("gerador_app", token=Token.objects.create(user=func)).status_code, 403)
             self.assertIn(self.client.get(reverse("api:gerador_app")).status_code, (401, 403))
 
-    def test_eu_traz_a_versao_publicada_e_lembra_por_dez_minutos(self):
+    def test_eu_traz_a_versao_publicada_e_lembra_por_dois_minutos(self):
         chamadas = []
         with mock.patch(GITHUB, side_effect=github_com_o_app(chamadas, release_com_titulo("Gerador Lazer & Sport 2.1.0"))):
             primeira = self.get("gerador_eu").json()
@@ -891,6 +896,75 @@ class VersaoDoAppTests(TestCase):
         self.assertEqual(primeira["versao_minima_app"], gerador_views.VERSAO_MINIMA_APP)
         # a 2.1.1 é a do motor blindado (LEIA-ME 178): a 2.1.0 não é mais aceita
         self.assertEqual(gerador_views.VERSAO_MINIMA_APP, "2.1.1")
+        # eram dez minutos; o Gerador até a 2.1.2 não sabe pedir "na hora" e dependia só disto
+        self.assertEqual(gerador_apk.LEMBRAR_VERSAO_S, 2 * 60)
+
+    def test_conferir_agora_pergunta_de_novo_ao_github(self):
+        """O defeito de 17/12: a 2.1.2 saiu e o "Conferir agora" ouviu a 2.1.1 que o site lembrava."""
+        chamadas = []
+        with mock.patch(GITHUB, side_effect=github_com_o_app(chamadas, release_com_titulo("Gerador Lazer & Sport 2.1.1"))):
+            self.assertEqual(self.get("gerador_eu").json()["versao_app"], "2.1.1")
+        self.passou_meio_minuto()
+        with mock.patch(GITHUB, side_effect=github_com_o_app(chamadas, release_com_titulo("Gerador Lazer & Sport 2.1.2"))):
+            # sem pedir "na hora" (o login, o vigia, o Gerador antigo), vale o que o site lembra
+            self.assertEqual(self.get("gerador_eu").json()["versao_app"], "2.1.1")
+            self.assertEqual(len(chamadas), 1)
+            # o botão "Conferir agora"
+            r = self.get("gerador_eu", atualizar="1")
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertEqual(r.json()["versao_app"], "2.1.2")
+            self.assertEqual(len(chamadas), 2)
+            self.assertIn("/releases/tags/app", chamadas[1][0])
+            # e a resposta nova fica lembrada para todo mundo
+            self.assertEqual(self.get("gerador_eu").json()["versao_app"], "2.1.2")
+        self.assertEqual(len(chamadas), 2)
+
+    def test_conferir_agora_em_seguida_nao_gasta_outra_consulta(self):
+        chamadas = []
+        with mock.patch(GITHUB, side_effect=github_com_o_app(chamadas, release_com_titulo("Gerador Lazer & Sport 2.1.2"))):
+            for _ in range(5):                                   # consultou agora mesmo: ainda é "agora"
+                self.assertEqual(self.get("gerador_eu", atualizar="1").json()["versao_app"], "2.1.2")
+            self.assertEqual(len(chamadas), 1)
+            self.passou_meio_minuto()
+            self.assertEqual(self.get("gerador_eu", atualizar="1").json()["versao_app"], "2.1.2")
+            self.assertEqual(len(chamadas), 2)
+            for _ in range(5):
+                self.get("gerador_eu", atualizar="1")
+        self.assertEqual(len(chamadas), 2, "clicar sem parar não gasta a cota de consultas do servidor")
+
+    def test_conferir_agora_com_o_github_fora_nao_derruba_e_nao_inventa(self):
+        with mock.patch(GITHUB, side_effect=github_com_o_app(release=release_com_titulo("Gerador Lazer & Sport 2.1.2"))):
+            self.assertEqual(self.get("gerador_eu").json()["versao_app"], "2.1.2")
+        self.passou_meio_minuto()
+        chamadas = []
+
+        def fora_do_ar(url, **_):
+            chamadas.append(url)
+            raise requests.ConnectionError("caiu")
+
+        with mock.patch(GITHUB, side_effect=fora_do_ar):
+            r = self.get("gerador_eu", atualizar="1")
+            self.assertEqual(r.status_code, 200)
+            # não deu para conferir AGORA: não repete a versão antiga como se fosse a de agora
+            self.assertEqual(r.json()["versao_app"], "")
+            self.get("gerador_eu", atualizar="1")
+        self.assertEqual(len(chamadas), 1, "a falha também é lembrada: o botão não fica martelando o GitHub")
+
+    def test_so_o_valor_1_pede_na_hora(self):
+        with mock.patch(GITHUB, side_effect=github_com_o_app(release=release_com_titulo("Gerador Lazer & Sport 2.1.1"))):
+            self.get("gerador_eu")
+        self.passou_meio_minuto()
+        with mock.patch(GITHUB, side_effect=AssertionError("não era para perguntar de novo")):
+            for valor in ("0", "", "sim", "true"):
+                self.assertEqual(self.get("gerador_eu", atualizar=valor).json()["versao_app"], "2.1.1", valor)
+
+    def test_pedir_o_app_tambem_conta_como_consulta_de_agora(self):
+        chamadas = []
+        with mock.patch(GITHUB, side_effect=github_com_o_app(chamadas, release_com_titulo("Gerador Lazer & Sport 2.1.2"))):
+            self.assertEqual(self.get("gerador_app").json()["versao"], "2.1.2")
+            antes = len(chamadas)
+            self.assertEqual(self.get("gerador_eu", atualizar="1").json()["versao_app"], "2.1.2")
+        self.assertEqual(len(chamadas), antes)
 
     def test_eu_nao_depende_do_github(self):
         chamadas = []

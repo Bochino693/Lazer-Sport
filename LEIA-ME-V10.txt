@@ -15319,3 +15319,68 @@ NÃO CONFERIDO: o erro em si não foi reproduzido na validação (o ambiente
 dela tem acesso ao repositório privado; a causa vem da visibilidade que
 o GitHub informa e da mensagem do site, que é a do repositório que ele
 não consegue ler); o site no ar; se o servidor tem ou não o token.
+
+
+181. GERADOR 2.1.3: O "CONFERIR AGORA" CONFERE NA HORA (NÃO DE MEMÓRIA)
+==========================================================================
+
+O PEDIDO DO DONO (17/12/2026). Mandou a foto da página "Este PC" do
+Gerador 2.1.1 com o cartão "Você está na versão mais nova. Conferido às
+09:16" e escreveu: "o conferir agora diz que estou na versao atual mas vc
+acabou de lançar uma nova."
+
+O QUE ERA. A 2.1.2 (seção 179) tinha sido publicada às 09:13. O botão
+"Conferir agora" do Gerador não pergunta ao GitHub: pergunta ao site
+(gerador/eu/, campo versao_app), e o site LEMBRAVA a versão publicada por
+dez minutos (core/gerador_apk.LEMBRAR_VERSAO_S) para o login do Gerador
+não depender do GitHub. Às 09:16 o site ainda lembrava a 2.1.1, respondeu
+a 2.1.1, e a tela disse com toda a honestidade uma coisa errada. Passados
+os dez minutos o Gerador achou a 2.1.2 sozinho -- mas um botão que se
+chama "Conferir agora" não pode repetir resposta velha.
+
+O QUE FOI FEITO.
+  * SITE. gerador/eu/?atualizar=1 é o pedido "na hora": a versão não sai
+    da memória, o site pergunta de novo ao GitHub antes de responder
+    (gerador_apk.versao_publicada_do_app(na_hora=True)). Só não pergunta
+    se a última consulta tem menos de 30 segundos (VERSAO_NA_HORA_MIN_S):
+    clicar sem parar não gasta a cota de consultas do servidor, e resposta
+    de segundos atrás ainda é "agora". Se o GitHub falhar no pedido na
+    hora, a resposta é versão vazia ("não deu para saber"): o site não
+    repete a versão antiga como se fosse a de agora, e o login continua
+    sem depender do GitHub.
+  * SITE. A memória da versão caiu de dez para DOIS minutos. É o que vale
+    para quem não pede na hora: o login, a conferência que o Gerador faz
+    sozinho de meia em meia hora e todo Gerador até a 2.1.2, que não sabe
+    pedir. Pedir o programa (gerador/app/) continua atualizando a memória.
+  * GERADOR 2.1.3. O botão "Conferir agora" e o "Tentar de novo" da
+    atualização mandam o pedido marcado (lsgerador/site.Site.eu(na_hora=
+    True); nucleo.conferir_versao(na_hora=True)). Abrir o programa e o
+    vigia continuam aceitando o que o site lembra.
+  * ESPELHO. gerador_apk/ é a cópia do app no commit 93ff239 (10
+    arquivos).
+
+AS DUAS METADES FUNCIONAM SOZINHAS. Site antigo ignora a marca e responde
+como antes; Gerador antigo no site novo ganha a memória de dois minutos.
+VERSAO_MINIMA_APP não mudou (2.1.1): quem está na 2.1.1 ou na 2.1.2 é
+levado à 2.1.3 pela atualização automática, sem baixar nada à mão.
+
+TESTES. core.tests_gerador_descoberta.VersaoDoAppTests: 5 testes novos (o
+pedido na hora pergunta de novo; em seguida não gasta outra consulta; com
+o GitHub fora não derruba e não inventa; só o valor 1 pede na hora; pedir
+o programa conta como consulta de agora) e a memória de dois minutos. No
+Gerador, 5 testes novos: o botão chega ao núcleo pedindo na hora, o núcleo
+pede ao site na hora, o vigia e o login não, o "Tentar de novo" também, e
+o endereço sai com ?atualizar=1. Os testes novos falham no código de
+antes. Bateria do Gerador: 516, OK (no Linux e no Windows). Bateria
+inteira do site (core, sistema_interno, contas, rh): 4292, OK.
+
+CONFERIDO DE VERDADE. De ponta a ponta, refazendo as 09:16: o cliente do
+Gerador 2.1.3 falando por HTTP com o site (servidor de teste), o site
+"lembrando" a 2.1.1 e perguntando ao GitHub de verdade. Sem pedir na
+hora: 2.1.1. Pedindo na hora: 2.1.2. Na consulta seguinte, já de memória:
+2.1.2. O .exe da 2.1.3 foi montado no Windows, abriu (janela nativa e
+modo Edge) e passou no teste da troca automática.
+NÃO CONFERIDO: o site no ar; o .exe no PC do dono; quantos processos o
+servidor usa (a memória é de cada processo: com mais de um, cada um
+lembra a sua -- o pedido na hora resolve isso para a 2.1.3, e para as
+anteriores a espera máxima é de dois minutos por processo).

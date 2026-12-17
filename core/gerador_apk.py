@@ -507,9 +507,17 @@ def _pedir_ao_github(url: str, timeout: float, **extra):
 _VERSAO = re.compile(r"(?<![\d.])(\d+\.\d+\.\d+)(?![\d.])")
 
 #: Por quanto tempo o site lembra a versão publicada do Gerador (e uma falha ao perguntar).
-LEMBRAR_VERSAO_S = 10 * 60
+#: Eram dez minutos: versão recém-publicada demorava a aparecer para quem
+#: ainda usa um Gerador que não sabe pedir "na hora" (até a 2.1.2).
+LEMBRAR_VERSAO_S = 2 * 60
 LEMBRAR_FALHA_DA_VERSAO_S = 2 * 60
+#: O botão "Conferir agora" do Gerador (gerador/eu/?atualizar=1) não aceita a
+#: versão lembrada: o site pergunta de novo ao GitHub. Só não pergunta se
+#: acabou de perguntar -- o botão não pode gastar a cota de consultas do
+#: servidor, e uma resposta de segundos atrás ainda é "agora".
+VERSAO_NA_HORA_MIN_S = 30
 _CHAVE_VERSAO = "gerador:app:versao"
+_CHAVE_VERSAO_RECENTE = "gerador:app:versao:recente"
 
 
 def versao_da_release(release) -> str:
@@ -549,23 +557,35 @@ def _release_do_app(timeout: float):
     return base, release
 
 
-def versao_publicada_do_app(timeout: float = 3.0) -> str:
+def _lembrar_versao(versao: str, por: int):
+    """Guarda a versão que o GitHub acabou de dizer (e que a consulta é de agora)."""
+    cache.set(_CHAVE_VERSAO, versao, por)
+    cache.set(_CHAVE_VERSAO_RECENTE, 1, VERSAO_NA_HORA_MIN_S)
+
+
+def versao_publicada_do_app(timeout: float = 3.0, na_hora: bool = False) -> str:
     """A versão do Gerador que está publicada agora ("" se não deu para saber).
 
     É o que o Gerador compara com a versão dele para se atualizar sozinho.
     Vai junto no gerador/eu/, então NUNCA levanta erro nem demora: o site
     lembra a resposta por LEMBRAR_VERSAO_S e, se o GitHub falhar, devolve ""
     (o login do Gerador não depende do GitHub).
+
+    `na_hora` é a pessoa clicando em "Conferir agora": a versão lembrada não
+    serve -- o site pergunta de novo ao GitHub, a menos que a última
+    consulta tenha sido há menos de VERSAO_NA_HORA_MIN_S. (Em 17/12 a 2.1.2
+    saiu, o dono clicou três minutos depois e ouviu "você está na versão
+    mais nova": era a 2.1.1 que o site ainda lembrava.)
     """
     lembrada = cache.get(_CHAVE_VERSAO)
-    if lembrada is not None:
+    if lembrada is not None and (not na_hora or cache.get(_CHAVE_VERSAO_RECENTE)):
         return lembrada
     try:
         versao = versao_da_release(_release_do_app(timeout)[1])
-        cache.set(_CHAVE_VERSAO, versao, LEMBRAR_VERSAO_S)
+        _lembrar_versao(versao, LEMBRAR_VERSAO_S)
     except ErroFonte:
         versao = ""
-        cache.set(_CHAVE_VERSAO, versao, LEMBRAR_FALHA_DA_VERSAO_S)
+        _lembrar_versao(versao, LEMBRAR_FALHA_DA_VERSAO_S)
     except Exception:  # nada aqui pode derrubar o login do Gerador
         versao = ""
     return versao
@@ -612,7 +632,7 @@ def link_do_app(arquivo: str = "exe", timeout: float = 8.0) -> dict:
     digital = str(anexo.get("digest") or "")
     sha256 = digital[7:].lower() if digital.startswith("sha256:") else ""
     versao = versao_da_release(release)
-    cache.set(_CHAVE_VERSAO, versao, LEMBRAR_VERSAO_S)      # aproveita a consulta
+    _lembrar_versao(versao, LEMBRAR_VERSAO_S)               # aproveita a consulta
     return {
         "nome": nome,
         "url": url,

@@ -104,11 +104,17 @@ def _licenca_json(lic: LicencaMaquina) -> dict:
 
 
 class GeradorEuAPI(_GeradorAPI):
-    """Confere o login e diz o que o site já tem pronto."""
+    """Confere o login e diz o que o site já tem pronto.
+
+    `?atualizar=1` é o botão "Conferir agora" do Gerador: a versão publicada
+    não sai da memória do site, é perguntada de novo ao GitHub (no máximo
+    uma vez a cada 30 s). Sem isso, vale a versão lembrada por dois minutos.
+    """
 
     def get(self, request):
         user = request.user
         chave = gerador_apk.chave_cripto()
+        na_hora = request.query_params.get("atualizar") == "1"
         return Response({
             "usuario": user.get_username(),
             "nome": user.get_full_name() or user.get_username(),
@@ -119,7 +125,7 @@ class GeradorEuAPI(_GeradorAPI):
             "versao_minima_app": VERSAO_MINIMA_APP,
             # a versão publicada agora ("" se o GitHub não respondeu): o
             # Gerador compara com a dele e se atualiza por gerador/app/
-            "versao_app": gerador_apk.versao_publicada_do_app(),
+            "versao_app": gerador_apk.versao_publicada_do_app(na_hora=na_hora),
             "link_app": _link_do_app(request),
             "motores": list(gerador_apk.MOTORES),
         })
