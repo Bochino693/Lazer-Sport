@@ -15470,3 +15470,75 @@ outro, mas deixe bem visível para os clientes".
    sombra de contato e o reflexo no porcelanato), o mesmo caminho do
    Basquete Home azul. Nada inventado: a parte que a foto não mostra continua
    de fora. A capa de antes foi para outra posição do mesmo adesivo.
+
+
+184. GERADOR 2.1.4: DIAGRAMAS COM A PICO, A ZERO DELAY E AS INSTRUÇÕES
+==========================================================================
+
+O PEDIDO DO DONO (17/12/2026). Os quatro jogos Kids (Speed, Moto Jet, Sky
+e Aqua Kids) passaram a aceitar duas placas: a Raspberry Pi Pico ou a Zero
+Delay. Perguntado se queria a página Diagramas do Gerador melhorada para
+eles (títulos Pico / Zero Delay, instruções e programa da Pico), o dono
+respondeu: "Melhorar a página".
+
+O QUE ERA. O Gerador 2.1.3 já mostrava os dois desenhos de cada jogo
+(montagem/MONTAGEM.png e montagem/MONTAGEM_ZERO_DELAY.png), mas soltos:
+"Montagem" e "Montagem zero delay", sem dizer de qual placa é cada um. O
+programa da Pico (montagem/pico/code.py) não aparecia -- a página só lia
+.ino -- e as instruções (MONTAGEM.md, na raiz do jogo) ficavam de fora,
+porque texto só entrava de dentro de pasta de eletrônica.
+
+O QUE FOI FEITO (Gerador 2.1.4; no site só o espelho muda).
+  * O PROGRAMA DA PICO. lsgerador/diagramas.ler_programa_python lê o
+    code.py (CircuitPython) ou o main.py (MicroPython) e tira o mapa de
+    pinos: o GP, o número do pino na placa e como liga ("GP26 · pino 31 ·
+    entrada analógica", "GP15 · pino 20 · fecha no GND"), a biblioteca
+    que vai na pasta lib (adafruit_hid) e o que copiar junto (boot.py).
+    O LED da própria placa não é fio e fica de fora; main.py que não fala
+    com a placa (ferramenta do jogo) não entra.
+  * CADA PLACA NO SEU BLOCO. "Placa Zero Delay" e "Raspberry Pi Pico",
+    cada um com o desenho dele; o programa e os pinos ficam no bloco da
+    Pico. A Pico não ganha a prancha do Arduino por cima do desenho do
+    jogo. O título do desenho virou "Montagem Zero Delay".
+  * AS INSTRUÇÕES. Texto de montagem entra pelo NOME, onde estiver
+    (MONTAGEM.md na raiz), com o título que está escrito nele; o leia-me
+    do jogo continua de fora. E abre DENTRO do Gerador (o Windows não
+    sabe abrir .md): títulos, tabelas, listas e os desenhos citados. O
+    texto passa por escape antes de virar marcação, link não navega e
+    figura só vale se estiver no código baixado daquele jogo (nada é
+    buscado na internet). Rota nova, só com login e só para texto que a
+    varredura conhece: /api/diagrama-texto (nucleo.texto_do_diagrama).
+  * A TELA. Desenho sozinho no bloco ocupa a linha toda (dá para ler).
+  * ESPELHO. gerador_apk/ é a cópia do app no commit 7c6da31 (11
+    arquivos).
+
+NADA MUDA NO SITE. Nenhum código do site mudou e VERSAO_MINIMA_APP
+continua 2.1.1: quem está numa versão anterior é levado à 2.1.4 pela
+atualização automática. Os repositórios dos jogos não foram tocados (o
+Gerador só lê).
+
+TESTES. No Gerador, 29 testes novos (a leitura do programa da Pico nos
+dois dialetos, a varredura e os blocos dos Kids, as instruções e as
+figuras, a quebra de linha e o nome curto de pasta do Windows, o núcleo
+e a rota); falham no código de antes. Bateria do Gerador: 545, OK (no
+Linux e no Windows). No site, os testes do Gerador
+(core.tests_gerador_apk, _cadeia e _descoberta): 142, OK. A bateria
+inteira do site não foi rodada: nenhum arquivo do site mudou além do
+espelho e deste texto.
+
+CONFERIDO DE VERDADE. A varredura de antes e a de agora comparadas no
+código de 16 jogos: nos outros jogos só mudou o título "Zero Delay" (com
+maiúscula) do Dragon Bowling; nos quatro Kids entraram o bloco da Pico, o
+programa e as instruções. A tela de verdade (navegador, com o código dos
+quatro Kids nos commits de 17/12): os três blocos, os dois desenhos
+carregados (1800 x 1230), os três pinos da Pico, e as instruções abertas
+com 4 tabelas, 3 listas e as 2 figuras, sem erro no console; Strike Kids
+e Slam Arena continuam como eram. O leitor recebeu texto malicioso
+(<script>, onerror, javascript:) e nada virou marcação. O build no
+Windows acusou duas diferenças de lá, corrigidas e com teste: a quebra
+de linha do Windows no texto das instruções e a pasta com nome curto
+("RUNNER~1"), que dava à figura das instruções um id diferente do
+desenho da página. No terceiro build o .exe da 2.1.4 foi montado, abriu
+(janela nativa e modo Edge) e passou no teste da troca automática.
+NÃO CONFERIDO: o .exe no PC do dono; a montagem física (os pinos saem do
+programa e do desenho do jogo: aqui ninguém ligou os fios).
