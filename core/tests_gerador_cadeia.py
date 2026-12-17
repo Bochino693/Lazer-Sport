@@ -14,10 +14,13 @@ Só duas coisas são de mentira, porque não existem num servidor de teste: o
 Godot (gerador_apk/tests/godot_falso.py, que escreve um APK com a mesma
 "cara" do real e anota o que viu) e o download do GitHub (o link aponta para
 um zip local montado com os arquivos de exemplo do próprio Gerador). A
-compilação do motor criptografado também é de mentira (grava o template no
-lugar certo, com a digital da chave derivada). Chave-mestra gerada na hora.
+compilação do motor criptografado também é de mentira: grava no lugar certo
+um motor como a compilação de verdade deixa -- com a chave DAQUELA máquina
+dentro e a marca do motor blindado, que o Gerador confere antes de montar e
+no arquivo pronto (LEIA-ME-V10, seção 178). Chave-mestra gerada na hora.
 """
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -78,10 +81,25 @@ def _zip_do_jogo(destino, pasta="grid_blast/godot"):
     return destino
 
 
+def _apoio_do_gerador(nome):
+    """Um módulo de apoio dos testes do Gerador (gerador_apk/tests/<nome>.py), sem pôr a pasta no caminho."""
+    spec = importlib.util.spec_from_file_location(f"gerador_apk_apoio_{nome}", RAIZ_GERADOR / "tests" / f"{nome}.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+PACOTES = _apoio_do_gerador("pacotes")  # o motor e o APK de mentira, com a mesma "cara" dos reais
+
+
 def _compilar_de_mentira(fer, motor, plataforma, chave):
+    """O que a compilação deixa: o motor com a `chave` da máquina dentro e a marca da blindagem."""
     tpl = fer.template_por_digital(motor, plataforma, digital_da_chave(chave))
     tpl.parent.mkdir(parents=True, exist_ok=True)
-    tpl.write_bytes(b"template de teste " + digital_da_chave(chave).encode())
+    if plataforma == "android":
+        PACOTES.modelo_apk(tpl, chave)
+    else:
+        tpl.write_bytes(PACOTES.motor_falso(chave))
     return tpl
 
 

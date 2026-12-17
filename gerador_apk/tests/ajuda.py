@@ -27,13 +27,20 @@ SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
 def instalar_pool_falso(fer, motor, plataforma, mestra=CHAVE, tamanho=8):
     """Escreve templates de mentira para cada chave do pool (como se tivessem sido compilados)."""
     for _, chave, digital in pool_de(mestra, tamanho):
-        instalar_template_falso(fer, motor, plataforma, digital)
+        instalar_template_falso(fer, motor, plataforma, digital, chave)
 
 
-def instalar_template_falso(fer, motor, plataforma, digital):
+def instalar_template_falso(fer, motor, plataforma, digital, chave="", blindado=True):
+    """Um template como a compilação deixa: o motor, com a `chave` gravada dentro ("" = sem chave nenhuma).
+
+    `blindado=False`: o motor que um Gerador de antes da blindagem deixou neste PC."""
+    import pacotes
     tpl = fer.template_por_digital(motor, plataforma, digital)
     tpl.parent.mkdir(parents=True, exist_ok=True)
-    tpl.write_bytes(b"template de mentira " + digital.encode())
+    if plataforma == "android":
+        pacotes.modelo_apk(tpl, chave, blindado=blindado)
+    else:
+        tpl.write_bytes(pacotes.motor_falso(chave, blindado=blindado))
     return tpl
 
 

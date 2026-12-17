@@ -886,7 +886,8 @@ class VersaoDoAppTests(TestCase):
         self.assertEqual(len(chamadas), 1, "uma consulta só (a release); o link do arquivo não é pedido aqui")
         self.assertIn("/releases/tags/app", chamadas[0][0])
         self.assertEqual(primeira["versao_minima_app"], gerador_views.VERSAO_MINIMA_APP)
-        self.assertEqual(gerador_views.VERSAO_MINIMA_APP, "2.1.0")
+        # a 2.1.1 é a do motor blindado (LEIA-ME 178): a 2.1.0 não é mais aceita
+        self.assertEqual(gerador_views.VERSAO_MINIMA_APP, "2.1.1")
 
     def test_eu_nao_depende_do_github(self):
         chamadas = []

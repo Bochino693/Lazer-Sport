@@ -36,7 +36,11 @@ from core.views_redirects import _origem_interna
 #:
 #: 2.1.0 é a primeira que monta jogo que chega sem preset e sem trava (os
 #: que entram sozinhos pelo GitHub) e que se atualiza sozinha (gerador/app/).
-VERSAO_MINIMA_APP = "2.1.0"
+#: 2.1.1 é a primeira que monta o jogo com o motor BLINDADO: nas anteriores,
+#: um arquivo "override.cfg" ao lado do jogo tirava a trava de licença
+#: (LEIA-ME 178). Por isso a 2.1.0 deixa de ser aceita: ela se troca
+#: sozinha pela 2.1.1 e nenhum arquivo novo sai com o motor antigo.
+VERSAO_MINIMA_APP = "2.1.1"
 
 
 class PodeGerarAPK(BasePermission):

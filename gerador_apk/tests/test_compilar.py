@@ -1,13 +1,17 @@
 """A compilação do motor do Godot (o que dá para conferir sem compilar de verdade)."""
 import os
+import shutil
 import stat
 import subprocess
+import sys
 import unittest
 
-from ajuda import CHAVE, CasoComPasta
+from ajuda import CHAVE, OUTRA_CHAVE, CasoComPasta, instalar_template_falso
 
-from lsgerador.chaves import digital_da_chave
-from lsgerador.compilar import MARCA_OK, REMENDOS, compilar_template, remendar_fonte
+from lsgerador.chaves import digital_da_chave, pool_de
+from lsgerador.compilar import (BLINDAGEM, MARCA_OK, REMENDOS, blindar_fonte, compilar_pool, compilar_template,
+                                limpar_o_que_depende_da_chave, remendar_fonte)
+from lsgerador.verificar import MARCA_BLINDAGEM, motor_blindado, motor_tem_a_chave
 from lsgerador.ferramentas import GODOT, Ferramentas
 from lsgerador.util import ErroGerador
 
@@ -41,6 +45,76 @@ class TestRemendos(CasoComPasta):
     def test_outros_motores_e_arquivo_faltando_nao_quebram(self):
         self.assertEqual(remendar_fonte(self.tmp / "nada", "3.6"), 0)
         self.assertEqual(remendar_fonte(self.tmp / "nada", "4.6.1"), 0)
+
+
+def fonte_do_godot(fonte, motor):
+    """Os trechos do código do Godot em que a blindagem mexe, como vêm no código oficial."""
+    for relativo in sorted({r for r, _a, _n in BLINDAGEM[motor]}):
+        arquivo = fonte / relativo
+        arquivo.parent.mkdir(parents=True, exist_ok=True)
+        trechos = [antigo for r, antigo, _n in BLINDAGEM[motor] if r == relativo]
+        arquivo.write_text("// codigo do Godot\n" + "".join(f"\t{trecho}\n\t\tfaz_algo();\n" for trecho in trechos),
+                           encoding="utf-8")
+
+
+class TestBlindagem(CasoComPasta):
+    def test_a_marca_e_a_mesma_dos_motores_de_teste(self):
+        import pacotes
+        self.assertEqual(MARCA_BLINDAGEM.encode("ascii"), pacotes.MARCA_BLINDAGEM)
+
+    def test_cada_trecho_e_trocado_uma_vez_so(self):
+        for motor in ("3.6", "4.6.1"):
+            with self.subTest(motor=motor):
+                fonte = self.tmp / f"fonte-{motor}"
+                fonte_do_godot(fonte, motor)
+                self.assertEqual(blindar_fonte(fonte, motor, self.log), len(BLINDAGEM[motor]))
+                for relativo, antigo, novo in BLINDAGEM[motor]:
+                    texto = (fonte / relativo).read_text(encoding="utf-8")
+                    self.assertEqual(texto.count(novo), 1, relativo)
+                    if antigo not in novo:
+                        self.assertNotIn(antigo, texto)
+                self.assertTrue(any("blindado" in linha for linha in self.logs))
+                # de novo: nada muda (a blindagem é reaplicada a cada compilação)
+                antes = {r: (fonte / r).read_text(encoding="utf-8") for r, _a, _n in BLINDAGEM[motor]}
+                self.assertEqual(blindar_fonte(fonte, motor, self.log), 0)
+                self.assertEqual(antes, {r: (fonte / r).read_text(encoding="utf-8") for r, _a, _n in BLINDAGEM[motor]})
+
+    def test_o_motor_blindado_nao_le_override_e_carrega_a_marca(self):
+        for motor, relativo in (("3.6", "core/project_settings.cpp"), ("4.6.1", "core/config/project_settings.cpp")):
+            fonte = self.tmp / f"fonte-{motor}"
+            fonte_do_godot(fonte, motor)
+            blindar_fonte(fonte, motor)
+            texto = (fonte / relativo).read_text(encoding="utf-8")
+            # a ordem importa: primeiro manda ignorar o override, depois carrega as configurações
+            self.assertLess(texto.index("p_ignore_override = true;"), texto.index("Error err = _setup("))
+            self.assertIn(f'print("{MARCA_BLINDAGEM}\\n");', texto)
+        principal = (self.tmp / "fonte-3.6" / "main/main.cpp").read_text(encoding="utf-8")
+        for opcao in ("--main-pack", "--path", "--remote-fs", "--remote-debug", "-s", "--script"):
+            self.assertNotIn(f'== "{opcao}"', principal, opcao)   # nenhuma delas é mais reconhecida
+
+    def test_codigo_diferente_do_esperado_nao_passa_em_silencio(self):
+        # arquivo faltando
+        with self.assertRaises(ErroGerador) as erro:
+            blindar_fonte(self.tmp / "nada", "3.6")
+        self.assertIn("Não achei", str(erro.exception))
+        # um trecho que o Godot mudou (não está nem como antes nem como depois)
+        fonte = self.tmp / "fonte"
+        fonte_do_godot(fonte, "3.6")
+        principal = fonte / "main/main.cpp"
+        principal.write_text(principal.read_text(encoding="utf-8").replace('"--main-pack"', '"--pacote"'),
+                             encoding="utf-8")
+        with self.assertRaises(ErroGerador) as erro:
+            blindar_fonte(fonte, "3.6")
+        self.assertIn("não consegui blindar", str(erro.exception))
+        self.assertIn("Nada foi compilado", str(erro.exception))
+        # o mesmo trecho duas vezes: também não é o código que eu conheço
+        fonte_do_godot(fonte, "3.6")
+        with open(principal, "a", encoding="utf-8") as f:
+            f.write('\t} else if (I->get() == "--path") {\n')
+        with self.assertRaises(ErroGerador):
+            blindar_fonte(fonte, "3.6")
+        with self.assertRaises(ErroGerador):
+            blindar_fonte(fonte, "9.9")
 
 
 class TestAtalhoDoScons(CasoComPasta):
@@ -98,7 +172,20 @@ scons conferido-pelo-gradle
 echo "tarefa: $*" >> "$REGISTRO"
 echo "chave no gradle: $SCRIPT_AES256_ENCRYPTION_KEY" >> "$REGISTRO"
 mkdir -p ../../../bin
-printf 'apk com a chave %s' "$SCRIPT_AES256_ENCRYPTION_KEY" > ../../../bin/android_release.apk
+# o template de verdade é um APK com o motor em lib/<arquitetura>/, e o motor carrega a chave
+"$PYTHON_DO_TESTE" - "${CHAVE_NO_MOTOR:-$SCRIPT_AES256_ENCRYPTION_KEY}" <<'PY'
+import os, pathlib, sys, zipfile
+chave = bytes.fromhex(sys.argv[1])
+# o motor carrega o que está escrito no código que foi compilado (a marca da blindagem, se houver)
+codigo = b"".join(p.read_bytes() for p in pathlib.Path("../../..").glob("core/**/project_settings.cpp"))
+inicio = codigo.find(b'print("LSGERADOR')
+marca = codigo[inicio + 7:codigo.index(bytes([92]), inicio)] if inicio >= 0 else b""
+if os.environ.get("MOTOR_DE_ANTES_DA_BLINDAGEM"):
+    marca = b""
+with zipfile.ZipFile("../../../bin/android_release.apk", "w") as z:
+    for arquitetura in ("armeabi-v7a", "arm64-v8a"):
+        z.writestr(f"lib/{arquitetura}/libgodot_android.so", b"\x7fELF" + bytes(300) + chave + bytes(300) + marca)
+PY
 echo "BUILD SUCCESSFUL in 1s"
 """
 
@@ -108,6 +195,8 @@ echo "BUILD SUCCESSFUL in 1s"
         self.registro = self.tmp / "registro.txt"
         os.environ["REGISTRO"] = str(self.registro)
         self.addCleanup(os.environ.pop, "REGISTRO", None)
+        os.environ["PYTHON_DO_TESTE"] = sys.executable
+        self.addCleanup(os.environ.pop, "PYTHON_DO_TESTE", None)
         # o "python" do Gerador: anota como o scons foi chamado
         _script(self.fer.pasta_python / "tools" / "python",
                 '#!/bin/sh\necho "scons: $* chave=$SCRIPT_AES256_ENCRYPTION_KEY ndk=$ANDROID_NDK_ROOT" >> "$REGISTRO"\n')
@@ -120,6 +209,7 @@ echo "BUILD SUCCESSFUL in 1s"
             "ext.versions = [\n    compileSdk : 34,\n    buildTools : '34.0.0',\n"
             "    ndkVersion : '23.2.8568313'\n]\n", encoding="utf-8")
         (fonte / MARCA_OK).write_text("teste", encoding="utf-8")
+        fonte_do_godot(fonte, motor)
         _script(java / "gradlew", gradlew or self.GRADLEW)
         # sobra de uma compilação anterior (outra chave): tem de sumir
         (java / "lib" / "libs" / "release").mkdir(parents=True)
@@ -134,7 +224,11 @@ echo "BUILD SUCCESSFUL in 1s"
         destino = compilar_template(self.fer, "3.6", "android", CHAVE)
         digital = digital_da_chave(CHAVE)
         self.assertEqual(destino, self.fer.template_por_digital("3.6", "android", digital))
-        self.assertEqual(destino.read_text(encoding="utf-8"), f"apk com a chave {CHAVE}")
+        self.assertIs(motor_tem_a_chave(destino, CHAVE), True)
+        self.assertIs(motor_tem_a_chave(destino, OUTRA_CHAVE), False)
+        self.assertIs(motor_blindado(destino), True)
+        self.assertIn(MARCA_BLINDAGEM, destino.with_suffix(destino.suffix + ".json").read_text(encoding="utf-8"))
+        self.assertIn("p_ignore_override = true;", (fonte / "core/project_settings.cpp").read_text(encoding="utf-8"))
         self.assertTrue(self.fer.tem_template("3.6", "android", digital))
         linhas = self._linhas()
         scons = [linha for linha in linhas if linha.startswith("scons:") and "platform=" in linha]
@@ -158,11 +252,91 @@ echo "BUILD SUCCESSFUL in 1s"
 
     def test_godot_4_usa_os_nomes_novos(self):
         self._fonte("4.6.1")
-        compilar_template(self.fer, "4.6.1", "android", CHAVE)
+        destino = compilar_template(self.fer, "4.6.1", "android", CHAVE)
+        self.assertIs(motor_blindado(destino), True)
         scons = [linha for linha in self._linhas() if linha.startswith("scons:") and "platform=" in linha]
         self.assertEqual(len(scons), 2)
         self.assertIn("platform=android target=template_release arch=arm32", scons[0])
         self.assertIn("arch=arm64", scons[1])
+
+    def test_o_que_foi_feito_com_a_chave_anterior_sai_antes_de_compilar(self):
+        for motor in ("3.6", "4.6.1"):
+            with self.subTest(motor=motor):
+                fonte = self._fonte(motor)
+                velhos = ["core/script_encryption_key.gen.cpp", "core/script_encryption_key.gen.android.opt.armv7.o",
+                          "core/libcore.android.opt.armv7.a", "bin/obj/core/script_encryption_key.gen.android.o",
+                          "bin/obj/core/libcore.android.template_release.arm64.a",
+                          "bin/libgodot.android.template_release.arm64.so", "bin/android_release.apk"]
+                ficam = ["core/os/os.cpp", "bin/obj/core/os/os.android.o", "bin/godot.windows.opt.64.exe"]
+                for relativo in velhos + ficam:
+                    (fonte / relativo).parent.mkdir(parents=True, exist_ok=True)
+                    (fonte / relativo).write_text("da chave anterior", encoding="utf-8")
+                # o scons de mentira não refaz nada: o que sumiu continua sumido depois da compilação
+                compilar_template(self.fer, motor, "android", CHAVE)
+                for relativo in velhos[:-1]:
+                    self.assertFalse((fonte / relativo).exists(), relativo)
+                for relativo in ficam:   # o que não depende da chave (e o motor de outra plataforma) fica
+                    self.assertTrue((fonte / relativo).exists(), relativo)
+                self.assertEqual(limpar_o_que_depende_da_chave(fonte, "windows"), 1)
+                self.assertFalse((fonte / "bin/godot.windows.opt.64.exe").exists())
+                shutil.rmtree(fonte)
+
+    def test_motor_que_saiu_com_outra_chave_nao_e_instalado(self):
+        # o caso real: o scons "reaproveita" o motor da chave anterior e entrega como se fosse o novo
+        self._fonte("4.6.1")
+        os.environ["CHAVE_NO_MOTOR"] = OUTRA_CHAVE
+        self.addCleanup(os.environ.pop, "CHAVE_NO_MOTOR", None)
+        with self.assertRaises(ErroGerador) as erro:
+            compilar_template(self.fer, "4.6.1", "android", CHAVE)
+        self.assertIn("NÃO ficou com a chave desta máquina", str(erro.exception))
+        self.assertIn("Nada foi instalado", str(erro.exception))
+        self.assertFalse(self.fer.tem_template("4.6.1", "android", digital_da_chave(CHAVE)))
+
+    def test_motor_que_saiu_sem_a_blindagem_nao_e_instalado(self):
+        # o scons "reaproveita" o motor de antes da blindagem e entrega como se fosse o novo
+        self._fonte("3.6")
+        os.environ["MOTOR_DE_ANTES_DA_BLINDAGEM"] = "1"
+        self.addCleanup(os.environ.pop, "MOTOR_DE_ANTES_DA_BLINDAGEM", None)
+        with self.assertRaises(ErroGerador) as erro:
+            compilar_template(self.fer, "3.6", "android", CHAVE)
+        self.assertIn("NÃO saiu blindado", str(erro.exception))
+        self.assertIn("Nada foi instalado", str(erro.exception))
+        self.assertFalse(self.fer.tem_template("3.6", "android", digital_da_chave(CHAVE)))
+
+    def test_codigo_do_godot_que_nao_da_para_blindar_nao_e_compilado(self):
+        fonte = self._fonte("3.6")
+        (fonte / "main/main.cpp").write_text("// outro Godot\n", encoding="utf-8")
+        with self.assertRaises(ErroGerador) as erro:
+            compilar_template(self.fer, "3.6", "android", CHAVE)
+        self.assertIn("não consegui blindar", str(erro.exception))
+        self.assertEqual([l for l in self._linhas() if l.startswith("scons:")], [])   # nem chegou a compilar
+        self.assertFalse(self.fer.tem_template("3.6", "android", digital_da_chave(CHAVE)))
+
+    def test_o_pool_refaz_o_motor_de_antes_da_blindagem(self):
+        self._fonte("3.6")
+        pool = pool_de(CHAVE, 2)
+        instalar_template_falso(self.fer, "3.6", "android", pool[0][2], pool[0][1])
+        antigo = instalar_template_falso(self.fer, "3.6", "android", pool[1][2], pool[1][1], blindado=False)
+        self.assertIs(motor_blindado(antigo), False)
+        self.assertIs(motor_tem_a_chave(antigo, pool[1][1]), True)
+        self.assertEqual(compilar_pool(self.fer, "3.6", "android", CHAVE, 2), [1])
+        self.assertIs(motor_blindado(antigo), True)
+        self.assertIs(motor_tem_a_chave(antigo, pool[1][1]), True)
+        self.assertTrue(any("antes da blindagem" in linha for linha in self.logs))
+        self.assertEqual(compilar_pool(self.fer, "3.6", "android", CHAVE, 2), [])
+
+    def test_o_pool_refaz_o_motor_guardado_com_a_chave_errada(self):
+        self._fonte("4.6.1")
+        pool = pool_de(CHAVE, 2)
+        # a chave 1 está certa; a 2 foi "compilada" por uma versão antiga e ficou com a chave da 1
+        instalar_template_falso(self.fer, "4.6.1", "android", pool[0][2], pool[0][1])
+        errado = instalar_template_falso(self.fer, "4.6.1", "android", pool[1][2], pool[0][1])
+        self.assertIs(motor_tem_a_chave(errado, pool[1][1]), False)
+        feitos = compilar_pool(self.fer, "4.6.1", "android", CHAVE, 2)
+        self.assertEqual(feitos, [1])
+        self.assertIs(motor_tem_a_chave(errado, pool[1][1]), True)
+        self.assertTrue(any("está com a chave errada" in linha for linha in self.logs))
+        self.assertEqual(compilar_pool(self.fer, "4.6.1", "android", CHAVE, 2), [])   # agora está tudo certo
 
     def test_quando_o_gradle_falha_o_erro_diz_o_motivo(self):
         self._fonte("3.6", gradlew="""#!/bin/sh

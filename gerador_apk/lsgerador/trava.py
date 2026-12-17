@@ -1,9 +1,12 @@
-"""A trava de licença PADRÃO: o Gerador a coloca no jogo que não traz a própria.
+"""A trava de licença PADRÃO: é ela que vai em TODO jogo montado pelo Gerador.
 
-Os jogos antigos carregam a trava dentro do repositório (autoload "Licenca" +
-licenca_local.gd), posta à mão em cada um. Jogo novo chega só com o código --
-e a trava é o MESMO arquivo em todos, mudando só o nome do jogo. Então, na
-hora de montar, o Gerador:
+Os jogos antigos carregam uma cópia da trava dentro do repositório (autoload
+"Licenca" + licenca_local.gd), posta à mão em cada um; jogo novo chega só com
+o código. Nos dois casos a trava que vai para a máquina é a daqui -- o MESMO
+arquivo em todos, mudando só o nome do jogo. A cópia do repositório não é
+usada: se ela fosse, bastaria alguém escrever um atalho nela (já aconteceu:
+uma marca de exportação que abria o jogo sem serial) para sair um arquivo sem
+proteção. Então, na hora de montar, o Gerador:
 
   1. grava autoload/Licenca.gd (modelo de lsgerador/modelos/, Godot 3 ou 4);
   2. registra o autoload "Licenca" no project.godot, em PRIMEIRO lugar (ele
@@ -12,6 +15,11 @@ hora de montar, o Gerador:
 
 Tudo isso é feito na CÓPIA de trabalho e desfeito no fim (TravaPosta.desfazer),
 como o serial e a chave: o código baixado volta a ser o do GitHub.
+
+A montagem SEM TRAVA (opção avançada do Gerador, desligada por padrão e pedida
+de propósito a cada vez) faz o contrário, com `tirar`: sai do projeto a trava
+que o jogo trouxer e nenhuma entra no lugar. O modelo da trava continua sem
+atalho nenhum -- "sem trava" é não pôr a trava, nunca uma trava que se desliga.
 """
 from __future__ import annotations
 
@@ -26,9 +34,30 @@ CAMINHO = "autoload/Licenca.gd"
 LINHA_AUTOLOAD = f'{AUTOLOAD}="*res://{CAMINHO}"'
 MARCA_NOME = "__JOGO__"
 
-_SECAO = re.compile(r"^\[([^\]]+)\]\s*$")
-_LINHA_NOSSA = re.compile(r'(?m)^Licenca\s*=\s*"\*res://autoload/Licenca\.gd"')
-_QUALQUER_LICENCA = re.compile(r"(?m)^Licenca\s*=")
+_SECAO = re.compile(r"^\s*\[([^\]]+)\]\s*$")
+#: Uma linha da seção [autoload] que fala do autoload "Licenca": o registro ("Licenca=...") ou um
+#: DESVIO dele para um tipo de exportação ("Licenca.standalone=..."), que o Godot usa no lugar do
+#: registro quando o jogo roda com aquela marca. O nome pode vir entre aspas.
+_SOBRE_A_LICENCA = re.compile(r'^\s*"?Licenca(?P<desvio>\.[^"=\s]*)?"?\s*=\s*(?P<valor>.*?)\s*$')
+_VALOR_NOSSO = f'"*res://{CAMINHO}"'
+
+
+def _da_licenca(texto: str) -> list:
+    """[(número da linha, é desvio?, valor)] do que a seção [autoload] diz sobre o autoload "Licenca".
+
+    Só a seção [autoload] conta: a mesma linha em outra seção é outra configuração (não registra
+    autoload nenhum) e ninguém mexe nela."""
+    achados, secao = [], ""
+    for i, linha in enumerate(texto.replace("\r\n", "\n").split("\n")):
+        m = _SECAO.match(linha)
+        if m:
+            secao = m.group(1).strip()
+            continue
+        if secao == "autoload":
+            m = _SOBRE_A_LICENCA.match(linha)
+            if m:
+                achados.append((i, bool(m.group("desvio")), m.group("valor")))
+    return achados
 
 
 def pasta_modelos() -> Path:
@@ -51,8 +80,9 @@ def situacao(projeto: Path) -> str:
         texto = (projeto / "project.godot").read_text(encoding="utf-8", errors="replace")
     except OSError:
         texto = ""
-    registrada = bool(_LINHA_NOSSA.search(texto))
-    outra = bool(_QUALQUER_LICENCA.search(texto)) and not registrada
+    linhas = _da_licenca(texto)
+    registrada = any(not desvio and valor == _VALOR_NOSSO for _, desvio, valor in linhas)
+    outra = bool(linhas) and not registrada
     script = (projeto / CAMINHO).exists()
     embutido = (projeto / "licenca_local.gd").exists()
     if registrada and script and embutido:
@@ -78,11 +108,14 @@ def texto_da_trava(motor: str, titulo: str) -> str:
 
 
 def com_autoload(texto: str) -> str:
-    """O project.godot com o autoload "Licenca" em PRIMEIRO lugar na seção [autoload]."""
-    if _LINHA_NOSSA.search(texto):
-        return texto
+    """O project.godot com o autoload "Licenca" em PRIMEIRO lugar na seção [autoload].
+
+    O que a seção já disser sobre a "Licenca" sai antes -- o registro do jogo (aponte para onde
+    apontar, esteja na posição que estiver) e qualquer desvio ("Licenca.standalone=..."): fica UMA
+    linha, a do Gerador, na frente de todos os outros autoloads (a trava congela o jogo antes de
+    qualquer outro script rodar)."""
     nl = "\r\n" if "\r\n" in texto else "\n"
-    linhas = texto.replace("\r\n", "\n").split("\n")
+    linhas = sem_autoload(texto).replace("\r\n", "\n").split("\n")
     for i, linha in enumerate(linhas):
         m = _SECAO.match(linha)
         if m and m.group(1).strip() == "autoload":
@@ -98,8 +131,18 @@ def com_autoload(texto: str) -> str:
     return nl.join(linhas)
 
 
+def sem_autoload(texto: str) -> str:
+    """O project.godot SEM o autoload "Licenca" (aponte ele para onde apontar) e sem desvio dele."""
+    fora = {i for i, _, _ in _da_licenca(texto)}
+    if not fora:
+        return texto
+    nl = "\r\n" if "\r\n" in texto else "\n"
+    linhas = texto.replace("\r\n", "\n").split("\n")
+    return nl.join(linha for i, linha in enumerate(linhas) if i not in fora)
+
+
 class TravaPosta:
-    """O que foi mexido para pôr a trava -- e como voltar ao que era."""
+    """O que foi mexido para pôr (ou tirar) a trava -- e como voltar ao que era."""
 
     def __init__(self, projeto: Path):
         self.projeto = Path(projeto)
@@ -118,6 +161,13 @@ class TravaPosta:
             self._pastas_novas.append(pasta)
         caminho.write_bytes(conteudo)
 
+    def apagar(self, caminho: Path):
+        """Tira um arquivo do projeto (ele volta no desfazer). O ".uid" do Godot 4 vai junto."""
+        for alvo in (caminho, caminho.with_name(caminho.name + ".uid")):
+            if alvo.is_file():
+                self._guardar(alvo)
+                alvo.unlink()
+
     def desfazer(self):
         for caminho, original in self._originais.items():
             try:
@@ -126,6 +176,7 @@ class TravaPosta:
                     # o Godot 4 cria um ".uid" ao lado de cada script novo
                     caminho.with_name(caminho.name + ".uid").unlink(missing_ok=True)
                 else:
+                    caminho.parent.mkdir(parents=True, exist_ok=True)
                     caminho.write_bytes(original)
             except OSError:
                 pass
@@ -139,7 +190,9 @@ class TravaPosta:
 
 
 def por(projeto: Path, motor: str, titulo: str) -> TravaPosta:
-    """Coloca a trava padrão no projeto. Devolve o que desfaz (chame .desfazer() no fim)."""
+    """Coloca a trava padrão no projeto (por cima da que o jogo trouxer).
+
+    Devolve o que desfaz (chame .desfazer() no fim): o código volta a ser o do GitHub."""
     projeto = Path(projeto)
     arq_projeto = projeto / "project.godot"
     posta = TravaPosta(projeto)
@@ -151,6 +204,30 @@ def por(projeto: Path, motor: str, titulo: str) -> TravaPosta:
     except (OSError, UnicodeDecodeError) as exc:
         posta.desfazer()
         raise ErroGerador(f"Não consegui colocar a trava de licença no jogo: {exc}") from exc
+    except Exception:
+        posta.desfazer()
+        raise
+    return posta
+
+
+def tirar(projeto: Path) -> TravaPosta:
+    """Deixa o projeto SEM trava de licença nesta montagem (a que o jogo trouxer sai).
+
+    Sai o registro do autoload "Licenca", o autoload/Licenca.gd e o licenca_local.gd.
+    Devolve o que desfaz (chame .desfazer() no fim): o código volta a ser o do GitHub."""
+    projeto = Path(projeto)
+    arq_projeto = projeto / "project.godot"
+    posta = TravaPosta(projeto)
+    try:
+        texto = arq_projeto.read_bytes().decode("utf-8")
+        novo = sem_autoload(texto)
+        if novo != texto:
+            posta.escrever(arq_projeto, novo.encode("utf-8"))
+        posta.apagar(projeto / CAMINHO)
+        posta.apagar(projeto / "licenca_local.gd")
+    except (OSError, UnicodeDecodeError) as exc:
+        posta.desfazer()
+        raise ErroGerador(f"Não consegui tirar a trava de licença do jogo: {exc}") from exc
     except Exception:
         posta.desfazer()
         raise

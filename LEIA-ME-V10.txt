@@ -15001,3 +15001,127 @@ máquina. No Windows cada EXE ficou aberto 20 s sem fechar sozinho.
 NÃO CONFERIDO: os jogos rodando numa TV Box de verdade (a validação não
 tem aparelho Android); o que a procura já gravou no banco de produção
 (precisa de login).
+
+
+178. GERADOR 2.1.1: MOTOR BLINDADO, TRAVA CONFERIDA DE VERDADE E A OPÇÃO
+     "SEM A TRAVA" (SÓ NO APP, DESLIGADA POR PADRÃO)
+==========================================================================
+
+O PEDIDO DO DONO (16/12/2026). "Me diga se existe a opção de gerar sem
+código serial, se ela não está como padrão e veja se todos os jogos
+realmente têm a trava com o serial e não pode ser quebrada." Depois:
+"somente através do app deve ter isso, faça mas não esqueça de por padrão
+ser com a trava e ainda, garanta que todas as travas funcionem, impeça
+qualquer um de roubar os jogos, reverter o código fonte."
+
+CORRIGE A SEÇÃO 177. Lá está escrito que "no Gerador não existe montar
+sem serial". Era verdade até a 2.1.0. A partir da 2.1.1 existe, a pedido
+do dono, SÓ no programa (nada no site, nada na API): "Gerar sem a trava do
+serial", nas opções avançadas. Nasce desligada, nunca é guardada, pede
+confirmação a cada vez, desliga sozinha depois de cada pedido (feito ou
+desistido), o arquivo sai com SEM-TRAVA no nome, a criptografia é
+obrigatória e nenhuma máquina é criada no site. O padrão continua sendo
+com serial, sempre. Para o site nada muda: sem trava não há licença, e o
+Gerador não registra nada no histórico de APKs.
+
+A FALHA ACHADA (e medida no Godot de verdade). O Godot lê, ao abrir um
+jogo exportado, um arquivo "override.cfg" que esteja AO LADO do
+executável, e deixa esse arquivo trocar qualquer configuração do jogo --
+inclusive a lista de autoloads, onde a trava de licença é registrada. Na
+validação real (app-generator, rodada 49937083403, motores de antes): um
+override.cfg de duas linhas ao lado do EXE abriu o jogo SEM pedir serial,
+no Godot 3.6 e no 4.6.1, e pôs um script de fora para rodar dentro do
+jogo; no 3.6 a linha de comando também rodava um script de fora (-s) e
+trocava o pacote do jogo (--main-pack). Não precisa de ferramenta: um
+arquivo de texto. Vale para todo EXE gerado até a 2.1.0. No APK o mesmo
+caminho não existe (não há "pasta ao lado"); lá seria preciso desmontar,
+trocar e assinar de novo.
+
+O CONSERTO. O Gerador já compila o motor do Godot; na 2.1.1 ele troca,
+antes de compilar, os trechos do código do Godot que abrem essas portas:
+o motor exportado nunca lê override.cfg (3.6 e 4.6.1) e, no 3.6, deixa de
+reconhecer -s/--script, --main-pack, --path, --remote-fs e --remote-debug
+(no 4.6.1 o motor de exportação já vem sem). Se um trecho não estiver como
+esperado, nada é compilado. O motor blindado carrega uma marca; o Gerador
+confere a marca ao compilar, antes de montar e no arquivo pronto (motor
+sem ela reprova o arquivo). O motor guardado no PC de antes da 2.1.1 é
+compilado de novo sozinho na primeira montagem (só os arquivos trocados:
+minutos, uma vez por motor).
+PROVADO (rodadas 49939212490 e 49942558371, os quatro alvos, "TUDO
+CERTO"): os mesmos testes que antes abriam o jogo agora dão destravou=não
+e código de fora rodou=não, no 3.6 e no 4.6.1; os motores de Windows e de
+Android saem com a marca.
+O QUE FAZER COM O QUE JÁ FOI ENTREGUE: para fechar a porta numa máquina
+de Windows já instalada, gerar o jogo dela de novo ("Já existe", com o
+mesmo Nº -- não cria serial novo) e reinstalar.
+
+O QUE MAIS A 2.1.1 FECHOU (achados de uma revisão independente, cada um
+com teste):
+  * o registro da trava agora é LIDO nas configurações do jogo exportado
+    (project.binary): tem que ser exatamente o autoload "Licenca"
+    apontando para autoload/Licenca.gd, sem desvio ("Licenca.standalone",
+    que no Godot 3 trocaria o registro no jogo exportado). Antes a
+    conferência só procurava o texto no arquivo;
+  * o que o repositório do jogo disser sobre a "Licenca" na seção
+    [autoload] (registro em outra posição, desvios) sai na montagem; fica
+    uma linha, a do Gerador, na frente dos outros autoloads;
+  * a trava que vai para a máquina é SEMPRE a do Gerador (a cópia do
+    repositório não é usada): um atalho escrito no repositório -- existe
+    um, a marca "sem_ativador" do Grid Blast -- não chega à máquina;
+  * todos os scripts do jogo têm que sair criptografados, não só os da
+    licença; Godot 3: jogo com código escrito DENTRO de cena ou recurso
+    (inclusive cena binária compactada) ou com script de extensão fora do
+    padrão (Fase.GD) não monta -- esse código sairia legível;
+  * o motor tem que carregar a chave da máquina. Na 2.1.0 o Godot 4.6.1
+    para Windows deixava o motor da 2ª chave do pool em diante com a chave
+    da 1ª: o EXE saía "aprovado" e não abria. Quem gerou EXE de Galáxia X,
+    Gol Flash Arena, Dragon Bowling ou Hit Music num PC com mais de uma
+    chave compilada (ou com "Chave única") gera de novo;
+  * o código do jogo é baixado e olhado ANTES de criar o serial: nada que
+    dê para saber de antemão deixa mais uma máquina criada à toa no site.
+
+O QUE MUDA NESTE REPOSITÓRIO.
+  * core/api/gerador_views.py -- VERSAO_MINIMA_APP passa de 2.1.0 a 2.1.1:
+    o Gerador 2.1.0 deixa de ser aceito, se troca sozinho pela 2.1.1 (ele
+    já sabe se atualizar) e nenhum arquivo novo sai com o motor antigo.
+  * gerador_apk/ -- o espelho acompanha o app-generator 2.1.1 (commit
+    03ec1c7): verificar.py (a conferência), compilar.py (a blindagem),
+    trava.py, montar.py, aes.py (novo: abre o que o Godot 4 criptografa) e
+    os testes. tests/test_fonte_verificar_site.py virou test_fonte_site.py
+    e test_verificar.py.
+  * core/tests_gerador_cadeia.py -- a cadeia inteira por HTTP (seção 169)
+    compilava um motor de mentira que era só um texto. O Gerador 2.1.1
+    recusa esse motor (não tem a chave da máquina dentro); o teste passou a
+    gravar o motor como a compilação de verdade deixa: com a chave e com a
+    marca da blindagem (gerador_apk/tests/pacotes.py).
+A API não mudou: o Gerador 2.1.1 fala com o site do mesmo jeito.
+
+O LIMITE HONESTO (dito ao dono). A trava e a criptografia fecham os
+caminhos SEM ferramenta: copiar o arquivo para outro aparelho, largar um
+arquivo ao lado, passar uma opção na linha de comando, abrir o pacote e
+ler o código. Não existe como impedir, num jogo 100% offline, quem tem o
+aparelho na mão, tempo e ferramentas de engenharia reversa: a chave tem
+que estar dentro do motor para o jogo abrir os próprios scripts, e quem a
+extrai lê o código daquela máquina; quem desmonta o arquivo, troca as
+configurações lá dentro e monta de novo (no APK, assinando outra vez)
+tira a trava daquela cópia. A barreira é alta, não intransponível. O
+serial continua sendo a senha: quem tem o APK e o serial ativa em outro
+aparelho antes da primeira ativação. Um arquivo SEM-TRAVA não tem
+proteção contra cópia. E quem escreve no repositório do jogo pode
+escrever código que ignora a trava: o acesso de escrita é só da empresa.
+
+TESTES. gerador_apk/tests: 459 (1 pulado onde o Python não tem o módulo
+zstandard). core.tests_gerador_descoberta (VERSAO_MINIMA_APP 2.1.1) e
+core.tests_gerador_cadeia (o site de teste e o núcleo 2.1.1 conversando
+por HTTP: login, serial, código, montagem, conferência, registro, painel).
+A bateria inteira do site (core, sistema_interno, contas, rh): 4278, OK.
+O build do app (workflow build.yml, rodada 49943053863, na branch de
+trabalho, sem publicar): os 459 no Windows, o .exe 2.1.1 abre, abre cena
+compactada em Zstandard e a troca automática de versão funciona.
+NÃO CONFERIDO: o jogo rodando numa TV Box de verdade (a validação não tem
+aparelho Android: no APK vale a conferência do arquivo); o site no ar.
+
+A ORDEM PARA PUBLICAR. Primeiro o Gerador 2.1.1 (main do app-generator: o
+build publica o .exe e grava a versão no título da release); só depois
+este branch no main do site, porque o VERSAO_MINIMA_APP passa a 2.1.1 --
+na ordem inversa o Gerador 2.1.0 seria recusado sem ter para onde ir.
