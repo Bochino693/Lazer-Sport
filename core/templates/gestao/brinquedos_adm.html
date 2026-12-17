@@ -167,6 +167,11 @@
             {% else %}
               <span class="bq-selo">Só catálogo</span>
             {% endif %}
+            {% if not brinquedo.ativo %}
+              <span class="bq-selo bq-selo--alerta" title="Desligado em “Aparece no site”: não aparece no site, só no painel e nos orçamentos.">
+                <i class="bi bi-eye-slash-fill" aria-hidden="true"></i> Fora do site
+              </span>
+            {% endif %}
           </span>
           <span class="bq-selos bq-selos--fim" data-v="selos">
             {% if brinquedo.eh_kit %}<span class="bq-selo bq-selo--kit" title="Kit eletrônico: a parte elétrica de uma máquina, sem a máquina"><i class="bi bi-cpu" aria-hidden="true"></i> Kit</span>{% endif %}
@@ -514,6 +519,14 @@
               <span class="bq-chave-texto">Mostrar na loja</span>
             </label>
             <p class="bq-ajuda" data-bq-loja-ajuda>A loja só põe à venda o que tem preço. Desligado, o brinquedo fica no catálogo, sob orçamento.</p>
+
+            <input type="hidden" name="ativo_enviado" value="1">
+            <label class="bq-chave">
+              <input id="toySite" name="ativo" type="checkbox" checked>
+              <span class="bq-chave-trilho" aria-hidden="true"></span>
+              <span class="bq-chave-texto">Aparece no site</span>
+            </label>
+            <p class="bq-ajuda">Desligado, o brinquedo sai do site (a página, a busca e as categorias) e continua no painel e nos orçamentos. O que é cadastrado de dentro do orçamento nasce desligado.</p>
           </section>
 
           <section class="bq-secao" aria-labelledby="bqSecSpecs">

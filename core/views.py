@@ -3730,6 +3730,8 @@ class BrinquedoAdmin(AdminOnlyMixin, View):
                     if brinquedo.profundidade_m is not None else ""
                 ),
                 "exibir_na_loja": brinquedo.exibir_na_loja,
+                # "Aparece no site" (LEIA-ME seção 176)
+                "ativo": brinquedo.ativo,
                 "imagem_url": capa.url if capa else "",
                 "imagens": fotos,
                 "objeto_3d": objeto_3d,
@@ -4674,6 +4676,13 @@ class BrinquedoAdmin(AdminOnlyMixin, View):
         brinquedo.exibir_na_loja = (
             request.POST.get("exibir_na_loja") == "on"
         )
+        # "APARECE NO SITE" (LEIA-ME seção 176): o brinquedo cadastrado de dentro
+        # do orçamento nasce com ativo=False (fora do site) e não havia onde
+        # ligá-lo. Só muda quando o formulário manda a chave (o campo escondido
+        # `ativo_enviado`): quem posta sem ela (uma tela antiga em cache) não
+        # tira nada do ar sem querer.
+        if request.POST.get("ativo_enviado"):
+            brinquedo.ativo = request.POST.get("ativo") == "on"
 
         # O KIT ELETRÔNICO (LEIA-ME 107): a marca e a máquina; os itens vêm
         # depois do save (o produto novo ainda não tem id)

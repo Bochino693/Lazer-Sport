@@ -568,9 +568,12 @@
             valor('toyWidth', brinquedo.largura_m);
             valor('toyDepth', brinquedo.profundidade_m);
             loja.checked = Boolean(brinquedo.exibir_na_loja);
+            /* "Aparece no site" (seção 176): o cadastrado pelo orçamento nasce desligado */
+            $('toySite').checked = brinquedo.ativo !== false;
             marcar('categorias_brinquedos', brinquedo.categorias_ids);
             marcar('tags', brinquedo.tags_ids);
         } else {
+            $('toySite').checked = true;
             marcar('categorias_brinquedos', []);
             marcar('tags', []);
         }

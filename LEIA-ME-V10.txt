@@ -14744,3 +14744,53 @@ O.S., a cópia do contrato assinado, a via do painel e a proposta, em 390 e
 4, como antes; a proposta em 1), sem rolagem lateral e sem erro de
 JavaScript. NÃO CONFERIDO: o tema claro do celular (a folha é papel
 branco nos dois) e uma impressora de verdade.
+
+
+176. AS FOTOS DO SHOWROOM NO CATÁLOGO, A CHAVE "APARECE NO SITE" E A ARTE DAS CABINES KIDS
+
+O PEDIDO DO DONO: "refazer ou tentar buscar as imagens perdidas, dos combos,
+dos clientes e também dos brinquedos que estão desatualizadas, feias ou
+erradas [...] fotos com muitos brinquedos crie uma arte especial para
+apresentar [...] tipo essa com as 4 cabines lado a lado, a única; o resto
+corte os demais e crie o objeto ou o produto corretamente". E, depois:
+"pode pôr, a máquina é minha, recorte certinho e ponha, faça a incrementação
+dos que já têm".
+
+1) AS FOTOS (feitas pelo PAINEL, no site no ar; nada disso mora no
+   repositório). As fotos do dono, tiradas no showroom e na fábrica, foram
+   recortadas uma máquina por foto, enquadradas (a capa quadrada 1600 x 1600
+   com a máquina inteira e folga; as vistas na proporção da foto), com a luz
+   e a cor corrigidas de leve. Onde a máquina alta não cabe no quadrado, a
+   borda que falta é a cor da própria borda da foto, esticada e desfocada
+   (nada de objeto repetido). Todas passam na régua do fundo liso (seção 118).
+   A capa nova entra na posição Frente do adesivo; a capa de antes (o render
+   no showroom) vai para outra posição do mesmo adesivo, no fim da galeria
+   ("incrementação": nada some). As posições trocadas e os endereços das fotos
+   de antes ficaram anotados no relatório da tarefa.
+
+2) A CHAVE "APARECE NO SITE" (cadastro de brinquedos do painel, em "Preço e
+   loja"). O brinquedo cadastrado de dentro do orçamento nasce com
+   ativo=False (seção sobre o cadastro rápido: fora da página, da busca, da
+   API) e o cadastro do painel não tinha onde ligá-lo -- o Batman, a Xícara,
+   o Balde Giratório e o Air Game Prancha Acrílico estavam com foto e tudo,
+   mas davam 404 no site. Agora:
+     * a chave grava `ativo` (ligada = aparece; desligada = só painel e
+       orçamentos); o cartão da lista ganha o selo "Fora do site";
+     * só muda quando o formulário manda o campo escondido `ativo_enviado`:
+       quem posta sem ele (uma tela antiga em cache, um script) não tira nada
+       do ar sem querer;
+     * o produto novo pelo cadastro nasce ligado, como antes.
+   Código: core/views.py (BrinquedoAdmin: o "ativo" no dado da tela e no
+   _salvar), core/templates/gestao/brinquedos_adm.html, core/static/site/
+   paginas/gestao-brinquedos_adm.js. Testes: core/tests_brinquedo_no_site.py.
+
+3) A ARTE DAS CABINES KIDS (a categoria Fliperama). A foto das quatro
+   cabines lado a lado vira a foto da categoria (core/static/site/
+   categorias/fliperama.webp, 1600 x 1200, o 4:3 do card da home): as
+   cabines inteiras, a faixa azul da marca embaixo com o filete vermelho e
+   azul, "Cabines Kids", "Fliperamas infantis lado a lado · showroom Lazer &
+   Sport" e a placa do logo. Sobe pela migração 0245_fliperama_cabines_kids
+   (só dados, só no Render, o caminho da 0196/0202: só a foto que mudou sobe
+   e o cache é limpo). Se falhar, o deploy segue e o aviso diz:
+       python manage.py atualizar_capas_categorias
+   A foto de antes (o game zone em 3D) fica no histórico do git.
