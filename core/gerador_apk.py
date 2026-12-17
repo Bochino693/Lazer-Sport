@@ -10,8 +10,9 @@ tudo o que precisa saber sobre os jogos vem DESTE arquivo, pela API
 muda aqui e todos os PCs passam a ver, sem atualizar o programa.
 
 Cada jogo da casa (core/arena.JOGOS) tem uma ou mais VARIANTES de montagem
-(ex.: o Dragon Bowling tem a versão de TV Box Android 7 em Godot 3.6 e a
-Pro Ultra 4K em Godot 4.6.1, em repositórios diferentes).
+(ex.: o Strike Kids tem a versão de TV Box e a de Windows; o Gol Flash Arena
+é Godot 4.6.1 e o Strike Kids é Godot 3.6). Uma variante pode ser GUARDADA:
+sai do Gerador sem o site esquecer o que ela foi (VARIANTES_GUARDADAS).
 
 JOGO NOVO ENTRA SOZINHO: além das fichas fixas deste arquivo, o catálogo
 soma os jogos que o site descobriu no GitHub (core/gerador_descoberta.py,
@@ -73,11 +74,6 @@ VARIANTES = [
         "motor": "3.6", "preset": "Android", "plataforma": "android", "aparelho": "TV Box Android 7.1 (Mali-450)",
     },
     {
-        "id": "dragon-bowling-pro-ultra", "jogo": "dragon-bowling", "nome": "Dragon Bowling — Pro Ultra 4K (Android 10)",
-        "repo": "Bochino693/boliche-and-raiz", "ref": "main", "pasta": "",
-        "motor": "4.6.1", "preset": "Pro Ultra 4K Android 10", "plataforma": "android", "aparelho": "TV Box Android 10 (4K)",
-    },
-    {
         "id": "lazer-shot", "jogo": "lazer-shot", "nome": "Lazer Shot — TV Box (Mali-450)",
         "repo": "Bochino693/lazer-shot", "ref": "main", "pasta": "",
         "motor": "3.6", "preset": "Android", "plataforma": "android", "aparelho": "TV Box Android (Mali-450)",
@@ -128,14 +124,34 @@ VARIANTES = [
         "motor": "4.6.1", "preset": "Olho no Lance - Windows", "plataforma": "windows", "aparelho": "PC Windows 64 bits",
     },
     {
-        "id": "dragon-bowling-windows", "jogo": "dragon-bowling", "nome": "Dragon Bowling — Windows (.exe)",
-        "repo": "Bochino693/boliche-and-raiz", "ref": "main", "pasta": "",
-        "motor": "4.6.1", "preset": "Windows Desktop", "plataforma": "windows", "aparelho": "PC Windows 64 bits",
-    },
-    {
         "id": "hit-music-windows", "jogo": "hit-music", "nome": "Hit Music — Windows (.exe)",
         "repo": "Bochino693/hit-music-game", "ref": "main", "pasta": "",
         "motor": "4.6.1", "preset": "Windows Desktop", "plataforma": "windows", "aparelho": "PC Windows 64 bits (quiosque)",
+    },
+]
+
+#: Variantes GUARDADAS: já saíram pelo Gerador e hoje estão FORA dele. O
+#: Gerador não as mostra, não confere e não baixa. O site continua sabendo:
+#:   * o NOME delas -- o histórico dos APKs/EXEs já montados não fica mudo;
+#:   * de qual REPOSITÓRIO vinham -- a procura de jogos novos no GitHub não
+#:     toma esse repositório por um jogo novo (seria um "Dragon Bowling"
+#:     repetido na tela do Gerador).
+#: Para uma variante voltar: mover a ficha de volta para VARIANTES.
+#:
+#: Dragon Bowling (17/12/2026): o repositório do jogo é o
+#: DragonBowling1-android7.1 (dito pelo dono). O boliche-and-raiz ficou
+#: PRIVADO no GitHub e o site não o lê: a conferência dos jogos acusava
+#: erro no Dragon Bowling a cada vez e as duas versões abaixo não baixavam.
+VARIANTES_GUARDADAS = [
+    {
+        "id": "dragon-bowling-pro-ultra", "jogo": "dragon-bowling", "nome": "Dragon Bowling — Pro Ultra 4K (Android 10)",
+        "repo": "Bochino693/boliche-and-raiz", "ref": "main", "pasta": "",
+        "motor": "4.6.1", "preset": "Pro Ultra 4K Android 10", "plataforma": "android", "aparelho": "TV Box Android 10 (4K)",
+    },
+    {
+        "id": "dragon-bowling-windows", "jogo": "dragon-bowling", "nome": "Dragon Bowling — Windows (.exe)",
+        "repo": "Bochino693/boliche-and-raiz", "ref": "main", "pasta": "",
+        "motor": "4.6.1", "preset": "Windows Desktop", "plataforma": "windows", "aparelho": "PC Windows 64 bits",
     },
 ]
 
@@ -153,6 +169,7 @@ PLATAFORMAS = ("android", "windows")
 SEM_MONTAGEM = {}
 
 VARIANTES_POR_ID = {v["id"]: v for v in VARIANTES}
+_GUARDADAS_POR_ID = {v["id"]: v for v in VARIANTES_GUARDADAS}
 _EXTRAS_POR_SLUG = {j["slug"]: j for j in EXTRAS}
 
 _HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
@@ -181,13 +198,29 @@ def variante_por_id(ident: str, incluir_ocultos: bool = False):
     """A variante com esse id (fixa ou de jogo descoberto); None se não existe.
 
     `incluir_ocultos` é para quem só quer o NOME de uma montagem antiga
-    (histórico do painel): acha também a de um jogo que foi ocultado.
+    (histórico do painel): acha também a de um jogo que foi ocultado e a
+    que foi guardada (VARIANTES_GUARDADAS). Sem ele, variante guardada é
+    desconhecida: o Gerador não recebe o código dela.
     """
     ident = (ident or "").strip()
     fixa = VARIANTES_POR_ID.get(ident)
     if fixa is not None or not ident:
         return fixa
+    if incluir_ocultos and ident in _GUARDADAS_POR_ID:
+        return _GUARDADAS_POR_ID[ident]
     return next((v for j in descobertos(incluir_ocultos) for v in j["variantes"] if v["id"] == ident), None)
+
+
+def repositorios_com_ficha() -> set:
+    """Os repositórios (em minúsculas) que têm ficha escrita à mão: os das variantes e os das guardadas.
+
+    A procura de jogos novos (core/gerador_descoberta) não olha nenhum deles como jogo novo."""
+    return {v["repo"].lower() for v in list(VARIANTES) + list(VARIANTES_GUARDADAS)}
+
+
+def ids_com_ficha() -> set:
+    """Os ids de variante já usados por uma ficha (em uso ou guardada): jogo novo não pode repetir."""
+    return set(VARIANTES_POR_ID) | set(_GUARDADAS_POR_ID)
 
 
 def jogo_existe(slug: str) -> bool:

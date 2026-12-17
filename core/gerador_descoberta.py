@@ -18,9 +18,9 @@ o Gerador pede a lista de jogos (GET /api/v1/gerador/jogos/) e a última foi
 há mais de INTERVALO_S; `?atualizar=1` procura na hora. Se o GitHub falhar,
 nada quebra: a lista que o site já conhece continua valendo.
 
-O que fica FORA: repositório arquivado, fork, os que já estão no catálogo
-fixo (core/gerador_apk.VARIANTES), o repositório do próprio Gerador e os de
-GERADOR_GITHUB_IGNORAR. No painel (Licenças das máquinas) dá para ocultar um
+O que fica FORA: repositório arquivado, fork, os que já têm ficha no catálogo
+fixo (core/gerador_apk.VARIANTES e VARIANTES_GUARDADAS), o repositório do
+próprio Gerador e os de GERADOR_GITHUB_IGNORAR. No painel (Licenças das máquinas) dá para ocultar um
 jogo, trocar o nome que aparece e mandar procurar agora.
 
 A listagem dos repositórios usa a API do GitHub (não tem outro jeito), que
@@ -113,8 +113,8 @@ def _ignorados() -> set:
 
 
 def _repos_fixos() -> set:
-    """Os repositórios que já têm ficha escrita à mão (e o do próprio Gerador)."""
-    fixos = {v["repo"].lower() for v in gerador_apk.VARIANTES}
+    """Os repositórios que já têm ficha escrita à mão -- em uso ou guardada -- e o do próprio Gerador."""
+    fixos = gerador_apk.repositorios_com_ficha()
     app = (getattr(settings, "GERADOR_APP_REPO", "") or "").strip().lower()
     if app:
         fixos.add(app)
@@ -435,7 +435,7 @@ def _slug_livre(titulo: str, repo: str, ocupados: set) -> str:
     """Um slug que ninguém usa. Cabe com folga nos 60 caracteres do id da versão ("<slug>-android")."""
     base = slugify(titulo)[:46].strip("-") or slugify(repo.split("/")[-1])[:46].strip("-") or "jogo"
     candidato, n = base, 2
-    while candidato in ocupados or any(f"{candidato}-{p}" in gerador_apk.VARIANTES_POR_ID for p in gerador_apk.PLATAFORMAS):
+    while candidato in ocupados or any(f"{candidato}-{p}" in gerador_apk.ids_com_ficha() for p in gerador_apk.PLATAFORMAS):
         candidato = f"{base}-{n}"
         n += 1
     return candidato

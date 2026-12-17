@@ -343,6 +343,9 @@ class ProcuraTests(_ComGitHub):
         self.github.repo("Bochino693/desligado", projeto, disabled=True)
         self.github.repo("Bochino693/beta-advanced", projeto)           # cópia antiga (IGNORAR_PADRAO)
         self.github.repo("Bochino693/beta700", projeto)                 # já tem ficha fixa (GRID BLAST)
+        # ficha GUARDADA (LEIA-ME 180): se o site voltar a enxergar o repositório, ele não vira um
+        # segundo "Dragon Bowling" na tela do Gerador
+        self.github.repo("Bochino693/boliche-and-raiz", {"project.godot": godot3("Dragon Bowling")})
         self.github.repo("Bochino693/app-generator", projeto)           # o próprio Gerador
         self.github.repo("OutraPessoa/jogo", projeto)                   # não é do dono
         with self.settings(GERADOR_GITHUB_IGNORAR="rascunho, Bochino693/Experimento"):

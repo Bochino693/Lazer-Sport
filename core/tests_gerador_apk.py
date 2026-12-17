@@ -106,12 +106,86 @@ class CatalogoTests(_Base):
     def test_android_e_windows(self):
         plataformas = {v["plataforma"] for v in gerador_apk.VARIANTES}
         self.assertEqual(plataformas, set(gerador_apk.PLATAFORMAS))
+        strike = next(j for j in self.get("gerador_jogos").json()["jogos"] if j["slug"] == "strike-kids")
+        self.assertEqual(sorted(v["plataforma"] for v in strike["variantes"]), ["android", "windows"])
+
+    def test_o_dragon_bowling_sai_do_repositorio_dele(self):
+        """LEIA-ME 180: o Dragon Bowling é o DragonBowling1-android7.1 (dito pelo dono)."""
         dragon = next(j for j in self.get("gerador_jogos").json()["jogos"] if j["slug"] == "dragon-bowling")
-        self.assertEqual(sorted(v["plataforma"] for v in dragon["variantes"]), ["android", "android", "windows"])
+        self.assertEqual([(v["id"], v["repo"], v["motor"], v["plataforma"]) for v in dragon["variantes"]],
+                         [("dragon-bowling-tvbox", "Bochino693/DragonBowling1-android7.1", "3.6", "android")])
+        self.assertEqual(dragon["sem_montagem"], "")
 
     def test_titulo_do_extra_na_licenca(self):
         lic = LicencaMaquina.criar_varias(quantidade=1, jogo_slug="grid-blast")[0]
         self.assertEqual(lic.jogo_titulo, "GRID BLAST")
+
+
+class VariantesGuardadasTests(_Base):
+    """Variante guardada (LEIA-ME 180): fora do Gerador, mas o site não esquece o que ela foi."""
+
+    GUARDADAS = ("dragon-bowling-pro-ultra", "dragon-bowling-windows")
+    REPO = "Bochino693/boliche-and-raiz"
+
+    def test_as_fichas_guardadas_sao_fichas_inteiras(self):
+        self.assertEqual(tuple(v["id"] for v in gerador_apk.VARIANTES_GUARDADAS), self.GUARDADAS)
+        em_uso = {v["id"] for v in gerador_apk.VARIANTES}
+        for v in gerador_apk.VARIANTES_GUARDADAS:
+            self.assertEqual(set(v), set(gerador_apk.VARIANTES[0]), v["id"])    # voltar = mover a ficha de volta
+            self.assertNotIn(v["id"], em_uso)                                    # nunca nas duas listas
+            self.assertTrue(gerador_apk.jogo_existe(v["jogo"]), v["jogo"])
+            self.assertIn(v["motor"], gerador_apk.MOTORES)
+            self.assertIn(v["plataforma"], gerador_apk.PLATAFORMAS)
+
+    def test_o_gerador_nao_ve_nem_o_repositorio_guardado(self):
+        jogos = self.get("gerador_jogos").json()["jogos"]
+        ids = {v["id"] for j in jogos for v in j["variantes"]}
+        repos = {v["repo"] for j in jogos for v in j["variantes"]}
+        self.assertFalse(ids & set(self.GUARDADAS))
+        self.assertNotIn(self.REPO, repos)
+        self.assertNotIn(self.REPO, {v["repo"] for v in gerador_apk.todas_as_variantes(incluir_ocultos=True)})
+
+    def test_a_conferencia_nao_pergunta_ao_github_pelo_repositorio_guardado(self):
+        """Era daqui o erro: "O GitHub não achou Bochino693/boliche-and-raiz" a cada conferência."""
+        chamadas = []
+        with mock.patch("core.gerador_apk.requests.get", side_effect=github_falso(chamadas)):
+            dados = self.get("gerador_commits").json()
+        self.assertEqual(dados["erros"], {})
+        self.assertFalse(set(dados["commits"]) & set(self.GUARDADAS))
+        self.assertIn("dragon-bowling-tvbox", dados["commits"])
+        urls = [str(url).lower() for url in chamadas]
+        self.assertTrue([url for url in urls if "dragonbowling1-android7.1" in url])   # o do Dragon Bowling, sim
+        self.assertFalse([url for url in urls if "boliche-and-raiz" in url])
+
+    def test_o_gerador_nao_recebe_o_codigo_de_variante_guardada(self):
+        chamadas = []
+        with mock.patch("core.gerador_apk.requests.get", side_effect=github_falso(chamadas)):
+            for ident in self.GUARDADAS:
+                r = self.post("gerador_fonte", {"variante": ident})
+                self.assertEqual(r.status_code, 400, ident)
+                self.assertEqual(r.json()["detail"], "Variante desconhecida.")
+        self.assertEqual(chamadas, [])
+
+    def test_o_nome_da_montagem_antiga_continua_conhecido(self):
+        for ident in self.GUARDADAS:
+            self.assertIsNone(gerador_apk.variante_por_id(ident))
+            self.assertEqual(gerador_apk.variante_por_id(ident, incluir_ocultos=True)["repo"], self.REPO)
+        self.assertEqual(gerador_apk.variante_por_id("dragon-bowling-windows", incluir_ocultos=True)["nome"],
+                         "Dragon Bowling — Windows (.exe)")
+
+    def test_montagem_terminada_na_hora_da_troca_ainda_e_registrada(self):
+        """Um Gerador que estava montando a versão quando ela foi guardada não perde o registro."""
+        lic = LicencaMaquina.criar_varias(quantidade=1, jogo_slug="dragon-bowling")[0]
+        r = self.post("gerador_apks", {"licenca": lic.pk, "variante": "dragon-bowling-pro-ultra", "commit": SHA,
+                                       "criptografado": True})
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(ApkGerado.objects.get().variante, "dragon-bowling-pro-ultra")
+
+    def test_a_procura_de_jogo_novo_conhece_o_repositorio_e_os_ids(self):
+        self.assertIn(self.REPO.lower(), gerador_apk.repositorios_com_ficha())
+        self.assertIn("bochino693/dragonbowling1-android7.1", gerador_apk.repositorios_com_ficha())
+        self.assertTrue(set(self.GUARDADAS) <= gerador_apk.ids_com_ficha())
+        self.assertIn("dragon-bowling-tvbox", gerador_apk.ids_com_ficha())
 
 
 class LicencaTests(_Base):
@@ -362,9 +436,10 @@ class FonteTests(_Base):
 
     def test_repo_privado_sem_token_explica(self):
         with mock.patch("core.gerador_apk.requests.get", return_value=_Resp(404)):
-            r = self.post("gerador_fonte", {"variante": "dragon-bowling-pro-ultra"})
+            r = self.post("gerador_fonte", {"variante": "hit-music-windows"})
         self.assertEqual(r.status_code, 502)
         self.assertIn("GERADOR_GITHUB_TOKEN", r.json()["detail"])
+        self.assertIn("Bochino693/hit-music-game", r.json()["detail"])
 
     def test_cota_da_api_estourada_explica(self):
         limite = _Resp(403, headers={"x-ratelimit-remaining": "0"})

@@ -15238,3 +15238,84 @@ A ORDEM PARA PUBLICAR. Primeiro o Gerador 2.1.2 (main do app-generator: o
 build publica o .exe e grava a versão no título da release); depois este
 branch no main do site. Aqui a ordem não quebra nada (a versão mínima não
 mudou): o espelho é só a cópia conferida do código do app.
+
+
+180. GERADOR: O DRAGON BOWLING SAI DO REPOSITÓRIO DELE (E A CONFERÊNCIA
+     PARA DE ACUSAR ERRO)
+==========================================================================
+
+O PEDIDO DO DONO (17/12/2026). Mandou a foto do Gerador com o aviso "Não
+consegui conferir Dragon Bowling: O GitHub não achou
+Bochino693/boliche-and-raiz (branch main)" e escreveu: "ainda tive um
+erro no dragon bowling (...)/Bochino693/DragonBowling1-android7.1 este
+deve ser o dragon bowling".
+
+O QUE ERA. O Dragon Bowling tinha três versões no catálogo
+(core/gerador_apk.VARIANTES), de DOIS repositórios:
+  * TV Box Android 7 (Godot 3.6) -- Bochino693/DragonBowling1-android7.1;
+  * Pro Ultra 4K, Android 10 (Godot 4.6.1) -- Bochino693/boliche-and-raiz;
+  * Windows .exe (Godot 4.6.1) -- Bochino693/boliche-and-raiz.
+O boliche-and-raiz está PRIVADO no GitHub (conferido em 17/12/2026 na API
+do GitHub: "private": true; os outros dez repositórios do catálogo fixo
+estão públicos). Sem acesso de leitura a ele, o site recebe "não achei"
+do GitHub: a conferência dos jogos acusava erro no Dragon Bowling a cada
+vez e as duas versões desse repositório não baixavam. A versão TV Box
+nunca teve problema.
+
+O QUE FOI FEITO. O Dragon Bowling do Gerador passou a ser só o do
+repositório que o dono indicou: a versão TV Box Android 7, do
+DragonBowling1-android7.1. As duas versões que vinham do boliche-and-raiz
+saíram do Gerador e foram GUARDADAS (core/gerador_apk.VARIANTES_GUARDADAS,
+novo). Variante guardada:
+  * não aparece no Gerador, não entra na conferência e o Gerador não
+    recebe o código dela (a API responde "Variante desconhecida");
+  * continua com NOME no histórico: a ficha da máquina no painel mostra
+    "Dragon Bowling — Pro Ultra 4K (Android 10)" e "Dragon Bowling —
+    Windows (.exe)" nas montagens já feitas, e sabe qual é APK e qual é
+    EXE;
+  * o repositório dela continua conhecido: se o site voltar a enxergar o
+    boliche-and-raiz, a procura de jogos novos (seção 176) NÃO o põe na
+    tela como um segundo "Dragon Bowling";
+  * a montagem que estava em andamento na hora da troca ainda é
+    registrada.
+Para uma versão voltar: mover a ficha de VARIANTES_GUARDADAS de volta
+para VARIANTES (e o site precisa conseguir ler o repositório).
+
+NADA MUDA para as máquinas: a licença é do JOGO (dragon-bowling), não da
+versão; seriais e ativações continuam como estão. Os diagramas de
+montagem do Dragon Bowling (relé, ponte H, sensor da cancela, Zero Delay)
+estão no DragonBowling1-android7.1 e continuam na página Diagramas. O
+Gerador não precisa de versão nova: o catálogo vem do site, e todo
+Gerador aberto passa a ver a lista nova na conferência seguinte.
+
+O QUE FICA DE FORA (dito ao dono). Enquanto as fichas estiverem
+guardadas, o Gerador não monta o Dragon Bowling Pro Ultra 4K (Android 10)
+nem o Dragon Bowling para Windows. Com o repositório privado já não
+montava: o código não baixava. Para ter as duas de volta há dois
+caminhos: deixar o boliche-and-raiz público de novo, ou configurar
+GERADOR_GITHUB_TOKEN no servidor com leitura dele -- e devolver as fichas
+a VARIANTES.
+
+VALE PARA QUALQUER REPOSITÓRIO QUE FOR TRANCADO. O site lê repositório
+público sem token. Repositório privado só é lido com GERADOR_GITHUB_TOKEN
+(token de LEITURA) configurado no servidor e com acesso àquele
+repositório. Antes de trancar os repositórios dos jogos: configurar o
+token. Sem ele, cada jogo trancado passa a dar este mesmo erro e para de
+baixar no Gerador.
+
+TESTES. core.tests_gerador_apk: VariantesGuardadasTests (novo, 7 testes)
+e o Dragon Bowling com uma versão só, do repositório dele; a conferência
+não pergunta ao GitHub pelo repositório guardado. core.tests_gerador_
+descoberta: o boliche-and-raiz fica de fora da procura de jogos novos.
+sistema_interno.tests_licencas_inner: o histórico guarda o nome das duas
+versões. A bateria inteira do site (core, sistema_interno, contas, rh):
+4287, OK.
+
+CONFERIDO DE VERDADE. O código do site, perguntando ao GitHub de verdade
+e SEM token: o DragonBowling1-android7.1 respondeu o commit atual
+(74a83dd) e o link de download; a conferência das 13 versões fixas do
+catálogo novo voltou sem nenhum erro.
+NÃO CONFERIDO: o erro em si não foi reproduzido na validação (o ambiente
+dela tem acesso ao repositório privado; a causa vem da visibilidade que
+o GitHub informa e da mensagem do site, que é a do repositório que ele
+não consegue ler); o site no ar; se o servidor tem ou não o token.
