@@ -16009,3 +16009,9 @@ passo a passo está no README do Gerador, "Motor pronto".
 
 TESTES. Gerador: 687 testes, no Linux e no Windows. Site:
 core.tests_gerador_apk (LinkDoMotorTests, MotorAPITests).
+
+DE PASSAGEM. O teste do período das métricas de venda
+(sistema_interno.tests_metricas_vendas) passou a falhar em 18/12/2026,
+também na main: a venda "recente" dele nasce no dia fixo dos pedidos de
+teste (18/11/2026) e saiu da janela de 30 dias. O teste agora marca essa
+venda com a data de agora. O programa do site não mudou.
