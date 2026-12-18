@@ -16218,3 +16218,103 @@ capas pequenas. NÃO CONFERIDO: aparelho de verdade (a placa de vídeo do
 teste é de software), PS1/N64/SNES (sem ROM livre na máquina de teste;
 o SNES vem do jsDelivr, bloqueado aqui) e o site no ar depois da
 subida.
+
+
+190. GERADOR 2.1.8: O CÓDIGO DAS PLACAS NA TELA E A TROCA QUE ESPERA
+==========================================================================
+
+OS PEDIDOS DO DONO (18/12/2026). Sobre a troca sozinha da 2.1.6 para a
+2.1.7 (seção 188): "Não trocou." E, na sequência: "coloque também os
+códigos dos arduinos dos jogos que tem."
+
+O CÓDIGO DAS PLACAS (página Diagramas do Gerador).
+  * O QUE JÁ EXISTIA. O Gerador já achava o programa de cada placa no
+    código que baixa do jogo (o .ino do Arduino e do ESP32, o code.py da
+    Pico), mostrava os pinos e o botão "Mostrar na pasta". O código em
+    si não aparecia.
+  * O QUE ENTROU. Cada programa de placa ganhou o botão "Ver o código":
+    abre o programa inteiro dentro do Gerador, com as linhas numeradas
+    e as cores de editor. "Copiar o código" leva o texto do arquivo,
+    letra por letra, para colar na IDE do Arduino; "Mostrar na pasta"
+    continua (no cartão virou o ícone da pasta). O que vai para a placa
+    junto aparece em abas: o boot.py da Pico e os .h/.cpp da pasta do
+    sketch. Os programas de teste de bancada também abrem.
+  * SEMPRE O CÓDIGO ATUAL. É o código do jogo que o Gerador baixou: jogo
+    que muda no GitHub muda o programa que aparece. Funciona sem
+    internet.
+  * SÓ PROGRAMA DE PLACA. A rota nova do programa (/api/diagrama-codigo,
+    local, só com login) entrega apenas o que a varredura reconheceu
+    como programa de placa. O script do jogo, desenho e instrução não
+    saem por ela. O texto entra na tela sempre escapado.
+  * JOGOS QUE TÊM CÓDIGO HOJE (conferido nos repositórios): Slam Arena,
+    Strike Kids (relé e ponte H), Olho no Lance, Grid Blast (mesa e mesa
+    de teste), o boliche (LEDs), Dragon Bowling (relé, ponte H e LEDs),
+    Super Boxing (o principal e três de teste) e a Pico dos quatro Kids
+    (code.py e boot.py). Basquete horizontal, Button Shot, Hit Music,
+    Lazer Shot e Galáxia X não trazem programa de placa no repositório.
+
+A TROCA SOZINHA: O QUE SE SABE.
+  * NUM WINDOWS LIMPO ELA ACONTECE. Com o MESMO arquivo 2.1.6 que foi
+    publicado, numa pasta como a Área de Trabalho, com login salvo e
+    aberto sem argumento nenhum (o caminho de quem usa): avisou, baixou
+    a 2.1.7 do GitHub, trocou e reabriu sozinho em 13 segundos (Actions
+    do Gerador, execução 50341129960; de novo na 50344479230).
+  * O QUE PODE DERRUBAR NUM PC DE VERDADE. O .exe desempacotava 1.046
+    arquivos (31,7 MB) numa pasta temporária a cada abertura, 926 deles
+    de uma biblioteca de janelas (Tcl/Tk) que só servia de reserva para
+    escolher uma pasta. E a troca esperava só 45 segundos a versão nova
+    dizer que abriu: passou disso, desfazia a troca. Num PC lento, ou
+    com o antivírus conferindo cada arquivo, 45 segundos podem não dar.
+    NÃO está confirmado que foi isso no PC do dono (ver adiante).
+
+O QUE MUDOU NA TROCA (Gerador 2.1.8).
+  * ABERTURA MAIS LEVE. O Tcl/Tk saiu do .exe: 116 arquivos em vez de
+    1.046, 13,8 MB em vez de 16,7. A caixa de escolher pasta de reserva
+    passou a ser a do próprio Windows.
+  * ESPERA DE ATÉ TRÊS MINUTOS pela versão nova (era 45 s), com o aviso
+    na tela: "O Windows confere o programa novo antes de abrir. Pode
+    levar um ou dois minutos."
+  * O MOTIVO APARECE quando a versão nova não abre: "ela fechou sozinha
+    antes de abrir", "ela não respondeu em 3 min" ou "o Windows não
+    deixou abrir". O botão principal do aviso passou a ser "Tentar de
+    novo"; "Baixar pelo site" ficou como segunda opção.
+  * O BUILD CONFERE O PESO: lista o que o .exe desempacota e reprova se
+    passar de 250 arquivos ou se o Tcl/Tk voltar.
+  * PROVA DEPOIS DE CADA PUBLICAÇÃO (trabalho "troca-pela-tela" do
+    build): pega o .exe da publicação anterior como "instalado", com
+    login salvo e um site de mentira que anuncia a versão que acabou de
+    sair, e só passa se ele avisar, baixar, trocar e reabrir sozinho.
+
+NO SITE. Nada muda no programa do site. gerador_apk/ é o espelho do
+Gerador 2.1.8.
+
+COMO FOI PROVADO.
+  * O CÓDIGO NA TELA DE VERDADE (Playwright, com o código atual de sete
+    jogos): os 17 programas de placa abrem; o que aparece e o que o
+    "Copiar" leva é igual ao arquivo; a régua das linhas confere; as
+    abas da Pico trocam; as instruções continuam abrindo no leitor de
+    sempre. Trechos traiçoeiros (marcação dentro de comentário e de
+    texto, aspas soltas, comentário que não fecha, programa que começa
+    com linha em branco) aparecem como estão no arquivo.
+  * O PROGRAMA NO WINDOWS (execução 50350850812): 714 testes, a montagem
+    do .exe, a abertura nos três modos de janela, os 116 arquivos e a
+    troca (desfaz quando o novo não abre, troca quando abre).
+
+O QUE NÃO FOI PROVADO.
+  * POR QUE NÃO TROCOU NO PC DO DONO. Não vi a tela nem o log dele.
+    Falta a foto de Este PC depois de "Conferir agora", ou o arquivo
+    C:\LazerSport\gerador\logs\gerador.log.
+  * SE O GERADOR QUE ELE TEM (2.1.6 ou 2.1.7) TROCA SOZINHO PARA A
+    2.1.8. A espera de 45 s mora na versão instalada; a 2.1.8 abre mais
+    leve, o que ajuda, mas pode ser preciso baixar pelo site mais uma
+    vez. Da 2.1.8 em diante a espera é a de três minutos.
+  * O "Ver o código" no .exe aberto no PC do dono (foi conferido na tela
+    de verdade no Linux e, no Windows, pelos testes e pela abertura).
+
+DE PASSAGEM. Um teste da troca falhava de vez em quando com a máquina
+carregada (o programa de mentira dava o sinal antes de escrever o recado
+que o teste lia). Só o teste mudou; o Gerador não.
+
+TESTES. Gerador: 714 testes, no Linux e no Windows (test_diagramas
+TestCodigo, test_nucleo_diagramas, test_servidor, test_janela,
+test_conteudo_do_exe, test_atualizar).
