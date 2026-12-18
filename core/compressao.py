@@ -1,4 +1,4 @@
-"""A compressão das respostas sem comprimir o que já vem comprimido (LEIA-ME-V10, seção 188).
+"""A compressão das respostas sem comprimir o que já vem comprimido (LEIA-ME-V10, seção 189).
 
 O GZipMiddleware do Django comprime TODA resposta que passa por ele -- e os
 arquivos do static passam (o WhiteNoise fica depois dele na lista). Para o

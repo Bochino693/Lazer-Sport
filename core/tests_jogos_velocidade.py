@@ -1,4 +1,4 @@
-"""Os jogos rápidos (LEIA-ME-V10, seção 188).
+"""Os jogos rápidos (LEIA-ME-V10, seção 189).
 
 O dono: "eu vejo que os jogos rodam devagar; acelere os jogos e faça rodar
 rápido". Medido no site no ar, as causas e o que se garante aqui:

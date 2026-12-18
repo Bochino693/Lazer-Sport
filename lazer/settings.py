@@ -69,6 +69,9 @@ LICENCA_APP_TOKEN = os.getenv("LICENCA_APP_TOKEN", "").strip()
 #   link público, e o repositório do Gerador pode ser privado.
 # GERADOR_APP_REPO / GERADOR_APP_TAG: em qual repositório e em qual
 #   release o GitHub publica o .exe (o build.yml do app-generator).
+# GERADOR_MOTORES_TAG: a release do MESMO repositório onde ficam os
+#   "motores prontos" do Godot, que o Gerador baixa para não compilar o
+#   Godot no PC (core/gerador_apk.link_do_motor; LEIA-ME 188).
 # GERADOR_APP_URL: SAÍDA DE EMERGÊNCIA. Vazio (o normal) = o download
 #   protegido acima. Preenchido = o botão do painel e o aviso de versão
 #   nova do Gerador apontam direto para esse endereço (sem login).
@@ -76,6 +79,7 @@ GERADOR_CHAVE_CRIPTO = os.getenv("GERADOR_CHAVE_CRIPTO", "").strip()
 GERADOR_GITHUB_TOKEN = os.getenv("GERADOR_GITHUB_TOKEN", "").strip()
 GERADOR_APP_REPO = os.getenv("GERADOR_APP_REPO", "Bochino693/app-generator").strip()
 GERADOR_APP_TAG = os.getenv("GERADOR_APP_TAG", "app").strip()
+GERADOR_MOTORES_TAG = os.getenv("GERADOR_MOTORES_TAG", "motores").strip()
 GERADOR_APP_URL = os.getenv("GERADOR_APP_URL", "").strip()
 # JOGO NOVO ENTRA SOZINHO NO GERADOR (core/gerador_descoberta.py):
 # GERADOR_GITHUB_DONOS: de quem são os repositórios que o site olha no
@@ -239,7 +243,7 @@ MIDDLEWARE = [
     # O GZip do Django, menos para o static e para o que já vem comprimido
     # (núcleos do emulador, fotos, sons, fontes): esses passavam por ele e
     # eram comprimidos de novo a cada pedido, sem economizar nada e sem o
-    # Content-Length (core/compressao.py, LEIA-ME-V10 seção 188).
+    # Content-Length (core/compressao.py, LEIA-ME-V10 seção 189).
     "core.compressao.GZipSeletivoMiddleware",
     # Robôs de IA, programas de cópia e quem caiu na armadilha ficam fora dos
     # jogos (antes do WhiteNoise: os arquivos dos jogos da casa passam por ele).

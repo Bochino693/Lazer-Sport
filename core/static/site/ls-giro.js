@@ -239,7 +239,7 @@
   };
 
   const relogio = () => {
-    // aba escondida, ou um jogo cobrindo a tela (ls-jogando, LEIA-ME-V10 seção 188): nada troca
+    // aba escondida, ou um jogo cobrindo a tela (ls-jogando, LEIA-ME-V10 seção 189): nada troca
     // atrás dele -- nem baixa a próxima foto
     if (document.hidden || document.documentElement.classList.contains("ls-jogando")) return;
     const agora = Date.now();

@@ -202,7 +202,7 @@
        --------------------------------------------------------------------- */
 
     /* O brilho só anda na foto que está na tela (ls-reveal.css, parte 7;
-       LEIA-ME-V10, seção 188): a de baixo, que ainda nem começou a baixar,
+       LEIA-ME-V10, seção 189): a de baixo, que ainda nem começou a baixar,
        fica com a cor de espera parada -- sem repintar a cada quadro. */
     var vigiaDoBrilho = null;
     if ("IntersectionObserver" in window) {

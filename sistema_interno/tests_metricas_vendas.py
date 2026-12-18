@@ -133,6 +133,8 @@ class CanaisTests(BaseMetricas):
         self.assertEqual(dados["valor"], Decimal("5100.00"))
 
     def test_o_periodo_corta_pela_data_do_pagamento(self):
+        # (os pedidos da base nascem num dia fixo, 18/11/2026: a venda recente deste teste é a de agora)
+        Venda.objects.filter(pedido=self.pedido_maquina).update(criacao=timezone.now())
         antiga = self.ordem_paga("300.00")
         OrdemServico.objects.filter(pk=antiga.pk).update(pago_em=timezone.now() - timedelta(days=60))
         self.ordem_paga("500.00")

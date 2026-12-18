@@ -17,7 +17,7 @@
 
      LSIntroJogos.mostrar(caixa, { titulo, cor, chave, capa, console }) -> Promise
 
-   - Só na PRIMEIRA partida de cada jogo, e de novo só depois de 12 horas (`chave`, seção 188).
+   - Só na PRIMEIRA partida de cada jogo, e de novo só depois de 12 horas (`chave`, seção 189).
    - Um toque (ou Enter, Espaço, Esc) pula.
    - Quem pediu menos movimento ao aparelho vê uma versão parada e curta.
    - O som segue o botão de som dos jogos (ls-jogos-som).
@@ -27,7 +27,7 @@
   var script = document.currentScript;
   var LOGO = (script && script.dataset.logo) || "";
   var vistos = {};
-  /* UMA VEZ A CADA 12 HORAS POR JOGO, NO APARELHO (LEIA-ME-V10, seção 188). A abertura tem
+  /* UMA VEZ A CADA 12 HORAS POR JOGO, NO APARELHO (LEIA-ME-V10, seção 189). A abertura tem
      uns quatro segundos e o jogo só começava depois dela -- a cada visita à página, mesmo com
      o jogo já guardado no aparelho e pronto na hora. Quem joga de novo o mesmo jogo entra
      direto; a abertura volta depois de 12 horas (e em todo jogo que a pessoa ainda não abriu). */

@@ -11,6 +11,7 @@
 #   GET  /api/v1/gerador/eu/               quem sou e o que o site já tem configurado
 #   GET  /api/v1/gerador/jogos/            os jogos e as variantes de montagem (jogo novo do GitHub entra sozinho)
 #   GET  /api/v1/gerador/app/              a versão publicada do próprio Gerador e o link para se atualizar
+#   GET  /api/v1/gerador/motor/            link temporário de um motor pronto do Godot (o Gerador não compila no PC)
 #   POST /api/v1/gerador/licencas/         gera o serial de UMA máquina nova
 #   GET  /api/v1/gerador/licencas/buscar/  acha uma máquina pelo serial ou pelo Nº
 #   POST /api/v1/gerador/fonte/            link temporário do zip do código (GitHub)
@@ -166,6 +167,30 @@ class GeradorAppAPI(_GeradorAPI):
             "url": link["url"],
             "publicado_em": link["atualizado"],
         })
+        resposta["Cache-Control"] = "no-store"
+        return resposta
+
+
+class GeradorMotorAPI(_GeradorAPI):
+    """Um link temporário de um MOTOR PRONTO do Godot (?arquivo=motor-…).
+
+    O Gerador (2.1.6 em diante) baixa o motor já compilado e só troca a
+    chave da máquina, em vez de compilar o Godot no PC. Ele confere o
+    sha256 contra o que traz escrito nele mesmo. 404 = esse motor não está
+    publicado: o Gerador tenta o endereço público e, sem ele, compila.
+    """
+
+    def get(self, request):
+        arquivo = (request.query_params.get("arquivo") or "").strip()
+        if not gerador_apk.nome_de_motor_valido(arquivo):
+            return Response({"detail": "Diga qual motor (arquivo=motor-…)."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            link = gerador_apk.link_do_motor(arquivo)
+        except gerador_apk.MotorNaoPublicado as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
+        except gerador_apk.ErroFonte as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+        resposta = Response(link)
         resposta["Cache-Control"] = "no-store"
         return resposta
 

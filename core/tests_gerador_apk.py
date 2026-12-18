@@ -638,6 +638,149 @@ class LinkDoAppTests(TestCase):
                 gerador_apk.link_do_app()
 
 
+#: A release dos motores prontos como o GitHub a devolve (só o que interessa).
+MOTOR_APK = "motor-3.6-android-0123456789ab.apk"
+MOTOR_EXE = "motor-4.6.1-windows-ba9876543210.exe"
+RELEASE_DOS_MOTORES = json.dumps({
+    "tag_name": "motores",
+    "assets": [
+        {"id": 201, "name": MOTOR_APK, "size": 61234567, "digest": "sha256:" + "cd" * 32},
+        {"id": 202, "name": MOTOR_EXE, "size": 71234567},
+    ],
+})
+
+
+class LinkDoMotorTests(TestCase):
+    """core.gerador_apk.link_do_motor: o link temporário de um motor pronto do Godot."""
+
+    @override_settings(GERADOR_GITHUB_TOKEN="tok-secreto")
+    def test_vem_da_release_dos_motores_com_o_token_do_servidor(self):
+        chamadas = []
+        with mock.patch("core.gerador_apk.requests.get",
+                        side_effect=github_com_o_app(chamadas, RELEASE_DOS_MOTORES)):
+            link = gerador_apk.link_do_motor(MOTOR_APK)
+        self.assertEqual(link, {"arquivo": MOTOR_APK, "url": LINK_TEMPORARIO, "tamanho": 61234567,
+                                "sha256": "cd" * 32})
+        self.assertEqual(chamadas[0][0],
+                         "https://api.github.com/repos/Bochino693/app-generator/releases/tags/motores")
+        self.assertEqual(chamadas[1][0], "https://api.github.com/repos/Bochino693/app-generator/releases/assets/201")
+        for _url, cabecalhos, _segue in chamadas:
+            self.assertEqual(cabecalhos["Authorization"], "Bearer tok-secreto")
+        self.assertEqual(chamadas[1][1]["Accept"], "application/octet-stream")
+        self.assertFalse(chamadas[1][2], "não pode seguir o redirecionamento (o link é o que interessa)")
+
+    def test_o_outro_motor_e_outro_anexo_e_sem_digest_o_sha_vem_vazio(self):
+        chamadas = []
+        with mock.patch("core.gerador_apk.requests.get",
+                        side_effect=github_com_o_app(chamadas, RELEASE_DOS_MOTORES)):
+            link = gerador_apk.link_do_motor(MOTOR_EXE)
+        self.assertTrue(chamadas[1][0].endswith("/releases/assets/202"))
+        self.assertEqual(link["sha256"], "")
+
+    @override_settings(GERADOR_APP_REPO="Outro/repo-do-gerador", GERADOR_MOTORES_TAG="motores-2")
+    def test_repositorio_e_release_vem_da_configuracao(self):
+        chamadas = []
+        with mock.patch("core.gerador_apk.requests.get",
+                        side_effect=github_com_o_app(chamadas, RELEASE_DOS_MOTORES)):
+            gerador_apk.link_do_motor(MOTOR_APK)
+        self.assertEqual(chamadas[0][0], "https://api.github.com/repos/Outro/repo-do-gerador/releases/tags/motores-2")
+
+    def test_a_release_do_programa_nao_muda_de_lugar(self):
+        # (os motores moram em OUTRA release: o download do Gerador continua na "app")
+        chamadas = []
+        with mock.patch("core.gerador_apk.requests.get", side_effect=github_com_o_app(chamadas)):
+            gerador_apk.link_do_app("exe")
+        self.assertTrue(chamadas[0][0].endswith("/releases/tags/app"))
+
+    def test_nome_que_nao_e_de_motor_nem_chama_o_github(self):
+        ruins = ["", "GeradorLazerSport.exe", "../motor-3.6-android-0123456789ab.apk", "motor-3.6-android-XYZ.apk",
+                 "motor-3.6-linux-0123456789ab.apk", "motor-3.6-android-0123456789ab.apk/../x",
+                 "motor-3.6-android-0123456789ab.zip", "motor-3.6-android-0123456789abc.apk", None]
+        with mock.patch("core.gerador_apk.requests.get") as get:
+            for nome in ruins:
+                self.assertFalse(gerador_apk.nome_de_motor_valido(nome), nome)
+                with self.assertRaises(gerador_apk.MotorNaoPublicado):
+                    gerador_apk.link_do_motor(nome)
+        get.assert_not_called()
+        for nome in (MOTOR_APK, MOTOR_EXE, "motor-4.6-android-aaaaaaaaaaaa.apk"):
+            self.assertTrue(gerador_apk.nome_de_motor_valido(nome), nome)
+
+    def test_motor_que_nao_esta_na_release(self):
+        with mock.patch("core.gerador_apk.requests.get", side_effect=github_com_o_app(release=RELEASE_DOS_MOTORES)):
+            with self.assertRaises(gerador_apk.MotorNaoPublicado) as erro:
+                gerador_apk.link_do_motor("motor-3.6-windows-aaaaaaaaaaaa.exe")
+        self.assertIn("motor-3.6-windows-aaaaaaaaaaaa.exe", str(erro.exception))
+
+    def test_release_dos_motores_ainda_nao_existe(self):
+        with mock.patch("core.gerador_apk.requests.get", return_value=_Resp(404)):
+            with self.assertRaises(gerador_apk.MotorNaoPublicado) as erro:
+                gerador_apk.link_do_motor(MOTOR_APK)
+        self.assertIn("motores prontos", str(erro.exception))
+
+    def test_github_com_problema_nao_e_motor_nao_publicado(self):
+        # (com o GitHub fora o Gerador não pode concluir "não existe": é outro erro)
+        for resposta in (dict(return_value=_Resp(401)), dict(return_value=_Resp(500)),
+                         dict(return_value=_Resp(200, "<html>manutenção</html>")),
+                         dict(side_effect=requests.ConnectionError("caiu"))):
+            with mock.patch("core.gerador_apk.requests.get", **resposta):
+                with self.assertRaises(gerador_apk.ErroFonte) as erro:
+                    gerador_apk.link_do_motor(MOTOR_APK)
+            self.assertNotIsInstance(erro.exception, gerador_apk.MotorNaoPublicado)
+
+    def test_so_aceita_link_https(self):
+        def falso_get(url, headers=None, timeout=None, allow_redirects=True):
+            if "/releases/tags/" in url:
+                return _Resp(200, RELEASE_DOS_MOTORES)
+            return _Resp(302, headers={"Location": "http://sem-cadeado.exemplo/motor.apk"})
+
+        with mock.patch("core.gerador_apk.requests.get", side_effect=falso_get):
+            with self.assertRaises(gerador_apk.ErroFonte):
+                gerador_apk.link_do_motor(MOTOR_APK)
+
+
+@override_settings(GERADOR_APP_REPO="Bochino693/app-generator")   # (a _Base tira o repositório do Gerador)
+class MotorAPITests(_Base):
+    """GET /api/v1/gerador/motor/: o que o Gerador pede antes de baixar um motor pronto."""
+
+    @override_settings(GERADOR_GITHUB_TOKEN="tok-secreto")
+    def test_entrega_o_link_temporario_sem_o_token(self):
+        with mock.patch("core.gerador_apk.requests.get", side_effect=github_com_o_app(release=RELEASE_DOS_MOTORES)):
+            r = self.get("gerador_motor", arquivo=MOTOR_APK)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json(), {"arquivo": MOTOR_APK, "url": LINK_TEMPORARIO, "tamanho": 61234567,
+                                    "sha256": "cd" * 32})
+        self.assertEqual(r["Cache-Control"], "no-store")
+        self.assertNotIn("tok-secreto", r.content.decode())
+
+    def test_sem_nome_ou_com_nome_torto_e_400_sem_chamar_o_github(self):
+        with mock.patch("core.gerador_apk.requests.get") as get:
+            self.assertEqual(self.get("gerador_motor").status_code, 400)
+            self.assertEqual(self.get("gerador_motor", arquivo="GeradorLazerSport.exe").status_code, 400)
+            self.assertEqual(self.get("gerador_motor", arquivo="../../etc/passwd").status_code, 400)
+        get.assert_not_called()
+
+    def test_motor_nao_publicado_e_404(self):
+        with mock.patch("core.gerador_apk.requests.get", side_effect=github_com_o_app(release=RELEASE_DOS_MOTORES)):
+            r = self.get("gerador_motor", arquivo="motor-3.6-windows-aaaaaaaaaaaa.exe")
+        self.assertEqual(r.status_code, 404)
+        self.assertIn("não está publicado", r.json()["detail"])
+        with mock.patch("core.gerador_apk.requests.get", return_value=_Resp(404)):
+            self.assertEqual(self.get("gerador_motor", arquivo=MOTOR_APK).status_code, 404)
+
+    def test_github_com_problema_e_502(self):
+        with mock.patch("core.gerador_apk.requests.get", side_effect=requests.ConnectionError("caiu")):
+            r = self.get("gerador_motor", arquivo=MOTOR_APK)
+        self.assertEqual(r.status_code, 502)
+        self.assertIn("GitHub", r.json()["detail"])
+
+    def test_so_o_superusuario(self):
+        func = User.objects.create_user("func", "f@exemplo.invalid", "senha-forte-2")
+        with mock.patch("core.gerador_apk.requests.get", side_effect=AssertionError("nem era para chamar o GitHub")):
+            r = self.get("gerador_motor", token=Token.objects.create(user=func), arquivo=MOTOR_APK)
+            self.assertEqual(r.status_code, 403)
+            self.assertIn(self.client.get(reverse("api:gerador_motor"), {"arquivo": MOTOR_APK}).status_code, (401, 403))
+
+
 class LinkQueOGeradorRecebeTests(_Base):
     """O "link_app" de /gerador/eu/: é o download com login do painel, não link público."""
 

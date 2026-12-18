@@ -181,7 +181,7 @@ img[data-ls-img].is-failed {
 }
 
 /* -------------------------------------------------------------------------
-   7. O brilho só onde se vê, e não para sempre (LEIA-ME-V10, seção 188)
+   7. O brilho só onde se vê, e não para sempre (LEIA-ME-V10, seção 189)
    O brilho anda pelo background-position: o navegador repinta a foto a
    cada quadro, no processo da página. Antes ele rodava em TODA foto que
    ainda não tinha chegado -- inclusive as de baixo, que só carregam ao

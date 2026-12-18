@@ -1311,7 +1311,7 @@ class Console {
     window.setTimeout(() => this.ajustarTela(), 60);
   }
 
-  /* O RESTO DA PÁGINA DORME ENQUANTO A MÁQUINA COBRE A TELA (LEIA-ME-V10, seção 188): o que
+  /* O RESTO DA PÁGINA DORME ENQUANTO A MÁQUINA COBRE A TELA (LEIA-ME-V10, seção 189): o que
      fica atrás dela (o topo com desfoque, as fotos com brilho, as faixas da página) sai da
      pintura e para de animar; o que fica por cima (presentes, avisos, anúncio premiado, janelas)
      continua. Ao sair, volta tudo (ls-base-fim.css, .ls-fora-do-jogo). */

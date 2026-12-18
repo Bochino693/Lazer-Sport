@@ -15900,7 +15900,133 @@ isolada e o segundo Jogar dela. Os jogos da casa, dentro do app, não
 começam sozinhos (abrem na capa da máquina, como antes).
 
 
-188. OS JOGOS RÁPIDOS: SEM TRANCO NO MEIO DA PARTIDA E MENOS PARA BAIXAR
+188. GERADOR 2.1.6: SEM "CARREGANDO" SEM FIM -- O MOTOR VEM PRONTO
+==========================================================================
+
+O PEDIDO DO DONO (18/12/2026). "Veja com relação ao gerador, fica
+infinitamente carregando e o intuito dele é gerar os jogos da forma que
+eu falei."
+
+O QUE ERA. Não deu para ver o PC do dono (o log fica em
+C:\LazerSport\gerador\logs); a causa saiu do código e das validações.
+Três coisas deixavam a tela parada:
+  * A PRIMEIRA MONTAGEM DE CADA MOTOR COMPILAVA O GODOT INTEIRO no PC,
+    com a chave da máquina: de 30 minutos a mais de 1 hora (Godot 3.6 e
+    4.6.1, cada um para APK e EXE), ~15 GB de disco e longos trechos sem
+    a barra andar. E de novo a cada mudança na proteção do motor.
+  * UM PROGRAMA AUXILIAR QUE NÃO DEVOLVIA O CONTROLE segurava o Gerador
+    para sempre: se o programa chamado (Gradle, sdkmanager, Godot)
+    terminava deixando um "filho" aberto, a espera não acabava nunca, e
+    o Cancelar e o limite de tempo só fechavam o programa de cima.
+    Reproduzido em teste e corrigido.
+  * A TELA DEPENDIA DE UM CANAL SÓ para saber do andamento. Se o canal
+    caía (antivírus, proxy), a barra parava para sempre mesmo com o
+    trabalho pronto; e se o programa não respondia, a abertura ficava
+    em "Conectando..." sem dizer nada.
+
+O QUE FOI FEITO (Gerador 2.1.6).
+  * MOTOR PRONTO. O Godot só abre o código criptografado de um jogo se o
+    motor dentro do APK/EXE carrega a mesma chave -- e, dentro do motor,
+    a chave são 32 bytes seguidos. O motor passa a ser compilado UMA
+    vez, nas Actions do repositório do Gerador, com uma "chave de lugar"
+    conhecida (não protege nada e não é segredo: nenhum jogo é
+    criptografado com ela), e publicado na release "motores". O Gerador
+    baixa o arquivo (uma vez por PC, com a barra do download), confere o
+    sha256 contra o que ELE traz escrito, e escreve a chave da máquina
+    no lugar: segundos. O motor trocado passa pelas mesmas conferências
+    do compilado (carrega a chave da máquina, não carrega a de lugar, é
+    o blindado da seção 178). A chave-mestra continua só no site.
+  * COMPILAR VIROU PLANO B. Só acontece se o motor pronto não puder ser
+    baixado (não está publicado para aquela combinação); a tela avisa
+    antes. Sem internet o Gerador diz isso, em vez de tentar compilar.
+  * CADA MÁQUINA NA CHAVE DELA. Com cada chave custando segundos, a
+    máquina usa a vaga dela no conjunto inteiro (8 chaves por motor) e a
+    "chave única desta máquina" deixou de ser uma recompilação.
+  * NENHUMA ESPERA SEM FIM. Programa auxiliar: o Gerador mata a árvore
+    inteira no Cancelar e no limite de tempo, e não fica esperando
+    "filho" que sobrou. Tela: se o canal de andamento cai, ela passa a
+    perguntar o estado de tempos em tempos (a barra continua, o fim
+    aparece); se o programa parou de responder, ela diz ("O programa não
+    está respondendo. Feche o Gerador e abra de novo."); na abertura,
+    explica a demora do site acordando.
+  * MOTOR DE WINDOWS DO GODOT 3 MAIS LEVE. Saía do compilador com a
+    tabela de símbolos inteira: 256 MB. Sem ela, 32 MB -- cada jogo Kids
+    de Windows caiu de 264 MB para 40 MB.
+
+NO SITE.
+  * GET /api/v1/gerador/motor/?arquivo=motor-... (core/api/
+    gerador_views.GeradorMotorAPI, core/gerador_apk.link_do_motor): um
+    link temporário do motor pronto, com o GERADOR_GITHUB_TOKEN, só para
+    o superadministrador. É o que vale quando o repositório do Gerador
+    for privado; enquanto for aberto o Gerador também acha o arquivo no
+    endereço público. 404 = motor não publicado (o Gerador compila).
+    GERADOR_MOTORES_TAG (padrão "motores") diz qual é a release.
+  * gerador_apk/ é o espelho do Gerador 2.1.6.
+
+COMO FOI PROVADO (Actions do repositório do Gerador, Windows de verdade
+e emuladores de Android; nada disso no PC do dono).
+  * AS QUATRO COMBINAÇÕES NO WINDOWS (validação real, execução
+    50301275325; as quatro em TUDO CERTO). O motor é compilado, guardado
+    com a chave de lugar, trocado para a chave da máquina e usado para
+    montar os jogos (mini-jogo com serial, jogo novo, sem trava, chave
+    única; no Godot 3.6, os quatro Kids). Godot 3.6 de Android: o motor
+    compilado com a chave e o de chave trocada saem IGUAIS, byte a byte.
+    Nos outros três só difere o carimbo de cada compilação: 8 bytes por
+    biblioteca no 4.6.1 de Android, 10 bytes no EXE do 3.6, 1 byte no
+    EXE do 4.6.1. A troca leva de 0,4 a 11 segundos. Os EXEs abrem e a
+    trava segue provada: sem ativação fica travado, com a prova deste
+    aparelho abre, com a de outro aparelho ou serial trava; override.cfg
+    e linha de comando não tiram a trava.
+  * APK CRIPTOGRAFADO NO ANDROID 11 E NO 14 (emuladores; execuções
+    50305849663 e 50307663642, com os APKs da 50301275325). O APK com o
+    motor de chave trocada instala, abre e o código do jogo roda, três
+    aberturas seguidas de cada: Godot 3.6 em 32 e 64 bits nos dois
+    Androids; Godot 4.6.1 em 32 bits no Android 11 e em 64 bits no 14.
+    O Speed Kids criptografado passa o roteiro inteiro do quiosque
+    (seção 186) nos dois.
+  * O PROGRAMA NO WINDOWS (execução 50305885689): os testes, a montagem
+    do .exe, a abertura dele e a auto-atualização.
+  * O DOWNLOAD DE VERDADE (execução 50313043149, com os motores já na
+    release "motores"): as quatro combinações baixam o motor, conferem o
+    sha256 (cerca de 1 segundo) e montam todos os jogos sem compilar
+    nada, em 3 a 7 minutos cada; os APKs feitos assim passaram de novo
+    nos emuladores do Android 11 e do 14.
+
+O QUE NÃO FOI PROVADO.
+  * O PC DO DONO: não vi em que tela o Gerador dele parava. Se a 2.1.6
+    ainda ficar parada, o que resolve é a foto da tela e o arquivo mais
+    novo de C:\LazerSport\gerador\logs.
+  * A TROCA SOZINHA NO PC DO DONO: logo depois de a 2.1.6 sair, o dono
+    contou que o Gerador dele não se trocou sozinho e abriu uma página.
+    Não vi a tela nem o log; ele recebeu o link direto do .exe. A troca
+    de uma versão para a outra só foi provada nas Actions.
+  * TV BOX DE VERDADE: os APKs foram abertos em emulador (que traduz o
+    motor de ARM), não numa caixa.
+  * Androids 8, 10, 12 e 13 não foram testados com o APK criptografado.
+  * O 4.6.1 DE 64 BITS NO ANDROID 11: o emulador dessa versão traduz o
+    motor de ARM, e o tradutor dele para antes de o jogo rodar (o mesmo
+    APK roda ali em 32 bits, e em 64 bits no Android 14).
+  * ABRIR NO SEGUNDO SEGUINTE À INSTALAÇÃO. No emulador do Android 14, o
+    mini-jogo do Godot 3.6 aberto no mesmo segundo em que terminou de
+    instalar não abriu em 4 de 21 tentativas (com a tela girando ou
+    não). Já instalado, abriu em 30 de 30; no Android 11, em todas. O
+    registro mostra o Android ainda ocupado com a instalação; a causa
+    exata não foi isolada. Na prova, a primeira abertura espera 12 s.
+
+PARA PUBLICAR MOTORES NOVOS (mudou a proteção ou a versão do Godot): o
+passo a passo está no README do Gerador, "Motor pronto".
+
+TESTES. Gerador: 687 testes, no Linux e no Windows. Site:
+core.tests_gerador_apk (LinkDoMotorTests, MotorAPITests).
+
+DE PASSAGEM. O teste do período das métricas de venda
+(sistema_interno.tests_metricas_vendas) passou a falhar em 18/12/2026,
+também na main: a venda "recente" dele nasce no dia fixo dos pedidos de
+teste (18/11/2026) e saiu da janela de 30 dias. O teste agora marca essa
+venda com a data de agora. O programa do site não mudou.
+
+
+189. OS JOGOS RÁPIDOS: SEM TRANCO NO MEIO DA PARTIDA E MENOS PARA BAIXAR
 ==========================================================================
 
 O PEDIDO DO DONO (18/12/2026). "Eu vejo que os jogos rodam devagar;

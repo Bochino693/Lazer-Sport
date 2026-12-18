@@ -48,7 +48,7 @@
     const lista = ["loader.js", "emulator.min.js", "emulator.min.css"];
     // o nome do núcleo segue o do emulador: "-thread" (PSP, DOS) e "-legacy" (sem WebGL 2)
     // o mesmo arquivo que o emulador vai pedir: WebGL 2 só no núcleo que abre nele (info.webgl2,
-    // do relatório do núcleo); os outros vão na "legacy" mesmo com WebGL 2 (LEIA-ME-V10, seção 188)
+    // do relatório do núcleo); os outros vão na "legacy" mesmo com WebGL 2 (LEIA-ME-V10, seção 189)
     if (info.nucleo) lista.push("cores/" + info.nucleo + (info.threads ? "-thread" : "") + (webgl2 && info.webgl2 ? "" : "-legacy") + "-wasm.data");
     (info.extras || []).forEach(function (extra) { lista.push(extra); });
     lista.forEach(function (arquivo) {
@@ -159,7 +159,7 @@
       Promise.resolve(pedido).then(girarTela, function () { /* recusou: fica a tela inteira do CSS */ });
     } catch (e) { /* idem */ }
   }
-  /* O RESTO DA PÁGINA DORME ENQUANTO O JOGO COBRE A TELA (LEIA-ME-V10, seção 188). Por baixo
+  /* O RESTO DA PÁGINA DORME ENQUANTO O JOGO COBRE A TELA (LEIA-ME-V10, seção 189). Por baixo
      do palco a página inteira continuava viva: o topo fixo com o desfoque (backdrop-filter), o
      brilho das fotos que ainda não chegaram, os carrosséis trocando foto, as animações sem fim.
      Ninguém via -- o jogo está por cima --, mas o aparelho desenhava tudo a cada quadro, no
