@@ -15986,11 +15986,20 @@ e emuladores de Android; nada disso no PC do dono).
     (seção 186) nos dois.
   * O PROGRAMA NO WINDOWS (execução 50305885689): os testes, a montagem
     do .exe, a abertura dele e a auto-atualização.
+  * O DOWNLOAD DE VERDADE (execução 50313043149, com os motores já na
+    release "motores"): as quatro combinações baixam o motor, conferem o
+    sha256 (cerca de 1 segundo) e montam todos os jogos sem compilar
+    nada, em 3 a 7 minutos cada; os APKs feitos assim passaram de novo
+    nos emuladores do Android 11 e do 14.
 
 O QUE NÃO FOI PROVADO.
   * O PC DO DONO: não vi em que tela o Gerador dele parava. Se a 2.1.6
     ainda ficar parada, o que resolve é a foto da tela e o arquivo mais
     novo de C:\LazerSport\gerador\logs.
+  * A TROCA SOZINHA NO PC DO DONO: logo depois de a 2.1.6 sair, o dono
+    contou que o Gerador dele não se trocou sozinho e abriu uma página.
+    Não vi a tela nem o log; ele recebeu o link direto do .exe. A troca
+    de uma versão para a outra só foi provada nas Actions.
   * TV BOX DE VERDADE: os APKs foram abertos em emulador (que traduz o
     motor de ARM), não numa caixa.
   * Androids 8, 10, 12 e 13 não foram testados com o APK criptografado.
@@ -15999,8 +16008,8 @@ O QUE NÃO FOI PROVADO.
     APK roda ali em 32 bits, e em 64 bits no Android 14).
   * ABRIR NO SEGUNDO SEGUINTE À INSTALAÇÃO. No emulador do Android 14, o
     mini-jogo do Godot 3.6 aberto no mesmo segundo em que terminou de
-    instalar não abriu em 4 de 14 tentativas (com a tela girando ou
-    não). Já instalado, abriu em 20 de 20; no Android 11, em todas. O
+    instalar não abriu em 4 de 21 tentativas (com a tela girando ou
+    não). Já instalado, abriu em 30 de 30; no Android 11, em todas. O
     registro mostra o Android ainda ocupado com a instalação; a causa
     exata não foi isolada. Na prova, a primeira abertura espera 12 s.
 
