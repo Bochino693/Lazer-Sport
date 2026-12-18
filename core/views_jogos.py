@@ -34,7 +34,7 @@ from .fichas import config as fichas_config
 from . import arena, capas_geradas, paginas_tema, ranking
 from .home_cache import get_cached_catalog_page
 from .jogos_emulador import (DICAS_DE_CONTROLE, SISTEMAS, controles_do_emulador, controles_do_sistema, gamepad_na_tela, opcoes_no_computador,
-                             ler_acoes, opcoes_do_emulador, origem_do_nucleo, sistemas_para)
+                             ler_acoes, nucleo_em_webgl2, opcoes_do_emulador, origem_do_nucleo, sistemas_para)
 from .models import ArquivoEmulador, Brinquedos, JogoCadastrado
 from .views_arena import WHATSAPP
 
@@ -309,6 +309,8 @@ class SimuladorView(View):
                     "nucleo": sistema.nucleo if sistema and sistema.uso_comercial else "",
                     # o núcleo de várias linhas tem outro nome de arquivo (ppsspp-thread-wasm.data)
                     "threads": bool(sistema and sistema.threads),
+                    # WebGL 2 ou "legacy": o mesmo arquivo que o emulador vai pedir (senão baixava os dois)
+                    "webgl2": bool(sistema and nucleo_em_webgl2(sistema.nucleo)),
                     # o PSP abre também os arquivos de apoio do PPSSPP (fontes, tabelas)
                     "extras": ["cores/ppsspp-assets.zip"] if sistema and sistema.nucleo == "ppsspp" else [],
                 }
@@ -453,6 +455,8 @@ def config_do_emulador(jogo):
         # o núcleo e, quando ele não mora no site, de onde ele vem (o pacote oficial no npm)
         "nucleo": SISTEMAS[jogo.sistema].nucleo if jogo.sistema in SISTEMAS else "",
         "nucleoExterno": origem_do_nucleo(jogo.sistema),
+        # a versão do núcleo que o emulador escolhe (WebGL 2 ou "legacy"): o adiantamento baixa a mesma
+        "webgl2": nucleo_em_webgl2(SISTEMAS[jogo.sistema].nucleo) if jogo.sistema in SISTEMAS else False,
         # a qualidade da imagem (filtro, resolução interna) e o núcleo certo
         "opcoes": opcoes_do_emulador(jogo.sistema),
         "opcoesNoComputador": opcoes_no_computador(jogo.sistema),

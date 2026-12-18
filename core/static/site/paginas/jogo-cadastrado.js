@@ -47,7 +47,9 @@
     try { webgl2 = !!document.createElement("canvas").getContext("webgl2"); } catch (e) { webgl2 = false; }
     const lista = ["loader.js", "emulator.min.js", "emulator.min.css"];
     // o nome do núcleo segue o do emulador: "-thread" (PSP, DOS) e "-legacy" (sem WebGL 2)
-    if (info.nucleo) lista.push("cores/" + info.nucleo + (info.threads ? "-thread" : "") + (webgl2 ? "" : "-legacy") + "-wasm.data");
+    // o mesmo arquivo que o emulador vai pedir: WebGL 2 só no núcleo que abre nele (info.webgl2,
+    // do relatório do núcleo); os outros vão na "legacy" mesmo com WebGL 2 (LEIA-ME-V10, seção 188)
+    if (info.nucleo) lista.push("cores/" + info.nucleo + (info.threads ? "-thread" : "") + (webgl2 && info.webgl2 ? "" : "-legacy") + "-wasm.data");
     (info.extras || []).forEach(function (extra) { lista.push(extra); });
     lista.forEach(function (arquivo) {
       const link = document.createElement("link");
@@ -157,12 +159,46 @@
       Promise.resolve(pedido).then(girarTela, function () { /* recusou: fica a tela inteira do CSS */ });
     } catch (e) { /* idem */ }
   }
+  /* O RESTO DA PÁGINA DORME ENQUANTO O JOGO COBRE A TELA (LEIA-ME-V10, seção 188). Por baixo
+     do palco a página inteira continuava viva: o topo fixo com o desfoque (backdrop-filter), o
+     brilho das fotos que ainda não chegaram, os carrosséis trocando foto, as animações sem fim.
+     Ninguém via -- o jogo está por cima --, mas o aparelho desenhava tudo a cada quadro, no
+     mesmo processo do jogo. Aqui tudo o que fica ATRÁS do palco sai da pintura (visibility) e
+     as animações param; o que fica POR CIMA (os presentes, os avisos, o anúncio premiado, as
+     janelas) continua. Ao sair da tela cheia, volta tudo como estava. */
+  const Z_DO_PALCO = 2600;
+  let dormindo = [];
+  function ficaPorCima(el) {
+    if (el.tagName === "DIALOG" || el.hasAttribute("popover")) return true;
+    // as falas para o leitor de tela (role status/alert): escondidas, ele não lê mais os avisos
+    if (el.hasAttribute("aria-live") || /^(status|alert)$/.test(el.getAttribute("role") || "")) return true;
+    const estilo = getComputedStyle(el);
+    return estilo.position === "fixed" && (parseInt(estilo.zIndex, 10) || 0) >= Z_DO_PALCO;
+  }
+  function dormirResto(ligar) {
+    dormindo.forEach(function (el) { el.classList.remove("ls-fora-do-jogo"); });
+    dormindo = [];
+    raiz.classList.toggle("ls-jogando", !!ligar);
+    if (!ligar) return;
+    let atual = palco;
+    while (atual && atual !== corpo && atual.parentElement) {
+      const pai = atual.parentElement;
+      Array.prototype.forEach.call(pai.children, function (irmao) {
+        if (irmao === atual || /^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT)$/.test(irmao.tagName)) return;
+        if (ficaPorCima(irmao)) return;
+        irmao.classList.add("ls-fora-do-jogo");
+        dormindo.push(irmao);
+      });
+      atual = pai;
+    }
+  }
   let comHistoria = false;
   function entrarCheio() {
     pedirApi();
     if (emCheio()) return;
     palco.classList.add("jc-palco--cheio");
     corpo.classList.add("jc-cheio");
+    dormirResto(true);
     // sem a API (iPhone), o gesto de voltar sai da tela inteira em vez de sair da página
     if (!temApi && !appPai) {
       try { history.pushState({ jcCheio: true }, "", location.href); comHistoria = true; } catch (e) { comHistoria = false; }
@@ -173,6 +209,7 @@
     const estava = emCheio();
     palco.classList.remove("jc-palco--cheio");
     corpo.classList.remove("jc-cheio");
+    dormirResto(false);
     if (appPai) {
       // no app, o palco só deixa de cobrir a página quando o jogo fecha: aqui sai a tela cheia do app
       if (appEmCheia()) { try { appPai.telaCheia(emPe()); } catch (e) { /* segue */ } }

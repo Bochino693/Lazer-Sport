@@ -15898,3 +15898,197 @@ Android só se vê num aparelho); os núcleos baixados do jsDelivr (SNES,
 bloqueado no ambiente de teste); PSP e DOS, que continuam com a página
 isolada e o segundo Jogar dela. Os jogos da casa, dentro do app, não
 começam sozinhos (abrem na capa da máquina, como antes).
+
+
+188. OS JOGOS RÁPIDOS: SEM TRANCO NO MEIO DA PARTIDA E MENOS PARA BAIXAR
+==========================================================================
+
+O PEDIDO DO DONO (18/12/2026). "Eu vejo que os jogos rodam devagar;
+acelere os jogos e faça rodar rápido." E depois: "Principalmente os
+jogos de ROM estão lentos, parece que está agarrando; faça funcionar
+direitinho."
+
+COMO FOI MEDIDO. Playwright com Chrome de verdade (o escudo dos jogos
+barra o "HeadlessChrome": o teste usa o agente de um Chrome comum),
+no PC de 1366 px e num Pixel 7 com a CPU 4 vezes mais lenta e rede 4G
+(165 ms, 9 Mbps). Primeiro no site no ar, depois na máquina local com
+o código de antes (uma cópia do commit anterior) e o de agora, lado a
+lado, com o mesmo banco. Mediu-se o tempo do toque em Jogar até o jogo
+andar, os bytes, os pedidos, o cache, os quadros (requestAnimationFrame
+da página e do quadro do jogo), os quadros do próprio emulador
+(getFrameNum) e as tarefas longas. A placa de vídeo do teste é de
+software (SwiftShader): o FPS absoluto de jogo pesado de placa de vídeo
+(Strike Kids) não vale como medida; vale a comparação antes/depois e o
+que roda na CPU. Consoles medidos: NES (Thwaite), Game Boy (Libbet) e
+um GBA sintético (uma ROM de teste feita aqui, que repinta a tela toda
+a cada quadro, só na máquina local; nada disso vai para o site).
+
+AS CAUSAS (com os números).
+  * O "AGARRANDO" 1: O FILTRO RECOMPILADO À TOA. O Automático desce e
+    sobe de degrau (padrão, médio, leve) e cada troca chamava
+    aplicarGraficos, que mandava o emulador trocar o filtro (shader)
+    mesmo quando era o MESMO (os três usam o "ls-nitido"). Trocar o
+    filtro recompila o shader no meio da partida: no teste, UMA tarefa
+    de 6 a 13 s com o jogo parado (NES no PC: 6,3 quadros/s de jogo na
+    segunda partida); num celular, um tranco de centenas de ms. E o
+    tranco fazia o Automático achar o aparelho fraco e descer mais.
+  * O "AGARRANDO" 2: A FOTO A CADA 30 s. A foto do "Continuar de onde
+    parou" copiava a tela do WebGL para um canvas comum (drawImage +
+    toDataURL) a cada 30 s, dentro do quadro do jogo: a placa de vídeo
+    para tudo até entregar a imagem. No teste, 0,6 a 1 s sem quadro a
+    cada vez (o tranco medido bate, milissegundo a milissegundo, com a
+    hora da foto).
+  * O "AGARRANDO" 3: O AUTOMÁTICO CEGO PARA A TELA AOS PULOS. No celular
+    lento a tela pintava 26 a 52 vezes por segundo, aos pulos (16 a 25%
+    dos quadros acima de 20 ms), mas o marca-passo segurava o jogo na
+    velocidade e a média ficava acima de 45: o Automático nunca descia.
+    E a conta dos desenhos contava várias chamadas do emulador na mesma
+    batida da tela (dava "200 desenhos por segundo" numa tela de 60 Hz).
+    Ao contrário, UM tranco solto de 1 s derrubava a média por 3 s e
+    descia dois degraus de uma vez.
+  * A PÁGINA ATRÁS DO JOGO continuava trabalhando: o topo com desfoque,
+    as animações, os carrosséis de fotos (que até baixavam a próxima
+    foto) e o brilho dos esqueletos das capas.
+  * NÚCLEO BAIXADO DUAS VEZES. O adiantamento do núcleo (para abrir mais
+    rápido) pedia a versão WebGL2 sempre que o navegador tinha WebGL2,
+    mas o EmulatorJS só usa a WebGL2 em PS1, N64, DS e PSP (o relatório
+    de cada núcleo diz): nos outros ele baixa a "-legacy". Na primeira
+    partida de NES iam as duas (fceumm-wasm.data e fceumm-legacy-wasm
+    .data, cerca de 1 MB cada).
+  * ARQUIVO JÁ COMPRIMIDO SENDO COMPRIMIDO DE NOVO. O GZipMiddleware
+    vem antes do WhiteNoise, então todo arquivo estático sem o .gz pronto
+    (os núcleos .data, que já são 7z, as fotos, os .zip) era comprimido
+    de novo a cada pedido: saía MAIOR (fceumm-wasm.data: 1.053.503 ->
+    1.054.015 bytes), sem Content-Length (sem barra de progresso) e com
+    ETag fraco.
+  * AS CAPAS INTEIRAS. Os "jogos parecidos" da página do jogo e a
+    biblioteca /jogos/ mostravam a capa original (JPG de 300 a 550 KB
+    cada): a página do Strike Kids baixava cerca de 3 MB só de capas.
+  * A ABERTURA A CADA PARTIDA. A animação de abertura (4,25 s) segurava
+    o jogo em TODA visita à página.
+
+O QUE MUDOU.
+  * aplicarGraficos (jogo-emulador.js) só troca o filtro quando ele
+    muda de fato (filtroAplicado); entre padrão, médio e leve só muda o
+    tamanho da imagem. O redimensionamento continua em toda troca.
+  * A foto do "Continuar" não sai mais a cada 30 s: sai quando o menu
+    ⋯ abre (a foto no quadro seguinte e o jogo pausa logo depois, 60 ms)
+    e junto do save de 3 em 3 minutos (um tranco só, e não dois). E
+    sai sem esperar a placa de vídeo: createImageBitmap (a cópia fica
+    na placa, já pequena) e o JPEG fora do quadro (OffscreenCanvas
+    .convertToBlob); o jeito antigo fica só para navegador sem isso.
+  * O Automático: conta os desenhos pela batida da tela (o mesmo t é a
+    mesma batida); conta os "pulos" (batida mais de 25 ms depois da
+    outra); a tela aos solavancos (4 ou mais pulos por segundo,
+    misturados com batidas em dia) agora pesa, como o quadro pesado e a
+    média baixa -- a tela de 30 Hz (toda batida a 33 ms) e a de 50 Hz
+    (sem pulos) não entram; ao trocar de degrau a média recomeça do
+    zero; só a média baixa pede 4 s seguidos (e não 3), para um tranco
+    solto não derrubar o degrau.
+  * O Automático lembra do aparelho (por console, 30 dias, no aparelho):
+    a próxima partida já começa no degrau em que ele se firmou -- só se
+    guarda o degrau que durou 30 s jogando. Escolher "Automático" no
+    menu Imagem zera a lembrança.
+  * A página dorme atrás do jogo: ao entrar na tela cheia, o que não é
+    o palco ganha .ls-fora-do-jogo (visibility hidden e animações
+    paradas) e o html ganha .ls-jogando (os carrosséis param). Ficam
+    acordados os avisos (LSAviso, popover), as janelas (dialog), o que é
+    fixo por cima (z-index 2600 ou mais, como o relógio dos presentes) e
+    as falas do leitor de tela (aria-live, role status/alert). Na saída
+    tudo volta. Vale para o palco da página do jogo e para a máquina dos
+    jogos da casa (console.js).
+  * O brilho dos esqueletos das capas só anda com a capa na tela e para
+    depois de 6 voltas (ls-reveal.css/.js).
+  * O adiantamento do núcleo pede a mesma versão que o EmulatorJS vai
+    usar (WebGL2 só para melonds, mupen64plus_next, pcsx_rearmed e
+    ppsspp, a lista dos relatórios dos núcleos: jogos_emulador.py,
+    NUCLEOS_WEBGL2; o config e o preparo levam "webgl2").
+  * core/compressao.py: GZipSeletivoMiddleware no lugar do GZip do
+    Django. Não recomprime o /static/ (o WhiteNoise já serve o .gz
+    pronto), resposta parcial (206) nem o que já é comprimido (imagem,
+    vídeo, áudio, woff, zip, 7z, gzip, pdf, apk); o SVG continua
+    comprimido. Com o Content-Length de volta, a medição de banda
+    (BandwidthEconomyMiddleware) passa a registrar os arquivos grandes.
+  * As capas dos "parecidos" e da biblioteca saem reduzidas pelo filtro
+    foto (240 px, webp): 315 KB -> 14 KB cada.
+  * A abertura dos jogos aparece na primeira partida de cada jogo e de
+    novo só depois de 12 horas (intro-jogos.js, "ls-intro-vistas-v1").
+  * NÃO MUDOU: a tela cheia em um toque e o botão ⋯ discreto (seção
+    187), recompensas, baú, fichas, anúncios premiados, jogadas grátis,
+    salvar e continuar. Nenhuma migração.
+
+ANTES E DEPOIS (máquina local; v1 = primeira partida, v2 = segunda).
+  Até jogar (ms) e bytes da primeira visita:
+    Thwaite (NES), PC ......... 7193/6155 -> 7245/1831; 2,84 -> 1,70 MB
+    Thwaite (NES), celular .... 11230/9160 -> 9556/3822; 2,73 -> 1,64 MB
+    2048, PC .................. 4931/4781 -> 4905/164
+    2048, celular ............. 5540/5193 -> 5274/866
+    Strike Kids, PC ........... 4806/4754 -> 4807/474; 3,78 -> 3,37 MB
+    Strike Kids, celular ...... 5162/5001 -> 5199/1283
+    App /jogos/, celular ...... CPU 11,1 s -> 6,2 s em 12 s; estilo 2,2 -> 1,1 s
+  (No ar, antes: Thwaite 4,03 MB e 95 pedidos; Strike Kids 7,16 MB.)
+  Durante a partida (40 s jogando, segunda partida; quadros de jogo por
+  segundo, quadros da tela acima de 20 ms, pior tranco):
+    NES, PC ......... 36,3 q/s, 7,6%, 1417 ms (tarefa de 6,2 s) -> 56,7 q/s, 7,2%, 100 ms
+    NES, celular .... 50,6 q/s, 1,6%, 1667 ms -> 59,1 q/s, 2,8%, 317 ms
+    GB, PC .......... 35,5 q/s, 2,3%, 1500 ms (tarefa de 8,2 s) -> 59,8 q/s, 1,1%, 117 ms
+    GB, celular ..... 48,0 q/s, 1,7%, 1833 ms -> 59,3 q/s, 2,6%, 317 ms
+    GBA, PC ......... 34,2 q/s, 24,7%, 1467 ms -> 53,8 q/s, 12,0%, 150 ms
+    GBA, celular .... 51,0 q/s, 2,1%, 1533 ms -> 59,0 q/s, 32,1%, 133 ms
+  O "% acima de 20 ms" de antes parece baixo porque o jogo parado conta
+  como UM quadro só (o tranco de 1,5 s é um quadro). O GBA sintético no
+  celular lento é o pior caso possível (a tela toda repintada a cada
+  quadro com a CPU 4x mais lenta): o jogo anda na velocidade certa (59),
+  sem tranco, mas o Automático chega ao Leve com pulo de quadros e a
+  tela fica a 39 por segundo.
+
+O QUE NÃO DEU PARA MELHORAR (e por quê).
+  * COOP/COEP (para os núcleos de várias linhas): só PSP e DOS têm
+    núcleo assim, e eles já abrem na página isolada deles; ligar o
+    isolamento no site quebraria o AdSense e os quadros de fora.
+  * Brotli nos núcleos: os .data já são 7z; o ganho seria pequeno e a
+    subida do Render ficaria mais lenta.
+  * Os jogos de console com a ROM no Cloudinary não abrem no ar: o
+    Cloudinary responde 401 ("cloud_name ... is disabled", o mesmo das
+    seções anteriores). Não é velocidade: é a conta do Cloudinary.
+  * A primeira partida num navegador novo ainda leva o tempo de baixar e
+    preparar o núcleo (cerca de 1 MB no NES); da segunda em diante o
+    núcleo vem do aparelho (IndexedDB) e a ROM do cache (immutable).
+
+ARQUIVOS.
+  core/compressao.py (novo), lazer/settings.py (o middleware)
+  core/jogos_emulador.py (NUCLEOS_WEBGL2), core/views_jogos.py ("webgl2")
+  core/static/site/paginas/jogo-emulador.js (filtro, foto, Automático,
+    degrau lembrado, adiantamento do núcleo)
+  core/static/site/paginas/jogo-cadastrado.js (a página dorme, o núcleo
+    certo), core/static/site/arena/console.js (a máquina da casa dorme)
+  core/static/site/paginas/intro-jogos.js (abertura de 12 em 12 horas)
+  core/static/site/ls-base-fim.css, ls-reveal.css, ls-reveal.js, ls-giro.js
+  core/templates/jogo_cadastrado.html e jogos.html (capas reduzidas)
+  core/tests_jogos_velocidade.py (novo)
+
+COMANDOS.
+  DJANGO_SETTINGS_MODULE=lazer.settings_test /home/user/.venv-ls/bin/python manage.py test core.tests_jogos_velocidade --parallel 1
+  DJANGO_SETTINGS_MODULE=lazer.settings_test /home/user/.venv-ls/bin/python manage.py test core sistema_interno contas rh --parallel 1
+
+TESTES. core/tests_jogos_velocidade.py: o núcleo .data sai sem
+compressão e com o tamanho (o caso que deu errado), foto fora do static,
+página/SVG/JSON ainda comprimidos, 206 sem compressão, o middleware no
+lugar certo; a lista dos núcleos WebGL2 bate com os relatórios, 2D na
+legacy e 3D na WebGL2, o config e o preparo com "webgl2", os dois
+adiantamentos; as capas reduzidas; a página dorme e acorda, os avisos e
+as falas do leitor de tela continuam acordados, os carrosséis param; o
+brilho dos esqueletos; a abertura de 12 em 12 horas; o degrau lembrado
+só quando firme; trocar de degrau não recompila o filtro (o caso que
+agarrava); a foto fora do meio da partida e sem toDataURL; a tela aos
+solavancos e a batida contada uma vez; nada de alert/confirm.
+
+CONFERIDO DE VERDADE (Playwright, PC 1366 px e celular 390 px): Jogar
+entra na tela cheia, a página atrás dorme (14 blocos) e volta inteira
+ao sair; o aviso do LSAviso aparece por cima do jogo; o menu ⋯ pausa o
+jogo e ele volta a andar ao fechar; a segunda partida já não tem a
+abertura; o Strike Kids entra e sai da tela cheia; a biblioteca com as
+capas pequenas. NÃO CONFERIDO: aparelho de verdade (a placa de vídeo do
+teste é de software), PS1/N64/SNES (sem ROM livre na máquina de teste;
+o SNES vem do jsDelivr, bloqueado aqui) e o site no ar depois da
+subida.

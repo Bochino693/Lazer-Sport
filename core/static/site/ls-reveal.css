@@ -179,3 +179,22 @@ img[data-ls-img].is-failed {
     }
     .ls-defer-paint { content-visibility: visible; }
 }
+
+/* -------------------------------------------------------------------------
+   7. O brilho só onde se vê, e não para sempre (LEIA-ME-V10, seção 188)
+   O brilho anda pelo background-position: o navegador repinta a foto a
+   cada quadro, no processo da página. Antes ele rodava em TODA foto que
+   ainda não tinha chegado -- inclusive as de baixo, que só carregam ao
+   rolar (loading="lazy"): na biblioteca dos jogos eram 30 brilhos ao mesmo
+   tempo, 40% do tempo do celular só repintando. Agora ele só anda na foto
+   que está na tela (ls-reveal.js marca .is-na-tela) e para depois de
+   algumas voltas: a foto lenta fica na cor de espera, parada.
+   ------------------------------------------------------------------------- */
+.ls-img-skeleton,
+.ls-skeleton-block {
+    animation-iteration-count: 6;
+}
+
+html.ls-skeleton-vigiado .ls-img-skeleton:not(.is-na-tela) {
+    animation-play-state: paused;
+}

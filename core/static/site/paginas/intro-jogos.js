@@ -17,7 +17,7 @@
 
      LSIntroJogos.mostrar(caixa, { titulo, cor, chave, capa, console }) -> Promise
 
-   - Só na PRIMEIRA partida de cada jogo nesta visita (`chave`).
+   - Só na PRIMEIRA partida de cada jogo, e de novo só depois de 12 horas (`chave`, seção 188).
    - Um toque (ou Enter, Espaço, Esc) pula.
    - Quem pediu menos movimento ao aparelho vê uma versão parada e curta.
    - O som segue o botão de som dos jogos (ls-jogos-som).
@@ -27,6 +27,31 @@
   var script = document.currentScript;
   var LOGO = (script && script.dataset.logo) || "";
   var vistos = {};
+  /* UMA VEZ A CADA 12 HORAS POR JOGO, NO APARELHO (LEIA-ME-V10, seção 188). A abertura tem
+     uns quatro segundos e o jogo só começava depois dela -- a cada visita à página, mesmo com
+     o jogo já guardado no aparelho e pronto na hora. Quem joga de novo o mesmo jogo entra
+     direto; a abertura volta depois de 12 horas (e em todo jogo que a pessoa ainda não abriu). */
+  var GUARDA_VISTAS = "ls-intro-vistas-v1";
+  var VALIDADE_VISTA = 12 * 3600 * 1000;
+  function lerVistas() {
+    try { return JSON.parse(window.localStorage.getItem(GUARDA_VISTAS) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function vistaHaPouco(chave) {
+    var quando = Number(lerVistas()[chave]) || 0;
+    return quando > 0 && Date.now() - quando < VALIDADE_VISTA;
+  }
+  function anotarVista(chave) {
+    try {
+      var lista = lerVistas(), agora = Date.now();
+      lista[chave] = agora;
+      // só as recentes (no máximo 60 jogos): a lista não cresce para sempre
+      var chaves = Object.keys(lista).filter(function (k) { return agora - lista[k] < VALIDADE_VISTA; })
+        .sort(function (a, b) { return lista[b] - lista[a]; }).slice(0, 60);
+      var curta = {};
+      chaves.forEach(function (k) { curta[k] = lista[k]; });
+      window.localStorage.setItem(GUARDA_VISTAS, JSON.stringify(curta));
+    } catch (e) { /* sem armazenamento: a abertura só aparece de novo na próxima visita */ }
+  }
   var reduzido = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var CORES = ["#ff4757", "#2f8bff", "#3fd0ff", "#ffd23f", "#ffffff"];
   // a linha do tempo (segundos); o CSS (intro-jogos.css) segue os mesmos tempos
@@ -313,7 +338,7 @@
   function preparar(caixa, opcoes) {
     opcoes = opcoes || {};
     var chave = opcoes.chave || opcoes.titulo || "jogo";
-    if (!caixa || vistos[chave] || preparadas[chave]) return;
+    if (!caixa || vistos[chave] || preparadas[chave] || vistaHaPouco(chave)) return;
     var cena = montar(opcoes);
     cena.tela.classList.add("ls-intro--preparada");
     caixa.appendChild(cena.tela);
@@ -326,6 +351,12 @@
     var chave = opcoes.chave || opcoes.titulo || "jogo";
     if (!caixa || vistos[chave]) return Promise.resolve(false);
     vistos[chave] = true;
+    if (vistaHaPouco(chave)) {
+      // vista há pouco neste aparelho: o jogo entra direto (a cena preparada sai da página)
+      if (preparadas[chave]) { preparadas[chave].tela.remove(); delete preparadas[chave]; }
+      return Promise.resolve(false);
+    }
+    anotarVista(chave);
 
     return new Promise(function (resolve) {
       var cena = preparadas[chave];

@@ -715,7 +715,12 @@ class Console {
     }
 
     window.addEventListener("resize", () => this.ajustarTela());
-    document.addEventListener("fullscreenchange", () => window.setTimeout(() => this.ajustarTela(), 60));
+    document.addEventListener("fullscreenchange", () => {
+      // saiu da tela cheia (Esc, voltar do celular): a página acorda
+      const gabinete = this.raiz.querySelector(".console-gabinete");
+      if (!document.fullscreenElement && !(gabinete && gabinete.classList.contains("console-gabinete--cheio"))) this.dormirResto(false);
+      window.setTimeout(() => this.ajustarTela(), 60);
+    });
     this.ligarControle();
   }
 
@@ -1278,13 +1283,14 @@ class Console {
     if (ligado) {
       alvo.classList.remove("console-gabinete--cheio");
       document.body.classList.remove("console-cheio");
+      this.dormirResto(false);
       if (this._escCheio) { window.removeEventListener("keydown", this._escCheio, true); this._escCheio = null; }
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       window.setTimeout(() => this.ajustarTela(), 60);
       return;
     }
     if (api) {
-      alvo.requestFullscreen().then(() => this.ajustarTela()).catch(() => {
+      alvo.requestFullscreen().then(() => { this.dormirResto(true); this.ajustarTela(); }).catch(() => {
         // recusou (fora do toque, ou o aparelho não deixa): a tela inteira do CSS
         this.cobrirTela(alvo);
       });
@@ -1297,11 +1303,41 @@ class Console {
   cobrirTela(alvo) {
     alvo.classList.add("console-gabinete--cheio");
     document.body.classList.add("console-cheio");
+    this.dormirResto(true);
     if (!this._escCheio) {
       this._escCheio = (evento) => { if (evento.key === "Escape") this.telaCheia(); };
       window.addEventListener("keydown", this._escCheio, true); // na captura: o jogo segura as teclas dele
     }
     window.setTimeout(() => this.ajustarTela(), 60);
+  }
+
+  /* O RESTO DA PÁGINA DORME ENQUANTO A MÁQUINA COBRE A TELA (LEIA-ME-V10, seção 188): o que
+     fica atrás dela (o topo com desfoque, as fotos com brilho, as faixas da página) sai da
+     pintura e para de animar; o que fica por cima (presentes, avisos, anúncio premiado, janelas)
+     continua. Ao sair, volta tudo (ls-base-fim.css, .ls-fora-do-jogo). */
+  dormirResto(ligar) {
+    (this._dormindo || []).forEach((el) => el.classList.remove("ls-fora-do-jogo"));
+    this._dormindo = [];
+    document.documentElement.classList.toggle("ls-jogando", !!ligar);
+    if (!ligar) return;
+    const alvo = this.raiz.querySelector(".console-gabinete");
+    const porCima = (el) => {
+      if (el.tagName === "DIALOG" || el.hasAttribute("popover")) return true;
+      // as falas para o leitor de tela continuam valendo
+      if (el.hasAttribute("aria-live") || /^(status|alert)$/.test(el.getAttribute("role") || "")) return true;
+      const estilo = getComputedStyle(el);
+      return estilo.position === "fixed" && (parseInt(estilo.zIndex, 10) || 0) >= 2600;
+    };
+    let atual = alvo;
+    while (atual && atual !== document.body && atual.parentElement) {
+      const pai = atual.parentElement;
+      for (const irmao of pai.children) {
+        if (irmao === atual || /^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT)$/.test(irmao.tagName) || porCima(irmao)) continue;
+        irmao.classList.add("ls-fora-do-jogo");
+        this._dormindo.push(irmao);
+      }
+      atual = pai;
+    }
   }
 
   reiniciar() {

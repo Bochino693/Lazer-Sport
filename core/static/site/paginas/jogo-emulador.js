@@ -187,7 +187,8 @@
     if (!jaTem && config.nucleo) {
       var webgl2 = false;
       try { webgl2 = !!document.createElement("canvas").getContext("webgl2"); } catch (e) { webgl2 = false; }
-      var nome = config.nucleo + (config.threads ? "-thread" : "") + (webgl2 ? "" : "-legacy") + "-wasm.data";
+      // WebGL 2 só no núcleo que o emulador abre nele (config.webgl2); senão a "legacy" (seção 188)
+      var nome = config.nucleo + (config.threads ? "-thread" : "") + (webgl2 && config.webgl2 ? "" : "-legacy") + "-wasm.data";
       arquivos.push((config.nucleoExterno || config.dados + "cores/") + nome);
     }
     arquivos.forEach(function (url) {
@@ -227,7 +228,7 @@
   var QUADRO_MS = 1000 / 60;
   var MAX_EXTRAS = 2;             // no máximo 3 quadros por desenho (tela a 20 Hz): nunca vira uma bola de neve
   var rafDoNavegador = window.requestAnimationFrame ? window.requestAnimationFrame.bind(window) : null;
-  var ritmo = { devido: 0, agora: 0, noDesenho: false, extras: 0, recuperados: 0, trabalho: 0, desenhos: 0 };
+  var ritmo = { devido: 0, agora: 0, noDesenho: false, extras: 0, recuperados: 0, trabalho: 0, desenhos: 0, pulos: 0 };
   var marcaPasso = { ligado: true, tentativas: 0, desligadoEm: 0, ruins: 0, ultimoRecuperado: 0, ultimosDesenhos: 0 };
   function quadrosDoJogo() {
     var emu = window.EJS_emulator;
@@ -258,7 +259,15 @@
         // primeira vez, voltando de uma pausa longa (aba escondida) ou com o marca-passo
         // desligado: sem correr atrás
         if (!marcaPasso.ligado || !ritmo.devido || t - ritmo.devido > 250 || ritmo.devido - t > 100) ritmo.devido = t;
-        ritmo.desenhos++;
+        // os desenhos contam pela batida da tela (o mesmo t é a mesma batida): o emulador às vezes
+        // pede várias chamadas na mesma batida, e contar cada uma dava 200 "desenhos" por segundo
+        // numa tela de 60 Hz (seção 188)
+        if (t !== ritmo.agora) {
+          ritmo.desenhos++;
+          // a batida que chegou mais de 25 ms depois da outra: a tela pulou uma vez (numa tela
+          // de 50 Hz elas vêm a cada 20 ms, certinhas, e não contam)
+          if (ritmo.agora && t - ritmo.agora > 25) ritmo.pulos++;
+        }
         ritmo.agora = t;
         ritmo.extras = 0;
         ritmo.noDesenho = true;
@@ -394,6 +403,8 @@
       } else if (graficos) {
         escolhaGraficos = graficos.dataset.plGraficos;
         try { localStorage.setItem(CHAVE_GRAFICOS, escolhaGraficos); } catch (x) { /* só não guarda */ }
+        // escolheu o Automático de novo: ele recomeça do degrau de cima (e reaprende o aparelho)
+        if (escolhaGraficos === "auto") { guardarDegrau(0); degrauAnotado = 0; }
         aplicarGraficos(escolhaGraficos === "auto" ? "padrao" : escolhaGraficos);
       }
     });
@@ -450,7 +461,34 @@
   var escolhaGraficos = "auto";
   try { escolhaGraficos = localStorage.getItem(CHAVE_GRAFICOS) || "auto"; } catch (e) { escolhaGraficos = "auto"; }
   if (escolhaGraficos !== "auto" && !GRAFICOS[escolhaGraficos]) escolhaGraficos = "auto";
-  var nivelAtual = escolhaGraficos === "auto" ? "padrao" : escolhaGraficos;
+  /* O AUTOMÁTICO LEMBRA DO APARELHO (LEIA-ME-V10, seção 188). Antes, toda partida começava no
+     degrau de cima e só descia depois de uns 10 segundos pesados -- no aparelho fraco, todo
+     começo de jogo era lento (o jogo andando devagar, o som arrastando) até o Automático achar o
+     degrau dele, e na partida seguinte tudo de novo. Agora o degrau em que ele parou fica
+     guardado por console, no aparelho: a próxima partida já começa nele (e continua subindo
+     sozinha se o aparelho folgar, como antes). Só se guarda o degrau que se FIRMOU (30 s jogando
+     nele): um tranco solto não condena o aparelho ao Leve por um mês. */
+  var CHAVE_DEGRAU = "ls-graficos-degrau-v1";
+  var VALIDADE_DEGRAU = 30 * 24 * 3600 * 1000;
+  function lerDegraus() {
+    try { return JSON.parse(localStorage.getItem(CHAVE_DEGRAU) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function degrauGuardado() {
+    var d = lerDegraus()[config.core];
+    if (!d || !(Date.now() - (Number(d.quando) || 0) < VALIDADE_DEGRAU)) return 0;
+    return Math.max(0, Math.min(3, Math.round(Number(d.degrau) || 0)));
+  }
+  function guardarDegrau(n) {
+    try {
+      var lista = lerDegraus();
+      lista[config.core] = { degrau: n, quando: Date.now() };
+      localStorage.setItem(CHAVE_DEGRAU, JSON.stringify(lista));
+    } catch (e) { /* sem armazenamento: começa do alto, como antes */ }
+  }
+  var degrauInicial = escolhaGraficos === "auto" ? degrauGuardado() : 0;
+  var degrauAnotado = degrauInicial, degrauDesde = 0;
+  var nivelAtual = escolhaGraficos !== "auto" ? escolhaGraficos
+    : degrauInicial >= 3 ? "leve" : degrauInicial >= 1 ? "medio" : "padrao";
   var dprReal = window.devicePixelRatio || 1;
   function dprLimitado() {
     var largura = window.innerWidth || 1, altura = window.innerHeight || 1;
@@ -474,13 +512,19 @@
     ObservadorLimitado.prototype = ObservadorDoNavegador.prototype;
     window.ResizeObserver = ObservadorLimitado;
   }
+  // o filtro que já está no emulador: trocar o filtro recompila o shader (um
+  // tranco de centenas de ms no celular). Padrão, médio e leve usam o mesmo
+  // filtro: entre eles só muda o tamanho da imagem, sem recompilar (seção 188)
+  var filtroAplicado = null;
   function aplicarGraficos(nivel, avisarTambem) {
     nivelAtual = nivel;
     var emu = window.EJS_emulator;
+    var filtro = GRAFICOS[nivel].filtro;
     try {
-      if (emu && emu.changeSettingOption && emu.menuOptionChanged) {
-        emu.changeSettingOption("shader", GRAFICOS[nivel].filtro);
-        emu.menuOptionChanged("shader", GRAFICOS[nivel].filtro);
+      if (filtro !== filtroAplicado && emu && emu.changeSettingOption && emu.menuOptionChanged) {
+        emu.changeSettingOption("shader", filtro);
+        emu.menuOptionChanged("shader", filtro);
+        filtroAplicado = filtro;
       }
     } catch (e) { /* o filtro fica o que estava */ }
     // o RetroArch mede de novo (com o orçamento novo)
@@ -514,6 +558,10 @@
   var DEGRAUS = ["padrao", "medio", "pulando", "leve"];
   function degrauAtual() { return nivelAtual === "leve" ? 3 : pulandoQuadros ? 2 : nivelAtual === "medio" ? 1 : 0; }
   function irAoDegrau(n, emu) {
+    degrauDesde = Date.now();
+    // a média dos últimos segundos é do degrau de antes: o degrau novo começa a conta do zero
+    // (sem isso, um tranco só fazia descer dois degraus em seguida)
+    amostrasQps = []; qpsAgora = null;
     var querPular = n >= 2;
     if (querPular !== pulandoQuadros && PULAR_QUADROS && emu && emu.gameManager && emu.gameManager.setVariable) {
       try { emu.gameManager.setVariable(PULAR_QUADROS[0], querPular ? PULAR_QUADROS[1] : (PULAR_QUADROS[2] || "disabled")); } catch (e) { /* segue */ }
@@ -572,6 +620,10 @@
     if (emu && emu.paused) return;
     var recuperados = ritmo.recuperados - vigiaDoPeso.ultimoRecuperado;
     vigiaDoPeso.ultimoRecuperado = ritmo.recuperados;
+    var desenhos = ritmo.desenhos - (vigiaDoPeso.ultimosDesenhos || 0);
+    vigiaDoPeso.ultimosDesenhos = ritmo.desenhos;
+    var pulos = ritmo.pulos - (vigiaDoPeso.ultimosPulos || 0);
+    vigiaDoPeso.ultimosPulos = ritmo.pulos;
     // os primeiros segundos não contam (abertura, núcleo ligando, jogo salvo carregando)
     if (Date.now() - jogandoDesde < 6000) { vigiaDoPeso.segundosPesados = 0; vigiaDoPeso.segundosFolgados = 0; return; }
     // muitos quadros recuperados E quadro pesado: é o aparelho (não só a tela a 30 Hz)
@@ -580,12 +632,30 @@
     // (o desenho volta rápido, mas o navegador demora a pedir o próximo) -- e é justamente
     // o caso em que menos pixels resolve
     var lento = qpsAgora !== null && qpsAgora < 45;
-    var pesado = (recuperados >= 8 && ritmo.trabalho >= 11) || lento;
-    var folgado = recuperados <= 1 && ritmo.trabalho < 7 && !lento;
+    var quadroPesado = recuperados >= 8 && ritmo.trabalho >= 11;
+    // A TELA AOS SOLAVANCOS (seção 188): a tela pulando batidas sem ritmo -- 4 ou mais pulos
+    // (uma batida chegando mais de 25 ms depois da outra) por segundo, misturados com batidas
+    // em dia. O jogo pode até andar na velocidade certa (o marca-passo corre atrás), mas a
+    // imagem sai aos trancos -- o "agarrando" -- e a média de quadros não acusa (fica acima de
+    // 45). É o aparelho que não pinta a imagem grande a tempo: menos pixels resolve. A tela de
+    // 30 Hz (toda batida a 33 ms: os pulos são quase todas) e a de 50 Hz (a cada 20 ms, sem
+    // pulos) não entram. No celular lento de teste: 26 a 52 batidas por segundo, 8 a 17
+    // pulos; um degrau abaixo, 60 batidas e nenhum pulo.
+    var telaAosTrancos = desenhos >= 20 && pulos >= 4 && pulos < desenhos * 0.8;
+    var pesado = quadroPesado || lento || telaAosTrancos;
+    // só "lento" (a média dos últimos 3 s abaixo de 45): pede 4 s seguidos, porque UM tranco
+    // de 1 s (o navegador limpando a memória, o save de 3 em 3 min) derruba a média por 3 s
+    // e não quer dizer que o aparelho é fraco (seção 188)
+    vigiaDoPeso.precisa = quadroPesado ? 3 : 4;
+    var folgado = recuperados <= 1 && ritmo.trabalho < 7 && !lento && !telaAosTrancos;
     vigiaDoPeso.segundosPesados = pesado ? vigiaDoPeso.segundosPesados + 1 : Math.max(0, vigiaDoPeso.segundosPesados - 1);
     vigiaDoPeso.segundosFolgados = folgado ? vigiaDoPeso.segundosFolgados + 1 : 0;
     var degrau = degrauAtual();
-    if (vigiaDoPeso.segundosPesados >= 3 && degrau < 3) {
+    if (degrau !== degrauAnotado && Date.now() - Math.max(degrauDesde, jogandoDesde) >= 30000) {
+      degrauAnotado = degrau;
+      guardarDegrau(degrau);
+    }
+    if (vigiaDoPeso.segundosPesados >= (vigiaDoPeso.precisa || 3) && degrau < 3) {
       vigiaDoPeso.segundosPesados = 0;
       // subiu há pouco e já pesou: o degrau de baixo é o deste aparelho (fica nele)
       if (vigiaDoPeso.subiuEm && Date.now() - vigiaDoPeso.subiuEm < 30000) vigiaDoPeso.travado = true;
@@ -961,7 +1031,20 @@
     var emu = window.EJS_emulator;
     // o jogo espera enquanto a pessoa escolhe (e volta de onde parou)
     try {
-      if (abrir && jogando && emu && !emu.paused) { emu.pause(); pausadoPeloMenu = true; }
+      if (abrir && jogando && emu && !emu.paused) {
+        pausadoPeloMenu = true;
+        // a foto ("Continuar de onde parou") sai no quadro seguinte e só então o jogo pausa:
+        // o tranco dela cai na hora em que o jogo para mesmo (seção 188)
+        var pausarAgora = function () {
+          if (opcoesAbertas && pausadoPeloMenu && !emu.paused) { try { emu.pause(); } catch (e) { /* segue */ } }
+        };
+        if (podeGuardarEstado()) {
+          renovarFoto();
+          setTimeout(pausarAgora, 60);
+        } else {
+          pausarAgora();
+        }
+      }
       if (!abrir && pausadoPeloMenu && emu) { pausadoPeloMenu = false; emu.play(); }
     } catch (e) { pausadoPeloMenu = false; }
     if (abrir) {
@@ -1514,6 +1597,30 @@
       pedidoDeFoto = function () {
         clearTimeout(relogio);
         var largura = 320, altura = Math.max(1, Math.round(largura * tela.height / tela.width));
+        // SEM TRANCO (seção 188): a cópia do WebGL fica na placa de vídeo (createImageBitmap, já
+        // pequena) e o JPEG sai fora do quadro (convertToBlob). O jeito antigo (drawImage num
+        // canvas comum + toDataURL) obrigava a esperar a placa de vídeo DENTRO do quadro do
+        // jogo: um tranco a cada 30 s (no teste, 1 s parado; num celular, alguns quadros).
+        if (window.createImageBitmap && window.OffscreenCanvas && OffscreenCanvas.prototype.convertToBlob) {
+          var copiaRapida;
+          try {
+            copiaRapida = createImageBitmap(tela, { resizeWidth: largura, resizeHeight: altura, resizeQuality: "medium" });
+          } catch (e) { ok(null); return; }
+          copiaRapida.then(function (bitmap) {
+            var fora = new OffscreenCanvas(largura, altura);
+            fora.getContext("2d").drawImage(bitmap, 0, 0);
+            if (bitmap.close) bitmap.close();
+            return fora.convertToBlob({ type: "image/jpeg", quality: 0.72 });
+          }).then(function (blob) {
+            return new Promise(function (pronto, falha) {
+              var leitor = new FileReader();
+              leitor.onload = function () { pronto(leitor.result); };
+              leitor.onerror = falha;
+              leitor.readAsDataURL(blob);
+            });
+          }).then(ok, function () { ok(null); });
+          return;
+        }
         var copia = document.createElement("canvas");
         copia.width = largura; copia.height = altura;
         copia.getContext("2d").drawImage(tela, 0, 0, largura, altura);
@@ -1534,12 +1641,15 @@
       .then(function (ok) { salvando = null; return ok; }, function () { salvando = null; return false; });
     return salvando;
   }
-  /* A foto de onde a pessoa está fica pronta na memória (a cada 30 s): a saída não espera por ela. */
+  /* A foto de onde a pessoa está fica pronta na memória: a saída não espera por ela. Copiar a
+     tela do WebGL faz a placa de vídeo parar o que está fazendo (no teste, 0,6 a 1 s sem quadro;
+     num celular, alguns quadros) -- e era a cada 30 s, no meio da partida: o "jogo agarrando"
+     de meio em meio minuto. Agora a foto sai só quando o jogo já vai parar de qualquer jeito
+     (o menu ⋯ abrindo, que pausa o jogo) e junto do save de 3 em 3 minutos (seção 188). */
   function renovarFoto() {
-    if (!podeGuardarEstado() || document.visibilityState !== "visible" || Date.now() - jogandoDesde < 6000) return;
-    tirarFoto().then(function (foto) { if (foto) ultimaFoto = foto; });
+    if (!podeGuardarEstado() || document.visibilityState !== "visible" || Date.now() - jogandoDesde < 6000) return Promise.resolve(null);
+    return tirarFoto().then(function (foto) { if (foto) ultimaFoto = foto; return foto; });
   }
-  setInterval(renovarFoto, 30000);
   // para o app (app-jogos.js): fechar o jogo pela biblioteca também guarda o ponto
   window.LSJogoSalvar = function () { return salvarAgora(); };
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") salvarAgora(); });
@@ -1547,7 +1657,11 @@
   // e a cada 3 minutos jogando: tirar o estado do console é um tranco (o do N64 e o do PSP têm
   // dezenas de MB); a cada minuto, era um engasgo por minuto. Sair da aba, trocar de app e
   // Voltar continuam guardando na hora.
-  setInterval(function () { if (document.visibilityState === "visible") salvarAgora(); }, 180000);
+  setInterval(function () {
+    if (document.visibilityState !== "visible") return;
+    // a foto e o estado no mesmo instante: um tranco só, e não dois
+    renovarFoto().then(function () { salvarAgora(); });
+  }, 180000);
 
   /* ---------------------------------------------------------------- começar */
   var comecando = false;
@@ -1748,6 +1862,8 @@
 
   function comecou() {
     jogando = true;
+    // o degrau guardado com o pulo de quadros: o núcleo só aceita depois de ligado
+    if (escolhaGraficos === "auto" && degrauInicial === 2) irAoDegrau(2, window.EJS_emulator);
     // o recado de deitar o celular só com o jogo na tela (o giro automático tem um instante para agir)
     setTimeout(conferirGiro, 1200);
     if (!discosProntos) {
@@ -1779,7 +1895,6 @@
         jogandoDesde = Date.now();
       }, 120);
     }
-    setTimeout(renovarFoto, 9000);
     // a abertura sai quando a apresentação termina (ou na hora, se já terminou)
     apresentacao.then(function () {
       abertura.classList.add("is-saindo");

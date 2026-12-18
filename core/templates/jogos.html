@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static interno_extras humanize %}
+{% load static interno_extras humanize fotos %}
 
 {% block title %}{% if jogo_escolhido and busca.titulo %}{{ busca.titulo }}{% elif jogo_escolhido %}{{ atual.titulo }}: jogue a prévia | Lazer &amp; Sport Jogos{% else %}Jogos online grátis: boliche, boxe, basquete e mais | Lazer &amp; Sport{% endif %}{% endblock %}
 
@@ -86,7 +86,7 @@
                 {# jogo que a equipe subiu: link normal para a página dele (sem data-sim-jogo) #}
                 <li>
                     <a class="sim-opcao sim-opcao--externo" href="{{ jogo.url }}" style="--cor-jogo: {{ jogo.cor }}">
-                        <img src="{{ jogo.capa }}" alt="" width="96" height="96" loading="lazy" decoding="async">
+                        <img src="{{ jogo.capa|foto:240 }}" alt="" width="96" height="96" loading="lazy" decoding="async">
                         <span class="sim-opcao-texto">
                             <strong>{{ jogo.titulo }}</strong>
                             <small><i class="fa-solid fa-gamepad" aria-hidden="true"></i> Jogar no site</small>

@@ -1592,6 +1592,19 @@ def opcoes_no_computador(codigo):
     return opcoes
 
 
+#: Os núcleos que o EmulatorJS abre na versão WebGL 2 ("<núcleo>-wasm.data"); todos os
+#: outros vão na "legacy" ("<núcleo>-legacy-wasm.data"). Quem decide é o relatório de cada
+#: núcleo (data/cores/reports/<núcleo>.json, "defaultWebGL2") e o PSP, que só roda em WebGL 2.
+#: O site ADIANTA o núcleo antes do Jogar: com o nome errado baixava os dois (2 MB em vez de
+#: 1 MB no NES, no Game Boy, no GBA...). Há teste conferindo esta lista com os relatórios.
+NUCLEOS_WEBGL2 = frozenset({"melonds", "mupen64plus_next", "pcsx_rearmed", "ppsspp"})
+
+
+def nucleo_em_webgl2(nucleo):
+    """O núcleo abre na versão WebGL 2 (quando o navegador tem)? Senão, na "legacy"."""
+    return nucleo in NUCLEOS_WEBGL2
+
+
 def origem_do_nucleo(codigo):
     """O endereço (pasta) do núcleo quando ele não mora no site; "" quando mora."""
     sistema = SISTEMAS.get(codigo)

@@ -201,7 +201,22 @@
        3. Skeleton das imagens
        --------------------------------------------------------------------- */
 
+    /* O brilho só anda na foto que está na tela (ls-reveal.css, parte 7;
+       LEIA-ME-V10, seção 188): a de baixo, que ainda nem começou a baixar,
+       fica com a cor de espera parada -- sem repintar a cada quadro. */
+    var vigiaDoBrilho = null;
+    if ("IntersectionObserver" in window) {
+        vigiaDoBrilho = new IntersectionObserver(function (entradas) {
+            entradas.forEach(function (entrada) {
+                entrada.target.classList.toggle("is-na-tela", entrada.isIntersecting);
+            });
+        });
+        document.documentElement.classList.add("ls-skeleton-vigiado");
+    }
+
     function encerrarSkeleton(img, falhou) {
+        if (vigiaDoBrilho) vigiaDoBrilho.unobserve(img);
+        img.classList.remove("is-na-tela");
         img.classList.remove("ls-img-skeleton");
         img.classList.add(falhou ? "is-failed" : "is-loaded");
     }
@@ -223,6 +238,7 @@
         }
 
         img.classList.add("ls-img-skeleton");
+        if (vigiaDoBrilho) vigiaDoBrilho.observe(img);
 
         img.addEventListener("load", function () {
             encerrarSkeleton(img, false);

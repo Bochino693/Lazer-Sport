@@ -236,7 +236,11 @@ MIDDLEWARE = [
     # Liga, na primeira visita de cada processo, a linha de fundo que lê os
     # avisos dos outros processos (fotos trocadas: o cache recomeça, seção 131).
     "core.sinais.SinaisMiddleware",
-    "django.middleware.gzip.GZipMiddleware",
+    # O GZip do Django, menos para o static e para o que já vem comprimido
+    # (núcleos do emulador, fotos, sons, fontes): esses passavam por ele e
+    # eram comprimidos de novo a cada pedido, sem economizar nada e sem o
+    # Content-Length (core/compressao.py, LEIA-ME-V10 seção 188).
+    "core.compressao.GZipSeletivoMiddleware",
     # Robôs de IA, programas de cópia e quem caiu na armadilha ficam fora dos
     # jogos (antes do WhiteNoise: os arquivos dos jogos da casa passam por ele).
     "core.escudo_jogos.EscudoDosJogosMiddleware",

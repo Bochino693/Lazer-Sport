@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static interno_extras %}
+{% load static interno_extras fotos %}
 
 {% block title %}{{ jogo.titulo }}: jogue grátis no site | Lazer &amp; Sport Games{% endblock %}
 {% block main_class %} content-section--full{% endblock %}
@@ -203,7 +203,7 @@
         <div class="jc-outros-grade">
             {% for outro in parecidos %}
             <a class="jc-mini" href="{{ outro.url }}" style="--cor-jogo: {{ outro.cor }}">
-                {% if outro.capa %}<img src="{{ outro.capa }}" alt="" width="72" height="72" loading="lazy" decoding="async">{% else %}<i class="fa-solid fa-gamepad" aria-hidden="true"></i>{% endif %}
+                {% if outro.capa %}<img src="{{ outro.capa|foto:240 }}" alt="" width="72" height="72" loading="lazy" decoding="async">{% else %}<i class="fa-solid fa-gamepad" aria-hidden="true"></i>{% endif %}
                 <span>{{ outro.titulo }}</span>
                 <small>{{ outro.plataforma }}</small>
             </a>
