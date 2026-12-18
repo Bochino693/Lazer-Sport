@@ -16299,13 +16299,21 @@ COMO FOI PROVADO.
   * O PROGRAMA NO WINDOWS (execução 50350850812): 714 testes, a montagem
     do .exe, a abertura nos três modos de janela, os 116 arquivos e a
     troca (desfaz quando o novo não abre, troca quando abre).
+  * A PUBLICAÇÃO E A TROCA DEPOIS DELA (execução 50364271484, na main
+    do Gerador). O build repetiu tudo, publicou a 2.1.8 na release "app"
+    (14.441.291 bytes, sha256 b806f617...0c7f7e) e a prova nova rodou
+    sozinha: o .exe 2.1.7 que estava publicado, com login salvo e
+    aberto como pelo atalho, avisou ("Saiu a versão 2.1.8"), baixou do
+    GitHub, trocou e reabriu sozinho em 7 segundos; a versão nova
+    disse que abriu em 1 segundo.
 
 O QUE NÃO FOI PROVADO.
   * POR QUE NÃO TROCOU NO PC DO DONO. Não vi a tela nem o log dele.
     Falta a foto de Este PC depois de "Conferir agora", ou o arquivo
     C:\LazerSport\gerador\logs\gerador.log.
   * SE O GERADOR QUE ELE TEM (2.1.6 ou 2.1.7) TROCA SOZINHO PARA A
-    2.1.8. A espera de 45 s mora na versão instalada; a 2.1.8 abre mais
+    2.1.8 NO PC DELE. Num Windows limpo a 2.1.7 trocou (acima). No PC
+    dele a espera de 45 s mora na versão instalada; a 2.1.8 abre mais
     leve, o que ajuda, mas pode ser preciso baixar pelo site mais uma
     vez. Da 2.1.8 em diante a espera é a de três minutos.
   * O "Ver o código" no .exe aberto no PC do dono (foi conferido na tela
