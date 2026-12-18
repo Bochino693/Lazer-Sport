@@ -16307,15 +16307,15 @@ COMO FOI PROVADO.
     GitHub, trocou e reabriu sozinho em 7 segundos; a versão nova
     disse que abriu em 1 segundo.
 
+NO PC DO DONO (18/12/2026, depois de a 2.1.8 sair). Perguntado se o
+Gerador dele tinha trocado sozinho para a 2.1.8, o dono respondeu:
+"Trocou sozinho." É o relato dele; não vi a tela nem o log.
+
 O QUE NÃO FOI PROVADO.
-  * POR QUE NÃO TROCOU NO PC DO DONO. Não vi a tela nem o log dele.
-    Falta a foto de Este PC depois de "Conferir agora", ou o arquivo
-    C:\LazerSport\gerador\logs\gerador.log.
-  * SE O GERADOR QUE ELE TEM (2.1.6 ou 2.1.7) TROCA SOZINHO PARA A
-    2.1.8 NO PC DELE. Num Windows limpo a 2.1.7 trocou (acima). No PC
-    dele a espera de 45 s mora na versão instalada; a 2.1.8 abre mais
-    leve, o que ajuda, mas pode ser preciso baixar pelo site mais uma
-    vez. Da 2.1.8 em diante a espera é a de três minutos.
+  * POR QUE NÃO TINHA TROCADO DA 2.1.6 PARA A 2.1.7 NO PC DO DONO. Não
+    vi a tela nem o log dele daquela vez. A demora para abrir (acima)
+    combina com o que aconteceu -- a 2.1.8, mais leve, trocou --, mas
+    não foi confirmada.
   * O "Ver o código" no .exe aberto no PC do dono (foi conferido na tela
     de verdade no Linux e, no Windows, pelos testes e pela abertura).
 
