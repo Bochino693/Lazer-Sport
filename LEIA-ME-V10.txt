@@ -15762,3 +15762,139 @@ ele ficou na tela do serial, e o quiosque funcionou assim mesmo), logo
 também não o QUIOSQUE ligado e desligado pelas configurações do jogo nem
 a pergunta do Android 10 em diante que ele abre; os Androids 8, 10, 12 e
 13; o motor ARM no 7.1 e no 9.
+
+
+187. UM TOQUE EM JOGAR JÁ É A TELA CHEIA, E AS OPÇÕES NUM BOTÃO DISCRETO
+==========================================================================
+
+O PEDIDO DO DONO (18/12/2026). "Em relação aos jogos: de primeira não
+entra no modo tela cheia, sempre abre as opções lá do jogo. Quero algo
+mais reservado e conciso."
+
+O QUE ERA (visto no site no ar, no PC de 1366 px e em celular emulado,
+prints tc-antes-*).
+  * JOGO HTML5 CADASTRADO (2048, Cobrinha...). O Jogar da página do jogo
+    nunca pedia tela cheia: ela só existia num botão à parte, por cima
+    do jogo, e o clique do Jogar ainda esperava uma consulta ao servidor
+    (a jogada grátis) antes de montar o quadro. Depois dessa espera o
+    navegador já não aceita o pedido de tela cheia (ele só vale dentro do
+    próprio toque).
+  * CONSOLES (NES, SNES, GB, PS1...). O Jogar trocava de página para
+    /emulador/ (todo console era "tela própria"). Na troca o toque se
+    perdia: era preciso um SEGUNDO Jogar lá dentro, e no celular em pé
+    aparecia uma tela inteira "Gire o celular" com o botão "Jogar em pé
+    assim mesmo".
+  * NO COMPUTADOR ninguém pedia tela cheia (nem o reprodutor nem o app
+    /jogos/): só o celular pedia.
+  * "SEMPRE ABRE AS OPÇÕES". O EmulatorJS abre a barra de menu dele ao
+    começar (Reiniciar, Pausar, Salvar o jogo, Carregar, Controles,
+    volume, Menu de atalho, Ajustes) e só a esconde se o jogo não estiver
+    pausado. Como o site deixa o emulador pausado até o Jogar, a barra
+    ficava presa aberta, por cima do jogo; no toque com mais de 575 px de
+    largura ela nunca fechava. Junto vinha a barra de cima do site, com
+    seis botões, e o aviso "Em Comandos, lá em cima...".
+
+O QUE FOI FEITO.
+  * UM TOQUE. O Jogar pede a tela cheia no próprio toque, ANTES de
+    qualquer consulta: na página do jogo cadastrado (jogo-cadastrado.js,
+    entrarCheio), no app /jogos/ (app-jogos.js, para todo aparelho) e na
+    máquina dos jogos da casa (console.js, o Jogar da capa). Onde não há
+    a API de tela cheia (o Safari do iPhone), o palco cobre a tela pelo
+    CSS (position fixed, inset 0, 100dvh, as margens seguras do aparelho)
+    e o voltar do celular sai dela (uma entrada no histórico). Se a
+    jogada não for liberada (sem jogadas grátis, ficha), a tela cheia sai
+    e o portão de sempre aparece.
+  * CONSOLE NO PALCO DA PÁGINA. O console comum agora roda no quadro da
+    própria página do jogo (o mesmo palco do HTML5), com ?jogar=1: o
+    reprodutor começa sozinho quando fica pronto, sem segundo Jogar. Só
+    PSP e DOS (núcleo de várias linhas, que precisa da página isolada) e
+    o Android na nuvem continuam saindo para a página deles
+    (views_jogos.py, tela_propria). O app /jogos/ também manda o jogo
+    cadastrado já jogando (a chave "cadastrado" no índice da biblioteca,
+    portal_jogos.py) e esconde o botão "Biblioteca" por cima, porque o
+    menu do jogo tem "Sair do jogo".
+  * O BOTÃO DISCRETO. As opções ficam num único botão redondo de 40 px
+    (três pontinhos) no canto de cima à direita. Ele esmaece depois de 3
+    segundos e acende de novo ao mexer o mouse ou tocar. Abre um menu
+    curto, escuro, que fecha com toque fora ou Esc:
+      - jogo HTML5: Tela cheia / Sair da tela cheia, Comandos (quando o
+        jogo tem), Presentes e pontos (o relógio dos presentes, quando há)
+        e Sair do jogo;
+      - console: Tela cheia, Comandos, Imagem, Ajustar o controle (no
+        celular), Salvar e ajustes e Sair do jogo. Com o menu aberto o
+        jogo espera (pausa) e volta ao fechar.
+    Os botões soltos de antes (.jc-tela-cheia, .jc-comandos-botao e a
+    barra de cima do reprodutor, com a alça) saíram.
+  * O MENU DO EMULATORJS SÓ QUANDO PEDIDO. Sem mexer no vendor: o
+    reprodutor fecha o menu dele ao ligar e ao soltar o jogo
+    (fecharMenuDoEmulador), o CSS o esconde enquanto o corpo não tiver
+    .is-menu-emulador, e "Salvar e ajustes" é que o abre (emu.menu.open).
+    Um toque fora dele o fecha. Nada se perdeu: salvar, carregar,
+    reiniciar, volume, controles e ajustes continuam lá.
+  * SEM AVISO POR CIMA NO COMEÇO. Só "Controle conectado" quando há um
+    controle ligado. O "Gire o celular" virou um recado pequeno no alto
+    ("Deite o celular para o jogo ficar maior", com X), que não pega os
+    toques do jogo, aparece só com o jogo rodando e some em 4,5 s. No
+    Android em tela cheia o aparelho já gira sozinho (screen.orientation).
+  * SAIR. Esc, o voltar do celular e o item do menu tiram da tela cheia;
+    o jogo continua na página, rolada para mostrar o palco abaixo do topo
+    fixo do site. "Sair do jogo" guarda o progresso (LSJogoSalvar), tira
+    o quadro e devolve a capa com o Jogar (ou fecha o jogo no app).
+  * A MÁQUINA DA CASA (Strike Kids e os outros). O Jogar da capa entra em
+    tela cheia; no iPhone e dentro do app, pelo CSS
+    (.console-gabinete--cheio). A seção da máquina solta a transformação
+    da revelação ao rolar e o content-visibility enquanto cobre a tela
+    (os dois prendiam o position fixed dentro da seção). O Esc sai.
+  * DE PASSAGEM. A intro dos jogos fechava o som duas vezes ("Cannot
+    close a closed AudioContext" no console): agora fecha uma vez só
+    (intro-jogos.js, fecharSom).
+  * O QUE CONTINUA IGUAL. Recompensas, baú, anúncios premiados, fichas,
+    relógio dos presentes, jogadas grátis, salvar e os avisos
+    obrigatórios. Nenhuma migração.
+
+ARQUIVOS.
+  core/views_jogos.py (tela_propria; "cadastrado" no índice)
+  core/portal_jogos.py (a chave "cadastrado" nos cartões)
+  core/templates/jogo_cadastrado.html (o botão e o menu)
+  core/static/site/paginas/jogo-cadastrado.js e .css (tela cheia no
+    toque, o menu, a ponte window.LSPalcoJogo para o reprodutor)
+  core/templates/jogo_emulador.html, core/static/site/paginas/
+    jogo-emulador.js e .css (o botão, o menu, o menu do EmulatorJS, o
+    começo sozinho, o recado de girar)
+  core/static/site/paginas/app-jogos.js (tela cheia em todo aparelho,
+    ?jogar=1)
+  core/static/site/arena/console.js e core/static/site/paginas/jogos.css
+    (a máquina da casa)
+  core/static/site/paginas/intro-jogos.js (o som da intro)
+  core/tests_jogos_um_toque.py (novo)
+
+COMANDOS.
+  DJANGO_SETTINGS_MODULE=lazer.settings_test /home/user/.venv-ls/bin/python manage.py test core.tests_jogos_um_toque --parallel 1
+  DJANGO_SETTINGS_MODULE=lazer.settings_test /home/user/.venv-ls/bin/python manage.py test core sistema_interno contas rh --parallel 1
+
+TESTES. core/tests_jogos_um_toque.py, 10 testes: o console comum sem
+data-jogo-tela-propria (o caso que deu errado) e o PSP com ele; o botão
+e o menu nascem fechados, com os quatro itens; os botões soltos saíram;
+o reprodutor com o botão, o menu fechado e o recado curto de girar; a
+chave "cadastrado" no índice; as peças dos scripts (tela cheia no toque,
+jogar=1, LSPalcoJogo, o menu do EmulatorJS escondido, a máquina da casa);
+nada de alert/confirm; os ícones novos em icones.txt.
+
+CONFERIDO DE VERDADE (Playwright, servidor local com banco de teste e
+jogos de licença livre; PC 1366 px, Pixel 7 e iPhone 13 emulados, o
+iPhone sem a API de tela cheia). 2048: tela cheia no primeiro toque,
+nenhum menu aberto sozinho, o botão esmaece, o menu abre, Comandos abre,
+sai e volta da tela cheia, Esc e voltar devolvem o jogo à página, "Sair
+do jogo" volta à capa. Thwaite (NES): um toque, tela cheia, sem sair da
+página, o jogo começa sozinho, sem o menu do EmulatorJS nem aviso; o
+menu curto pausa o jogo; "Salvar e ajustes" abre o menu do emulador e um
+toque fora o fecha; Comandos; sair da tela cheia; "Sair do jogo" volta à
+capa. App /jogos/: 2048 e Thwaite abrem em tela cheia e jogando no
+primeiro toque, sem o "Biblioteca" por cima, e "Sair do jogo" volta à
+biblioteca. Strike Kids: o Jogar da capa entra em tela cheia (API no PC
+e no Pixel; CSS no iPhone), o Esc e o botão saem. Prints tc-depois-*.
+NÃO CONFERIDO: o Safari e aparelhos de verdade (o giro automático do
+Android só se vê num aparelho); os núcleos baixados do jsDelivr (SNES,
+bloqueado no ambiente de teste); PSP e DOS, que continuam com a página
+isolada e o segundo Jogar dela. Os jogos da casa, dentro do app, não
+começam sozinhos (abrem na capa da máquina, como antes).

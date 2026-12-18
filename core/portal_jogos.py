@@ -199,6 +199,8 @@ def _cartao_da_casa(jogo):
         "cor": jogo.get("cor") or "#3fd0ff",
         "url": jogo["url"],
         "tipo": "nosso",
+        # o jogo da casa abre o simulador dele (core/arena); o cadastrado, a página jogo_cadastrado
+        "cadastrado": False,
         "familias": ["nosso"],
         "plataforma": "Lazer & Sport",
         "sigla": "L&S",
@@ -243,6 +245,8 @@ def _cartao_cadastrado(jogo):
         "cor": jogo.get("cor") or "#3fd0ff",
         "url": jogo["url"],
         "tipo": tipo,
+        # a página dele (jogo_cadastrado) começa o jogo sozinha quando o launcher pede (seção 187)
+        "cadastrado": True,
         "familias": familias,
         "console": console,
         "plataforma": jogo.get("sistema") or ("Lazer & Sport" if tipo == "nosso" else "HTML5"),

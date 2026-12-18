@@ -55,8 +55,12 @@
   var dentroDeQuadro = window.self !== window.top;
   // DENTRO DO APP (o launcher /jogos/ abre o jogo por cima da biblioteca): Voltar volta à
   // biblioteca e a tela cheia é a do app inteiro -- assim ela não fecha entre um e outro
+  // NO PALCO DA PÁGINA DO JOGO (jogo-cadastrado.js, seção 187): o mesmo jeito, com LSPalcoJogo
   var app = null;
-  try { if (dentroDeQuadro && window.parent.LSApp) app = window.parent.LSApp; } catch (e) { app = null; }
+  try { if (dentroDeQuadro) app = window.parent.LSApp || window.parent.LSPalcoJogo || null; } catch (e) { app = null; }
+  // QUEM JÁ TOCOU EM JOGAR (no launcher ou na página do jogo) não toca de novo aqui: o jogo
+  // começa sozinho assim que estiver pronto (seção 187)
+  var tocouJogar = /[?&]jogar=1(&|$)/.test(location.search);
   var jogando = false;
 
   corpo.classList.add("is-abrindo");
@@ -894,14 +898,20 @@
     atualizarBotaoCheia();
   }
 
-  var girarIgnorado = false;
+  /* Em pé, o jogo continua jogável: o recado de deitar o celular é pequeno, no alto, não tapa
+     nada e some sozinho em alguns segundos (seção 187; antes era uma tela inteira com botão). */
+  var girarIgnorado = false, girarRelogio = 0;
   function conferirGiro() {
     if (!girar) return;
-    var precisa = celular && !emPe && !girarIgnorado && consulta("(orientation: portrait)");
+    var precisa = celular && jogando && !emPe && !girarIgnorado && consulta("(orientation: portrait)");
+    if (precisa && girar.hidden) {
+      clearTimeout(girarRelogio);
+      girarRelogio = setTimeout(function () { girarIgnorado = true; girar.hidden = true; }, 4500);
+    }
     girar.hidden = !precisa;
   }
   if (girar) {
-    $("[data-pl-girar-ignorar]").addEventListener("click", function () { girarIgnorado = true; conferirGiro(); });
+    $("[data-pl-girar-ignorar]").addEventListener("click", function () { girarIgnorado = true; clearTimeout(girarRelogio); conferirGiro(); });
     window.addEventListener("resize", conferirGiro);
     window.addEventListener("orientationchange", conferirGiro);
   }
@@ -918,40 +928,106 @@
     if (e.target.closest("button") && e.detail > 0) setTimeout(devolverFoco, 0); // clique de mouse ou toque
   });
 
-  /* ---------------------------------------------------------------- a barra de cima */
+  /* ---------------------------------------------------------------- o menu do jogo (seção 187)
+     Por cima do jogo, só o botão pequeno do canto: aceso no começo e ao mexer o mouse (ou ao
+     tocar nele), esmaece sozinho depois de uns segundos. As opções -- Tela cheia, Comandos,
+     Imagem, Ajustar o controle, Salvar e ajustes e Sair do jogo -- ficam no menu curto, que
+     só abre quando a pessoa pede; enquanto ele está aberto, o jogo espera. Os nomes antigos
+     (mostrarBarra / esconderBarra) seguem: agora acendem e esmaecem o botão. */
+  var botaoMais = $("[data-pl-mais]");
+  var fundoOpcoes = $("[data-pl-opcoes-fundo]");
   var tempoBarra = null;
-  var alca = null;
+  var opcoesAbertas = false;
+  var pausadoPeloMenu = false;
   function esconderBarra() {
-    if (!jogando || (painel && !painel.hidden) || barra.matches(":hover") || barra.contains(document.activeElement)) return;
-    barra.classList.add("is-escondida");
-    if (alca) alca.hidden = false;
+    if (!botaoMais) return;
+    var ocupado = !jogando || opcoesAbertas || (painel && !painel.hidden) || (menuImagem && !menuImagem.hidden) ||
+      botaoMais.matches(":hover") || document.activeElement === botaoMais;
+    if (ocupado) { mostrarBarra(); return; }
+    botaoMais.classList.add("is-quieto");
   }
   function mostrarBarra(tempo) {
-    barra.classList.remove("is-escondida");
-    if (alca) alca.hidden = true;
+    if (!botaoMais) return;
+    botaoMais.classList.remove("is-quieto");
     clearTimeout(tempoBarra);
-    tempoBarra = setTimeout(esconderBarra, tempo || (celular ? 4000 : 2600));
+    tempoBarra = setTimeout(esconderBarra, tempo || 3000);
   }
-  if (celular) {
-    // no celular a barra volta por uma alça no alto (um toque no jogo é botão do controle)
-    alca = document.createElement("button");
-    alca.type = "button";
-    alca.className = "pl-alca";
-    alca.hidden = true;
-    alca.setAttribute("aria-label", "Mostrar a barra (Voltar, Comandos, Tela cheia)");
-    alca.addEventListener("click", function () { mostrarBarra(); });
-    corpo.appendChild(alca);
-  } else {
-    document.addEventListener("mousemove", function () { if (jogando) mostrarBarra(); }, { passive: true });
+  function abrirOpcoes(abrir) {
+    if (!botaoMais) return;
+    opcoesAbertas = !!abrir;
+    barra.hidden = !abrir;
+    if (fundoOpcoes) fundoOpcoes.hidden = !abrir;
+    botaoMais.setAttribute("aria-expanded", abrir ? "true" : "false");
+    var emu = window.EJS_emulator;
+    // o jogo espera enquanto a pessoa escolhe (e volta de onde parou)
+    try {
+      if (abrir && jogando && emu && !emu.paused) { emu.pause(); pausadoPeloMenu = true; }
+      if (!abrir && pausadoPeloMenu && emu) { pausadoPeloMenu = false; emu.play(); }
+    } catch (e) { pausadoPeloMenu = false; }
+    if (abrir) {
+      atualizarBotaoCheia(); // a tela inteira do palco (CSS, no iPhone) não avisa quando muda
+      if (menuImagem && !menuImagem.hidden) abrirMenuImagem(false);
+      var primeiro = barra.querySelector(".pl-barra-acoes > :not([hidden])");
+      if (primeiro) primeiro.focus({ preventScroll: true });
+      mostrarBarra(60000);
+    } else {
+      mostrarBarra();
+    }
   }
-  barra.addEventListener("focusin", function () { mostrarBarra(8000); });
+  if (botaoMais) {
+    botaoMais.addEventListener("click", function () {
+      abrirOpcoes(!opcoesAbertas);
+      if (!opcoesAbertas) devolverFoco();
+    });
+    if (fundoOpcoes) fundoOpcoes.addEventListener("click", function () { abrirOpcoes(false); devolverFoco(); });
+    // a escolha fecha o menu ANTES da ação dela (Comandos, Imagem e o controle abrem por cima)
+    barra.addEventListener("click", function (e) {
+      if (e.target.closest("button, a")) abrirOpcoes(false);
+    }, true);
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && opcoesAbertas) { e.stopPropagation(); abrirOpcoes(false); botaoMais.focus({ preventScroll: true }); }
+    }, true);
+    botaoMais.addEventListener("focus", function () { mostrarBarra(8000); });
+    // no computador, o mouse acende o botão; no celular, ele fica esmaecido no canto, a um toque
+    if (!celular) document.addEventListener("mousemove", function () { if (jogando) mostrarBarra(); }, { passive: true });
+  }
 
-  /* "Salvar e ajustes": a barra do emulador (salvar e carregar o jogo, som, filtro de imagem) */
+  /* O MENU DO EMULATORJS (a barra de baixo dele: reiniciar, pausar, salvar, carregar, volume,
+     ajustes) ficava ABERTO sozinho: ele o abre ao ligar o jogo e só o fecha depois de 3 s se
+     o jogo estiver rodando -- e o site deixa o jogo parado até o Jogar, então ficava na tela,
+     no celular por cima do Jogar. Agora ele só aparece quando a pessoa pede ("Salvar e
+     ajustes"): o CSS o esconde (.pl:not(.is-menu-emulador)) e o mouse não o acende mais. */
+  function fecharMenuDoEmulador() {
+    var emu = window.EJS_emulator;
+    try { if (emu && emu.menu) emu.menu.close(); } catch (e) { /* segue */ }
+    corpo.classList.remove("is-menu-emulador");
+  }
+  var vigiaDoMenu = null;
+  function vigiarMenuDoEmulador() {
+    var barraDele = document.querySelector("#jogo .ejs_menu_bar");
+    if (!barraDele || vigiaDoMenu) return;
+    // quando ele se fecha (sozinho ou pelo toque), volta a ficar escondido
+    vigiaDoMenu = new MutationObserver(function () {
+      if (barraDele.classList.contains("ejs_menu_bar_hidden")) corpo.classList.remove("is-menu-emulador");
+    });
+    vigiaDoMenu.observe(barraDele, { attributes: true, attributeFilter: ["class"] });
+  }
+  // um toque fora dele (no jogo) fecha; dentro dele, nas janelas e nos ajustes dele, não
+  document.addEventListener("pointerdown", function (e) {
+    if (!corpo.classList.contains("is-menu-emulador")) return;
+    if (e.target.closest && e.target.closest(".ejs_menu_bar, .ejs_settings_parent, .ejs_popup_container, .ejs_context_menu, [data-pl-mais], [data-pl-barra]")) return;
+    fecharMenuDoEmulador();
+  }, true);
+
+  /* "Salvar e ajustes": a barra do emulador (salvar e carregar o jogo, som, ajustes) */
   if (botaoMenu) {
     botaoMenu.hidden = true;
     botaoMenu.addEventListener("click", function () {
       var emu = window.EJS_emulator;
-      if (emu && emu.menu) emu.menu.open(); // ela some sozinha depois de uns segundos
+      if (!emu || !emu.menu) return;
+      vigiarMenuDoEmulador();
+      corpo.classList.add("is-menu-emulador");
+      emu.menu.open(true); // fica até a pessoa tocar fora dele
     });
   }
 
@@ -1136,7 +1212,7 @@
     dicaPronto.textContent = controleLigado()
       ? (progressoSalvo && botaoContinuar ? "No controle: A continua de onde parou, Y começa do início." : "Aperte A no controle ou toque em Jogar.")
       : celular ? (podeTelaCheia ? "Abre em tela cheia, " + (emPe ? "em pé." : "deitado.") : "Deite o celular para ver maior.")
-        : "Ou aperte Enter. Um controle de Xbox ligado no computador também vale.";
+        : (podeTelaCheia ? "Abre em tela cheia. " : "") + "Ou aperte Enter; um controle de Xbox também vale.";
   }
   function acertarControle() {
     var tem = controleLigado();
@@ -1497,6 +1573,7 @@
     var emu = window.EJS_emulator;
     // parado e calado até o Jogar (a apresentação roda sem dividir o processador)
     try { if (emu) emu.pause(true); } catch (e) { /* segue */ }
+    fecharMenuDoEmulador();
     if (avisarConsolePronto) avisarConsolePronto();
   }
   /* O som do emulador nasce "suspenso" (ele ligou sem toque): o toque em Jogar libera. */
@@ -1515,6 +1592,7 @@
     var emu = window.EJS_emulator;
     liberarSom();
     try { if (emu) emu.play(true); } catch (e) { /* segue */ }
+    fecharMenuDoEmulador();
     comecou();
   }
   function opcoesDaApresentacao() {
@@ -1609,7 +1687,8 @@
     perguntandoGratis = true;
     // o toque vale agora (o som e a tela cheia pedem o toque, e a resposta chega depois)
     liberarSom();
-    if (celular && podeTelaCheia && !emTelaCheia()) entrarTelaCheia().catch(function () { /* segue */ });
+    // a tela cheia vem no toque (no celular e no computador): depois da resposta, o navegador já não deixa
+    if (podeTelaCheia && !emTelaCheia()) entrarTelaCheia().catch(function () { /* segue */ });
     botaoJogar.setAttribute("aria-busy", "true");
     gastarJogadaGratis().then(function (resposta) {
       perguntandoGratis = false;
@@ -1634,8 +1713,8 @@
     estadoParaCarregar = continuar && progressoSalvo ? progressoSalvo.estado : null;
     pronto.hidden = true;
     liberarSom();
-    // no celular, o toque abre a tela cheia deitada
-    if (celular && podeTelaCheia && !emTelaCheia()) entrarTelaCheia().catch(function () { /* segue */ });
+    // o toque abre a tela cheia (deitada no celular), no computador também (seção 187)
+    if (podeTelaCheia && !emTelaCheia()) entrarTelaCheia().catch(function () { /* segue */ });
     // "LAZER & SPORT GAMES apresenta", com o processador só para ela; depois, o jogo
     if (window.LSIntroJogos) {
       abertura.classList.add("is-apresentando");
@@ -1669,6 +1748,8 @@
 
   function comecou() {
     jogando = true;
+    // o recado de deitar o celular só com o jogo na tela (o giro automático tem um instante para agir)
+    setTimeout(conferirGiro, 1200);
     if (!discosProntos) {
       avisar("Começou pelo disco 1. O disco 2 baixa enquanto você joga.", 5000);
       setTimeout(baixarDiscosDepois, 3000);
@@ -1725,11 +1806,8 @@
       if (/núcleo|Backend Core/i.test(el.textContent)) el.style.display = "none";
     });
     devolverFoco();
-    if (painel) {
-      avisar(controleLigado() ? "Controle conectado. Em Comandos, lá em cima, você vê o que cada botão faz."
-        : celular ? "Comandos e Tela cheia ficam no alto: toque na alça para mostrar."
-          : "Em Comandos, lá em cima, você vê o que cada botão faz.", 4500);
-    }
+    // nada de aviso por cima do jogo no começo (seção 187): só quando um controle já está ligado
+    if (controleLigado()) avisar("Controle conectado: já pode jogar com ele.", 3500);
   }
 
   /* ---------------------------------------------------------------- abrir */
@@ -1888,6 +1966,8 @@
     dicaDoPronto();
     (progressoSalvo && botaoContinuar ? botaoContinuar : botaoJogar).focus({ preventScroll: true });
     requestAnimationFrame(olharControle);
+    // o toque em Jogar foi no launcher ou na página do jogo: começa já (de onde parou, se houver)
+    if (tocouJogar) { tocouJogar = false; jogar(); }
   }, function (erro) {
     if (erro && erro.recusado) falhou(erro.message);
     else if (erro && erro.rede) falhou("Sem internet, e este jogo ainda não estava guardado no aparelho. Conecte e tente de novo.");

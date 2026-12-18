@@ -22,7 +22,8 @@
 
   Por cima do jogo, a interface do site, a mesma em todo console:
   - a abertura "LAZER & SPORT GAMES apresenta", que é também a espera do download;
-  - a barra de cima (Voltar, o nome do jogo, Comandos e Tela cheia), que some sozinha;
+  - o botão pequeno do canto (some sozinho) com o menu curto: Tela cheia, Comandos,
+    Imagem, Ajustar o controle, Salvar e ajustes e Sair do jogo (seção 187);
   - os Comandos: o que cada botão FAZ, e onde ele fica no teclado, na tela do
     celular e no controle de Xbox (ou outro controle USB/Bluetooth);
   - no celular em pé, o convite para deitar a tela.
@@ -33,6 +34,8 @@
     <symbol id="i-controle" viewBox="0 0 24 24"><path d="M7.5 7h9a5 5 0 0 1 4.9 6l-.7 3.4a2.4 2.4 0 0 1-4.1 1.2L14.4 15H9.6l-2.2 2.6a2.4 2.4 0 0 1-4.1-1.2L2.6 13A5 5 0 0 1 7.5 7z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7.5 9.6v3.2M5.9 11.2h3.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="16" cy="10.4" r="1.1" fill="currentColor"/><circle cx="17.9" cy="12.6" r="1.1" fill="currentColor"/></symbol>
     <symbol id="i-cheia" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-sair-cheia" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-mais" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.1" fill="currentColor"/><circle cx="12" cy="12" r="2.1" fill="currentColor"/><circle cx="19" cy="12" r="2.1" fill="currentColor"/></symbol>
+    <symbol id="i-sair" viewBox="0 0 24 24"><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 8l-4 4 4 4M6 12h10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></symbol>
     <symbol id="i-teclado" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 13.5h.01M18 13.5h.01M9 14h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
@@ -76,35 +79,43 @@
     </div>
 </section>
 
-{# A BARRA DE CIMA: some sozinha quando o jogo está rodando; volta ao mexer o mouse ou tocar no topo #}
-<header class="pl-barra" data-pl-barra>
-    <a class="pl-bt pl-bt--icone-celular" href="{{ config.voltar }}" data-pl-voltar>
-        <svg aria-hidden="true"><use href="#i-voltar"/></svg><span>Voltar</span>
-    </a>
+{% comment %}
+  O MENU DO JOGO (LEIA-ME-V10, seção 187): por cima do jogo fica só um botão pequeno
+  no canto, que esmaece sozinho e acende ao mexer o mouse ou tocar nele. As opções
+  abrem num menu curto quando a pessoa pede (o jogo espera enquanto ele está aberto).
+{% endcomment %}
+<button type="button" class="pl-mais" data-pl-mais aria-label="Opções do jogo" aria-haspopup="true" aria-expanded="false" aria-controls="pl-opcoes">
+    <svg aria-hidden="true"><use href="#i-mais"/></svg>
+</button>
+<div class="pl-opcoes-fundo" data-pl-opcoes-fundo hidden></div>
+<nav class="pl-barra" id="pl-opcoes" data-pl-barra aria-label="Opções do jogo" hidden>
     <div class="pl-titulo">
         <strong>{{ jogo.nome }}</strong>
         {% if config.sistemaNome %}<small>{{ config.sistemaNome }}</small>{% endif %}
     </div>
     <div class="pl-barra-acoes">
-        <button type="button" class="pl-bt pl-bt--icone-celular" data-pl-imagem aria-expanded="false" aria-controls="pl-menu-imagem" aria-label="Imagem e gráficos" hidden>
-            <svg aria-hidden="true"><use href="#i-imagem"/></svg><span>Imagem</span>
-        </button>
-        <button type="button" class="pl-bt pl-bt--icone-celular" data-pl-hud-abrir aria-label="Ajustar o controle da tela" hidden>
-            <svg aria-hidden="true"><use href="#i-hud"/></svg><span>Ajustar controle</span>
-        </button>
-        <button type="button" class="pl-bt pl-bt--icone-celular" data-pl-menu aria-label="Salvar o jogo e ajustes">
-            <svg aria-hidden="true"><use href="#i-ajustes"/></svg><span>Salvar e ajustes</span>
+        <button type="button" class="pl-bt" data-pl-tela-cheia>
+            <svg aria-hidden="true"><use href="#i-cheia" data-pl-tela-cheia-icone/></svg><span data-pl-tela-cheia-texto>Tela cheia</span>
         </button>
         {% if config.comandos %}
-        <button type="button" class="pl-bt pl-bt--icone-celular" data-pl-abrir-comandos aria-expanded="false" aria-controls="pl-comandos">
+        <button type="button" class="pl-bt" data-pl-abrir-comandos aria-expanded="false" aria-controls="pl-comandos">
             <svg aria-hidden="true"><use href="#i-controle"/></svg><span>Comandos</span>
         </button>
         {% endif %}
-        <button type="button" class="pl-bt pl-bt--destaque pl-bt--icone-celular" data-pl-tela-cheia>
-            <svg aria-hidden="true"><use href="#i-cheia" data-pl-tela-cheia-icone/></svg><span data-pl-tela-cheia-texto>Tela cheia</span>
+        <button type="button" class="pl-bt" data-pl-imagem aria-expanded="false" aria-controls="pl-menu-imagem" hidden>
+            <svg aria-hidden="true"><use href="#i-imagem"/></svg><span>Imagem</span>
         </button>
+        <button type="button" class="pl-bt" data-pl-hud-abrir hidden>
+            <svg aria-hidden="true"><use href="#i-hud"/></svg><span>Ajustar o controle</span>
+        </button>
+        <button type="button" class="pl-bt" data-pl-menu>
+            <svg aria-hidden="true"><use href="#i-ajustes"/></svg><span>Salvar e ajustes</span>
+        </button>
+        <a class="pl-bt pl-bt--sair" href="{{ config.voltar }}" data-pl-voltar>
+            <svg aria-hidden="true"><use href="#i-sair"/></svg><span>Sair do jogo</span>
+        </a>
     </div>
-</header>
+</nav>
 
 {# O MENU IMAGEM: o formato e os gráficos #}
 <div class="pl-menu" id="pl-menu-imagem" data-pl-menu-imagem role="dialog" aria-label="Imagem e gráficos" hidden>
@@ -165,7 +176,7 @@
             <small class="pl-disco-dica">Troque quando o jogo pedir. No controle: Y, com estes comandos abertos.</small>
         </div>
         <p class="pl-dica" data-pl-dica="teclado">Clique no jogo e use o teclado. Um controle USB ou Bluetooth também funciona: ligue e aperte um botão.</p>
-        <p class="pl-dica" data-pl-dica="celular" hidden>O controle aparece por cima do jogo. Deite o celular e toque em Tela cheia: fica maior e sem barras.</p>
+        <p class="pl-dica" data-pl-dica="celular" hidden>O controle aparece por cima do jogo, que já abre em tela cheia. As opções ficam no botão de três pontinhos, no canto de cima.</p>
         <p class="pl-dica" data-pl-dica="controle" hidden>Ligue o controle de Xbox (cabo ou Bluetooth) no computador ou no celular e aperte qualquer botão: ele já vale. O de PlayStation e os genéricos funcionam igual, pela posição dos botões. O analógico esquerdo anda igual à cruz em todo jogo; segure View + Menu para pausar e abrir estes comandos (B fecha).</p>
     </div>
 </aside>
@@ -206,12 +217,11 @@
     </div>
 </div>
 
-{# NO CELULAR EM PÉ: o convite para deitar a tela (o DS fica em pé: as duas telas, uma em cima da outra) #}
-<div class="pl-girar" data-pl-girar hidden>
+{# NO CELULAR EM PÉ: um recado curto para deitar a tela, sem tapar o jogo; some sozinho (seção 187) #}
+<div class="pl-girar" data-pl-girar role="status" hidden>
     <svg class="pl-girar-icone" aria-hidden="true"><use href="#i-girar"/></svg>
-    <strong>Gire o celular</strong>
-    <p>Deitado o jogo fica maior, com o controle dos lados.</p>
-    <button type="button" class="pl-bt" data-pl-girar-ignorar>Jogar em pé assim mesmo</button>
+    <span><strong>Deite o celular</strong> para o jogo ficar maior.</span>
+    <button type="button" class="pl-girar-ok" data-pl-girar-ignorar aria-label="Fechar o recado"><svg aria-hidden="true"><use href="#i-fechar"/></svg></button>
 </div>
 
 <div class="pl-aviso" data-pl-aviso role="status" aria-live="polite" hidden></div>

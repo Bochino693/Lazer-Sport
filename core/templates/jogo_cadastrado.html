@@ -61,14 +61,34 @@
                 </div>
             </div>
         </div>
-        <button type="button" class="jc-tela-cheia" data-jogo-tela-cheia hidden aria-label="Tela cheia">
-            <i class="fa-solid fa-expand" aria-hidden="true"></i>
+        {% comment %}
+          O MENU DO JOGO (LEIA-ME-V10, seção 187): o Jogar já abre em tela cheia, e por cima
+          do jogo fica só um botão pequeno no canto, que esmaece sozinho. As opções (tela
+          cheia, comandos, presentes, sair) abrem num menu curto quando a pessoa pede.
+          Fica dentro do palco: vale também em tela cheia.
+        {% endcomment %}
+        <button type="button" class="jc-mais" data-jogo-mais hidden aria-label="Opções do jogo" aria-haspopup="true" aria-expanded="false" aria-controls="jc-menu">
+            <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
         </button>
+        <div class="jc-menu" id="jc-menu" data-jogo-menu role="menu" aria-label="Opções do jogo" hidden>
+            <p class="jc-menu-titulo">{{ jogo.titulo }}</p>
+            <button type="button" role="menuitem" data-jogo-tela-cheia>
+                <i class="fa-solid fa-expand" aria-hidden="true"></i> <span data-jogo-tela-cheia-texto>Tela cheia</span>
+            </button>
+            {% if controles or jogo.comandos %}
+            <button type="button" role="menuitem" data-jogo-comandos-botao aria-expanded="false" aria-controls="jc-comandos-painel">
+                <i class="fa-solid fa-gamepad" aria-hidden="true"></i> <span>Comandos</span>
+            </button>
+            {% endif %}
+            <button type="button" role="menuitem" data-jogo-presentes hidden>
+                <i class="fa-solid fa-star" aria-hidden="true"></i> <span>Presentes e pontos<small data-jogo-presentes-texto></small></span>
+            </button>
+            <button type="button" role="menuitem" class="jc-menu-sair" data-jogo-sair>
+                <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> <span>Sair do jogo</span>
+            </button>
+        </div>
         {% if controles or jogo.comandos %}
         {# o como jogar, sempre à mão durante o jogo -- também em tela cheia (fica dentro do palco) #}
-        <button type="button" class="jc-comandos-botao" data-jogo-comandos-botao hidden aria-expanded="false" aria-controls="jc-comandos-painel">
-            <i class="fa-solid fa-gamepad" aria-hidden="true"></i> Comandos
-        </button>
         <div class="jc-comandos-painel" id="jc-comandos-painel" data-jogo-comandos-painel hidden>
             <div class="jc-comandos-topo"><strong><i class="fa-solid fa-gamepad" aria-hidden="true"></i> Como jogar {{ jogo.titulo }}</strong>
                 <button type="button" data-jogo-comandos-fechar aria-label="Fechar os comandos"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>

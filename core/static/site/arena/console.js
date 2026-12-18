@@ -605,7 +605,13 @@ class Console {
       const alvo = evento.target.closest("[data-console-acao]");
       if (!alvo) return;
       const acao = alvo.dataset.consoleAcao;
-      if (acao === "jogar") this.comecar();
+      if (acao === "jogar") {
+        const daCapa = !!alvo.closest("[data-console-capa]");
+        this.comecar();
+        // seção 187: o Jogar da capa já abre a máquina em tela cheia, no próprio toque
+        // (a partida grátis e a ficha seguram antes: aí o estado continua "capa")
+        if (daCapa && this.estado !== "capa") this.telaCheia(true);
+      }
       else if (acao === "reiniciar") this.reiniciar();
       else if (acao === "som") this.mostrarSom(this.som.alternar());
       else if (acao === "tela-cheia") this.telaCheia();
@@ -1258,10 +1264,44 @@ class Console {
     ctx.imageSmoothingQuality = "high";
   }
 
-  telaCheia() {
+  /* A tela cheia da máquina. telaCheia(true) só entra (o Jogar); sem argumento, alterna (o botão).
+     Sem a API (o Safari do iPhone), a máquina cobre a tela pelo CSS (.console-gabinete--cheio).
+     Dentro do app (/jogos/), o app já está em tela cheia: a máquina só cobre o quadro dele. */
+  telaCheia(entrar) {
     const alvo = this.raiz.querySelector(".console-gabinete");
-    if (document.fullscreenElement) document.exitFullscreen();
-    else if (alvo.requestFullscreen) alvo.requestFullscreen().then(() => this.ajustarTela()).catch(() => {});
+    let noApp = false;
+    try { noApp = window.self !== window.top && !!window.parent.LSApp; } catch (erro) { noApp = false; }
+    const cheioCss = alvo.classList.contains("console-gabinete--cheio");
+    const api = !noApp && !!alvo.requestFullscreen;
+    const ligado = !!document.fullscreenElement || cheioCss;
+    if (entrar === true && ligado) return;
+    if (ligado) {
+      alvo.classList.remove("console-gabinete--cheio");
+      document.body.classList.remove("console-cheio");
+      if (this._escCheio) { window.removeEventListener("keydown", this._escCheio, true); this._escCheio = null; }
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      window.setTimeout(() => this.ajustarTela(), 60);
+      return;
+    }
+    if (api) {
+      alvo.requestFullscreen().then(() => this.ajustarTela()).catch(() => {
+        // recusou (fora do toque, ou o aparelho não deixa): a tela inteira do CSS
+        this.cobrirTela(alvo);
+      });
+      return;
+    }
+    this.cobrirTela(alvo);
+  }
+
+  /* A tela inteira pelo CSS: o Esc sai, como na tela cheia de verdade. */
+  cobrirTela(alvo) {
+    alvo.classList.add("console-gabinete--cheio");
+    document.body.classList.add("console-cheio");
+    if (!this._escCheio) {
+      this._escCheio = (evento) => { if (evento.key === "Escape") this.telaCheia(); };
+      window.addEventListener("keydown", this._escCheio, true); // na captura: o jogo segura as teclas dele
+    }
+    window.setTimeout(() => this.ajustarTela(), 60);
   }
 
   reiniciar() {

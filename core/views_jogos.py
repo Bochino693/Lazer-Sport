@@ -90,9 +90,10 @@ def jogos_cadastrados(particulares=False, slug=None):
             "codigo_sistema": jogo.sistema if emulador else "",
             # PSP e DOS: o núcleo precisa de várias linhas de execução, e o navegador
             # só libera isso numa página isolada -- o jogo abre na tela inteira, fora do quadro
-            # todo jogo de console abre no REPRODUTOR (a página do emulador, em tela inteira): sem a página
-            # por trás ele roda mais leve, deita no celular com os controles por cima e (PSP, DOS) usa threads
-            "tela_propria": bool(emulador or android),
+            # SÓ PSP e DOS (e o Android na nuvem) saem para a página deles. Os outros consoles abrem
+            # o reprodutor no quadro do palco, que já entra em TELA CHEIA no mesmo toque do Jogar
+            # (seção 187): sair da página perdia o toque, e a tela cheia pedia um segundo Jogar
+            "tela_propria": bool(android or (emulador and jogo.sistema in SISTEMAS and SISTEMAS[jogo.sistema].threads)),
             "android": android,
             "particular": jogo.particular,
             # o crédito do jogo livre (seção 157): autor, licença e fonte oficial
@@ -592,7 +593,7 @@ class PortalJogosView(View):
                 **{chave: c[chave] for chave in ("slug", "titulo", "url", "capa", "capa_p", "poster", "cor", "plataforma", "sigla",
                                                  "categoria", "tipo", "familias", "estante", "tema", "busca", "ranking",
                                                  "destaque", "partidas", "novidade", "chamada", "como", "sistema", "dicas", "acoes", "icones",
-                                                 "jogando", "topo_estreito")},
+                                                 "jogando", "topo_estreito", "cadastrado")},
                 "descricao": c["descricao"][:420],
                 "criado": c["criado"][:10],
                 "ordem": c["_ordem"],

@@ -138,9 +138,12 @@
     var deConsole = !!jogo.sistema && jogo.tipo !== "nosso";
     if (deConsole && SO_NA_PAGINA.indexOf(jogo.sistema) !== -1) return false;
     if (evento && (evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.button === 1)) return false; // nova aba: deixa
-    // o toque em Jogar: no celular a tela cheia deitada já vem junto (o jogo abre lá dentro)
-    if (celular) pedirTelaCheia().then(function () { deitar(jogo.sistema === "nds"); });
-    var endereco = deConsole ? jogo.url.replace(/\/?$/, "/") + "emulador/?app=1" : jogo.url + (jogo.url.indexOf("?") === -1 ? "?" : "&") + "app=1";
+    // O TOQUE EM JOGAR JÁ É A TELA CHEIA (no celular deitada), no computador também (seção 187).
+    // Pedida aqui, no próprio toque: depois da pergunta ao site o navegador já não deixa.
+    pedirTelaCheia().then(function () { deitar(jogo.sistema === "nds"); });
+    // "jogar=1": o reprodutor e a página do jogo cadastrado começam sozinhos (o toque já foi aqui)
+    var endereco = deConsole ? jogo.url.replace(/\/?$/, "/") + "emulador/?app=1&jogar=1"
+      : jogo.url + (jogo.url.indexOf("?") === -1 ? "?" : "&") + "app=1" + (jogo.cadastrado ? "&jogar=1" : "");
     var seguir = function (resposta) {
       if (resposta && resposta.liberado === false) { location.href = jogo.url; return; } // o convite de cadastro
       lembrar(jogo.slug);
@@ -161,8 +164,9 @@
     quadro.setAttribute("allowfullscreen", "");
     palco.style.setProperty("--cor", jogo.cor || "#ff3df2");
     palco.insertBefore(quadro, palco.firstChild);
-    // o reprodutor de console tem o Voltar dele; os outros jogos, o do app
-    if (botaoFechar) botaoFechar.hidden = deConsole;
+    // o reprodutor de console e a página do jogo cadastrado têm o menu deles (com "Sair do jogo");
+    // os jogos da casa (o simulador), o Biblioteca do app
+    if (botaoFechar) botaoFechar.hidden = deConsole || !!jogo.cadastrado;
     palco.hidden = false;
     corpo.classList.add("app-jogando");
     try { history.pushState({ lsJogo: jogo.slug }, "", location.pathname + location.search + "#jogando"); } catch (e) { /* nada */ }

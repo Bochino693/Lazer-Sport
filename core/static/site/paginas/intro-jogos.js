@@ -31,6 +31,11 @@
   var CORES = ["#ff4757", "#2f8bff", "#3fd0ff", "#ffd23f", "#ffffff"];
   // a linha do tempo (segundos); o CSS (intro-jogos.css) segue os mesmos tempos
   var T = { impacto: 0.72, letras: 1.0, nome: 2.45, fim: 4.25 };
+  /* close() devolve uma promessa que recusa se o som já fechou (pular a intro e o fim
+     programado fechavam duas vezes: "Cannot close a closed AudioContext" no console). */
+  function fecharSom(c) {
+    try { if (c && c.state !== "closed") { var f = c.close(); if (f && f.catch) f.catch(function () { /* já fechado */ }); } } catch (e) { /* nada */ }
+  }
 
   function somLigado() {
     try { return window.localStorage.getItem("ls-jogos-som") !== "0"; } catch (e) { return true; }
@@ -107,7 +112,7 @@
     grave(t0 + T.nome, 0.7);
     [261.63, 329.63, 392, 523.25, 783.99].forEach(function (f) { nota(f, t0 + T.nome + 0.02, 1.5, 0.16, "sawtooth"); });
     [1568, 2093].forEach(function (f, k) { nota(f, t0 + T.nome + 0.12 + k * 0.1, 0.9, 0.1, "sine"); });
-    setTimeout(function () { try { ctx.close(); } catch (e) { /* nada */ } }, (T.fim + 1.5) * 1000);
+    setTimeout(function () { fecharSom(ctx); }, (T.fim + 1.5) * 1000);
     return ctx;
   }
 
@@ -342,7 +347,7 @@
         clearTimeout(relogio);
         document.removeEventListener("keydown", tecla, true);
         tela.classList.add("ls-intro--saindo");
-        if (rapido && som) { try { som.close(); } catch (e) { /* nada */ } }
+        if (rapido && som) fecharSom(som);
         setTimeout(function () { parar(); tela.remove(); resolve(true); }, rapido ? 180 : 420);
       }
       function tecla(e) {

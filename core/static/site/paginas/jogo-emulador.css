@@ -217,55 +217,8 @@ html, body {
     .pl-marca, .pl-nome, .pl-console, .pl-pronto, .pl-jogar { animation: none; }
 }
 
-/* ---------------------------------------------------------------- a barra de cima */
-.pl-barra {
-    position: fixed;
-    z-index: 50;
-    top: 0;
-    left: 0;
-    right: 0;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 22px max(14px, env(safe-area-inset-left));
-    background: linear-gradient(rgba(2, 4, 12, .88), rgba(2, 4, 12, .5) 60%, transparent);
-    transition: opacity .3s ease, transform .3s ease;
-}
-.pl-barra.is-escondida { opacity: 0; transform: translateY(-100%); pointer-events: none; }
-.pl-titulo { display: grid; min-width: 0; flex: 1; line-height: 1.15; }
-.pl-titulo strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1rem; }
-.pl-titulo small { color: var(--suave); font-size: .75rem; font-weight: 600; }
-.pl-barra-acoes { display: flex; gap: 8px; }
-/* durante a abertura, só o Voltar */
-.pl.is-abrindo .pl-titulo, .pl.is-abrindo .pl-barra-acoes { visibility: hidden; }
-.pl.is-abrindo .pl-barra { background: none; }
-
-/* a alça: quando a barra some no celular, um toque nela traz de volta */
-.pl-alca {
-    position: fixed;
-    z-index: 45;
-    top: max(6px, env(safe-area-inset-top));
-    left: 50%;
-    width: 56px;
-    height: 22px;
-    margin-left: -28px;
-    padding: 0;
-    border: 1px solid var(--borda);
-    border-radius: 999px;
-    background: rgba(8, 12, 26, .45);
-    cursor: pointer;
-}
-.pl-alca::before {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 22px;
-    height: 3px;
-    margin: -1.5px 0 0 -11px;
-    border-radius: 3px;
-    background: rgba(255, 255, 255, .75);
-}
+/* ---------------------------------------------------------------- o menu do jogo
+   (o botão pequeno do canto e o menu curto: no fim deste arquivo, seção 187) */
 
 /* ---------------------------------------------------------------- os comandos */
 .pl-comandos {
@@ -497,7 +450,7 @@ html, body {
 .pl-editando .ejs_virtualGamepad_parent * { touch-action: none; }
 .pl-editando [data-pl-peca] { outline: 2px dashed rgba(255, 255, 255, .55); outline-offset: 3px; cursor: grab; }
 .pl-editando [data-pl-peca].is-escolhida { outline: 3px solid var(--cor); outline-offset: 4px; }
-.pl-editando .pl-barra, .pl-editando .pl-alca { display: none; }
+.pl-editando .pl-barra, .pl-editando .pl-mais, .pl-editando .pl-opcoes-fundo { display: none; }
 
 /* ---------------------------------------------------------------- gire o celular */
 .pl-girar {
@@ -537,17 +490,6 @@ html, body {
 }
 
 /* ---------------------------------------------------------------- celular */
-@media (pointer: coarse) {
-    /* na barra: só os ícones (o Tela cheia continua com o nome, bem à vista) */
-    .pl-bt--icone-celular:not(.pl-bt--destaque) { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
-    .pl-bt--icone-celular:not(.pl-bt--destaque) span { display: none; }
-    .pl-bt--destaque { min-height: 44px; }
-    .pl-barra { background: none; padding-bottom: 0; }
-    .pl-titulo { visibility: hidden; }
-    /* em tela cheia, o "Sair da tela cheia" vira só o ícone: menos coisa por cima do jogo */
-    .pl.is-tela-cheia .pl-barra .pl-bt--destaque { width: 44px; padding: 0; justify-content: center; }
-    .pl.is-tela-cheia .pl-barra .pl-bt--destaque span { display: none; }
-}
 @media (max-width: 600px) {
     .pl-cmd { grid-template-columns: minmax(56px, 92px) 1fr; }
     .pl-cmd-onde { grid-column: 1 / -1; justify-content: flex-start; text-align: left; }
@@ -907,6 +849,140 @@ html, body {
 .pl-gratis-acoes a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .pl-gratis small { display: block; margin-top: 14px; color: var(--suave); }
 /* com o convite, o controle da tela e a barra não ficam por cima */
-.is-convite .ejs_virtualGamepad_parent, .is-convite [data-pl-barra] { display: none !important; }
+.is-convite .ejs_virtualGamepad_parent, .is-convite [data-pl-barra], .is-convite .pl-mais { display: none !important; }
 @keyframes pl-gratis-entra { from { opacity: 0; transform: scale(.97); } }
 @media (prefers-reduced-motion: reduce) { .pl-gratis { animation: none; } }
+
+/* ======================================================================
+   O MENU DO JOGO: UM BOTÃO PEQUENO E O MENU CURTO (LEIA-ME-V10, seção 187)
+
+   Por cima do jogo fica só o botão de três pontinhos no canto de cima:
+   aceso no começo e ao mexer o mouse, esmaece sozinho (.is-quieto) e
+   continua a um toque. O menu (.pl-barra, que antes era a barra de botões
+   do alto) só abre quando a pessoa pede, com o jogo pausado. O menu do
+   EmulatorJS (a barra de baixo dele) só aparece por "Salvar e ajustes".
+   ====================================================================== */
+.pl-mais {
+    position: fixed;
+    z-index: 55;
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid var(--borda);
+    border-radius: 50%;
+    background: rgba(8, 12, 26, .55);
+    color: var(--texto);
+    cursor: pointer;
+    transition: opacity .4s ease, background .15s ease, transform .1s ease;
+}
+.pl-mais svg { width: 22px; height: 22px; }
+.pl-mais.is-quieto { opacity: .28; }
+.pl-mais:hover, .pl-mais:focus-visible, .pl-mais[aria-expanded="true"] {
+    opacity: 1;
+    background: color-mix(in srgb, var(--cor) 45%, rgba(8, 12, 26, .85));
+}
+.pl-mais:active { transform: scale(.94); }
+.pl-mais:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* um toque fora do menu fecha (o fundo é transparente: o jogo continua à vista) */
+.pl-opcoes-fundo { position: fixed; inset: 0; z-index: 52; }
+
+.pl-barra {
+    position: fixed;
+    z-index: 56;
+    top: calc(max(10px, env(safe-area-inset-top)) + 48px);
+    right: max(10px, env(safe-area-inset-right));
+    display: grid;
+    gap: 4px;
+    width: min(260px, calc(100% - 20px));
+    max-height: calc(100dvh - 70px);
+    overflow: auto;
+    padding: 6px;
+    border: 1px solid var(--borda);
+    border-radius: 16px;
+    background: var(--vidro-forte);
+    box-shadow: 0 24px 60px -12px rgba(0, 0, 0, .85);
+    animation: pl-surge .16s ease both;
+}
+.pl-titulo { display: grid; min-width: 0; padding: 6px 10px 4px; line-height: 1.2; }
+.pl-titulo strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .92rem; }
+.pl-titulo small { color: var(--suave); font-size: .72rem; font-weight: 600; }
+.pl-barra-acoes { display: grid; gap: 2px; }
+.pl-barra .pl-bt {
+    justify-content: flex-start;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    font-size: .9rem;
+    text-align: left;
+}
+.pl-barra .pl-bt svg { color: var(--cor); }
+.pl-barra .pl-bt:hover, .pl-barra .pl-bt:focus-visible { background: rgba(255, 255, 255, .08); outline: none; }
+.pl-barra .pl-bt--sair { margin-top: 4px; border-top: 1px solid rgba(255, 255, 255, .08); border-radius: 0 0 11px 11px; }
+.pl-barra .pl-bt--sair svg { color: #ff6b7d; }
+/* celular deitado (pouca altura): o menu em duas colunas, sem rolar */
+@media (max-height: 460px) {
+    .pl-barra { width: min(420px, calc(100% - 20px)); }
+    .pl-barra-acoes { grid-template-columns: 1fr 1fr; }
+    .pl-barra .pl-bt { min-height: 40px; }
+    .pl-barra .pl-bt--sair { grid-column: 1 / -1; }
+}
+
+/* o menu do EmulatorJS só quando a pessoa pede ("Salvar e ajustes") */
+.pl:not(.is-menu-emulador) .ejs_menu_bar { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+    .pl-barra { animation: none; }
+    .pl-mais { transition: none; }
+}
+
+/* ---------------------------------------------------------------- o recado de deitar o celular (seção 187)
+   Era uma tela inteira com botão por cima do jogo; agora é uma pílula no alto, que não pega
+   os toques do jogo (só o X) e some sozinha. */
+.pl-girar {
+    inset: auto;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+    width: max-content;
+    max-width: calc(100vw - 80px); /* o canto da direita é do botão de opções */
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px 6px 12px;
+    border-radius: 999px;
+    background: rgba(6, 12, 30, .86);
+    border: 1px solid rgba(255, 255, 255, .14);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .4);
+    font-size: .82rem;
+    line-height: 1.25;
+    text-align: left;
+    pointer-events: none;
+    animation: pl-girar-surge .25s ease-out;
+}
+.pl-girar[hidden] { display: none; }
+.pl-girar .pl-girar-icone { width: 20px; height: 20px; flex: none; }
+.pl-girar strong { font-size: inherit; font-weight: 800; }
+.pl-girar-ok {
+    pointer-events: auto;
+    flex: none;
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .1);
+    color: inherit;
+    cursor: pointer;
+}
+.pl-girar-ok svg { width: 14px; height: 14px; }
+@keyframes pl-girar-surge { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pl-girar, .pl-girar .pl-girar-icone { animation: none; } }
