@@ -528,18 +528,25 @@ def versao_da_release(release) -> str:
     return achou.group(1) if achou else ""
 
 
-def _release_do_app(timeout: float):
-    """(endereço da API do repositório, a release publicada do Gerador como o GitHub a devolve)."""
+class SemRelease(ErroFonte):
+    """O GitHub não achou a release pedida (ou o repositório é privado e o token não chega nele)."""
+
+
+def _release_do_app(timeout: float, tag_em: str = "GERADOR_APP_TAG", o_que: str = "a versão publicada do Gerador"):
+    """(endereço da API do repositório, a release publicada do Gerador como o GitHub a devolve).
+
+    `tag_em` diz qual configuração guarda o nome da release: a do programa
+    (GERADOR_APP_TAG) ou a dos motores prontos (GERADOR_MOTORES_TAG)."""
     repo = (getattr(settings, "GERADOR_APP_REPO", "") or "").strip()
-    tag = (getattr(settings, "GERADOR_APP_TAG", "") or "").strip()
+    tag = (getattr(settings, tag_em, "") or "").strip()
     if not _REPO.match(repo) or not _TAG.match(tag):
-        raise ErroFonte("GERADOR_APP_REPO ou GERADOR_APP_TAG inválido no servidor.")
+        raise ErroFonte(f"GERADOR_APP_REPO ou {tag_em} inválido no servidor.")
 
     base = f"https://api.github.com/repos/{repo}"
     r = _pedir_ao_github(f"{base}/releases/tags/{tag}", timeout, headers=_cabecalhos_github())
     if r.status_code == 404:
-        raise ErroFonte(
-            f"O GitHub não achou a versão publicada do Gerador ({repo}, release “{tag}”). "
+        raise SemRelease(
+            f"O GitHub não achou {o_que} ({repo}, release “{tag}”). "
             "Se o repositório é privado, dê ao GERADOR_GITHUB_TOKEN do servidor acesso de leitura a ele."
         )
     if r.status_code in (403, 429) and str((r.headers or {}).get("x-ratelimit-remaining", "")) == "0":
@@ -548,13 +555,35 @@ def _release_do_app(timeout: float):
     if r.status_code in (401, 403):
         raise ErroFonte(f"O GitHub recusou o acesso a {repo} (HTTP {r.status_code}). Confira o GERADOR_GITHUB_TOKEN.")
     if r.status_code != 200:
-        raise ErroFonte(f"O GitHub respondeu HTTP {r.status_code} ao procurar a versão publicada do Gerador.")
+        raise ErroFonte(f"O GitHub respondeu HTTP {r.status_code} ao procurar {o_que}.")
     try:
         release = r.json()
         release.get("assets")
     except (ValueError, AttributeError) as exc:
-        raise ErroFonte("O GitHub devolveu a versão do Gerador em formato inesperado.") from exc
+        raise ErroFonte(f"O GitHub devolveu {o_que} em formato inesperado.") from exc
     return base, release
+
+
+def _link_do_anexo(base: str, anexo: dict, nome: str, timeout: float) -> str:
+    """O endereço TEMPORÁRIO de um anexo de release (vale poucos minutos e já leva a autorização).
+
+    Com Accept: application/octet-stream o GitHub responde com um
+    redirecionamento para o arquivo. Não seguimos: o link é o que interessa."""
+    z = _pedir_ao_github(
+        f"{base}/releases/assets/{anexo['id']}", timeout,
+        headers={**_cabecalhos_github(), "Accept": "application/octet-stream"},
+        allow_redirects=False,
+    )
+    url = z.headers.get("Location", "")
+    if z.status_code not in (301, 302, 303, 307, 308) or not url.startswith("https://"):
+        raise ErroFonte(f"O GitHub não entregou o link do {nome} (HTTP {z.status_code}).")
+    return url
+
+
+def _sha256_do_anexo(anexo: dict) -> str:
+    digital = str(anexo.get("digest") or "")
+    sha256 = digital[7:].lower() if digital.startswith("sha256:") else ""
+    return sha256 if _HEX64.match(sha256) else ""
 
 
 def _lembrar_versao(versao: str, por: int):
@@ -619,18 +648,7 @@ def link_do_app(arquivo: str = "exe", timeout: float = 8.0) -> dict:
             "Rode o build “Gerador (Windows .exe + .zip)” nas Actions do repositório do Gerador."
         )
 
-    # Com Accept: application/octet-stream o GitHub responde com um
-    # redirecionamento para o arquivo. Não seguimos: o link é o que interessa.
-    z = _pedir_ao_github(
-        f"{base}/releases/assets/{anexo['id']}", timeout,
-        headers={**_cabecalhos_github(), "Accept": "application/octet-stream"},
-        allow_redirects=False,
-    )
-    url = z.headers.get("Location", "")
-    if z.status_code not in (301, 302, 303, 307, 308) or not url.startswith("https://"):
-        raise ErroFonte(f"O GitHub não entregou o link do {nome} (HTTP {z.status_code}).")
-    digital = str(anexo.get("digest") or "")
-    sha256 = digital[7:].lower() if digital.startswith("sha256:") else ""
+    url = _link_do_anexo(base, anexo, nome, timeout)
     versao = versao_da_release(release)
     _lembrar_versao(versao, LEMBRAR_VERSAO_S)               # aproveita a consulta
     return {
@@ -638,6 +656,58 @@ def link_do_app(arquivo: str = "exe", timeout: float = 8.0) -> dict:
         "url": url,
         "tamanho": anexo.get("size") or 0,
         "atualizado": anexo.get("updated_at") or "",
-        "sha256": sha256 if _HEX64.match(sha256) else "",
+        "sha256": _sha256_do_anexo(anexo),
         "versao": versao,
+    }
+
+
+# ---------------------------------------------------------------- os motores prontos
+
+#: O nome de um motor pronto: motor-<godot>-<plataforma>-<começo do sha256>.<apk|exe>
+#: (quem dá o nome é o Gerador: lsgerador/motores.py, nome_publicado).
+_ARQUIVO_DE_MOTOR = re.compile(r"^motor-\d+(?:\.\d+){1,2}-(?:android|windows)-[0-9a-f]{12}\.(?:apk|exe)$")
+
+
+class MotorNaoPublicado(ErroFonte):
+    """O motor pedido não está na release dos motores (o Gerador compila no PC, como antes)."""
+
+
+def nome_de_motor_valido(arquivo: str) -> bool:
+    return bool(_ARQUIVO_DE_MOTOR.match(arquivo or ""))
+
+
+def link_do_motor(arquivo: str, timeout: float = 8.0) -> dict:
+    """Um link TEMPORÁRIO para o Gerador baixar um MOTOR PRONTO do Godot.
+
+    Até a versão 2.1.5 o Gerador compilava o Godot inteiro no PC de quem
+    gera, com a chave da máquina (30 minutos a mais de 1 hora na primeira
+    vez de cada motor, com a tela "carregando"). Da 2.1.6 em diante o motor
+    é compilado UMA vez nas Actions do repositório do Gerador, com uma chave
+    de lugar, e publicado na release GERADOR_MOTORES_TAG; o Gerador baixa o
+    arquivo e só troca a chave. O Gerador confere o sha256 contra o que ELE
+    traz escrito: nada do que este link entrega é aceito sem conferir.
+
+    O Gerador tenta este link primeiro (vale com o repositório PRIVADO: o
+    token não sai do servidor) e, se o site não souber responder, o
+    endereço público da release. Não é segredo o que vai no arquivo -- a
+    chave de lugar não abre jogo nenhum --, mas o pedido é só de quem usa o
+    Gerador (a view exige o superadministrador).
+    """
+    if not nome_de_motor_valido(arquivo):
+        raise MotorNaoPublicado("Nome de motor pronto inválido.")
+    try:
+        base, release = _release_do_app(timeout, "GERADOR_MOTORES_TAG", "a release dos motores prontos do Gerador")
+    except SemRelease as exc:
+        raise MotorNaoPublicado(str(exc)) from exc
+    anexos = release.get("assets") or []
+    if not isinstance(anexos, list):
+        anexos = []
+    anexo = next((a for a in anexos if isinstance(a, dict) and a.get("name") == arquivo), None)
+    if not anexo or not isinstance(anexo.get("id"), int):
+        raise MotorNaoPublicado(f"O motor {arquivo} não está publicado na release dos motores do Gerador.")
+    return {
+        "arquivo": arquivo,
+        "url": _link_do_anexo(base, anexo, arquivo, timeout),
+        "tamanho": anexo.get("size") or 0,
+        "sha256": _sha256_do_anexo(anexo),
     }

@@ -13,6 +13,7 @@ from .gerador_views import (
     GeradorJogosAPI,
     GeradorLicencaBuscarAPI,
     GeradorLicencaCriarAPI,
+    GeradorMotorAPI,
 )
 from .licenca_views import LicencaPulsoAPI, LicencaValidarAPI
 from .auth_views import LoginAPI, LogoutAPI, PerfilAPI, RegistroAPI
@@ -88,6 +89,7 @@ urlpatterns = [
     path("gerador/eu/", GeradorEuAPI.as_view(), name="gerador_eu"),
     path("gerador/jogos/", GeradorJogosAPI.as_view(), name="gerador_jogos"),
     path("gerador/app/", GeradorAppAPI.as_view(), name="gerador_app"),
+    path("gerador/motor/", GeradorMotorAPI.as_view(), name="gerador_motor"),
     path("gerador/licencas/", GeradorLicencaCriarAPI.as_view(), name="gerador_licencas"),
     path("gerador/licencas/buscar/", GeradorLicencaBuscarAPI.as_view(), name="gerador_licencas_buscar"),
     path("gerador/fonte/", GeradorFonteAPI.as_view(), name="gerador_fonte"),

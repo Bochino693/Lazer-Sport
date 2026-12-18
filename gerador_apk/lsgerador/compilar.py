@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import time
 from pathlib import Path
 
@@ -195,6 +196,42 @@ def _scons(fer, py, fonte, args, env, log_arquivo, etapa="", esperado=0):
                           f"O log completo está em {log_arquivo.name} (pasta “logs”).")
 
 
+def tirar_simbolos(fer, llvm: Path, exe: Path, log_arquivo=None, rodar_fn=rodar) -> bool:
+    """Tira do motor de Windows a tabela de símbolos (nomes de funções, que o jogo não usa).
+
+    O Godot 3 compilado com o MinGW sai com ela inteira: o .exe fica com uns 250 MB, contra uns 40 do
+    modelo oficial (que é distribuído sem ela) -- e cada jogo montado carregava esse peso. O Godot 4 já
+    sai sem. Devolve se tirou; sem a ferramenta, ou se ela falhar, o motor fica como saiu (funciona igual).
+    """
+    sufixo = ".exe" if os.name == "nt" else ""
+    ferramenta = next((c for c in (llvm / "bin" / f"x86_64-w64-mingw32-strip{sufixo}", llvm / "bin" / f"llvm-strip{sufixo}")
+                       if c.exists()), None)
+    if ferramenta is None:
+        fer.log("   (o compilador deste PC veio sem o “strip”: o motor fica com a tabela de símbolos)")
+        return False
+    antes = exe.stat().st_size
+    copia = exe.with_name(exe.name + ".com-simbolos")
+    shutil.copy2(exe, copia)
+
+    def _saida(linha):
+        if log_arquivo is not None:
+            log_arquivo.write(linha + "\n")
+
+    try:
+        codigo = rodar_fn([str(ferramenta), "--strip-all", str(exe)], cwd=exe.parent, env=fer.env(), saida=_saida,
+                          cancelar=fer.cancelar, timeout=600)
+        depois = exe.stat().st_size if exe.exists() else 0
+        if codigo != 0 or depois < 1_000_000 or depois > antes:
+            # não deu: volta o motor como o compilador deixou (ele funciona; só é maior)
+            os.replace(copia, exe)
+            fer.log(f"   (não consegui tirar a tabela de símbolos do motor -- código {codigo}; ele fica como saiu)")
+            return False
+    finally:
+        copia.unlink(missing_ok=True)
+    fer.log(f"   motor sem a tabela de símbolos: {antes / 1e6:.0f} MB → {depois / 1e6:.0f} MB")
+    return True
+
+
 def _achar_saida(pasta: Path, padrao: str) -> Path:
     candidatos = [p for p in pasta.glob(padrao) if ".console." not in p.name]
     if not candidatos:
@@ -272,6 +309,8 @@ def compilar_template(fer, motor: str, plataforma: str, chave: str) -> Path:
             # o Gradle do Godot exige achar o "scons" no PATH (ver Ferramentas.atalho_scons)
             env["PATH"] = str(fer.atalho_scons()) + os.pathsep + env.get("PATH", "")
             fer.log("> gradlew generateGodotTemplates (o Gradle baixa o que precisa na 1ª vez)")
+            if fer.progresso:  # sem isto a tela ficava parada em "parte 2 de 2 — 98%" por uns 10 minutos
+                fer.progresso(f"Fechando o motor do Godot {motor} para Android (Gradle: uns 10 min na 1ª vez)", 0, 0)
 
             motivos = {"lendo": 0, "linhas": []}
 
@@ -305,6 +344,7 @@ def compilar_template(fer, motor: str, plataforma: str, chave: str) -> Path:
                                         "use_mingw=yes", "use_llvm=yes"], env, log_arquivo,
                        f"Compilando o motor do Godot {motor}", LINHAS_ESPERADAS[(motor, plataforma)])
                 saida = _achar_saida(fonte / "bin", "godot.windows.opt.64*.exe")
+                tirar_simbolos(fer, llvm, saida, log_arquivo)
             else:
                 _scons(fer, py, fonte, ["platform=windows", "target=template_release", "arch=x86_64",
                                         "use_mingw=yes", "use_llvm=yes", f"mingw_prefix={llvm}", "d3d12=no"],
@@ -331,8 +371,12 @@ def compilar_template(fer, motor: str, plataforma: str, chave: str) -> Path:
     return destino
 
 
-def compilar_pool(fer, motor: str, plataforma: str, mestra: str, tamanho: int) -> list:
-    """Compila os templates do POOL que ainda faltam (um por chave). Devolve os índices feitos."""
+def compilar_pool(fer, motor: str, plataforma: str, mestra: str, tamanho: int, instalar_fn=None) -> list:
+    """Deixa prontos os templates do POOL que ainda faltam (um por chave). Devolve os índices feitos.
+
+    `instalar_fn(chave)`: quem tem o MOTOR PRONTO instala cada chave em segundos (motores.instalar);
+    sem ele -- ou se ele devolver False --, a chave é compilada aqui.
+    """
     feitos = []
     for indice, chave, digital in pool_de(mestra, tamanho):
         if fer.tem_template(motor, plataforma, digital):
@@ -346,6 +390,10 @@ def compilar_pool(fer, motor: str, plataforma: str, mestra: str, tamanho: int) -
         if fer.cancelar is not None and fer.cancelar.is_set():
             raise Cancelado()
         fer.log(f"### Pool {indice + 1}/{tamanho} — Godot {motor} {plataforma}")
-        compilar_template(fer, motor, plataforma, chave)
+        if instalar_fn is not None and fer.progresso:
+            fer.progresso(f"Preparando as chaves do Godot {motor} ({'APK' if plataforma == 'android' else 'EXE'})",
+                          indice, tamanho)
+        if not (instalar_fn is not None and instalar_fn(chave)):
+            compilar_template(fer, motor, plataforma, chave)
         feitos.append(indice)
     return feitos
