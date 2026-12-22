@@ -6,7 +6,7 @@
    ====================================================================== */
 import { gerar, paletaDaCor } from "../montar3d-gerador.js";
 import { DA_CASA, TEMAS, coresDaCasa, paletaDoTema } from "./casa.js";
-import { modeloDaEstrutura, CRITERIOS } from "./execucao.js";
+import { modeloDaEstrutura } from "./execucao.js";
 import { nomeDe } from "./motor.js";
 import { vestida } from "./peles.js";
 
@@ -40,10 +40,10 @@ function pecasDoGrupo(lista) {
 }
 /** Todas as estruturas do projeto, com o modelo de fábrica: [{ codigo, nome, objeto: {x, z, r, w, d}, est, modelo }]. */
 export function estruturasDo(doc, catalogo) {
-  const c = { ...CRITERIOS, ...(doc.criterios || {}) }, saida = [], grupos = new Map();
+  const saida = [], grupos = new Map();
   for (const o of doc.objetos) {
     if (o.tipo === "area") { const est = pecasDaArea(o, doc.espaco, doc.tema); saida.push({ ids: [o.id], nome: nomeDe(o, catalogo), objeto: o, est }); } else if (o.tipo === "peca" && o.grupo) { if (!grupos.has(o.grupo)) grupos.set(o.grupo, []); grupos.get(o.grupo).push(o); }
   }
   for (const l of grupos.values()) { const g = pecasDoGrupo(l); saida.push({ ids: l.map((o) => o.id), nome: g.est.titulo, objeto: { x: g.cx, z: g.cz, r: 0 }, est: g.est }); }
-  return saida.map((e, i) => ({ codigo: "E" + (i + 1), ...e, modelo: modeloDaEstrutura(e.est, c) }));
+  return saida.map((e, i) => ({ codigo: "E" + (i + 1), ...e, modelo: modeloDaEstrutura(e.est, doc.criterios) }));
 }

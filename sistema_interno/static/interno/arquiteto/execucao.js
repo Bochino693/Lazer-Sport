@@ -9,7 +9,11 @@
 
    O QUE É MEDIDO E O QUE É HIPÓTESE. As posições e os vãos vêm do 3D. O
    tubo, o aço, o desconto da conexão e a carga são CRITÉRIOS (CRITERIOS):
-   a tela deixa trocar, as pranchas os escrevem como "a confirmar". A
+   o documento do projeto pode trocar, as pranchas os escrevem como "a
+   confirmar". O tubo padrão é o que o dono escolheu (Ø 48,3 × 3,00 mm);
+   a estrutura em que ele não basta sai com o primeiro tubo comercial em
+   que tudo passa, e a folha diz por quê. O corte vai até a face da
+   coluna, medida ponta por ponta. A
    conta confere travessa e coluna, uma a uma; a estabilidade do conjunto,
    as conexões e a fixação ficam para o engenheiro responsável (CREA/ART),
    e as pranchas dizem isso.
@@ -22,11 +26,11 @@ import { AVISO_ESCULTURAL, MATERIAIS, MUNDO, bolinhasDe, cadastroDe, cavaletesDe
 
 export const CRITERIOS = {
   diametro: 48.3, // mm, o tubo sem a espuma
-  parede: 2.65, // mm
+  parede: 3, // mm, o padrão da fábrica; onde a conta pede mais, vale o primeiro tubo comercial em que tudo passa (modeloDaEstrutura)
   fy: 230, // MPa
   barra: 6, // m, a barra comercial
   serra: 3, // mm, o que a serra come
-  desconto: 24, // mm por ponta: do eixo do nó até onde o tubo começa (a conexão)
+  desconto: 0, // mm por ponta, do eixo do nó até onde o tubo começa. 0: a medida exata, a face da coluna em que ele encosta (pontaDe)
   carga: 3, // kN/m² de gente nos pisos
   peso: 0.35, // kN/m² do piso com a espuma
   ponto: 1.5, // kN, uma pessoa pesada no meio da travessa
@@ -35,7 +39,7 @@ export const CRITERIOS = {
 };
 export const NOMES_DOS_CRITERIOS = {
   diametro: ["Diâmetro do tubo", "mm"], parede: ["Parede do tubo", "mm"], fy: ["Escoamento do aço (fy)", "MPa"], barra: ["Barra comercial", "m"],
-  serra: ["Perda da serra", "mm"], desconto: ["Desconto da conexão, por ponta", "mm"], carga: ["Carga de uso nos pisos", "kN/m²"],
+  serra: ["Perda da serra", "mm"], desconto: ["Recuo da travessa, por ponta", "mm"], carga: ["Carga de uso nos pisos", "kN/m²"],
   peso: ["Peso do piso com espuma", "kN/m²"], ponto: ["Carga concentrada", "kN"], piso: ["Espessura do painel do piso", "mm"],
   dinamico: ["Majoração da peça que gira", "×"],
 };
@@ -150,6 +154,22 @@ function travessasDosPisos(pecas, colunas) {
  * `est`: { pecas, modulos, perfil } (o que casa.js e o projetista devolvem).
  */
 export function modeloDaEstrutura(est, criterios) {
+  const m = montarModelo(est, criterios), s = m.calculo.sugestao, escolhido = criterios && (criterios.diametro || criterios.parede);
+  if (!s || est.tubo || escolhido) return m; // passou, ou quem escolheu o tubo foi a fábrica: aí a folha avisa e não troca
+  const n = montarModelo(est, { ...criterios, ...s }), pior = m.calculo.vigas.filter((v) => !v.passa)[0];
+  n.tuboTrocado = { padrao: nomeDoTubo(m.criterios), reforcar: m.calculo.vigas.reduce((t, v) => t + (v.passa ? 0 : v.qtd), 0) + m.calculo.colunas.filter((k) => !k.passa).length, onde: pior ? pior.onde : "", uso: m.calculo.maiorUso };
+  return n;
+}
+/** Quanto a travessa recua numa ponta, em mm: do eixo do nó até a face da coluna (ou da travessa que ela encontra). */
+function pontaDe(c, colunas, [x, y, z], emX) {
+  if (c.desconto) return c.desconto;
+  if (!c.ret) return Math.round(c.diametro / 2);
+  const naColuna = colunas.some((p) => Math.hypot(p.p[0] - x, p.p[2] - z) < 0.06 && p.p[1] < y + 0.05 && p.p[1] + p.d.altura > y - 0.1);
+  return c.ret[naColuna && !emX ? 1 : 0] / 2; // a coluna tem o lado maior na profundidade; a travessa deitada, sempre o menor
+}
+/** O recuo escrito: "24 mm" no tubo redondo, "30 ou 40 mm" no retangular (depende do lado da coluna). */
+export const recuoDe = (c) => (c.desconto ? `${br(c.desconto, 0)} mm` : c.ret ? `${br(c.ret[0] / 2, 0)} ou ${br(c.ret[1] / 2, 0)} mm` : `${Math.round(c.diametro / 2)} mm`);
+function montarModelo(est, criterios) {
   const c = { ...CRITERIOS, ...(criterios || {}), ...(est.tubo ? { ret: est.tubo.ret, parede: est.tubo.paredes[0] } : {}) };
   const pecas = est.pecas.map((p) => ({ ...p, r: p.r || 0 }));
   const colunas = pecas.filter((p) => p.tipo === "coluna");
@@ -195,15 +215,15 @@ export function modeloDaEstrutura(est, criterios) {
   }
   for (const p of barrasDe) {
     const m = p.d.comprimento / 2, dx = Math.cos(p.r * RAD) * m, dz = -Math.sin(p.r * RAD) * m, y = a3(p.p[1] + p.d.diametro / 2);
-    const a = [a3(p.p[0] - dx), y, a3(p.p[2] - dz)], b = [a3(p.p[0] + dx), y, a3(p.p[2] + dz)];
-    barras.push({ papel: "travessa", a, b, eixo: a3(p.d.comprimento), corte: a3(p.d.comprimento - (2 * c.desconto) / 1000), dia: p.d.diametro, cor: p.cor, lance: lanceDe(y), bloco: donoDe.get(p), no: `${eixo(a[0], a[2])}–${eixo(b[0], b[2])}`, y });
+    const a = [a3(p.p[0] - dx), y, a3(p.p[2] - dz)], b = [a3(p.p[0] + dx), y, a3(p.p[2] + dz)], emX = Math.abs(dx) >= Math.abs(dz);
+    barras.push({ papel: "travessa", a, b, eixo: a3(p.d.comprimento), corte: a3(p.d.comprimento - (pontaDe(c, colunas, a, emX) + pontaDe(c, colunas, b, emX)) / 1000), dia: p.d.diametro, cor: p.cor, lance: lanceDe(y), bloco: donoDe.get(p), no: `${eixo(a[0], a[2])}–${eixo(b[0], b[2])}`, y });
   }
   for (const p of pecas.filter((x) => x.tipo === "rampa_rolos")) {
     const c2 = Math.cos(p.r * RAD), s2 = Math.sin(p.r * RAD), dia = 0.1, L = p.d.comprimento, H = p.d.altura;
     for (const lz of [-p.d.largura / 2, p.d.largura / 2]) {
       const pt = (lx, y) => [a3(p.p[0] + lx * c2 + lz * s2), a3(p.p[1] + y + dia / 2), a3(p.p[2] - lx * s2 + lz * c2)];
       const a = pt(-L / 2, H), b = pt(L / 2, 0), e = a3(Math.hypot(L, H));
-      barras.push({ papel: "inclinada", a, b, eixo: e, corte: a3(e - (2 * c.desconto) / 1000), dia, cor: p.cor, lance: lanceDe(a[1]), no: `${eixo(a[0], a[2])}–${eixo(b[0], b[2])}` });
+      barras.push({ papel: "inclinada", a, b, eixo: e, corte: a3(e - (2 * pontaDe(c, [], a, true)) / 1000), dia, cor: p.cor, lance: lanceDe(a[1]), no: `${eixo(a[0], a[2])}–${eixo(b[0], b[2])}` });
     }
   }
   /* as marcas dos tubos: um corte, uma marca */
@@ -301,9 +321,9 @@ function materiais(m) {
   const por = (grupo, nome, qtd, unidade, obs) => { if (qtd) linhas.push({ grupo, nome, qtd, unidade, obs: obs || "" }); };
   if (tubo) {
     por("Estrutura", `Tubo ${nomeDoTubo(c)}`, m.corte.barras, `barras de ${br(c.barra, 0)} m`, `${br(tubo, 1)} m cortados · ${br(tubo * pesoDoTubo(c), 0)} kg`);
-    for (const n of m.conexoes) por("Estrutura", `Conexão: ${n.nome}`, n.qtd, "un", "modelo da conexão a confirmar");
+    for (const n of m.conexoes) por("Estrutura", `Conexão: ${n.nome}`, n.qtd, "un", c.ret ? "modelo da conexão a confirmar" : `para tubo Ø ${br(c.diametro, 1)} mm; modelo a confirmar`);
     por("Estrutura", c.ret ? "Sapata de aço da coluna" : "Base de coluna", m.bases.length, "un", c.ret ? "150 × 150 × 8 mm, 4 furos; fixação a confirmar" : "fixação no piso a confirmar");
-    por("Acabamento", c.ret ? `Espuma com capa para tubo ${c.ret[0]} × ${c.ret[1]}` : "Espuma tubular", Math.ceil(tubo * 1.05), "m", "com 5% de perda");
+    por("Acabamento", c.ret ? `Espuma com capa para tubo ${c.ret[0]} × ${c.ret[1]}` : `Espuma tubular para tubo Ø ${br(c.diametro, 1)} mm`, Math.ceil(tubo * 1.05), "m", "com 5% de perda");
   }
   const grupos = { pisos: "Pisos", redes: "Redes e painéis", brincadeiras: "Brincadeiras", descidas: "Descidas", chao: "Piscinas, camas e degraus", acabamento: "Acabamento", fachada: "Fachada escultural", base: "Pisos", borda: "Borda e entrada", casca: "Formas e cascas", ligacao: "Ligações do circuito alto", guarda: "Subidas, redes e guarda-corpos", cerco: "Borda e entrada", soltos: "Brinquedos do mar", eletrica: "Elétrica", encher: "Recheio" };
   const mapa = new Map();

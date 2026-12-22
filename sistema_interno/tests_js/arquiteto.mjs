@@ -7,6 +7,7 @@
 //   ligacoes    no mundo de bolinhas: o que fica no alto tem por onde subir e descer, e as bocas de uma ligação se encostam
 //   elementos   cada elemento solto na medida dele, e todo brinquedo desmonta e monta igual
 //   nomes       toda peça do mundo tem nome próprio, o que faz, como se brinca, o mecanismo e desenho nas pranchas
+//   tubo        o tubo padrão da fábrica, o primeiro que passa onde ele não basta, e o corte até a face da coluna
 //   vida        as bolinhas que caem saem de cima, caem dentro da área e voltam; o relógio parado não mexe em nada
 //   adesivos    adesivo nunca sai da parede nem cai em cima de outro, a não ser o que foi liberado
 import { readFileSync } from "node:fs";
@@ -90,6 +91,23 @@ const PARTES = {
   async nomes() {
     { const { MUNDO } = await traz("materiais.js"), folha = readFileSync(new URL("axono-mundo.js", D), "utf8"); for (const t of Object.keys(MUNDO)) ok(folha.includes(`case "${t}"`), `${t}: sem desenho próprio nas pranchas`); }
     const W = await traz("mundo.js"), vistos = new Map(); for (const [t, b] of Object.entries(W.BLOCOS_DO_MUNDO)) for (const feitio of ["", ...(b.feitios || [])]) { const v = W.vidaDe({ t, feitio }), nome = `${b.nome}${feitio ? ", " + feitio : ""}`; ok(v && v.nome && v.nome !== t, `${nome}: sem nome próprio`); if (v) for (const q of ["faz", "como", "mecanismo"]) ok(String(v[q] || "").length > 8, `${nome}: falta "${q}"`); if (v && vistos.has(v.nome)) ok(vistos.get(v.nome) === t, `${v.nome}: dois brinquedos diferentes com o mesmo nome`); if (v) vistos.set(v.nome, t); } console.log(vistos.size, "nomes");
+  },
+  async tubo() {
+    const X = await traz("execucao.js"), B = await traz("blocos.js"), { TEMAS } = await traz("casa.js"), { estruturasDo } = await traz("estruturas.js"), cores = TEMAS.galaxia.casa, monta = { blocos: B.montarBlocos, mundo: B.montarOMundo, parque: B.montarOParque }; let trocadas = 0, padrao = 0;
+    const est = (fam, w, d, H, s) => monta[fam](w, d, H, s, { cores, blocos: B.comporArea(fam, w, d, H, {}, s), nx: w, nz: d }), recuos = (m) => new Set(m.barras.filter((b) => b.papel === "travessa").map((b) => Math.round((b.eixo - b.corte) * 1000)));
+    const todas = [...Object.entries(B.modelosDa("blocos")).map(([k, m]) => ["blocos " + k, monta.blocos(m.w, m.d, 3.98, 1, { ...m, cores })]), ...[[6, 5], [8, 6], [12, 9], [18, 12]].flatMap(([w, d]) => [2.6, 3.6, 5].flatMap((H) => ["blocos", "mundo", "parque"].map((f) => [`${f} ${w} × ${d} × ${H}`, est(f, w, d, H, 1)])))];
+    for (const [nome, e] of todas) {
+      const m = X.modeloDaEstrutura(e), c = m.criterios, q = recuos(m); ok(!m.calculo.reprovadas, `${nome}: ${m.calculo.reprovadas} barras acima do limite com ${X.nomeDoTubo(c)}`);
+      if (c.ret) { ok([...q].every((v) => [60, 70, 80].includes(v)), `${nome}: corte fora da face da coluna (${[...q]})`); continue; }
+      ok([...q].every((v) => v === 2 * Math.round(c.diametro / 2)), `${nome}: corte fora da face do tubo de ${c.diametro} (${[...q]})`);
+      if (m.tuboTrocado) { trocadas++; ok(m.tuboTrocado.padrao === "Ø 48,3 × 3,00 mm" && m.tuboTrocado.reforcar > 0 && X.nomeDoTubo(c) !== m.tuboTrocado.padrao, `${nome}: trocou o tubo sem dizer por quê`); } else { padrao++; ok(X.nomeDoTubo(c) === "Ø 48,3 × 3,00 mm", `${nome}: saiu com ${X.nomeDoTubo(c)} e não com o padrão`); }
+      ok(m.materiais.some((l) => l.nome === `Tubo ${X.nomeDoTubo(c)}`), `${nome}: a lista de compra não leva o tubo da conta`);
+    }
+    ok(padrao > trocadas && trocadas > 0, `padrão em ${padrao} e trocado em ${trocadas}`);
+    // quem escolheu o tubo foi a fábrica: a conta avisa e não troca; o recuo digitado também vale
+    const o = { ...M.novaArea("blocos", 6, 5, { nx: 6, nz: 5 }), id: "a", x: 0, z: 0 }, doc = { espaco: M.salaRetangular(10, 9, 4), tema: "galaxia", objetos: [o] }, fino = estruturasDo({ ...doc, criterios: { diametro: 48.3, parede: 2.65, desconto: 20 } }, cat)[0].modelo;
+    ok(X.nomeDoTubo(fino.criterios) === "Ø 48,3 × 2,65 mm" && fino.calculo.reprovadas > 0 && fino.calculo.sugestao && !fino.tuboTrocado, "o tubo escolhido pela fábrica foi trocado sem ela pedir"); ok([...recuos(fino)].join() === "40", "o recuo digitado não valeu");
+    ok(!estruturasDo(doc, cat)[0].modelo.calculo.reprovadas, "o mesmo brinquedo com o tubo padrão ficou acima do limite");
   },
   async vida() {
     const V = await traz("vida.js"), T = await import(new URL("../../core/static/vendor/three/three.module.min.js", import.meta.url)).catch(() => import(new URL("../../core/static/vendor/three/three.module.js", import.meta.url))), p = [0, 0, 0, 0];

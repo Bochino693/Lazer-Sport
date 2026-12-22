@@ -16666,10 +16666,20 @@ O QUE O ENGENHEIRO PRECISA REVER E ASSINAR (as folhas também dizem).
 SEGURANÇA DOS BRINQUEDOS, PARA DECIDIR ANTES DE FABRICAR.
   * Na Ponte das Fitas nada cruza a passagem: as fitas são curtas e saem de
     cada arco, com velcro que solta ao puxar.
-  * O brinquedão antigo com tubo de 48,3 x 2,65 mm fica acima do limite nas
-    travessas em 206 das 207 variações calculadas (até 2,4 vezes). A folha
-    avisa em vermelho e sugere parede de 3,00 mm. O tubo é escolha da
-    fábrica: o programa não troca sozinho.
+  * O tubo do brinquedão antigo é 48,3 x 3,00 mm, por decisão do dono
+    ("usar 3,00 mm", "use sempre o exato"). Com a parede de 2,65 mm, 206 das
+    207 variações calculadas passavam do limite; com 3,00 mm passam 183. Nas
+    outras 24 o programa usa o primeiro tubo comercial em que tudo passa
+    (48,3 x 3,35 em 2; 60,3 x 3,00 em 21; 60,3 x 4,50 em 1), e o memorial
+    diz qual, por quê e que conexões e espuma são para ele. Nenhuma barra
+    reprovada nas 207; a pior usa 94,9%. Tubo escrito nos critérios do
+    projeto (`criterios.diametro` ou `parede`) vale como escolha da fábrica:
+    a folha avisa em vermelho e não troca.
+  * O corte da travessa vai até a face da coluna, ponta por ponta: 24 mm do
+    eixo no tubo de 48,3; 30 mm no de 60,3; 30 ou 40 mm no de 60 x 80,
+    conforme o lado da coluna. Antes eram 24 mm para todos, e a travessa do
+    mundo de bolinhas e do parque saía de 12 a 32 mm comprida demais.
+    Conexão que entra no tubo muda o valor (`criterios.desconto`, em mm).
   * Mundo de bolinhas: tubo 60 x 80 com a parede escolhida pela conta.
     Nenhuma barra reprovada em 1.384 variações, mas a pior usa 99,96% do
     limite: passa sem folga.

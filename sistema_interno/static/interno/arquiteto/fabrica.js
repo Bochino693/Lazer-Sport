@@ -9,7 +9,7 @@ import { criarCena, eIlustrativo } from "./cena.js";
 import { temaEscuro } from "./casa.js";
 import { criarMedidas, medidaDe, botaoDasMedidas } from "./medidas.js";
 import { estruturasDo } from "./estruturas.js";
-import { porMarca } from "./execucao.js";
+import { nomeDoTubo, porMarca } from "./execucao.js";
 import { criarMontagem } from "./montagem.js";
 import { el, icone, botao, fichas, secao, janela, avisar, confirmar, criarPedido } from "./ui.js";
 
@@ -57,7 +57,7 @@ export async function iniciar(raiz) {
       lista.length ? secao("O que separar", el("table", { class: "fab-tabela" }, el("tbody", {}, lista.map((q) => el("tr", {}, el("th", { scope: "row", text: q.marca }), el("td", {}, q.nome, el("small", { text: q.medida + " cm" })), el("td", { text: q.qtd + "×" })))))) : null].filter(Boolean)));
   }
   /** As barras de 6 m com o que sai de cada uma, em escala. */
-  function planoDeCorte(m) { const L = m.criterios.barra; return secao("Plano de corte", el("p", { class: "aq-mini", text: `${m.corte.barras} barras de ${br(L, 0)} m · ${Math.round(m.corte.aproveitamento * 100)}% aproveitado` }), el("div", { class: "fab-corte" }, m.corte.jeitos.map((j) => el("div", {}, el("b", { text: j.qtd + "×" }), el("span", { class: "fab-barra" }, j.pecas.map((q) => el("i", { title: `${q.marca}: ${br(q.corte * 100)} cm`, estilo: { width: `${(q.corte / L) * 100}%` }, text: q.marca }))), el("small", { text: `sobra ${br(j.sobra * 100, 0)} cm` }))))); }
+  function planoDeCorte(m) { const L = m.criterios.barra; return secao("Plano de corte", el("p", { class: "aq-mini", text: `${m.corte.barras} barras de ${br(L, 0)} m · ${Math.round(m.corte.aproveitamento * 100)}% aproveitado` }), el("p", {}, el("b", { text: `Tubo ${nomeDoTubo(m.criterios)}` }), m.tuboTrocado ? ` nesta estrutura, no lugar do padrão (${m.tuboTrocado.padrao}): conexões e espuma na mesma medida.` : ""), el("div", { class: "fab-corte" }, m.corte.jeitos.map((j) => el("div", {}, el("b", { text: j.qtd + "×" }), el("span", { class: "fab-barra" }, j.pecas.map((q) => el("i", { title: `${q.marca}: ${br(q.corte * 100)} cm`, estilo: { width: `${(q.corte / L) * 100}%` }, text: q.marca }))), el("small", { text: `sobra ${br(j.sobra * 100, 0)} cm` }))))); }
   async function marcar(p, feito, b) {
     b.disabled = true; try { const r = await pedir("marcar", { estrutura: onde.codigo, processo: p.codigo, feito: feito ? "1" : "" }), k = onde.codigo + "|" + p.codigo; if (r.feito) feitos.set(k, r.feito); else feitos.delete(k); noTopo(); noPainel(); noLado(); } catch (e) { avisar("erro", "Não deu certo", e.message); b.disabled = false; }
   }

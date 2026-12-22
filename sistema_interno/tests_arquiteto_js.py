@@ -74,6 +74,10 @@ class ArquitetoEmNodeTests(SimpleTestCase):
     def test_toda_peca_tem_nome_funcao_e_mecanismo(self):
         self.rodar("nomes")
 
+    def test_o_tubo_e_o_corte_sao_exatos(self):
+        """O padrão da fábrica é Ø 48,3 × 3,00; onde ele não basta sai o primeiro tubo que passa, e a travessa vai até a face da coluna."""
+        self.rodar("tubo")
+
     def test_o_movimento_e_uma_conta_do_tempo(self):
         self.rodar("vida")
 
