@@ -5,7 +5,8 @@
 
    Regras do desenho:
      * máquina com objeto 3D no cadastro (.glb) usa o dela, na medida;
-     * sem .glb, vai o desenho ilustrativo na medida do cadastro;
+     * sem .glb, vai o gabinete em 3D com o adesivo da foto (maquinas3d.js);
+     * sem nenhum dos dois, o desenho ilustrativo na medida do cadastro;
      * tudo pode mudar de cor: `pintura` ({ "#original": "#nova" }) troca a
        cor de um material do objeto; as áreas também mudam pelo tema.
    Cada objeto é um grupo com `userData.id`. As malhas do mesmo material
@@ -14,12 +15,20 @@
 import { desenhosDaVila } from "./desenhos-vila.js";
 import { desenhosDosBlocos } from "./desenhos-blocos.js";
 import { desenhosDoParque } from "./desenhos-parque.js";
+import { desenhosDoMundo } from "./desenhos-mundo.js";
+import { plantar } from "./vida.js";
+import { desenhosDasFormas } from "./desenhos-formas.js";
+import { desenhosDasPeles } from "./desenhos-peles.js";
 import { pecasDaArea } from "./estruturas.js";
-import { desenhosDaCasa, criarApoio, mural, desenharPiso } from "./desenhos.js";
+import { desenhosDaCasa, criarApoio } from "./desenhos.js";
+import { mural, claridade, mistura } from "./murais.js";
+import { desenharPiso, livreNoChao } from "./piso.js";
+import { criarTeto } from "./teto.js";
 import { criarReceitas, BIBLIOTECA, conferirReceita } from "./receitas.js";
 import { TEMAS } from "./casa.js";
 import { prepararSala, itemDe, APOIO } from "./motor.js";
 import { desenhosBase, desenhosExtra } from "../montar3d-pecas.js";
+import { maquina3d } from "./maquinas3d.js";
 
 const RAD = Math.PI / 180;
 /** O objeto não tem o 3D de verdade: o desenho é só ilustrativo. */
@@ -32,8 +41,11 @@ const VIVAS = ["#2563eb", "#dc2626", "#7c3aed", "#0d9488", "#ea580c", "#db2777",
 export const corDaMaquina = (ref) => { let n = 7; for (const c of String(ref)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return VIVAS[n % VIVAS.length]; };
 /** O ambiente (paredes, piso e teto) com o que falta vindo do tema. */
 export function ambienteDo(doc) {
-  const t = TEMAS[doc.tema] || TEMAS.selva, a = doc.ambiente || {};
-  return { paredes: a.paredes || [], corDaParede: (i) => (a.paredes && a.paredes[i] && a.paredes[i].cor) || t.paredes[i % t.paredes.length], muralDa: (i) => (a.paredes && a.paredes[i] && a.paredes[i].mural !== undefined ? a.paredes[i].mural : i < 2 ? t.mural : ""), piso: { cor: t.piso.cor, cor2: t.piso.cor2, ondas: t.piso.ondas !== false, tipo: "vinilico", ...(a.piso || {}) }, sanca: a.sanca !== false, teto: a.teto || (["espaco", "neon"].includes(doc.tema) ? "#15132c" : "#f3f4f6") };
+  const t = TEMAS[doc.tema] || TEMAS.selva, a = doc.ambiente || {}, p = a.piso || {}, ceu = a.ceu || t.ceu || "liso", padrao = { estrelas: t.escuro && t.teto || "#15132c", nuvens: "#a9dcf5", liso: t.teto || "#f3f4f6" }[ceu];
+  return { paredes: a.paredes || [], corDaParede: (i) => (a.paredes && a.paredes[i] && a.paredes[i].cor) || t.paredes[i % t.paredes.length], muralDa: (i) => (a.paredes && a.paredes[i] && a.paredes[i].mural !== undefined ? a.paredes[i].mural : i < 2 || t.volta ? t.mural : ""),
+    // projeto antigo só diz se tem ou não as ondas; sem dizer nada, vale o desenho do tema
+    piso: { cor: t.piso.cor, cor2: t.piso.cor2, tipo: "vinilico", ...p, desenho: p.desenho || (p.ondas === false ? "liso" : p.ondas ? "ondas" : t.piso.desenho || (t.piso.ondas === false ? "liso" : "ondas")) },
+    sanca: a.sanca !== false, rodape: a.rodape ?? !!t.rodape, led: t.led || "#ffd9a6", escuro: !!t.escuro, ceu, teto: ceu === "estrelas" && a.teto && claridade(a.teto) > 0.3 ? mistura(a.teto, "#0b0a1c", 0.82) : a.teto || padrao };
 }
 
 /**
@@ -42,8 +54,8 @@ export function ambienteDo(doc) {
 export function criarCena(T, extras) {
   const base = desenhosBase(T, extras.utilidades), h = base.ferramentas, DESENHOS = { ...base.desenhos, ...desenhosExtra(T, h) };
   Object.assign(DESENHOS, desenhosDaCasa(T, h), desenhosDaVila(T, h));
-  const novos = desenhosDosBlocos(T, h), painel = DESENHOS.painel_arte; Object.assign(DESENHOS, novos, desenhosDoParque(T, h), { painel_arte: (d, cor, extra) => (d.furo ? novos.boca_do_painel(d, cor, extra) : painel(d, cor, extra)) });
-  const apoio = criarApoio(T, h), receita = criarReceitas(T, h), maquina = extras.maquinas(T, () => extras.aoMudar && extras.aoMudar());
+  const novos = desenhosDosBlocos(T, h), painel = DESENHOS.painel_arte; Object.assign(DESENHOS, novos, desenhosDoParque(T, h), desenhosDoMundo(T, h), desenhosDasFormas(T, h), desenhosDasPeles(T, h), { painel_arte: (d, cor, extra) => (d.furo ? novos.boca_do_painel(d, cor, extra) : painel(d, cor, extra)) });
+  const { desenharTeto } = criarTeto(T, extras.utilidades), apoio = criarApoio(T, h), receita = criarReceitas(T, h), maquina = extras.maquinas(T, () => extras.aoMudar && extras.aoMudar());
   const originais = new WeakMap(), guardaTemas = { userData: {} }, pintados = new Map(), redes = new Map();
 
   /* ------------------------------------------------ uma peça */
@@ -74,8 +86,10 @@ export function criarCena(T, extras) {
   }
   function juntar(grupo) {
     grupo.updateMatrixWorld(true);
-    const inv = new T.Matrix4().copy(grupo.matrixWorld).invert(), porMat = new Map(), soltas = [];
-    grupo.traverse((m) => {
+    const inv = new T.Matrix4().copy(grupo.matrixWorld).invert(), porMat = new Map(), soltas = [], vivos = [];
+    // o que se mexe sozinho (vida.js) fica num grupo à parte, com as malhas dele juntadas lá dentro
+    const passar = (m) => { if (m !== grupo && m.userData.vida) { vivos.push(m); return; } tratar(m); m.children.forEach(passar); };
+    const tratar = (m) => {
       if (!m.isMesh) return;
       const mats = Array.isArray(m.material) ? m.material : [m.material];
       if (m.isInstancedMesh || m.isSkinnedMesh) { soltas.push(m); return; }
@@ -95,9 +109,11 @@ export function criarCena(T, extras) {
         if (matriz.determinant() < 0) { const p = g.attributes.position, tr = (at) => { for (let k = 0; k < at.count; k += 3) for (let c = 0; c < at.itemSize; c++) { const x = at.array[(k + 1) * at.itemSize + c]; at.array[(k + 1) * at.itemSize + c] = at.array[(k + 2) * at.itemSize + c]; at.array[(k + 2) * at.itemSize + c] = x; } }; tr(p); tr(g.attributes.normal); tr(g.attributes.uv); }
         if (!porMat.has(mat)) porMat.set(mat, { geos: [], sombra: false }); const x = porMat.get(mat); x.geos.push(g); x.sombra = x.sombra || m.castShadow;
       });
-    });
+    };
+    passar(grupo);
     const saida = new T.Group();
     for (const [mat, { geos, sombra }] of porMat) { const g = geos.length > 1 ? extras.utilidades.mergeGeometries(geos) : geos[0]; if (!g) continue; const m = new T.Mesh(g, mat); m.castShadow = sombra; m.receiveShadow = true; saida.add(m); if (geos.length > 1) geos.forEach((q) => q.dispose()); }
+    for (const v of vivos) { const n = juntar(v); n.matrix.multiplyMatrices(inv, v.matrixWorld); n.matrix.decompose(n.position, n.quaternion, n.scale); n.userData.vida = v.userData.vida; saida.add(n); }
     for (const m of soltas) { const n = m.clone(); n.matrix.multiplyMatrices(inv, m.matrixWorld); n.matrix.decompose(n.position, n.quaternion, n.scale); saida.add(n); }
     return saida;
   }
@@ -135,8 +151,9 @@ export function criarCena(T, extras) {
     else if (o.tipo === "apoio") for (const m of apoio(o.apoio, o.w, o.h, o.d, { cor: o.cor, texto: o.texto })) dentro.add(m);
     else if (o.tipo === "criado") { const r = conferirReceita(daReceita(o.receita)); if (r) for (const m of receita(r, o.w, o.h, o.d)) dentro.add(m); else { const m = h.malha(h.caixa(o.w, o.h, o.d), h.material("#94a3b8")); m.position.y = o.h / 2; dentro.add(m); } } else {
       const i = itemDe(o.ref, catalogo) || {};
-      dentro.add(maquina(i.desenho || "fliperama", o.w, o.h, o.d, { capa: i.capa, cor: o.cor || i.cor || corDaMaquina(o.ref) }));
-      const url = o.modelo || i.modelo;
+      const url = o.modelo || i.modelo, feita = url ? null : maquina3d(T, h, i, { adesivo: o.adesivo, w: o.w, d: o.d, h: o.h });
+      dentro.add(feita || maquina(i.desenho || "fliperama", o.w, o.h, o.d, { capa: i.capa, cor: o.cor || i.cor || corDaMaquina(o.ref) }));
+      if (feita) g.userData.espera = feita.userData.espera.then(() => { if (extras.aoMudar) extras.aoMudar(); });
       if (url && !op.semGlb) {
         const espera = extras.carregarGlb(url).then((gltf) => {
           const c = gltf.scene.clone(true), cx = new T.Box3().setFromObject(c), t = cx.getSize(new T.Vector3());
@@ -151,7 +168,7 @@ export function criarCena(T, extras) {
       }
     }
     dentro = op.separado ? dentro : juntar(dentro);
-    g.add(dentro); pintar(g, o.pintura); posicionar(g, o);
+    g.add(dentro); pintar(g, o.pintura); plantar(T, g); posicionar(g, o);
     return g;
   }
   function posicionar(g, o) { g.position.set(o.x, o.y || 0, o.z); g.rotation.y = (o.r || 0) * RAD; }
@@ -161,14 +178,14 @@ export function criarCena(T, extras) {
     const s = prepararSala(doc.espaco), amb = ambienteDo(doc), g = new T.Group(), pe = s.pe; g.name = "sala";
     // o piso, com a segunda cor em ondas em volta das áreas
     const manchas = doc.objetos.filter((o) => o.tipo === "area" && !o.base || o.tipo === "apoio" && (APOIO[o.apoio] || {}).grupo === "fazdeconta").map((o) => ({ x: o.x, z: o.z, w: o.w, d: o.d, r: o.r || 0, folga: 0.75 }));
-    const p = desenharPiso(T, { contorno: s.contorno, piso: amb.piso, manchas }), forma = new T.Shape(s.contorno.map(([x, z]) => new T.Vector2(x, -z))), geo = new T.ShapeGeometry(forma), pos = geo.attributes.position, uv = geo.attributes.uv;
+    const p = desenharPiso(T, { contorno: s.contorno, piso: amb.piso, manchas, tema: doc.tema, livre: () => livreNoChao(doc) }), forma = new T.Shape(s.contorno.map(([x, z]) => new T.Vector2(x, -z))), geo = new T.ShapeGeometry(forma), pos = geo.attributes.position, uv = geo.attributes.uv;
     for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - p.x0) / p.L, 1 - (-pos.getY(i) - p.z0) / p.C);
     geo.rotateX(-Math.PI / 2);
-    const chao = new T.Mesh(geo, new T.MeshStandardMaterial({ map: p.textura, roughness: 0.62, side: T.DoubleSide })); chao.receiveShadow = true; chao.name = "piso"; chao.userData.piso = true; g.add(chao);
+    const chao = new T.Mesh(geo, new T.MeshStandardMaterial({ map: p.textura, roughness: 0.55, side: T.DoubleSide })); chao.receiveShadow = true; chao.name = "piso"; chao.userData.piso = true; g.add(chao);
     // as paredes: só o lado de dentro (de fora, vê-se através), com o mural correndo por cima da porta
     s.lados.forEach((l, i) => {
       if (l.tipo === "aberto") { const q = new T.Mesh(new T.BoxGeometry(l.L, 0.02, 0.05), h.material("#cbd5e1")); q.position.set((l.a[0] + l.b[0]) / 2, 0.012, (l.a[1] + l.b[1]) / 2); q.rotation.y = l.r * RAD; g.add(q); return; }
-      const vidro = l.tipo === "vidro", mat = vidro ? new T.MeshPhysicalMaterial({ color: "#bfe6f2", transparent: true, opacity: 0.22, roughness: 0.05, side: T.DoubleSide }) : new T.MeshStandardMaterial({ map: mural(T, amb.muralDa(i), l.L, pe, amb.corDaParede(i), i + 3), roughness: 0.85 });
+      const vidro = l.tipo === "vidro", mat = vidro ? new T.MeshPhysicalMaterial({ color: "#bfe6f2", transparent: true, opacity: 0.22, roughness: 0.05, side: T.DoubleSide }) : new T.MeshStandardMaterial({ map: mural(T, amb.muralDa(i), l.L, pe, amb.corDaParede(i), i + 3, doc.tema), roughness: 0.78 });
       const painel = (t0, t1, y0, y1) => {
         if (t1 - t0 < 0.01 || y1 - y0 < 0.01) return;
         const q = new T.PlaneGeometry(t1 - t0, y1 - y0), u = q.attributes.uv, m = new T.Mesh(q, mat);
@@ -177,8 +194,8 @@ export function criarCena(T, extras) {
         for (let k = 0; k < u.count; k++) { const a = u.getX(k), t = inv ? t1 - a * (t1 - t0) : t0 + a * (t1 - t0); u.setXY(k, inv ? 1 - t / l.L : t / l.L, (y0 + u.getY(k) * (y1 - y0)) / pe); }
         m.position.set(l.a[0] + l.u[0] * c, (y0 + y1) / 2, l.a[1] + l.u[1] * c); m.rotation.y = l.r * RAD; m.receiveShadow = true; m.userData.parede = i; g.add(m);
         // a espessura: a faixa em cima e embaixo, por fora
-        for (const y of [y1 >= pe - 0.01 ? pe : null, y0 < 0.01 ? 0.02 : null]) if (y !== null) { const b = new T.Mesh(new T.BoxGeometry(t1 - t0 + 0.01, 0.04, 0.12), h.material(vidro ? "#94a3b8" : ["espaco", "neon"].includes(doc.tema) ? "#3b3a5c" : "#e7e5e4", { roughness: 0.9 })); b.position.set(m.position.x - l.n[0] * 0.06, y - 0.02, m.position.z - l.n[1] * 0.06); b.rotation.y = l.r * RAD; b.userData.fachada = { a: l.a, n: l.n }; g.add(b); const f = new T.Mesh(new T.BoxGeometry(t1 - t0, 0.012, 0.012), fioDeFora); f.position.copy(b.position); f.rotation.y = b.rotation.y; f.userData.fachada = { a: l.a, n: l.n, fora: true }; g.add(f); }
-        if (y0 < 0.01 && !vidro) { const r = new T.Mesh(new T.PlaneGeometry(t1 - t0, 0.1), h.material("#ffffff", { roughness: 0.6 })); r.position.set(m.position.x + l.n[0] * 0.012, 0.05, m.position.z + l.n[1] * 0.012); r.rotation.y = l.r * RAD; g.add(r); }
+        for (const y of [y1 >= pe - 0.01 ? pe : null, y0 < 0.01 ? 0.02 : null]) if (y !== null) { const b = new T.Mesh(new T.BoxGeometry(t1 - t0 + 0.01, 0.04, 0.12), h.material(vidro ? "#94a3b8" : amb.escuro ? "#3b3a5c" : "#f4f3f1", { roughness: 0.9 })); b.position.set(m.position.x - l.n[0] * 0.06, y - 0.02, m.position.z - l.n[1] * 0.06); b.rotation.y = l.r * RAD; b.userData.fachada = { a: l.a, n: l.n }; g.add(b); const f = new T.Mesh(new T.BoxGeometry(t1 - t0, 0.012, 0.012), fioDeFora); f.position.copy(b.position); f.rotation.y = b.rotation.y; f.userData.fachada = { a: l.a, n: l.n, fora: true }; g.add(f); }
+        if (y0 < 0.01 && !vidro) { const r = new T.Mesh(new T.PlaneGeometry(t1 - t0, 0.1), h.material("#ffffff", { roughness: 0.6 })); r.position.set(m.position.x + l.n[0] * 0.012, 0.05, m.position.z + l.n[1] * 0.012); r.rotation.y = l.r * RAD; g.add(r); if (amb.rodape) fita(l, t0, t1, 0.115, 1, amb, 0.55).forEach((m) => g.add(m)); }
       };
       let t = 0;
       for (const q of s.portas.filter((q) => q.lado === l).sort((a, b) => a.t - b.t)) {
@@ -189,33 +206,31 @@ export function criarCena(T, extras) {
         const bt = new T.Group(); bt.userData.fachada = { a: l.a, n: l.n }; g.add(bt); for (const [v, y, a, b] of [[t0, alto / 2, 0.08, alto], [t1, alto / 2, 0.08, alto], [(t0 + t1) / 2, alto, t1 - t0, 0.08]]) { const m = new T.Mesh(new T.BoxGeometry(a, b, 0.16), cor); m.position.set(l.a[0] + l.u[0] * v, y, l.a[1] + l.u[1] * v); m.rotation.y = l.r * RAD; m.castShadow = true; bt.add(m); }
       }
       painel(t, l.L, 0, pe);
-      // a sanca: a fita de luz quente no alto da parede e o clarão que desce dela
-      if (!vidro && amb.sanca) { const s2 = sanca(l, pe); s2.forEach((m) => g.add(m)); }
+      // a sanca: a fita de luz no alto da parede e o clarão que desce dela
+      if (!vidro && amb.sanca) fita(l, 0, l.L, pe - 0.05, -1, amb, 1.3).forEach((m) => g.add(m));
     });
-    for (const { o } of s.obstaculos) { const m = h.malha(new T.BoxGeometry(o.w, o.tipo === "pilar" ? pe : Math.min(pe, o.h || 1), o.d), h.material(o.cor || "#d6d3d1", { roughness: 0.85 })); m.position.set(o.x, m.geometry.parameters.height / 2, o.z); m.rotation.y = (o.r || 0) * RAD; m.userData.obstaculo = o.id; g.add(m); }
-    // o teto: só se vê de baixo (no passeio), com as luminárias
-    if (!op.semTeto) {
-      const ft = new T.ShapeGeometry(forma); ft.rotateX(Math.PI / 2); const pt = ft.attributes.position; for (let i = 0; i < pt.count; i++) pt.setZ(i, -pt.getZ(i)); ft.computeVertexNormals();
-      const teto = new T.Mesh(ft, new T.MeshStandardMaterial({ color: amb.teto, roughness: 0.95, side: T.FrontSide })); teto.position.y = pe; teto.name = "teto";
-      if (teto.geometry.attributes.normal.getY(0) > 0) { const ix = teto.geometry.index.array; for (let k = 0; k < ix.length; k += 3) { const a = ix[k]; ix[k] = ix[k + 1]; ix[k + 1] = a; } teto.geometry.computeVertexNormals(); }
-      g.add(teto);
-      const luz = new T.MeshBasicMaterial({ color: "#fffdf5" }), W = s.x1 - s.x0, D = s.z1 - s.z0, nx = Math.max(1, Math.round(W / 3.2)), nz = Math.max(1, Math.round(D / 3.2)), q = new T.PlaneGeometry(1.2, 0.3); q.rotateX(Math.PI / 2); const pontos = [];
-      for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const x = s.x0 + ((i + 0.5) * W) / nx, z = s.z0 + ((k + 0.5) * D) / nz; if (dentro(x, z, s.contorno)) pontos.push([x, z]); }
-      if (pontos.length) { const m = new T.InstancedMesh(q, luz, pontos.length), M = new T.Matrix4(); pontos.forEach(([x, z], i) => m.setMatrixAt(i, M.makeTranslation(x, pe - 0.03, z))); m.name = "luminarias"; g.add(m); }
-    }
-    g.userData.sala = s;
+    for (const { o } of s.obstaculos) for (const m of obstaculo(o, pe, doc, amb)) { m.userData.obstaculo = o.id; g.add(m); }
+    // o teto: só se vê de baixo, com as luzes e o céu (teto.js)
+    if (!op.semTeto) for (const m of desenharTeto({ sala: s, forma, ceu: amb.ceu, teto: amb.teto, tema: doc.tema, escuro: amb.escuro, objetos: doc.objetos.map((o) => (o.tipo === "item" && !o.h ? { ...o, h: 2.2 } : o)) })) g.add(m);
+    g.userData.sala = s; plantar(T, g);
     return g;
   }
   // a parede da frente, que se olha através: fica só um fio, sem a espessura
   const fioDeFora = new T.MeshBasicMaterial({ color: "#8f86a3", transparent: true, opacity: 0.5, depthWrite: false });
   let clarao = null;
-  function sanca(l, pe) {
-    if (!clarao) { const c = document.createElement("canvas"); c.width = 4; c.height = 128; const q = c.getContext("2d"), r = q.createLinearGradient(0, 0, 0, 128); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.25, "rgba(255,255,255,.4)"); r.addColorStop(1, "rgba(255,255,255,0)"); q.fillStyle = r; q.fillRect(0, 0, 4, 128); clarao = new T.CanvasTexture(c); }
-    const cx = (l.a[0] + l.b[0]) / 2, cz = (l.a[1] + l.b[1]) / 2, em = (m, y, f) => { m.position.set(cx + l.n[0] * f, y, cz + l.n[1] * f); m.rotation.y = l.r * RAD; m.userData.brilho = 1; return m; };
-    const luz = em(new T.Mesh(new T.PlaneGeometry(l.L, 0.035), new T.MeshBasicMaterial({ color: new T.Color("#ffc27a").multiplyScalar(2.6) })), pe - 0.05, 0.02), brilho = em(new T.Mesh(new T.PlaneGeometry(l.L, 1.5), new T.MeshBasicMaterial({ map: clarao, color: "#ff9d4a", transparent: true, opacity: 0.42, blending: T.AdditiveBlending, depthWrite: false })), pe - 0.78, 0.015); return [luz, brilho];
+  /** Uma fita de LED num trecho da parede e o clarão dela na pintura; `para`: 1 sobe, -1 desce, `alto` metros. */
+  function fita(l, t0, t1, y, para, { led, escuro }, alto) {
+    if (!clarao) { const c = document.createElement("canvas"); c.width = 4; c.height = 128; const q = c.getContext("2d"), r = q.createLinearGradient(0, 0, 0, 128); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.2, "rgba(255,255,255,.42)"); r.addColorStop(0.55, "rgba(255,255,255,.1)"); r.addColorStop(1, "rgba(255,255,255,0)"); q.fillStyle = r; q.fillRect(0, 0, 4, 128); clarao = new T.CanvasTexture(c); }
+    const c = (t0 + t1) / 2, em = (m, h2, f) => { m.position.set(l.a[0] + l.u[0] * c + l.n[0] * f, h2, l.a[1] + l.u[1] * c + l.n[1] * f); m.rotation.y = l.r * RAD; m.userData.brilho = 1; return m; }, g = new T.PlaneGeometry(t1 - t0, alto); if (para > 0) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, 1 - u.getY(i)); }
+    return [em(new T.Mesh(new T.PlaneGeometry(t1 - t0, 0.03), new T.MeshBasicMaterial({ color: new T.Color(led).multiplyScalar(2.4) })), y, 0.022), em(new T.Mesh(g, new T.MeshBasicMaterial({ map: clarao, color: led, transparent: true, opacity: escuro ? 0.5 : 0.26, blending: T.AdditiveBlending, depthWrite: false })), y + (para * alto) / 2, 0.015)];
   }
-  const dentro = (x, z, c) => { let d = false; for (let i = 0, j = c.length - 1; i < c.length; j = i++) { const [xi, zi] = c[i], [xj, zj] = c[j]; if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) d = !d; } return d; };
+  /** Um pilar ou degrau que já existe no lugar. O pilar sem cor escolhida é vestido no tema: espuma até 1,6 m, dois anéis e a parede até o teto. */
+  function obstaculo(o, pe, doc, amb) {
+    const pilar = o.tipo === "pilar", alto = pilar ? pe : Math.min(pe, o.h || 1), casa = (TEMAS[doc.tema] || TEMAS.selva).casa, gira = (o.r || 0) * RAD, bloco = (y0, y1, mais, cor, r = 0.85) => { const m = h.malha(new T.BoxGeometry(o.w + mais, y1 - y0, o.d + mais), h.material(cor, { roughness: r })); m.position.set(o.x, (y0 + y1) / 2, o.z); m.rotation.y = gira; return m; };
+    if (!pilar || o.cor) return [bloco(0, alto, 0, o.cor || "#d6d3d1")]; const e = casa.forma || casa.espuma, m = Math.min(1.6, pe * 0.5);
+    return [bloco(m, pe, 0, mistura(amb.corDaParede(0), "#ffffff", amb.escuro ? 0.12 : 0.35)), bloco(0, m * 0.46, 0.07, e[0], 0.5), bloco(m * 0.46, m * 0.54, 0.09, casa.claro || "#fff7ea", 0.5), bloco(m * 0.54, m, 0.07, e[1 % e.length], 0.5), bloco(m, m + 0.05, 0.1, casa.claro || "#fff7ea", 0.5)];
+  }
 
-  function soltar(g) { g.traverse((m) => { if (m.isMesh && !g.userData.glb) m.geometry.dispose(); }); if (g.parent) g.parent.remove(g); }
+  function soltar(g) { g.traverse((m) => { if (m.isMesh && !g.userData.glb) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); }); if (g.parent) g.parent.remove(g); }
   return { desenharObjeto, desenharPeca, juntar, desenharSala, posicionar, pintar, coresDe, soltar, receita, daReceita, ferramentas: h, desenhos: DESENHOS };
 }

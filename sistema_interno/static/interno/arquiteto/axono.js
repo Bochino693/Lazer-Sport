@@ -9,6 +9,8 @@
    nítida em qualquer ampliação.
    ====================================================================== */
 import { ESPORTES, linhasDoCampo } from "./casa.js";
+import { MUNDO } from "./materiais.js";
+import { desenharDoMundo, volumeDoMundo } from "./axono-mundo.js";
 
 const RAD = Math.PI / 180;
 const misturar = (a, b, f) => { const q = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), x = q(a), y = q(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * f).toString(16).padStart(2, "0")).join(""); };
@@ -176,7 +178,10 @@ export class Projetor {
       case "escada_parque": { const n = Math.max(2, Math.round(d.degraus)); for (let i = 0; i < n; i++) { const z1 = p - (2 * p * i) / n; bloco(-l, l, z1 - (2 * p) / n, z1, 0, (a * (i + 1)) / n, i % 2 ? claro(cor, 0.12) : cor); } for (const x of [-l + 0.05, l - 0.05]) this.tubo(w(x, a * 0.3 + 0.86, p - 0.05), w(x, a + 0.86, -p + 0.05), 0.05, cor2); break; }
       case "saia_parque": bloco(-l, l, -0.015, 0.015, 0, a, cor, { frente: -0.3 }); bloco(-l, l, -0.02, 0.02, a - 0.165, 0.07, cor2, { frente: -0.28, linha: null }); break;
       case "led": break;
-      default: bloco(-l, l, -p, p, 0, a, cor);
+      default: {
+        const tinta = (k) => hexa(corDe ? corDe(k) : k), q = { w, cor, cor2, cor3: tinta(pc.cor3 || pc.cor2 || pc.cor), tinta, bloco, cilindro, claro, escuro, misturar };
+        if (!desenharDoMundo(this, pc, q)) { if (MUNDO[pc.tipo] || (pc.ficha && pc.ficha.novo)) volumeDoMundo(this, pc, q); else bloco(-l, l, -p, p, 0, a, cor); }
+      }
     }
   }
   /** Um volume simples (a máquina na planta e nas elevações). */

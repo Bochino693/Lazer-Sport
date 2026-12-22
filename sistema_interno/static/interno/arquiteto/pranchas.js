@@ -11,121 +11,12 @@
    Só cálculo: entra o projeto, saem as folhas (papel.js), que viram SVG na
    tela e PDF para imprimir.
    ====================================================================== */
-import { Folha as FolhaLisa, larguraDo as larguraLisa, quebrar as quebrarLisa } from "./papel.js";
+import { C, TONS, br, bolha, cabem, cadeia, chamadas, cm, escalaPara, folha, larguraDo, maior, marcador, nivel, notas, quebrar, regua, seta, tabela } from "./prancha-base.js";
 import { Projetor, projetarModelo, claro, escuro } from "./axono.js";
 import { prepararSala, corpoDe, cantos, itemDe, nomeDe, metros, lista as listaDo, APOIO } from "./motor.js";
 import { estruturasDo } from "./estruturas.js";
-import { mm, porMarca, nomeDoTubo, NOMES_DOS_CRITERIOS, NAO_CONFERIDO } from "./execucao.js";
-
-/* LETRA FORTE: o padrão da casa em tudo o que sai para o cliente e para a fábrica. A conta das folhas é feita nos tamanhos de sempre e
-   aqui cada letra cresce (as pequenas crescem mais) e os títulos vão em negrito; a medida do texto cresce junto, então a quebra de linha acompanha. */
-const maior = (t) => (t < 3.3 ? t * 1.32 : t < 5.3 ? t * 1.2 : t), fonteForte = { h: "h", b: "b", t: "b" };
-const larguraDo = (t, tam, fonte = "h") => larguraLisa(t, maior(tam), fonteForte[fonte]), quebrar = (t, larg, tam, fonte = "h") => quebrarLisa(t, larg, maior(tam), fonteForte[fonte]);
-class Folha extends FolhaLisa {
-  texto(x, y, s, o = {}) { return super.texto(x, y, s, { ...o, tam: maior(o.tam || 3), fonte: fonteForte[o.fonte || "h"] }); }
-  paragrafo(x, y, larg, s, o = {}) { const tam = o.tam || 3, e = o.entre ? o.entre * 1.12 : maior(tam) * 1.3; for (const l of quebrar(s, larg, tam, o.fonte || "h")) { this.texto(x, y, l, o); y += e; } return y; }
-}
-const C = { tinta: "#101a26", azul: "#1d4f86", marrom: "#8a3f1c", cinza: "#434e5a", fio: "#b9c2cb", claro: "#eef1f4", verde: "#3f7d58", vermelho: "#b3261e" };
-const ESCALAS = [10, 15, 20, 25, 30, 40, 50, 75, 100, 125, 150, 200, 250, 300];
-const TONS = ["#dbe8f3", "#dfeadd", "#f6e3e6", "#f7edcf", "#e6e0f2", "#d9edee"];
-const cm = (v) => { const n = Math.round(v * 1000) / 10; return (Number.isInteger(n) ? String(n) : n.toFixed(1)).replace(".", ","); };
-const br = (v, n = 2) => Number(v).toFixed(n).replace(".", ",");
-const escalaPara = (metrosL, metrosA, w, h) => ESCALAS.find((e) => (metrosL * 1000) / e <= w && (metrosA * 1000) / e <= h) || 500;
-const nivel = (v) => (v < 0.005 ? "±0,00" : "+" + br(v));
-
-/* ---------------------------------------------------------------- a moldura e as partes comuns */
-function folha(ctx, titulo, sub, extra = {}) {
-  const f = new Folha({ titulo }), p = ctx.projeto;
-  f.meta = { grupo: extra.grupo || "Geral", titulo };
-  f.texto(14, 14, (p.cliente || p.nome || "").toUpperCase() + (p.local ? "   /   " + p.local.toUpperCase() : ""), { tam: 3.6, fonte: "b", cor: C.azul });
-  f.texto(406, 14, `${(p.nome || "").toUpperCase()}   /   ${p.revisao || "ESTUDO"}`, { tam: 3.6, fonte: "b", cor: C.azul, alinha: "d" });
-  f.linha(14, 17.5, 406, 17.5, { cor: C.fio, esp: 0.2 });
-  f.ret(14, 20.6, 2.2, 15.4, { fundo: "#e01b22" }); let tt = 9.6; while (tt > 6 && larguraDo(titulo, tt, "t") > 300) tt -= 0.3; f.texto(19, 28.4, titulo, { tam: tt, fonte: "t", cor: C.tinta });
-  f.texto(19, 35.2, sub || "", { tam: 3.2, cor: C.cinza });
-  (extra.direita || []).forEach((t, i) => f.texto(406, 24 + i * 5, t, { tam: i ? 3 : 3.8, fonte: i ? "h" : "b", alinha: "d", cor: i ? C.cinza : C.tinta }));
-  f.linha(14, 283.5, 406, 283.5, { cor: C.fio, esp: 0.2 });
-  f.texto(14, 288.5, extra.rodape || "PROJETO DE EXECUÇÃO · COTAS EM CENTÍMETROS · CONFERIR AS MEDIDAS NO LOCAL ANTES DE FABRICAR", { tam: 2.3, cor: C.cinza });
-  f.texto(14, 292, `Lazer & Sport · ${p.data || ""}${p.aprovado ? " · aprovado em " + p.aprovado : " · estudo, ainda sem aprovação"}`, { tam: 2.3, cor: C.cinza });
-  if (ctx.logo) f.imagem(371, 281.6, 20, (20 * ctx.logo.h) / ctx.logo.w, ctx.logo.bytes, ctx.logo.w, ctx.logo.h, { alfa: ctx.logo.alfa, png: ctx.logo.png });
-  return f;
-}
-/** A cadeia de cotas. `v`: os cortes (m) em ordem; `em(m)`: o ponto no papel. `lado`: "x" ou "z". */
-function cadeia(f, lado, v, em, onde, o = {}) {
-  const cor = o.cor || C.tinta, tam = o.tam || 2.7;
-  const L = (a, b, c, d) => (lado === "x" ? f.linha(a, b, c, d, { cor, esp: 0.12 }) : f.linha(b, a, d, c, { cor, esp: 0.12 }));
-  const p = v.map(em);
-  L(p[0] - 1.5, onde, p[p.length - 1] + 1.5, onde);
-  p.forEach((x) => { L(x, onde - 1.6, x, onde + 1.6); f.linha(...(lado === "x" ? [x - 0.8, onde + 0.8, x + 0.8, onde - 0.8] : [onde - 0.8, x + 0.8, onde + 0.8, x - 0.8]), { cor, esp: 0.3 }); });
-  for (let i = 0; i < p.length - 1; i++) {
-    const t = (o.textos && o.textos[i]) || cm(v[i + 1] - v[i]), m = (p[i] + p[i + 1]) / 2, vao = Math.abs(p[i + 1] - p[i]), cabe = larguraDo(t, tam) < vao - 1, s = cabe ? tam : Math.min(tam, 1.7);
-    if (lado === "x") f.texto(m, onde - 1.1 - (cabe ? 0 : 1.5), t, { tam: s, alinha: "m", cor, fonte: "b" });
-    else f.texto(onde - 1.1 - (cabe ? 0 : 1.5), m, t, { tam: s, alinha: "m", cor, gira: -90, fonte: "b" });
-  }
-}
-function regua(f, x, y, esc) {
-  const m = 1000 / esc, n = m > 45 ? 1 : m > 18 ? 2 : 5;
-  for (let i = 0; i < n * 2; i++) f.ret(x + (i * m) / 2, y, m / 2, 1.3, { fundo: i % 2 ? "#ffffff" : C.tinta, cor: C.tinta, esp: 0.12 });
-  for (let i = 0; i <= n; i++) f.texto(x + i * m, y + 4.4, String(i) + (i === n ? " m" : ""), { tam: 2.3, alinha: "m", cor: C.cinza });
-}
-const bolha = (f, x, y, t, o = {}) => { f.circ(x, y, o.r || 2.9, { fundo: o.fundo || "#ffffff", cor: o.cor || C.tinta, esp: 0.2 }); f.texto(x, y + (o.tam || 2.9) * 0.35, t, { tam: o.tam || 2.9, fonte: "b", alinha: "m", cor: o.letra || C.tinta }); };
-function seta(f, x1, y1, x2, y2, o = {}) {
-  const a = Math.atan2(y2 - y1, x2 - x1), t = o.ponta || 2.2, cor = o.cor || C.azul;
-  f.linha(x1, y1, x2, y2, { cor, esp: o.esp || 0.35, traco: o.traco });
-  f.poli([[x2 - t * Math.cos(a - 0.38), y2 - t * Math.sin(a - 0.38)], [x2, y2], [x2 - t * Math.cos(a + 0.38), y2 - t * Math.sin(a + 0.38)]], { cor, esp: o.esp || 0.35 });
-}
-/** Uma tabela simples. `cols`: [{ t, w, a }]; `linhas`: [[...]]. Devolve o y do fim. */
-function tabela(f, x, y, cols, linhas, o = {}) {
-  const alt = o.alt || 5, tam = o.tam || 2.6, L = cols.reduce((s, c) => s + c.w, 0);
-  f.ret(x, y, L, alt + 0.6, { fundo: C.claro });
-  let k = x;
-  const px = (c, k0) => (c.a === "d" ? k0 + c.w - 1.5 : c.a === "m" ? k0 + c.w / 2 : k0 + 1.5);
-  for (const c of cols) { f.texto(px(c, k), y + alt - 1.2, c.t, { tam: 2.3, fonte: "b", alinha: c.a || "e", cor: C.azul }); k += c.w; }
-  y += alt + 0.6;
-  for (const l of linhas) {
-    k = x;
-    cols.forEach((c, i) => {
-      const v = l[i];
-      if (v && v.cor) f.ret(k + 1.5, y + 0.9, c.w - 3, alt - 1.8, { fundo: v.cor, cor: C.fio, esp: 0.1, raio: 0.6 });
-      else { let t = String(v ?? ""), s = tam; while (larguraDo(t, s, l.forte ? "b" : "h") > c.w - 2.4 && s > 1.7) s -= 0.1; while (t.length > 3 && larguraDo(t, s) > c.w - 2.4) t = t.slice(0, -2) + "…"; f.texto(px(c, k), y + alt * 0.68, t, { tam: s, alinha: c.a || "e", fonte: l.forte || c.b ? "b" : "h", cor: l.cor || C.tinta }); }
-      k += c.w;
-    });
-    y += alt;
-    f.linha(x, y, x + L, y, { cor: "#dde2e7", esp: 0.1 });
-  }
-  return y;
-}
-/** Uma coluna de notas: título e linhas (as em negrito começam com "*"). */
-function notas(f, x, y, larg, titulo, linhas, o = {}) {
-  f.texto(x, y, titulo, { tam: 5, fonte: "t" });
-  y += 6.5;
-  for (const l of linhas) { const forte = l.startsWith("*"); y = f.paragrafo(x, y, larg, forte ? l.slice(1) : l, { tam: o.tam || 2.9, fonte: forte ? "b" : "h", cor: forte ? C.tinta : "#1d2732" }) + 0.9; }
-  return y;
-}
-const marcador = (f, x, y, larg, itens, o = {}) => { for (const t of itens) { f.ret(x, y - 2.1, 2.1, 2.1, { cor: C.cinza, esp: 0.15 }); y = f.paragrafo(x + 3.8, y, larg - 4, t, { tam: o.tam || 2.6, cor: "#1d2732" }) + 0.7; } return y; };
-
-/** As chamadas em volta de um desenho: metade em cada lado, com a seta até o alvo. */
-function chamadas(f, area, itens) {
-  const { x, y, w, h, larg } = area, meio = x + w / 2, ord = [...itens].sort((a, b) => a.px - b.px), metade = Math.ceil(ord.length / 2);
-  for (const [lado, grupo] of [["e", ord.slice(0, metade)], ["d", ord.slice(metade)]]) {
-    grupo.sort((a, b) => a.py - b.py);
-    const altos = grupo.map((g) => 5.4 + g.linhas.reduce((s, l) => s + quebrar(l, larg, 2.9).length, 0) * 4.5), soma = altos.reduce((s, v) => s + v, 0), folga = Math.max(3, (h - soma) / (grupo.length + 1));
-    let cy = y + Math.min(folga, 14);
-    grupo.forEach((g, i) => {
-      const cor = i % 2 ? C.marrom : C.azul, tx = lado === "e" ? x : x + w - larg;
-      // desce até perto do alvo, sem passar por cima da próxima
-      const resto = altos.slice(i).reduce((s, v) => s + v + 3, 0), alvo = Math.min(g.py - altos[i] / 2, y + h - resto);
-      cy = Math.max(cy, alvo);
-      let tt = 4.3; while (tt > 2.9 && larguraDo(g.titulo, tt, "b") > larg) tt -= 0.1; f.texto(tx, cy + 4, g.titulo, { tam: tt, cor, fonte: "b" });
-      let ly = cy + 9;
-      for (const l of g.linhas) ly = f.paragrafo(tx, ly, larg, l, { tam: 2.9, entre: 4, cor: "#1d2732" });
-      const lw = Math.min(larg, larguraDo(g.titulo, tt, "b")), sx = lado === "e" ? tx + lw + 2 : tx - 2, sy = cy + 2.6, cot = lado === "e" ? Math.max(sx + 3, x + larg + 3) : Math.min(sx - 3, x + w - larg - 3);
-      f.linha(sx, sy, cot, sy, { cor, esp: 0.35 });
-      seta(f, cot, sy, g.px, g.py, { cor });
-      cy += altos[i] + 3;
-    });
-  }
-  void meio;
-}
+import { mm, porMarca, nomeDoTubo, NOMES_DOS_CRITERIOS, naoConferido } from "./execucao.js";
+import { folhaExplodida, folhaLigacoes, folhaPlantaDoMundo, folhasEsqueleto, folhasFichas, folhasMateriais, folhasMecanismos, folhasNomes } from "./pranchas-mundo.js";
 
 /* ---------------------------------------------------------------- o espaço inteiro */
 const paraASala = (o, x, z) => { const c = Math.cos(((o.r || 0) * Math.PI) / 180), s = Math.sin(((o.r || 0) * Math.PI) / 180); return [o.x + x * c + z * s, o.z - x * s + z * c]; };
@@ -271,23 +162,27 @@ const NOTA_DO_TIPO = { camas: "Uma cama por módulo, molas cobertas pela borda."
 function folhaAnotada(ctx, e) {
   const m = e.modelo, c = m.caixa, f = folha(ctx, `${e.nome}`, `${e.codigo} · perspectiva com as partes identificadas`, { grupo: e.codigo, direita: [`${metros(c.x1 - c.x0)} × ${metros(c.z1 - c.z0)} m`, `Altura de ${metros(c.h)} m`, (m.barras.length ? `${m.barras.length} tubos · ` : "") + `${m.pecas.length} peças`] });
   const area = { x: 14, y: 42, w: 392, h: 166, larg: 66 }, muda = m.modulos.length && m.modulos[0].tipo === "cama" ? 32 : 28, alvo = ilustrar(f, ctx.fotos[e.codigo], [area.x + area.larg + 6, area.y + 2, area.w - 2 * area.larg - 12, area.h - 4], () => projetarModelo(m, { giro: muda, altura: 24 })), itens = [], vistos = new Set();
-  for (const x of m.modulos) { if (vistos.has(x.nome) || itens.length >= 6) continue; vistos.add(x.nome); itens.push({ titulo: x.nome, linhas: [`${metros(x.x1 - x.x0)} × ${metros(x.z1 - x.z0)} m de eixo a eixo.`, NOTA_DO_TIPO[x.tipo] || ""].filter(Boolean), ...alvo([(x.x0 + x.x1) / 2, ["piscina", "cama", "espuma", "camas", "fosso"].includes(x.tipo) ? Math.min(0.9, x.topo) : x.topo * 0.8, x.z1]) }); }
+  const chama = m.mundo ? [...m.modulos].sort((a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) * b.topo - (a.x1 - a.x0) * (a.z1 - a.z0) * a.topo) : m.modulos;
+  for (const x of chama) { if (vistos.has(x.nome) || itens.length >= (m.mundo ? 8 : 6)) continue; vistos.add(x.nome); if (m.mundo) { itens.push({ titulo: x.vida.nome, linhas: [`${metros(x.x1 - x.x0)} × ${metros(x.z1 - x.z0)} m`, x.vida.faz].filter(Boolean), ...alvo([(x.x0 + x.x1) / 2, x.topo * 0.72, (x.z0 + x.z1) / 2]) }); continue; } itens.push({ titulo: x.nome, linhas: [`${metros(x.x1 - x.x0)} × ${metros(x.z1 - x.z0)} m de eixo a eixo.`, NOTA_DO_TIPO[x.tipo] || ""].filter(Boolean), ...alvo([(x.x0 + x.x1) / 2, ["piscina", "cama", "espuma", "camas", "fosso"].includes(x.tipo) ? Math.min(0.9, x.topo) : x.topo * 0.8, x.z1]) }); }
   for (const [tipo, titulo] of [["toboga", "Tobogã"], ["escorregador", "Escorregador"], ["quadra", "Quadra"], ["escalada", "Escalada"], ["gol", "Gol"], ["tabela", "Tabela"], ["rede_volei", "Rede"], ["parede_curva", "Parede curva"], ["casinha", "Casinha"]]) { const p = m.pecas.find((q) => q.tipo === tipo); if (p && itens.length < 8) itens.push({ titulo, linhas: [`${p.marca}: ${p.medida} cm.`], ...alvo([p.p[0], p.p[1] + (p.d.altura || 1) * 0.6, p.p[2]]) }); }
   if (!m.modulos.length) for (const p of porMarca(m.pecas).slice(0, 6 - Math.min(3, itens.length))) { const q = m.pecas.find((x) => x.marca === p.marca); if (!itens.some((i) => i.titulo === p.nome)) itens.push({ titulo: p.nome, linhas: [`${p.qtd} × ${p.medida} cm.`], ...alvo([q.p[0], q.p[1] + (q.d.altura || 0.1) / 2, q.p[2]]) }); }
   chamadas(f, area, itens);
   f.linha(14, 213, 406, 213, { cor: C.fio });
   // as alturas de referência, como no exemplo
   f.texto(14, 221.5, "Alturas de referência", { tam: 5, fonte: "t" });
-  const nv = [0, ...m.lances, c.h].filter((v, i, a) => !i || v - a[i - 1] > 0.06), y0 = 277, esc = Math.min(12, 46 / Math.max(1, c.h)); let ultimo = 1e9;
-  nv.forEach((v) => { const y = y0 - v * esc; f.linha(18, y, 74, y, { esp: 0.3, cor: C.tinta }); if (ultimo - y > 3.4) { f.texto(76, y + 1, `${nivel(v)}  ${v === 0 ? "piso pronto" : v === c.h ? "topo" : "eixo da travessa"}`, { tam: 2.6, cor: v === c.h || !v ? C.tinta : C.cinza, fonte: v === c.h || !v ? "b" : "h" }); ultimo = y; } });
+  const nv = niveisDe(m).filter((v, i, a) => !i || v - a[i - 1] > 0.06), y0 = 277, esc = Math.min(12, 46 / Math.max(1, c.h)); let ultimo = 1e9;
+  nv.forEach((v) => { const y = y0 - v * esc; f.linha(18, y, 74, y, { esp: 0.3, cor: C.tinta }); if (ultimo - y > 3.4) { f.texto(76, y + 1, `${nivel(v)}  ${nomeDoNivel(m, v)}`, { tam: 2.6, cor: v === c.h || !v ? C.tinta : C.cinza, fonte: v === c.h || !v ? "b" : "h" }); ultimo = y; } });
   seta(f, 40, y0, 40, y0 - c.h * esc, { cor: C.azul }); f.texto(38, y0 - (c.h * esc) / 2, `${metros(c.h)} m`, { tam: 3.6, fonte: "b", cor: C.azul, gira: -90, alinha: "m" });
   f.linha(140, 218, 140, 279, { cor: C.fio });
-  notas(f, 146, 221.5, 122, "Como é", m.regras.slice(0, 6));
+  { f.texto(146, 221.5, "Como é", { tam: 5, fonte: "t" }); let y = 228; for (const t of m.regras) { if (y + quebrar(t, 122, 2.9).length * 4.98 > 283) break; y = f.paragrafo(146, y, 122, t, { tam: 2.9, cor: "#1d2732" }) + 0.9; } }
   f.linha(274, 218, 274, 279, { cor: C.fio });
   f.texto(280, 221.5, "Cores", { tam: 5, fonte: "t" });
-  coresDo(m).slice(0, 14).forEach((x, i) => { const px = 280 + (i % 2) * 63, y = 226 + Math.floor(i / 2) * 7; f.ret(px, y, 8, 5, { fundo: x.cor, cor: C.fio, esp: 0.15, raio: 0.8 }); f.texto(px + 10, y + 2.3, x.nomes.slice(0, 2).join(", "), { tam: 2.3 }); f.texto(px + 10, y + 5, x.cor.toUpperCase(), { tam: 2.1, cor: C.cinza }); });
+  coresDo(m).slice(0, 12).forEach((x, i) => { const px = 280 + (i % 2) * 63, y = 226 + Math.floor(i / 2) * 9; f.ret(px, y, 9, 6.6, { fundo: x.cor, cor: C.fio, esp: 0.15, raio: 0.8 }); let t = x.nomes.map((n) => n.replace(" (2ª cor)", "")).filter((n, k, l) => l.indexOf(n) === k).slice(0, 2).join(", "); while (larguraDo(t, 2.3) > 51) t = t.slice(0, -2).trimEnd() + "…"; f.texto(px + 11, y + 2.7, t, { tam: 2.3 }); f.texto(px + 11, y + 6.4, x.cor.toUpperCase(), { tam: 2.2, cor: C.cinza }); });
   return f;
 }
+/** Os níveis que valem uma linha: no mundo, os pisos em que se anda (as travessas da subida vão na folha da estrutura). */
+const niveisDe = (m) => (m.mundo ? [0, ...[...new Set(m.modulos.map((x) => (x.lv || [0])[0]))].filter((v) => v > 0.05).sort((a, b) => a - b), m.caixa.h] : [0, ...m.lances, m.caixa.h]);
+const nomeDoNivel = (m, v) => (v === 0 ? "piso pronto" : v === m.caixa.h ? "topo" : !m.mundo ? "eixo da travessa" : v < 0.7 ? "topo das bolinhas" : "andar de cima");
 function coresDo(m) {
   const mapa = new Map(), por = (cor, nome) => { if (!cor) return; const k = cor.toLowerCase(); if (!mapa.has(k)) mapa.set(k, { cor: k, nomes: [] }); if (!mapa.get(k).nomes.includes(nome)) mapa.get(k).nomes.push(nome); };
   for (const b of m.barras) por(b.cor, b.papel === "coluna" || b.papel === "pe" ? "Colunas" : "Travessas");
@@ -325,8 +220,8 @@ function folhaPlanta(ctx, e) {
   const topo = oy + c.z0 * k, esq = ox + c.x0 * k, px = (v) => ox + v * k, pz = (v) => oy + v * k, comPerfil = (l) => l.flatMap((v) => [v - dia / 2, v + dia / 2]);
   if (m.eixosX.length > 1) {
     const xs = m.eixosX.map((x) => x.x), zs = m.eixosZ.map((z) => z.z);
-    cadeia(f, "x", comPerfil(xs), px, topo - 6, { tam: 2.3 }); cadeia(f, "x", xs, px, topo - 12, { tam: 2.7 }); cadeia(f, "x", [xs[0] - dia / 2, xs[xs.length - 1] + dia / 2], px, topo - 18, { tam: 3.2, fonte: "b" });
-    cadeia(f, "z", comPerfil(zs), pz, esq - 6, { tam: 2.3 }); cadeia(f, "z", zs, pz, esq - 12, { tam: 2.7 }); cadeia(f, "z", [zs[0] - dia / 2, zs[zs.length - 1] + dia / 2], pz, esq - 18, { tam: 3.2, fonte: "b" });
+    cadeia(f, "x", comPerfil(xs), px, topo - 6, { tam: 2.3, perfil: dia }); cadeia(f, "x", xs, px, topo - 12, { tam: 2.7 }); cadeia(f, "x", [xs[0] - dia / 2, xs[xs.length - 1] + dia / 2], px, topo - 18, { tam: 3.2, fonte: "b" });
+    cadeia(f, "z", comPerfil(zs), pz, esq - 6, { tam: 2.3, perfil: dia }); cadeia(f, "z", zs, pz, esq - 12, { tam: 2.7 }); cadeia(f, "z", [zs[0] - dia / 2, zs[zs.length - 1] + dia / 2], pz, esq - 18, { tam: 3.2, fonte: "b" });
     m.eixosX.forEach((x) => bolha(f, px(x.x), topo - 27, x.nome, { r: 2.6, tam: 2.7 })); m.eixosZ.forEach((z) => bolha(f, esq - 27, pz(z.z), z.nome, { r: 2.6, tam: 2.7 }));
     if (c.z1 - (zs[zs.length - 1] + dia / 2) > 0.1) cadeia(f, "z", [zs[zs.length - 1] + dia / 2, c.z1], pz, ox + c.x1 * k + 7, { tam: 2.6 });
   } else { cadeia(f, "x", [c.x0, c.x1], px, topo - 8, { tam: 3.2, fonte: "b" }); cadeia(f, "z", [c.z0, c.z1], pz, esq - 8, { tam: 3.2, fonte: "b" }); }
@@ -340,7 +235,7 @@ function folhaPlanta(ctx, e) {
   return f;
 }
 function folhaVistas(ctx, e) {
-  const m = e.modelo, c = m.caixa, W = c.x1 - c.x0, D = c.z1 - c.z0, lado = W + D < 14 || W * 1.5 > c.h * 4 ? W + D + 2.2 : W + D + 2.2, juntas = escalaPara(lado, c.h, 360, 170), sep = escalaPara(Math.max(W, D), c.h * 2 + 1.6, 350, 190), emPe = sep < juntas, esc = Math.min(juntas, sep), k = 1000 / esc;
+  const m = e.modelo, c = m.caixa, W = c.x1 - c.x0, D = c.z1 - c.z0, juntas = escalaPara(W + D, c.h, 300, 170), sep = escalaPara(Math.max(W, D), c.h * 2, 330, 168), emPe = sep <= juntas, esc = Math.min(juntas, sep), k = 1000 / esc;
   const f = folha(ctx, "Vistas e níveis", `${e.codigo} · ${e.nome} · A3 em escala 1:${esc} · cotas em centímetros`, { grupo: e.codigo });
   const vista = (titulo, giro, cx, chao, larg, eixos, chave, sinal) => {
     const pr = projetarModelo(m, { giro, altura: 0 }), meio = giro ? (c.z0 + c.z1) / 2 : (c.x0 + c.x1) / 2, ox = cx - sinal * meio * k, px = (v) => ox + sinal * v * k, py = (v) => chao - v * k;
@@ -349,10 +244,10 @@ function folhaVistas(ctx, e) {
     f.texto(cx, chao - c.h * k - 6, titulo, { tam: 4.6, fonte: "t", alinha: "m" });
     if (eixos.length > 1) { const v = eixos.map((x) => x[chave]).sort((a, b) => sinal * (a - b)); cadeia(f, "x", v.map((x) => sinal * x), (x) => px(sinal * x), chao + 7, { tam: 2.6 }); eixos.forEach((x) => bolha(f, px(x[chave]), chao + 13.5, x.nome, { r: 2.5, tam: 2.6 })); }
     const bx = cx + (larg * k) / 2;
-    let u = 1e9; for (const v of [0, ...m.lances, c.h]) { const y = py(v); if (u - y < 3.6) continue; u = y; f.linha(bx + 2, y, bx + 9, y, { cor: C.azul, esp: 0.2 }); f.poli([[bx + 4, y], [bx + 5.6, y - 1.6], [bx + 7.2, y]], { fechar: true, fundo: C.azul }); f.texto(bx + 10, y + 1, nivel(v), { tam: 2.6, cor: C.azul, fonte: "b" }); }
-    const n = [0, ...m.lances, c.h].filter((v, i, a) => !i || v - a[i - 1] > 0.02).map((v) => c.h - v).sort((a, b) => a - b); cadeia(f, "z", n, (v) => chao - c.h * k + v * k, cx - (larg * k) / 2 - 8, { tam: 2.3 });
+    let u = 1e9; for (const v of niveisDe(m)) { const y = py(v); if (u - y < 3.6) continue; u = y; f.linha(bx + 2, y, bx + 9, y, { cor: C.azul, esp: 0.2 }); f.poli([[bx + 4, y], [bx + 5.6, y - 1.6], [bx + 7.2, y]], { fechar: true, fundo: C.azul }); f.texto(bx + 10, y + 1, nivel(v), { tam: 2.6, cor: C.azul, fonte: "b" }); }
+    const n = niveisDe(m).filter((v, i, a) => !i || v - a[i - 1] > 0.02).map((v) => c.h - v).sort((a, b) => a - b); cadeia(f, "z", n, (v) => chao - c.h * k + v * k, cx - (larg * k) / 2 - 8, { tam: 2.3 });
   };
-  if (emPe) { vista("Vista de frente", 0, 210, 150, W, m.eixosX, "x", 1); vista("Vista do lado direito", 90, 210, 258, D, m.eixosZ, "z", -1); } else { const tot = (W + D) * k, g = (392 - tot) / 3, cx1 = 14 + g + (W * k) / 2, cx2 = cx1 + (W * k) / 2 + g + (D * k) / 2, chao = Math.min(248, 60 + (190 + c.h * k) / 2); vista("Vista de frente", 0, cx1, chao, W, m.eixosX, "x", 1); vista("Vista do lado direito", 90, cx2, chao, D, m.eixosZ, "z", -1); }
+  if (emPe) { const H = c.h * k, vago = Math.max(0, 264 - 38 - 2 * (H + 27)) / 3; vista("Vista de frente", 0, 205, 38 + vago + 11 + H, W, m.eixosX, "x", 1); vista("Vista do lado direito", 90, 205, 38 + vago * 2 + 11 + H * 2 + 27, D, m.eixosZ, "z", -1); } else { const tot = (W + D) * k, g = (392 - tot - 48) / 3, cx1 = 14 + g + 10 + (W * k) / 2, cx2 = cx1 + (W * k) / 2 + g + 30 + (D * k) / 2, chao = Math.min(248, 60 + (190 + c.h * k) / 2); vista("Vista de frente", 0, cx1, chao, W, m.eixosX, "x", 1); vista("Vista do lado direito", 90, cx2, chao, D, m.eixosZ, "z", -1); }
   regua(f, 14, 272, esc);
   return f;
 }
@@ -380,23 +275,24 @@ function folhasCorte(ctx, e) {
   const m = e.modelo, p = m.corte; if (!m.barras.length) return [];
   const cr = m.criterios, folhas = [], por = 26; let f = folha(ctx, "Plano de corte dos tubos", `${e.codigo} · ${e.nome} · tubo ${nomeDoTubo(cr)} (a confirmar) · barras de ${br(cr.barra, 0)} m · medidas em centímetros`, { grupo: e.codigo, direita: [`${p.barras} barras`, `${br(p.metros, 1)} m · ${Math.round(p.aproveitamento * 100)}% aproveitado`] });
   const papel = { coluna: "Coluna", pe: "Pé", travessa: "Travessa", inclinada: "Inclinada" }, L = 236, cores = {}; p.marcas.forEach((x, i) => { cores[x.marca] = { C: ["#c9dcee", "#a9c8e3", "#8bb4d8", "#d8e6f2"], T: ["#f6e2b5", "#f0d08a", "#e8bf68", "#faedcd"], F: ["#d9e8d6"], I: ["#ecc9b4", "#e3b196"] }[x.marca[0]][i % 4] || "#e5e7eb"; });
-  const desenhar = (g, jeitos) => { let y = 48; f = g; for (const j of jeitos) { g.texto(26, y + 4.4, `${j.qtd} ×`, { tam: 3.4, fonte: "b", alinha: "d" }); let x = 29; for (const q of j.pecas) { const w = (q.corte / cr.barra) * L; g.ret(x, y, w, 6, { fundo: cores[q.marca], cor: C.tinta, esp: 0.15 }); g.texto(x + w / 2, y + 2.8, q.marca, { tam: 2.4, fonte: "b", alinha: "m" }); g.texto(x + w / 2, y + 5.2, cm(q.corte), { tam: 2.1, alinha: "m" }); x += w + (cr.serra / 1000 / cr.barra) * L; } const s = 29 + L - x; if (s > 0.4) { g.ret(x, y, s, 6, { cor: C.fio, esp: 0.12, traco: [1, 0.7] }); if (s > 7) g.texto(x + s / 2, y + 3.9, cm(j.sobra), { tam: 2, alinha: "m", cor: C.cinza }); } y += 8.6; } };
+  const passo = Math.min(14, 226 / Math.max(1, Math.min(por, p.jeitos.length))), hb = Math.min(9.6, passo * 0.7), tb = passo > 11 ? 3.6 : passo > 9.4 ? 3.1 : 2.6, desenhar = (g, jeitos) => { let y = 46; f = g; for (const j of jeitos) { g.texto(26, y + hb / 2 + 1.2, `${j.qtd} ×`, { tam: 3.4, fonte: "b", alinha: "d" }); let x = 29; for (const q of j.pecas) { const w = (q.corte / cr.barra) * L; g.ret(x, y, w, hb, { fundo: cores[q.marca], cor: C.tinta, esp: 0.15 }); const yt = y + hb / 2 + maior(tb) * 0.35, med = cm(q.corte), lm = larguraDo(q.marca, tb, "b"), lt = lm + 1.6 + larguraDo(med, tb); if (lt < w - 1) { g.texto(x + (w - lt) / 2, yt, q.marca, { tam: tb, fonte: "b" }); g.texto(x + (w - lt) / 2 + lm + 1.6, yt, med, { tam: tb }); } else if (lm < w - 0.6) g.texto(x + w / 2, yt, q.marca, { tam: tb, fonte: "b", alinha: "m" }); x += w + (cr.serra / 1000 / cr.barra) * L; } const s = 29 + L - x; if (s > 0.4) { g.ret(x, y, s, hb, { cor: C.fio, esp: 0.12, traco: [1, 0.7] }); if (s > 11) g.texto(x + s / 2, y + hb / 2 + 1.05, `sobra ${cm(j.sobra)}`.slice(s > 20 ? 0 : 6), { tam: 2.6, alinha: "m", cor: C.cinza }); } y += passo; } };
   desenhar(f, p.jeitos.slice(0, por)); folhas.push(f);
   tabela(f, 275, 44, [{ t: "MARCA", w: 14, b: 1 }, { t: "PEÇA", w: 24 }, { t: "EIXO A EIXO", w: 24, a: "d" }, { t: "CORTE (mm)", w: 24, a: "d" }, { t: "QTD", w: 13, a: "d" }, { t: "TOTAL (m)", w: 24, a: "d" }], p.marcas.map((x) => [x.marca, papel[x.papel], cm(x.eixo), mm(x.corte), x.qtd, br(x.corte * x.qtd)]).slice(0, 30));
   const yN = Math.max(206, 58 + p.marcas.length * 5 + 8);
-  if (yN < 240) notas(f, 275, yN, 128, "Como ler", [`Corte da travessa = eixo a eixo menos ${2 * cr.desconto} mm (${cr.desconto} mm por ponta, o espaço da conexão). O valor depende da conexão da fábrica: confirmar com um nó de prova.`, "A coluna emenda no eixo da travessa, dentro da conexão.", `Perda da serra: ${br(cr.serra, 0)} mm por corte. O tracejado é a sobra.`, p.maiores.length ? `*${p.maiores.length} ${p.maiores.length > 1 ? "peças passam" : "peça passa"} de ${cr.barra} m: precisa de emenda.` : ""].filter(Boolean), { tam: 2.6 });
+  if (yN < 240) notas(f, 275, yN, 128, "Como ler", [`Corte da travessa = eixo a eixo menos ${2 * cr.desconto} mm (${cr.desconto} mm por ponta, o espaço da conexão). O valor depende da conexão da fábrica: confirmar com um nó de prova.`, "A coluna emenda no eixo da travessa, dentro da conexão.", `Perda da serra: ${br(cr.serra, 0)} mm por corte. O tracejado é a sobra. Medidas de corte em centímetros nas barras; a marca sozinha é peça curta: a medida está na tabela.`, p.maiores.length ? `*${p.maiores.length} ${p.maiores.length > 1 ? "peças passam" : "peça passa"} de ${cr.barra} m: precisa de emenda.` : ""].filter(Boolean), { tam: 2.6 });
   for (let i = por; i < p.jeitos.length; i += por + 0) { const g = folha(ctx, "Plano de corte (continuação)", `${e.codigo} · ${e.nome}`, { grupo: e.codigo }); desenhar(g, p.jeitos.slice(i, i + por)); folhas.push(g); }
   return folhas;
 }
 function folhasPecas(ctx, e) {
   const m = e.modelo, folhas = [], ls = [], mapa = new Map();
-  for (const p of m.pecas) { const k = p.marca + (p.cor || ""); if (!mapa.has(k)) mapa.set(k, { ...p, qtd: 0, mods: new Set(), soma: 0 }); const x = mapa.get(k); x.qtd++; x.soma += p.area; if (p.modulo) x.mods.add(p.modulo); }
-  for (const p of [...mapa.values()].sort((a, b) => a.marca.localeCompare(b.marca, "pt-BR", { numeric: true }))) ls.push([p.marca, p.nome, p.medida, p.qtd, p.soma ? br(p.soma) : "", { cor: p.tipo === "rede" ? "#5b6673" : p.cor || "#ffffff" }, p.cor2 && p.tipo !== "rede" ? { cor: p.cor2 } : "", [...p.mods].slice(0, 3).join(", ")]);
-  const cols = [{ t: "MARCA", w: 14, b: 1 }, { t: "PEÇA", w: 44 }, { t: "MEDIDA (cm)", w: 66 }, { t: "QTD", w: 11, a: "d" }, { t: "m²", w: 15, a: "d" }, { t: "COR", w: 12 }, { t: "2ª", w: 12 }, { t: "ONDE", w: 62 }], POR = 44;
-  for (let i = 0; i < Math.max(1, ls.length); i += POR) {
-    const f = folha(ctx, i ? "Peças e materiais (continuação)" : "Peças e materiais", `${e.codigo} · ${e.nome} · L × P × A, em centímetros · mesma marca, mesma medida`, { grupo: e.codigo });
+  for (const p of m.pecas) { const k = p.marca + (p.cor || ""); if (!mapa.has(k)) mapa.set(k, { ...p, qtd: 0, mods: new Set(), blocos: new Set(), soma: 0 }); const x = mapa.get(k); x.qtd++; x.soma += p.area; if (p.modulo) x.mods.add(p.modulo); if (p.bloco >= 0) x.blocos.add(p.bloco + 1); }
+  for (const p of [...mapa.values()].sort((a, b) => a.marca.localeCompare(b.marca, "pt-BR", { numeric: true }))) ls.push([p.marca, p.nome, p.medida, p.qtd, ...(m.mundo ? [p.ficha.partes, p.ficha.nome.replace("com espuma e capa", "com capa").replace("capa vinílica", "capa"), br(p.ficha.peso, p.ficha.peso < 10 ? 1 : 0)] : [p.soma ? br(p.soma) : ""]), { cor: p.tipo === "rede" ? "#5b6673" : p.cor || "#ffffff" }, p.cor2 && p.tipo !== "rede" ? { cor: p.cor2 } : "", m.mundo ? [...p.blocos].slice(0, 5).join(", ") + (p.blocos.size > 5 ? "…" : "") : [...p.mods].slice(0, 3).join(", ")]);
+  const cols = m.mundo ? [{ t: "MARCA", w: 14, b: 1 }, { t: "PEÇA", w: 45, b: 1 }, { t: "MEDIDA (cm)", w: 58 }, { t: "QTD", w: 10, a: "d" }, { t: "PARTES", w: 15, a: "d" }, { t: "MATERIAL", w: 47 }, { t: "kg", w: 11, a: "d" }, { t: "COR", w: 10 }, { t: "2ª", w: 10 }, { t: "Nº", w: 18 }] : [{ t: "MARCA", w: 14, b: 1 }, { t: "PEÇA", w: 44 }, { t: "MEDIDA (cm)", w: 66 }, { t: "QTD", w: 11, a: "d" }, { t: "m²", w: 15, a: "d" }, { t: "COR", w: 12 }, { t: "2ª", w: 12 }, { t: "ONDE", w: 62 }];
+  for (let i = 0, POR; i < Math.max(1, ls.length); i += POR) {
+    POR = Math.max(1, cabem(cols, ls.slice(i), 236));
+    const f = folha(ctx, i ? "Peças e materiais (continuação)" : "Peças e materiais", `${e.codigo} · ${e.nome} · L × P × A, em centímetros · mesma marca, mesma medida${m.mundo ? " · Nº: em que brinquedo entra" : ""}`, { grupo: e.codigo });
     tabela(f, 14, 42, cols, ls.slice(i, i + POR));
-    if (!i) { f.texto(262, 47, "Estrutura e consumíveis", { tam: 5, fonte: "t" }); const mt = m.materiais.filter((x) => x.grupo === "Estrutura" || x.grupo === "Acabamento" && x.unidade === "m").map((x) => [x.nome, x.qtd, x.unidade]); let y = mt.length ? tabela(f, 262, 51, [{ t: "MATERIAL", w: 92 }, { t: "QTD", w: 16, a: "d" }, { t: "UN", w: 34 }], mt) : 52; y = notas(f, 262, y + 12, 142, "Especificação a confirmar", [`Piso: painel de ${m.criterios.piso} mm com espuma e capa. O material do painel e o da capa são os da fábrica.`, "Capas e espumas: usar material com laudo de reação ao fogo aceito pelo shopping e pelo Corpo de Bombeiros.", "Redes: malha e fio conforme a norma de playground.", "Parafusos, conexões e amarras: quantidade fechada depois da escolha da conexão."], { tam: 2.7 }); void y; }
+    if (!i) { f.texto(262, 47, m.mundo ? "O que comprar (estimativa)" : "Estrutura e consumíveis", { tam: 5, fonte: "t" }); const mt = m.materiais.filter((x) => x.grupo === "Estrutura" || x.grupo.startsWith("Insumos") || (x.grupo === "Acabamento" && x.unidade === "m")).map((x) => [x.nome, x.qtd.toLocaleString("pt-BR"), x.unidade]); let y = mt.length ? tabela(f, 262, 51, [{ t: "MATERIAL", w: 92 }, { t: "QTD", w: 16, a: "d" }, { t: "UN", w: 34 }], mt) : 52; if (y < 215) y = notas(f, 262, y + 12, 142, "Especificação a confirmar", m.mundo ? ["Espessuras, camadas de fibra e espumas são o ponto de partida da fábrica: ver a folha de cada material.", "Capas, espumas, lonas e resinas com laudo de reação ao fogo aceito pelo shopping e pelo Corpo de Bombeiros.", "O peso é estimado pela superfície de cada peça, para saber quantas pessoas a peça pede. Não é carga de cálculo."] : [`Piso: painel de ${m.criterios.piso} mm com espuma e capa. O material do painel e o da capa são os da fábrica.`, "Capas e espumas: usar material com laudo de reação ao fogo aceito pelo shopping e pelo Corpo de Bombeiros.", "Redes: malha e fio conforme a norma de playground.", "Parafusos, conexões e amarras: quantidade fechada depois da escolha da conexão."], { tam: 2.7 }); void y; }
     folhas.push(f);
   }
   return folhas;
@@ -409,10 +305,10 @@ function folhasFabrica(ctx, e) {
     l.slice(i, i + 6).forEach((p, j) => {
       const x = 14 + (j % 3) * 132, y0 = 44 + Math.floor(j / 3) * 118, w = 126;
       f.linha(x, y0, x + w, y0, { cor: C.azul, esp: 0.5 }); f.texto(x, y0 + 7.5, p.codigo, { tam: 6, fonte: "t", cor: C.azul }); f.texto(x + larguraDo(p.codigo, 6, "t") + 3, y0 + 7.2, p.titulo, { tam: 4.4, fonte: "b" });
-      let y = f.paragrafo(x, y0 + 13, w, p.texto, { tam: 2.8, cor: C.cinza }) + 2;
-      for (const [t, itens] of [["Fazer", p.fazer], ["Conferir antes de passar adiante", p.conferir]]) { f.texto(x, y, t, { tam: 2.8, fonte: "b", cor: C.azul }); y = marcador(f, x, y + 4.6, w, itens) + 1.6; }
-      f.texto(x, y, "Ferramentas: ", { tam: 2.6, fonte: "b" }); f.paragrafo(x + larguraDo("Ferramentas: ", 2.6, "b") + 1.4, y, w - larguraDo("Ferramentas: ", 2.6, "b") - 1.4, p.ferramentas.join(", ") + ".", { tam: 2.6 });
-      f.texto(x, y0 + 110, "Feito por: ____________________    Data: ____/____/______", { tam: 2.6, cor: C.cinza });
+      const G = Math.max(...l.map((q) => q.fazer.concat(q.conferir).reduce((s, t) => s + quebrar(t, w - 4, 3.3).length, 0))) > 13 ? 2.9 : 3.3; let y = f.paragrafo(x, y0 + 13.4, w, p.texto, { tam: G, cor: C.cinza }) + 2;
+      for (const [t, itens] of [["Fazer", p.fazer], ["Conferir antes de passar adiante", p.conferir]]) { f.texto(x, y, t, { tam: G + 0.2, fonte: "b", cor: C.azul }); y = marcador(f, x, y + 5.2, w, itens, { tam: G }) + 1.6; }
+      f.texto(x, y, "Ferramentas: ", { tam: G, fonte: "b" }); f.paragrafo(x + larguraDo("Ferramentas: ", G, "b") + 1.4, y, w - larguraDo("Ferramentas: ", G, "b") - 1.4, p.ferramentas.join(", ") + ".", { tam: G });
+      f.texto(x, y0 + 110, "Feito por: ____________________    Data: ____/____/______", { tam: 3, cor: C.cinza });
     });
     folhas.push(f);
   }
@@ -424,9 +320,9 @@ function folhasMontagem(ctx, e) {
   let f = null;
   l.forEach((p, i) => {
     if (i % 2 === 0) { f = folha(ctx, "Montagem passo a passo", `${e.codigo} · ${e.nome} · em cor, o que entra neste passo; em cinza, o que já está montado`, { grupo: e.codigo }); folhas.push(f); }
-    const y0 = 42 + (i % 2) * 120, novo = new Set(p.barras.concat(p.pecas)), fim = !novo.size && i > 0;
+    const y0 = 42 + (i % 2) * 120, novo = new Set(p.barras.concat(p.pecas)); const poe = p.desenho === "energia" ? (m.mecanismos || []).filter((k) => (p.titulo.startsWith("Motor") ? k.motor : k.energia)) : []; for (const k of poe) { const l = m.pecas.filter((q) => q.bloco === k.i && ["fibra", "eletrica", "espuma", "lona"].includes(q.ficha.material)).sort((a, b) => b.ficha.peso - a.ficha.peso)[0]; if (l) novo.add(l.id); } const fim = !novo.size && i > 0;
     f.linha(14, y0, 406, y0, { cor: C.azul, esp: 0.5 });
-    f.texto(14, y0 + 9, p.codigo, { tam: 7.5, fonte: "t", cor: C.azul }); f.texto(17 + larguraDo(p.codigo, 7.5, "t"), y0 + 8.6, p.titulo, { tam: 5, fonte: "b" }); f.texto(14, y0 + 14.5, p.texto, { tam: 3, cor: C.cinza });
+    f.texto(14, y0 + 9, p.codigo, { tam: 7.5, fonte: "t", cor: C.azul }); f.texto(17 + larguraDo(p.codigo, 7.5, "t"), y0 + 8.6, p.titulo, { tam: 5, fonte: "b" }); { const q = quebrar(p.texto, 182, 3.1); q.slice(0, 2).forEach((t, n) => f.texto(14, y0 + 14.6 + n * 4.3, n && q.length > 2 ? t.replace(/[\s,.;]*$/, "") + "…" : t, { tam: 3.1, cor: C.cinza })); }
     if (p.desenho === "base" && m.bases.length) {
       const X = m.eixosX, Z = m.eixosZ, W = X[X.length - 1].x - X[0].x, D = Z[Z.length - 1].z - Z[0].z, k = Math.min(150 / W, 76 / D), px = (v) => 104 + (v - (X[0].x + X[X.length - 1].x) / 2) * k, pz = (v) => y0 + 66 + (v - (Z[0].z + Z[Z.length - 1].z) / 2) * k;
       f.linha(px(X[0].x), pz(Z[0].z), px(X[X.length - 1].x), pz(Z[Z.length - 1].z), { cor: C.marrom, esp: 0.25, traco: [2, 1] }); f.linha(px(X[0].x), pz(Z[Z.length - 1].z), px(X[X.length - 1].x), pz(Z[0].z), { cor: C.marrom, esp: 0.25, traco: [2, 1] });
@@ -439,37 +335,39 @@ function folhasMontagem(ctx, e) {
       const k = pr.encaixe(16, y0 + 18, 176, 98); pr.desenhar(f, k.ox, k.oy, k.k);
     }
     novo.forEach((x) => feito.add(x));
-    const lst = porMarca(m.barras.filter((b) => novo.has(b.id)).concat(m.pecas.filter((q) => novo.has(q.id)))), x1 = 202;
-    f.texto(x1, y0 + 8, lst.length ? "O que separar" : "", { tam: 3.4, fonte: "b", cor: C.azul });
-    if (lst.length) tabela(f, x1, y0 + 11, [{ t: "MARCA", w: 13, b: 1 }, { t: "PEÇA", w: 36 }, { t: "MEDIDA (cm)", w: 38 }, { t: "QTD", w: 10, a: "d" }], lst.slice(0, 18).map((q) => [q.marca, q.nome, q.medida, q.qtd]), { alt: 4.6, tam: 2.4 });
-    if (lst.length > 18) f.texto(x1, y0 + 115, `e mais ${lst.length - 18} marcas na folha de peças.`, { tam: 2.4, cor: C.cinza });
-    let y = y0 + 8; const x2 = 308, w = 98;
-    for (const [t, itens] of [["Fazer", p.fazer], ["Conferir", p.conferir]]) { f.texto(x2, y, t, { tam: 3.4, fonte: "b", cor: C.azul }); y = marcador(f, x2, y + 5, w, itens) + 2.4; }
-    f.texto(x2, y, "Ferramentas", { tam: 3.4, fonte: "b", cor: C.azul }); f.paragrafo(x2, y + 5, w, p.ferramentas.join(", ") + ".", { tam: 2.6 });
-    f.texto(x2, y0 + 115, "Feito por: ______________  Data: ___/___/_____", { tam: 2.5, cor: C.cinza });
+    const lst = poe.length ? poe.map((k) => [k.n, k.nome, k.mecanismo]) : porMarca(m.barras.filter((b) => novo.has(b.id)).concat(m.pecas.filter((q) => novo.has(q.id)))).map((q) => [q.marca, q.nome, q.medida, q.qtd]), x1 = 202, op = { alt: 5.2, tam: 2.6 };
+    f.texto(x1, y0 + 8, lst.length ? (poe.length ? "Onde ligar" : "O que separar") : "", { tam: 3.8, fonte: "b", cor: C.azul });
+    const cols = poe.length ? [{ t: "Nº", w: 9, b: 1 }, { t: "BRINQUEDO", w: 34, b: 1 }, { t: "O QUE PÕE", w: 56 }] : [{ t: "MARCA", w: 14, b: 1 }, { t: "PEÇA", w: 36 }, { t: "MEDIDA (cm)", w: 39 }, { t: "QTD", w: 10, a: "d" }], n = cabem(cols, lst, 100, op);
+    if (lst.length) tabela(f, x1, y0 + 11, cols, lst.slice(0, n), op);
+    if (lst.length > n) f.texto(x1, y0 + 116, `e mais ${lst.length - n} na folha de peças.`, { tam: 2.6, cor: C.cinza });
+    let y = y0 + 8; const x2 = 308, w = 98, G = p.fazer.concat(p.conferir).reduce((s, t) => s + quebrar(t, w - 4, 3.3).length, 0) > 13 ? 2.9 : 3.3;
+    for (const [t, itens] of [["Fazer", p.fazer], ["Conferir", p.conferir]]) { f.texto(x2, y, t, { tam: 3.8, fonte: "b", cor: C.azul }); y = marcador(f, x2, y + 5.4, w, itens, { tam: G }) + 2.4; }
+    f.texto(x2, y, "Ferramentas", { tam: 3.8, fonte: "b", cor: C.azul }); f.paragrafo(x2, y + 5.4, w, p.ferramentas.join(", ") + ".", { tam: G });
+    f.texto(x2, y0 + 115.5, "Feito por: ________________  Data: ___/___/_____", { tam: 3, cor: C.cinza });
   });
   return folhas;
 }
 function folhaMemorial(ctx, e) {
   const m = e.modelo, c = m.calculo, cr = m.criterios, s = c.secao; if (!c.temEstrutura) return null;
-  const f = folha(ctx, "Memorial do pré-dimensionamento", `${e.codigo} · ${e.nome} · travessas e colunas conferidas uma a uma, com os critérios da tabela`, { grupo: e.codigo, direita: [c.reprovadas ? `${c.reprovadas} a reforçar` : "Tubos conferidos", `Maior uso: ${Math.round(c.maiorUso * 100)}%`] });
+  const f = folha(ctx, "Memorial do pré-dimensionamento", `${e.codigo} · ${e.nome} · travessas e colunas conferidas uma a uma, com os critérios da tabela`, { grupo: e.codigo, direita: [c.reprovadas ? `${c.reprovadas} a reforçar` : "Tubos conferidos", `Maior uso: ${Math.round(c.maiorUso * 100)}% do limite`] });
   f.texto(14, 47, "Critérios adotados (a confirmar)", { tam: 5, fonte: "t" });
-  let y = tabela(f, 14, 51, [{ t: "CRITÉRIO", w: 66 }, { t: "VALOR", w: 34, a: "d" }], Object.entries(NOMES_DOS_CRITERIOS).filter(([k]) => !(cr.ret && k === "diametro")).map(([k, [n, u]]) => [cr.ret && k === "parede" ? `Tubo de ${cr.ret[0]} × ${cr.ret[1]} mm: parede` : n, `${String(cr[k]).replace(".", ",")} ${u}`]));
+  let y = tabela(f, 14, 51, [{ t: "CRITÉRIO", w: 66 }, { t: "VALOR", w: 34, a: "d" }], Object.entries(NOMES_DOS_CRITERIOS).filter(([k]) => !(cr.ret && k === "diametro") && (k !== "dinamico" || (m.cargas || []).some((q) => q.movel))).map(([k, [n, u]]) => [cr.ret && k === "parede" ? `Tubo de ${cr.ret[0]} × ${cr.ret[1]} mm: parede` : n, `${String(cr[k]).replace(".", ",")} ${u}`]));
   f.texto(14, y + 9, "O tubo", { tam: 5, fonte: "t" });
   y = tabela(f, 14, y + 12, [{ t: "PROPRIEDADE", w: 66 }, { t: "VALOR", w: 34, a: "d" }], [["Área da seção", `${br(s.A / 100)} cm²`], ["Inércia", `${br(s.I / 1e4)} cm4`], ["Módulo elástico W", `${br(s.W / 1e3)} cm³`], ["Módulo plástico Z", `${br(s.Z / 1e3)} cm³`], ["Raio de giração", `${br(s.r / 10)} cm`], ["Peso", `${br(s.peso)} kg/m`]]);
   notas(f, 14, y + 11, 104, "Como foi calculado", ["Combinação última: 1,4 × permanente + 1,5 × uso. Coeficiente do aço: 1,10 (NBR 8800).", "Travessa biapoiada de eixo a eixo; o piso descarrega nas quatro bordas do quadro (a 45°). Vale o pior entre a carga espalhada e uma pessoa no meio do vão.", "Flecha com a carga de serviço, limite de vão/350.", "Coluna com o comprimento de um andar, presa pelas travessas nas duas direções."], { tam: 2.6 });
   const ok = (v) => (v ? "ok" : "REFORÇAR");
   f.texto(128, 47, "Travessas mais carregadas", { tam: 5, fonte: "t" });
-  const lv = c.vigas.slice(0, 16).map((v) => Object.assign([v.marca, v.onde, cm(v.vao), cm(v.faixa), br(v.Md, 3), br(v.MRd, 3), `${Math.round(v.uso * 100)}%`, br(v.flecha, 1), br(v.limite, 1), ok(v.passa)], v.passa ? {} : { cor: C.vermelho, forte: true }));
-  y = tabela(f, 128, 51, [{ t: "MARCA", w: 13, b: 1 }, { t: "ONDE (1ª)", w: 22 }, { t: "VÃO cm", w: 16, a: "d" }, { t: "FAIXA cm", w: 18, a: "d" }, { t: "Md kN.m", w: 19, a: "d" }, { t: "MRd kN.m", w: 20, a: "d" }, { t: "USO", w: 14, a: "d" }, { t: "FLECHA mm", w: 21, a: "d" }, { t: "LIMITE", w: 16, a: "d" }, { t: "", w: 20, a: "d" }], lv);
+  const lv = c.vigas.slice(0, 16).map((v) => Object.assign([v.marca, v.onde, cm(v.vao), cm(v.faixa), br(v.Md, 3), br(v.MRd, 3), `${Math.round(v.uso * 100)}%`, br(v.flecha, 1), br(v.limite, 1), `${Math.round((v.flecha / v.limite) * 100)}%`, ok(v.passa)], v.passa ? {} : { cor: C.vermelho, forte: true }));
+  y = tabela(f, 128, 51, [{ t: "MARCA", w: 13, b: 1 }, { t: "ONDE (1ª)", w: 22 }, { t: "VÃO cm", w: 16, a: "d" }, { t: "FAIXA cm", w: 18, a: "d" }, { t: "Md kN.m", w: 18, a: "d" }, { t: "MRd kN.m", w: 20, a: "d" }, { t: "USO", w: 13, a: "d" }, { t: "FLECHA mm", w: 21, a: "d" }, { t: "LIMITE", w: 15, a: "d" }, { t: "USO", w: 13, a: "d" }, { t: "", w: 14, a: "d" }], lv);
   f.texto(128, y + 9, "Colunas mais carregadas", { tam: 5, fonte: "t" });
   y = tabela(f, 128, y + 12, [{ t: "EIXO", w: 13, b: 1 }, { t: "LANCE cm", w: 22, a: "d" }, { t: "N kN", w: 20, a: "d" }, { t: "NRd kN", w: 20, a: "d" }, { t: "ESBELTEZ", w: 22, a: "d" }, { t: "USO", w: 16, a: "d" }, { t: "", w: 20, a: "d" }], c.colunas.slice(0, 8).map((k) => Object.assign([k.eixo, cm(k.lance), br(k.N, 1), br(k.NRd, 1), br(k.esbeltez, 0), `${Math.round(k.uso * 100)}%`, ok(k.passa)], k.passa ? {} : { cor: C.vermelho, forte: true })));
   f.texto(128, y + 7, `Maior carga numa base: ${br(c.maiorBase, 1)} kN (${br(c.maiorBase * 102, 0)} kgf, já majorada). O piso do imóvel tem de suportar.`, { tam: 2.8, fonte: "b" });
   if (c.reprovadas) f.paragrafo(128, y + 12.5, 178, `Os itens em vermelho não passam com o tubo adotado${c.sugestao ? `. O primeiro tubo comercial em que tudo passa é Ø ${br(c.sugestao.diametro, 1)} × ${br(c.sugestao.parede)} mm: trocar só nesses trechos, ou` : ": usar tubo maior,"} reduzir o vão ou pôr um apoio no meio, e conferir de novo.`, { tam: 2.8, fonte: "b", cor: C.vermelho });
+  const pend = (m.cargas || []).filter((q) => q.fixa > 0.04 || q.movel > 0.04).sort((a, b) => b.fixa + b.movel - a.fixa - a.movel); if (pend.length && !c.reprovadas && y < 235) { f.texto(128, y + 18, "O que cada brinquedo pendura na estrutura (peso estimado)", { tam: 5, fonte: "t" }); const ct = [{ t: "BRINQUEDO", w: 70, b: 1 }, { t: "PARADO kN", w: 26, a: "d" }, { t: "QUE GIRA, × " + br(cr.dinamico || 1.5, 1) + " kN", w: 40, a: "d" }, { t: "ALTURA cm", w: 26, a: "d" }], lt = pend.map((q) => [q.nome, br(q.fixa, 1), q.movel ? br(q.movel, 1) : "", cm(q.y)]); tabela(f, 128, y + 21, ct, lt.slice(0, cabem(ct, lt, 277 - y - 21))); }
   f.ret(316, 42, 90, 236, { fundo: "#fbf6ee", raio: 1.5 });
-  y = notas(f, 321, 51, 80, "O que esta conta não cobre", NAO_CONFERIDO, { tam: 2.8 });
+  y = notas(f, 321, 51, 80, "O que esta conta não cobre", naoConferido(m), { tam: 2.8 });
   y = notas(f, 321, y + 7, 80, "Responsabilidade técnica", ["Este memorial é um pré-dimensionamento para orientar a fábrica. Não substitui o projeto estrutural.", "*Antes de fabricar, um engenheiro habilitado deve conferir, completar e assinar, com a ART registrada no CREA."], { tam: 2.8 });
-  f.linha(321, 250, 401, 250, { cor: C.tinta }); f.texto(321, 254, "Engenheiro responsável", { tam: 2.6, cor: C.cinza }); f.texto(321, 264, "CREA: ________________   ART: ________________", { tam: 2.6 }); f.texto(321, 272, "Data: ____/____/______", { tam: 2.6 });
+  f.linha(321, 250, 401, 250, { cor: C.tinta }); f.texto(321, 254, "Engenheiro responsável", { tam: 2.6, cor: C.cinza }); f.texto(321, 264, "CREA: _____________  ART: ______________", { tam: 2.6 }); f.texto(321, 272, "Data: ____/____/______", { tam: 2.6 });
   return f;
 }
 function folhaEntrega(ctx) {
@@ -498,7 +396,10 @@ export function pranchas({ projeto, doc, catalogo, imagem, estruturas, fotos, lo
   const ctx = { projeto, doc, catalogo, imagem, fotos: fotos || {}, logo, estruturas: est, soltos, numeroDe, sala: prepararSala(doc.espaco) }, folhas = [];
   const por = (...l) => l.flat().filter(Boolean).forEach((f) => folhas.push(f));
   if (!so || so === "geral") { por(folhaPerspectiva(ctx)); if (imagem) por(folhaDaImagem(ctx)); por(folhasLocacao(ctx), folhasEletrica(ctx), folhasElevacoes(ctx)); }
-  for (const e of est) if (!so || so === e.codigo) por(folhaAnotada(ctx, e), folhaPlanta(ctx, e), folhaVistas(ctx, e), folhaBase(ctx, e), folhasCorte(ctx, e), folhasPecas(ctx, e), folhasFabrica(ctx, e), folhasMontagem(ctx, e), folhaMemorial(ctx, e));
+  for (const e of est) if (!so || so === e.codigo) {
+    if (e.modelo.mundo) por(folhaAnotada(ctx, e), folhasNomes(ctx, e), folhaPlantaDoMundo(ctx, e), folhaLigacoes(ctx, e), folhaVistas(ctx, e), folhaExplodida(ctx, e), folhasFichas(ctx, e), folhasEsqueleto(ctx, e), folhasCorte(ctx, e), folhasPecas(ctx, e), folhasMateriais(ctx, e), folhasFabrica(ctx, e), folhasMontagem(ctx, e), folhasMecanismos(ctx, e), folhaMemorial(ctx, e));
+    else por(folhaAnotada(ctx, e), folhaPlanta(ctx, e), folhaVistas(ctx, e), folhaBase(ctx, e), folhasCorte(ctx, e), folhasPecas(ctx, e), folhasFabrica(ctx, e), folhasMontagem(ctx, e), folhaMemorial(ctx, e));
+  }
   if (!so || so === "geral") por(folhaEntrega(ctx));
   folhas.forEach((f, i) => { f.numero = i + 1; f.texto(406, 291, String(i + 1).padStart(2, "0"), { tam: 6.5, fonte: "t", alinha: "d", cor: C.azul }); });
   const capa = folhas.find((f) => f.indiceEm);

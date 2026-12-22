@@ -8,6 +8,9 @@ import { montarCartaz, FORMATOS } from "./cartaz.js";
 import { sequencia, frenteDe } from "./passeio.js";
 import { folhasDaCasa, alvosDe, resumoDo, fotografarAlvo, FOLHAS } from "./folhas-casa.js";
 import { svgDe, pdfDe } from "./papel.js";
+import { pacoteDoBlender } from "./blender.js";
+import * as P from "./programa.js";
+import { menor } from "./painel-fotos.js";
 import { el, icone, botao, fichas, campoTexto, interruptor, secao, janela, avisar, confirmar, baixar, nomeDeArquivo } from "./ui.js";
 
 const voltaDaVista = (E) => { E.palco.mostrarTudo(E.sala()); };
@@ -21,8 +24,8 @@ export function vistasDe(E) {
 
 export function abrirApresentar(E) {
   const j = janela(E.raiz, { titulo: "Apresentar ao cliente", sub: E.dados.nome, classe: "aq-janela--apresentar" }), corpo = el("div", { class: "aq-apresentar" }); let aba = E.abaDaApresentacao || "projeto", vez = 0; const urls = [], url = (b) => { const u = URL.createObjectURL(b); urls.push(u); return u; };
-  const abas = fichas({ classe: "aq-abas", valor: aba, rotulo: "O que mostrar", opcoes: [{ v: "projeto", nome: "Projeto para o cliente", icone: "bi-easel2" }, { v: "fotos", nome: "Fotos", icone: "bi-images" }, { v: "cartaz", nome: "Cartaz", icone: "bi-file-richtext" }, { v: "passeio", nome: "Passeio e link", icone: "bi-link-45deg" }, { v: "site", nome: "No site", icone: "bi-globe2" }], aoMudar: (v) => { E.abaDaApresentacao = aba = v; vez++; mostrar(); } }); j.corpo.append(abas, corpo);
-  const mostrar = () => ({ projeto, fotos, cartaz, passeio, site })[aba](); mostrar();
+  const abas = fichas({ classe: "aq-abas", valor: aba, rotulo: "O que mostrar", opcoes: [{ v: "projeto", nome: "Projeto para o cliente", icone: "bi-easel2" }, { v: "fotos", nome: "Fotos", icone: "bi-images" }, { v: "realista", nome: "Foto realista", icone: "bi-camera2" }, { v: "cartaz", nome: "Cartaz", icone: "bi-file-richtext" }, { v: "passeio", nome: "Passeio e link", icone: "bi-link-45deg" }, { v: "site", nome: "No site", icone: "bi-globe2" }], aoMudar: (v) => { E.abaDaApresentacao = aba = v; vez++; mostrar(); } }); j.corpo.append(abas, corpo);
+  const mostrar = () => ({ projeto, fotos, realista, cartaz, passeio, site })[aba](); mostrar();
 
   /* ------------------------------------------------ o projeto no formato da casa */
   function projeto() {
@@ -52,6 +55,34 @@ export function abrirApresentar(E) {
     for (let i = 0; i < vistas.length; i++) { await new Promise((r) => setTimeout(r, 30)); if (!grade.isConnected) return; const b = await vistas[i].tira(800, 450); const alvo = grade.children[i].querySelector(".aq-foto-espera"); if (alvo) alvo.replaceWith(el("img", { src: URL.createObjectURL(b), alt: vistas[i].nome })); }
   }
   async function grande(v, b) { b.disabled = true; try { baixar(await v.tira(3840, 2160), `${nomeDeArquivo(E.dados.nome)}-${nomeDeArquivo(v.nome)}.jpg`); } catch (e) { avisar("erro", "A foto não saiu", e.message); } finally { b.disabled = false; } }
+
+  /* ------------------------------------------------ a foto realista, pelo Blender */
+  function realista() {
+    const minhas = () => (E.dados.imagens || []).filter((i) => i.tipo === "imagem"), grade = el("div", { class: "aq-fotos" }), estado = el("p", { class: "aq-mini", role: "status" });
+    const desenha = () => grade.replaceChildren(...minhas().map((i) => el("figure", {}, el("img", { src: i.url, alt: i.legenda || "Imagem realista do projeto", loading: "lazy" }), el("figcaption", {}, interruptor({ rotulo: "O cliente vê", valor: !!i.no_passeio, aoMudar: async (v) => { try { const r = await E.pedir("imagem_dados", { imagem: i.id, no_passeio: v ? "1" : "0" }); Object.assign(i, r.imagem); } catch (e) { avisar("erro", "Não guardou", e.message); desenha(); } } }), botao({ icone: "bi-trash3", titulo: "Tirar esta imagem", classe: "aq-botao--icone", aoClicar: async () => { if (!(await confirmar({ titulo: "Tirar esta imagem?", texto: "Ela sai do projeto e não volta.", confirmar: "Tirar", cancelar: "Deixar", perigo: true }))) return; try { await E.pedir("imagem_excluir", { imagem: i.id }); E.dados.imagens = E.dados.imagens.filter((x) => x.id !== i.id); desenha(); } catch (e) { avisar("erro", "Não tirou", e.message); } } })))));
+    const pacote = botao({ icone: "bi-box-seam", texto: "Baixar o pacote do Blender", classe: "aq-botao--ok", desligado: !E.doc.objetos.length, aoClicar: async () => { pacote.disabled = true; try { const p = await pacoteDoBlender(E, (t) => { estado.textContent = t; }); baixar(new Blob([p.bytes], { type: "application/zip" }), p.nome); estado.textContent = `Pacote pronto (${Math.round(p.bytes.length / 104857.6) / 10} MB): ${p.cameras} câmeras e o passeio. Tire do .zip e abra “Abrir no Blender”.`; } catch (e) { estado.textContent = ""; avisar("erro", "O pacote não saiu", e.message); } finally { pacote.disabled = false; } } });
+    const campo = el("input", { type: "file", accept: "image/*", multiple: true, hidden: true }), traz = botao({ icone: "bi-upload", texto: "Trazer as fotos prontas", aoClicar: () => campo.click() }); campo.addEventListener("change", async () => { const f = [...campo.files].slice(0, 12); campo.value = ""; if (!f.length) return; traz.disabled = true; try { const r = await guarda(f); avisar("sucesso", r.msg, "Ligue “O cliente vê” para ela aparecer no passeio."); } catch (e) { avisar("erro", "Não deu para guardar", e.message); } finally { traz.disabled = false; } });
+    const guarda = async (arquivos) => { const r = await E.pedir("imagem", { tipo: "imagem", arquivos: await Promise.all(arquivos.map(menor)) }); (E.dados.imagens = E.dados.imagens || []).push(...r.imagens); desenha(); return r; };
+    // com o programa do Windows aberto, o Blender deste computador faz tudo sem sair daqui
+    const direto = el("div", { class: "aq-direto" }), q = (E.fotoRealista = E.fotoRealista || { amostras: 160, filme: false }), minha = vez; let andando = false;
+    const barra = (a) => { const f = Math.round((a.feito || 0) * 100); return el("div", { class: "aq-avanco", role: "progressbar", "aria-valuenow": f, "aria-valuemin": 0, "aria-valuemax": 100 }, el("i", { style: `width:${f}%` }), el("span", { text: a.texto })); };
+    async function segue(comeca) {
+      if (andando) return; andando = true; const lugar = el("div", {}, barra({ texto: "Preparando o projeto…" })); direto.replaceChildren(lugar, el("div", { class: "aq-linha" }, botao({ icone: "bi-stop-circle", texto: "Parar", aoClicar: () => P.pararBlender().catch(() => {}) }), el("span", { class: "aq-mini", text: "Pode continuar usando o Arquiteto enquanto isso." })));
+      try {
+        const op = { aoAndar: (a) => lugar.replaceChildren(barra(a)), aoSair: (nome, b) => guarda([new File([b], nome, { type: "image/jpeg" })]) }, a = await comeca(op); if (!a) return;
+        if (a.estado === "pronto") { avisar("sucesso", `${a.fotos.length} fotos realistas guardadas no projeto.`, "Ligue “O cliente vê” nas que ele pode ver."); if (a.filme) { const b = await P.arquivoDoBlender(a.filme); baixar(b, `${nomeDeArquivo(E.dados.nome)}-passeio.mp4`); } }
+      } catch (e) { avisar("erro", "As fotos não saíram", e.message); } finally { andando = false; if (minha === vez) oferece(await P.programaAberto()); }
+    }
+    function oferece(quem) {
+      const acha = botao({ icone: "bi-plug", texto: "Já está aberto: procurar", aoClicar: async () => { acha.disabled = true; const r = await P.programaAberto(true); acha.disabled = false; if (r) oferece(r); else avisar("aviso", "Não achei o programa", "Abra o Arquiteto 3D para Windows neste computador. Se o navegador perguntar se pode falar com ele, toque em Permitir."); } });
+      if (!quem) { direto.replaceChildren(el("p", { class: "aq-nota", text: "Com o programa do Windows, o Blender tira as fotos sozinho e elas já caem aqui no projeto." }), el("div", { class: "aq-linha" }, el("a", { class: "aq-botao aq-botao--ok", href: "/arquiteto/programa/", download: "" }, icone("bi-windows"), el("span", { text: "Baixar o programa" })), acha)); return; }
+      if (!quem.blender) { direto.replaceChildren(el("p", { class: "aq-nota", text: "O programa está aberto, mas falta o Blender neste computador. Ele é grátis: instale e volte aqui." }), el("div", { class: "aq-linha" }, el("a", { class: "aq-botao aq-botao--ok", href: "https://www.blender.org/download/", target: "_blank", rel: "noopener" }, icone("bi-box-arrow-up-right"), el("span", { text: "Baixar o Blender" })), botao({ icone: "bi-arrow-clockwise", texto: "Já instalei", aoClicar: async () => oferece(await P.programaAberto()) }))); return; }
+      const vai = botao({ icone: "bi-camera2", texto: "Tirar as fotos realistas", classe: "aq-botao--ok", desligado: !E.doc.objetos.length, aoClicar: () => segue(async (op) => P.fotografarNoBlender((await pacoteDoBlender(E, (t) => op.aoAndar({ texto: t, feito: 0.01 }))).bytes, { ...q, ...op })) });
+      direto.replaceChildren(el("p", { class: "aq-mini", text: `${quem.versao_blender || "Blender"} encontrado neste computador.` }), secao("Qualidade", fichas({ valor: q.amostras, rotulo: "Qualidade das fotos", opcoes: [{ v: 48, nome: "Rápida" }, { v: 160, nome: "Boa" }, { v: 400, nome: "Máxima" }], aoMudar: (v) => { q.amostras = v; q.largura = v < 100 ? 1280 : 1920; } })), interruptor({ rotulo: "Fazer o filme do passeio também", sub: "Demora bem mais: pode levar horas num computador sem placa de vídeo", valor: q.filme, aoMudar: (v) => { q.filme = v; } }), el("div", { class: "aq-linha" }, vai, botao({ icone: "bi-box", texto: "Abrir no Blender", aoClicar: () => P.abrirNoBlender().catch((e) => avisar("aviso", "Ainda não dá", e.message)) }), botao({ icone: "bi-folder2-open", texto: "Abrir a pasta", aoClicar: () => P.abrirPastaDoBlender().catch((e) => avisar("aviso", "Ainda não dá", e.message)) })));
+    }
+    desenha(); oferece(null); P.programaAberto().then(async (r) => { if (minha !== vez || !r) return; const a = await P.andamentoDoBlender().catch(() => null); if (a && a.estado === "fazendo" && a.nome === E.dados.nome) segue((op) => P.acompanhar(op)); else oferece(r); });
+    corpo.replaceChildren(direto, el("details", { class: "aq-na-mao" }, el("summary", { text: "Fazer na mão, com o pacote" }), el("ol", { class: "aq-passos" }, ["Baixe o pacote: vai o projeto inteiro em 3D, com luz, câmeras e o caminho do passeio.", "No computador com o Blender (é grátis), tire do .zip e dê dois cliques em “Abrir no Blender”. Ele monta tudo e tira as fotos sozinho.", "Traga as fotos prontas para cá: elas ficam no projeto e, se quiser, o cliente vê no passeio."].map((t) => el("li", { text: t }))), el("div", { class: "aq-linha" }, pacote, traz, campo), estado), grade);
+  }
 
   /* ------------------------------------------------ o cartaz */
   function cartaz() {

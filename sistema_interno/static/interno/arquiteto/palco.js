@@ -10,7 +10,8 @@
 
    Só redesenha quando algo muda (`pedir`): parado, não gasta bateria.
    ====================================================================== */
-import { carregarEfeitos, criarLuz, estudio } from "./luz.js";
+import { carregarEfeitos, criarLuz, estudio, LUZES } from "./luz.js";
+import { criarVida } from "./vida.js";
 
 const RAD = Math.PI / 180;
 const limitar = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -29,10 +30,10 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
   const renderer = new T.WebGLRenderer({ canvas: tela, antialias: true, preserveDrawingBuffer: false });
   const proporcao = () => Math.min(window.devicePixelRatio || 1, matchMedia("(max-width: 800px)").matches ? 1.6 : 2);
   renderer.setPixelRatio(proporcao()); renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1.14;
-  renderer.shadowMap.enabled = sombras; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.enabled = sombras; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   const cena = new T.Scene(); cena.background = new T.Color(fundo);
   cena.environment = estudio(T, renderer); cena.environmentIntensity = 0.5;
-  const ceu = new T.HemisphereLight("#fff3e2", "#8c7762", 0.7), sol = new T.DirectionalLight("#ffeacb", 1.7), apoio = new T.DirectionalLight("#dfe7ff", 0.45); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.025; cena.add(ceu, sol, sol.target, apoio, apoio.target);
+  const ceu = new T.HemisphereLight(...LUZES.ceu), sol = new T.DirectionalLight(LUZES.sol), apoio = new T.DirectionalLight(LUZES.apoio); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.radius = 3.2; sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.025; cena.add(ceu, sol, sol.target, apoio, apoio.target);
   const mesa = new T.Mesh(new T.CircleGeometry(300, 48), new T.MeshBasicMaterial({ color: fundo, toneMapped: false })); mesa.rotation.x = -Math.PI / 2; mesa.position.y = -0.04; cena.add(mesa);
   // o chão de estúdio: um clarão redondo embaixo da sala, que some no fundo
   const roda = document.createElement("canvas"); roda.width = roda.height = 256; const clarao = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: new T.CanvasTexture(roda), transparent: true, depthWrite: false, toneMapped: false })); clarao.material.map.colorSpace = T.SRGBColorSpace; clarao.rotation.x = -Math.PI / 2; clarao.position.y = -0.035; clarao.userData.semToque = true; cena.add(clarao);
@@ -49,7 +50,7 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
   const pe = { x: 0, z: 0, olho: 1.6, giro: 0, inclinacao: 0, eLivre: null, teclas: new Set(), manche: [0, 0], filme: null };
   const livres = () => ({ w: Math.max(80, larg - margens.esq - margens.dir), h: Math.max(80, alt - margens.topo - margens.baixo) });
   /** De fora, os batentes da parede que está entre a câmera e a sala somem. */
-  function fachadas() { const dentroOuPlanta = modo !== "volta"; mundo.traverse((m) => { const f = m.userData.fachada; if (f) m.visible = (dentroOuPlanta || (camera.position.x - f.a[0]) * f.n[0] + (camera.position.z - f.a[1]) * f.n[1] > 0) === !f.fora; }); }
+  function fachadas() { const dentroOuPlanta = modo !== "volta"; mundo.traverse((m) => { const f = m.userData.fachada; if (f) m.visible = (dentroOuPlanta || (camera.position.x - f.a[0]) * f.n[0] + (camera.position.z - f.a[1]) * f.n[1] > 0) === !f.fora; else if (m.userData.soDentro) m.visible = modo !== "planta" && camera.position.y < m.userData.soDentro; }); }
   function posicionar() {
     if (modo === "pe") { camera.position.set(pe.x, pe.olho, pe.z); const c = Math.cos(pe.inclinacao); camera.lookAt(pe.x + Math.sin(pe.giro) * c, pe.olho + Math.sin(pe.inclinacao), pe.z + Math.cos(pe.giro) * c); return; }
     vista.inclinacao = limitar(vista.inclinacao, 0.02, 1.54); vista.distancia = limitar(vista.distancia, 0.5, 260);
@@ -186,13 +187,17 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
     clarao.position.set((sala.x0 + sala.x1) / 2, -0.035, (sala.z0 + sala.z1) / 2); clarao.scale.setScalar(Math.hypot(sala.x1 - sala.x0, sala.z1 - sala.z0) * 2.7);
     const w = sala.x1 - sala.x0, d = sala.z1 - sala.z0, r = Math.hypot(w, d) / 2 + 1.5, cx = (sala.x0 + sala.x1) / 2, cz = (sala.z0 + sala.z1) / 2; sol.position.set(cx + r * 0.55, r * 1.5 + 6, cz + r * 0.8); sol.target.position.set(cx, 0, cz); const c = sol.shadow.camera; c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = r * 4 + 20; c.updateProjectionMatrix();
     apoio.position.set(cx - r, r * 0.9 + 3, cz + r * 1.2); apoio.target.position.set(cx, 0, cz);
-    ceu.intensity = escuro ? 0.42 : 0.7; sol.intensity = escuro ? 0.85 : 1.7; apoio.intensity = escuro ? 0.25 : 0.45; cena.environmentIntensity = escuro ? 0.34 : 0.5; if (luz) mundo.traverse((m) => { if (m.userData.piso) luz.reflexo.piso(m); }); raioDaSala = Math.max(w, d); renderer.shadowMap.needsUpdate = true; sujo = true;
+    const f = LUZES[escuro ? "escura" : "clara"]; ceu.intensity = f.ceu; sol.intensity = f.sol; apoio.intensity = f.apoio; cena.environmentIntensity = f.estudio; if (luz) mundo.traverse((m) => { if (m.userData.piso) luz.reflexo.piso(m); }); raioDaSala = Math.max(w, d); renderer.shadowMap.needsUpdate = true; sujo = true;
   }
+  const vida = criarVida(T, mundo); let nivelVivo = 2, custosos = 0;
   const aCadaQuadro = new Set(); let antes = performance.now(), vivo = true, sombraEm = 0;
   function quadro(agora) {
-    if (!vivo) return; requestAnimationFrame(quadro); const dt = Math.min(0.1, (agora - antes) / 1000); antes = agora;
+    if (!vivo) return; requestAnimationFrame(quadro); const real = (agora - antes) / 1000, dt = Math.min(0.1, real); antes = agora;
     if (document.hidden) return; for (const f of aCadaQuadro) if (f(dt, agora)) sujo = true;
+    if (sujo || viagem || modo === "pe") { if (modo !== "planta") vida.passo(dt, 0); }
     if (viagem) { const t = limitar((agora - viagem.t0) / viagem.ms, 0, 1); viagem.passo(t); if (t >= 1) viagem = null; sujo = true; } if (modo === "pe" && passoAPe(dt)) sujo = true; if (sujo) { sujo = false; mexeuEm = agora; bonitoEm = 0; const t0 = performance.now(); pintar(nivelMexendo); custo = custo * 0.8 + (performance.now() - t0) * 0.2; if (!fixo && dt > 0.05 && dt < 0.1) lentos++; else lentos = Math.max(0, lentos - 0.34); if (!fixo && lentos > 9 && nivelMexendo > 0) { nivelMexendo--; lentos = 0; } return; }
+    // a câmera parada e as coisas vivas: gira, pisca e chove no capricho que o computador aguentar
+    if (modo !== "planta" && !fixo && vida.passo(dt, real)) { custosos = real > 0.05 ? custosos + 1 : Math.max(0, custosos - 0.25); if (custosos > 6 && nivelVivo > 0) { nivelVivo--; custosos = 0; } bonitoEm = 0; mexeuEm = agora; pintar(nivelVivo); return; }
     // parado há um instante: um quadro só, no capricho
     if (!fixo && luz && !bonitoEm && agora - mexeuEm > 160) { bonitoEm = agora; pintar(2); }
   }
@@ -208,7 +213,7 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
     larg = L; alt = A; modo = mo; margens = m; ajudas.visible = aj; Object.assign(vista, { giro: g.giro, inclinacao: g.inclinacao, distancia: g.distancia }); vista.alvo.copy(g.alvo); renderer.setPixelRatio(pr); tamanho(); desenhar(); return new Promise((ok) => c.toBlob(ok, tipo, qualidade));
   }
   tamanho();
-  return { T, luz, renderer, cena, camera, vista, mundo, ajudas, ouvir, pe, aCadaQuadro, acertar, noChao, focar, desfocar, irPara, mostrarTudo, distanciaPara, mudarModo, entrarAPe, sairDoPe, tocar, porNomes, iluminar, foto, tamanho,
+  return { T, luz, renderer, cena, /** Liga ou desliga o movimento das coisas; sem nada, diz se está ligado. */ vida(sim) { if (sim !== undefined) { vida.ligar(sim); sujo = true; } return vida.ligada && !vida.cansou; }, temVida: () => vida.tem(), camera, vista, mundo, ajudas, ouvir, pe, aCadaQuadro, acertar, noChao, focar, desfocar, irPara, mostrarTudo, distanciaPara, mudarModo, entrarAPe, sairDoPe, tocar, porNomes, iluminar, foto, tamanho,
     get modo() { return modo; }, get foco() { return foco; }, get cameraAtiva() { return ativa(); }, margens(m) { margens = { ...margens, ...m }; tamanho(); if (foco) focar(foco, true, foco.userData.lado || 0); }, pedir(sombra) { if (sombra) renderer.shadowMap.needsUpdate = true; sujo = true; }, fundo(c, luzChao) { pintarFundo(c, luzChao); sujo = true; },
     destruir() { vivo = false; vigia.disconnect(); window.removeEventListener("keydown", desce); window.removeEventListener("keyup", sobe); if (luz) luz.soltar(); renderer.dispose(); } };
 }

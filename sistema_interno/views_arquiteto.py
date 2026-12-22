@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import logging
+from pathlib import Path
 from urllib.parse import quote
 
 from django.db import transaction
@@ -38,9 +39,9 @@ from core import fotos_do_espaco
 from core.models import PedidoProjeto3D
 from core.objetos_3d import tabela_pronta
 
-from .arquiteto import ia, regras
+from .arquiteto import ia, regras, repertorio
 from . import projetos_no_site
-from .models import Cliente, ElementoGuardado, ImagemArquiteto, ObjetoCriado, ProcessoFeito, ProjetoArquiteto, ProjetoPublicado, RevisaoProjeto
+from .models import Cliente, ElementoGuardado, ImagemArquiteto, LicaoDoGerador, ObjetoCriado, ProcessoFeito, ProjetoArquiteto, ProjetoPublicado, RevisaoProjeto
 from .permissoes import AMBULANTE, GESTAO, PRODUCAO, VENDAS
 from .utils import ErroDeFormulario, exigir_confirmacao_exclusao
 from .views import EstoqueInternoRequiredMixin, GestorInternoRequiredMixin, InternoRequiredMixin, RespostaJSONMixin
@@ -98,6 +99,17 @@ def _guardado_json(e, *, inteiro=False):
 
 def _colecao():
     return ElementoGuardado.objects.filter(ativo=True).defer("objetos")[:400]
+
+
+#: Quantas decisões da equipe o gerador lê: as mais novas valem mais (pensar.js, aprender).
+MAX_LICOES = 80
+
+
+def _licoes():
+    """As decisões da equipe, da mais nova para a mais antiga (vazio antes da migração rodar)."""
+    if not tabela_pronta(LicaoDoGerador):
+        return []
+    return list(LicaoDoGerador.objects.filter(ativo=True).values("tipo", "area", "dados")[:MAX_LICOES])
 
 
 def _refs_criadas(doc):
@@ -271,7 +283,7 @@ def _por_cliente(projeto, texto):
 class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredMixin, View):
     rota_padrao = "arquiteto"
     #: A IA demora e não pode segurar uma transação aberta no banco.
-    ACOES_SEM_TRANSACAO = ("conversar", "criar_objeto", "ler_fotos", "aprender")
+    ACOES_SEM_TRANSACAO = ("conversar", "pensar", "criar_objeto", "ler_fotos", "aprender")
 
     def dispatch(self, request, *args, **kwargs):
         self.pk = kwargs.get("pk")
@@ -279,6 +291,10 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
 
     def _projeto(self, *adiar):
         return get_object_or_404(ProjetoArquiteto.objects.select_related("cliente").defer(*adiar), pk=self.pk)
+
+    def _leituras(self, n=40):
+        """[(id, leitura)] das imagens de referência deste projeto e das gerais, da mais nova para a mais antiga."""
+        return list(ImagemArquiteto.objects.filter(Q(projeto_id=self.pk) | Q(projeto=None), tipo=ImagemArquiteto.Tipo.REFERENCIA).exclude(leitura={}).order_by("-id").values_list("id", "leitura")[:n])
 
     def get(self, request, pk):
         projeto = self._projeto()
@@ -288,7 +304,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
             "dados": {
                 "id": projeto.pk, "nome": projeto.nome, "cliente": projeto.cliente_texto, "local": projeto.local, "situacao": projeto.situacao,
                 "situacoes": ProjetoArquiteto.Situacao.choices, "edicao": projeto.edicao, "revisao": projeto.revisao, "mudou": projeto.mudou,
-                "documento": projeto.dados, "conversa": projeto.conversa, "catalogo": regras.catalogo(), "criados": _objetos_criados(_refs_criadas(projeto.dados)),
+                "documento": projeto.dados, "conversa": projeto.conversa, "catalogo": regras.catalogo(repertorio.aprendidos(self._leituras())), "criados": _objetos_criados(_refs_criadas(projeto.dados)),
                 "colecao": [_guardado_json(e) for e in _colecao()],
                 "imagens": [_imagem_json(i) for i in imagens], "tem_ia": ia.chave_configurada(), "passeio": _passeio_json(projeto),
                 "site": _site_json(ProjetoPublicado.objects.filter(projeto=projeto).defer("dados").first() if tabela_pronta(ProjetoPublicado) else None),
@@ -370,7 +386,36 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         if projeto.situacao in ("rascunho", "cliente", "arquivado"):
             projeto.situacao = ProjetoArquiteto.Situacao.APROVADO
         projeto.save()
+        self._aprender_com(doc)
         return self.sucesso(request, f"Projeto aprovado: {revisao.codigo}. O projeto de execução já está na Produção.", revisao=_revisao_json(revisao), edicao=projeto.edicao, situacao=projeto.situacao)
+
+    def _aprender_com(self, doc):
+        """O OK é a lição mais forte; aprovar de novo troca a lição, para o mesmo projeto não contar duas vezes."""
+        licao = regras.licao_do_documento(doc)
+        if licao and tabela_pronta(LicaoDoGerador):
+            LicaoDoGerador.objects.update_or_create(projeto_id=self.pk, tipo=LicaoDoGerador.Tipo.APROVADO, defaults={"area": round(regras.area_da_sala(doc["espaco"]["contorno"]), 1), "dados": licao, "criado_por": self.request.user})
+
+    # ------------------------------------------------------------ o gerador aprende com a equipe
+    def acao_licoes(self, request):
+        """O que o gerador precisa para pensar: as decisões da equipe, os temas das imagens de referência e os formatos que elas ensinaram."""
+        leituras = self._leituras()
+        temas = [(leitura or {}).get("tema") for _pk, leitura in leituras[:12]]
+        return self.sucesso(request, "", licoes=_licoes(), referencias=[t for t in temas if t in regras.TEMAS], formatos=repertorio.aprendidos(leituras))
+
+    def acao_licao(self, request):
+        """A pessoa escolheu, misturou ou recusou: cada ideia vira uma lição."""
+        brutas = _json_do_pedido(request, "licoes")
+        projeto = get_object_or_404(ProjetoArquiteto.objects.only("pk"), pk=self.pk)
+        novas = []
+        for bruta in (brutas if isinstance(brutas, list) else [])[:4]:
+            dados = regras.limpar_licao(bruta)
+            if dados and bruta.get("tipo") in ("escolhida", "mesclada", "recusada"):
+                novas.append(LicaoDoGerador(projeto=projeto, tipo=bruta["tipo"], area=round(regras.numero(bruta.get("area"), 0, 100000), 1), dados=dados, criado_por=request.user))
+        if not novas:
+            raise ErroDeFormulario("Nada para aprender.")
+        if tabela_pronta(LicaoDoGerador):
+            LicaoDoGerador.objects.bulk_create(novas)
+        return self.sucesso(request, "", guardadas=len(novas))
 
     # ------------------------------------------------------------ o passeio do cliente
     def acao_passeio(self, request):
@@ -521,11 +566,10 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         situacao = _json_do_pedido(request, "situacao")
         situacao = situacao if isinstance(situacao, dict) else {}
         historico = [h for h in (projeto.conversa or []) if isinstance(h, dict)] + [{"de": "pessoa", "texto": fala}]
-        catalogo = regras.catalogo()
-        referencias = [i.leitura for i in ImagemArquiteto.objects.filter(Q(projeto_id=self.pk) | Q(projeto=None), tipo=ImagemArquiteto.Tipo.REFERENCIA).exclude(leitura={}).order_by("-id")[:12]]
+        catalogo, leituras = regras.catalogo(), self._leituras()
         colecao = [_guardado_json(e) for e in _colecao()[:80]]
         try:
-            resposta, modelo = ia.conversar(situacao, historico, catalogo, [t for t in map(ia.texto_do_aprendizado, referencias) if t], colecao)
+            resposta, modelo = ia.conversar(situacao, historico, catalogo, [t for t in (ia.texto_do_aprendizado(leitura) for _pk, leitura in leituras[:12]) if t], colecao, repertorio.aprendidos(leituras))
         except ia.IAIndisponivel as erro:
             return self._falhou(request, erro, "responder")
         ids, familias, blocos = ia.alvos_da_situacao(situacao)
@@ -537,6 +581,22 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         historico.append({"de": "arquiteta", "texto": texto, "perguntas": perguntas, "fez": len(operacoes)})
         ProjetoArquiteto.objects.filter(pk=self.pk).update(conversa=historico[-MAX_CONVERSA:])
         return self.sucesso(request, "Pronto.", fala=texto, perguntas=perguntas, operacoes=operacoes, modelo=modelo)
+
+    def acao_pensar(self, request):
+        """Os conceitos das ideias do gerador. Vai a medida, o modelo e o que foi recusado; nome de cliente e de projeto, nunca."""
+        self._exigir_ia()
+        pedido = _json_do_pedido(request, "pedido")
+        if not isinstance(pedido, dict) or not isinstance(pedido.get("sala"), dict):
+            raise ErroDeFormulario("A medida da sala não chegou.")
+        limpo = {k: pedido[k] for k in ("sala", "modelo", "pesos", "brinquedos_principais", "ja_no_projeto", "maquinas_pedidas", "maquinas_proibidas", "tema", "recusadas", "queixas") if k in pedido}
+        limpo["o_que_a_pessoa_disse"] = regras.texto(pedido.get("comentario"), 400)
+        limpo["linhas"] = [k for k in regras.LINHAS if k in _linhas_pedidas(pedido.get("linhas"))] or list(regras.LINHAS)
+        leituras = self._leituras()
+        try:
+            resposta, modelo = ia.pensar(limpo, regras.catalogo(), _licoes(), [t for t in (ia.texto_do_aprendizado(leitura) for _pk, leitura in leituras[:12]) if t], repertorio.aprendidos(leituras))
+        except ia.IAIndisponivel as erro:
+            return self._falhou(request, erro, "pensar os conceitos")
+        return self.sucesso(request, "Pronto.", modelo=modelo, **resposta)
 
     def acao_anotar(self, request):
         """Guarda na conversa o que foi respondido sem a IA (a entrevista por regras)."""
@@ -663,7 +723,14 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
             return self._falhou(request, erro, "estudar a imagem")
         ImagemArquiteto.objects.filter(pk=i.pk).update(leitura=leitura)
         i.leitura = leitura
-        return self.sucesso(request, "Aprendi com esta imagem.", imagem=_imagem_json(i))
+        formato = repertorio.aprendidos([(i.pk, leitura)])
+        return self.sucesso(request, f"Aprendi com esta imagem: o formato “{formato[0]['nome']}” entrou nas ideias." if formato else "Aprendi com esta imagem.", imagem=_imagem_json(i), formato=formato[0] if formato else None)
+
+
+def _linhas_pedidas(valor):
+    """As chaves das linhas, venham elas pela chave ("tematico") ou pelo nome da tela ("Temático")."""
+    chaves = {**{k: k for k in regras.LINHAS}, "Moderno": "moderno", "Padrão da casa": "padrao", "Temático": "tematico"}
+    return {chaves[v] for v in (valor if isinstance(valor, list) else [])[:6] if isinstance(v, str) and v in chaves}
 
 
 def _tem(user, *funcoes):
@@ -731,6 +798,21 @@ class CapaArquitetoView(_EquipeDoProjeto, View):
         return entregar(get_object_or_404(ProjetoArquiteto.objects.only("capa"), pk=pk).capa)
 
 
+PROGRAMA_DO_WINDOWS = Path(__file__).resolve().parent / "arquiteto" / "programa" / "Arquiteto-3D.exe"
+
+
+class ProgramaArquitetoView(_EquipeDoProjeto, View):
+    """O Arquiteto 3D para Windows (ferramentas/arquiteto): a janela própria e a ponte com o Blender do computador."""
+
+    def get(self, request):
+        if not PROGRAMA_DO_WINDOWS.is_file():
+            raise Http404("O programa ainda não foi montado (ferramentas/arquiteto/montar.sh).")
+        resposta = FileResponse(PROGRAMA_DO_WINDOWS.open("rb"), as_attachment=True, filename=PROGRAMA_DO_WINDOWS.name, content_type="application/vnd.microsoft.portable-executable")
+        resposta["Cache-Control"] = "private, no-cache"
+        resposta["X-Content-Type-Options"] = "nosniff"
+        return resposta
+
+
 class PdfArquitetoView(_EquipeDoProjeto, View):
     def get(self, request, pk):
         r = get_object_or_404(RevisaoProjeto.objects.select_related("projeto").defer("dados", "projeto__dados", "projeto__conversa", "projeto__passeio_dados"), pk=pk)
@@ -782,7 +864,7 @@ class ProjetoProducaoView(RespostaJSONMixin, _SemTabela, EstoqueInternoRequiredM
             "revisao": r, "projeto": r.projeto,
             "dados": {
                 "nome": r.projeto.nome, "cliente": r.projeto.cliente_texto, "local": r.projeto.local, "revisao": _revisao_json(r), "ultima": r.projeto.revisao, "situacao": r.projeto.situacao,
-                "documento": r.dados, "catalogo": {**catalogo, "itens": [i for i in catalogo["itens"] if str(i["id"]) in usados]},
+                "documento": r.dados, "catalogo": {**catalogo, "repertorio": [], "itens": [i for i in catalogo["itens"] if str(i["id"]) in usados]},
                 "criados": _objetos_criados(_refs_criadas(r.dados)), "feitos": [_feito_json(f) for f in r.processos.select_related("feito_por")],
             },
         })
@@ -826,4 +908,4 @@ def manifesto_arquiteto(request):
     }, content_type="application/manifest+json")
 
 
-__all__ = ["ArquitetoView", "ProjetoArquitetoView", "ArquivoArquitetoView", "CapaArquitetoView", "PdfArquitetoView", "ProjetosProducaoView", "ProjetoProducaoView", "manifesto_arquiteto", "entregar"]
+__all__ = ["ArquitetoView", "ProjetoArquitetoView", "ArquivoArquitetoView", "CapaArquitetoView", "PdfArquitetoView", "ProgramaArquitetoView", "ProjetosProducaoView", "ProjetoProducaoView", "manifesto_arquiteto", "entregar"]

@@ -28,6 +28,11 @@ AREAS_DA_CASA = {
         "icone": "bi-grid-3x3", "min": (6.0, 6.0), "min_elemento": (1.7, 1.7), "ideal": (14.0, 12.0), "max": (40.0, 40.0),
         "seguranca": 0.0, "uso": {"frente": 1.2, "tras": 0.02, "lados": 0.02}, "pe_direito_minimo": 3.2,
     },
+    "mundo": {
+        "nome": "Mundo de bolinhas", "sub": "Casas em cúpula, cápsulas, nave, robô, vulcão, barco, tubo em S e pistas num mar de bolinhas, em módulos de 1 m.",
+        "icone": "bi-stars", "min": (5.0, 5.0), "min_elemento": (0.86, 0.86), "ideal": (11.0, 8.0), "max": (26.0, 20.0),
+        "seguranca": 0.0, "uso": {"frente": 1.2, "tras": 0.02, "lados": 0.05}, "pe_direito_minimo": 2.6,
+    },
     "vila": {
         "nome": "Kid Play com lojinhas", "sub": "Lojas de faz de conta no térreo, andar de brincar em cima, subida de ondas e tobogã de tubo.",
         "icone": "bi-shop-window", "min": (4.8, 2.3), "ideal": (8.4, 2.6), "max": (13.0, 4.4),
@@ -56,8 +61,12 @@ AREAS_DA_CASA = {
 }
 ICONES = {"esportivo": "bi-trophy", "brinquedao": "bi-boxes", "baby": "bi-balloon-heart", "trampolim": "bi-arrow-up-circle", "ninja": "bi-lightning-charge"}
 
-TEMAS = {"moderno": "Moderno preto e laranja", "colorido": "Colorido", "preto": "Preto com neon", "circo": "Preto colorido", "branco": "Branco colorido", "uva": "Roxo e verde", "mar": "Fundo do mar", "selva": "Selva", "praia": "Praia", "espaco": "Espaço", "neon": "Neon arcade", "doces": "Mundo dos doces", "cidade": "Cidade", "natural": "Natural"}
-MURAIS = ("", "mar", "selva", "espaco", "neon", "doces", "cidade", "colinas")
+TEMAS = {"moderno": "Moderno preto e laranja", "colorido": "Colorido", "preto": "Preto com neon", "circo": "Preto colorido", "branco": "Branco colorido", "uva": "Roxo e verde", "mar": "Fundo do mar", "selva": "Selva", "praia": "Praia", "espaco": "Espaço", "neon": "Neon arcade", "doces": "Mundo dos doces", "cidade": "Cidade", "natural": "Natural",
+         "minicidade": "Mini cidade à noite", "galaxia": "Galáxia futurista", "macaron": "Macaron", "turbo": "Turbo azul e laranja", "menta": "Menta e areia", "vulcao": "Ilha do vulcão", "pop": "Pop art",
+         "faisca": "Faísca preto e amarelo", "laboratorio": "Laboratório branco"}
+MURAIS = ("", "mar", "ondas", "selva", "vulcao", "espaco", "orbitas", "circuito", "neon", "doces", "arcos", "cidade", "noite", "colinas", "menta", "baloes", "pop", "faixas", "faiscas")
+#: O desenho do chão (`ambiente.piso.desenho`, piso.js).
+DESENHOS_DO_PISO = ("liso", "ondas", "circulos", "curvas", "caminho", "bolas", "terrazzo", "xadrez", "hexagonos")
 ESPORTES = {"futebol": "Campo de futebol", "futsal": "Quadra de futsal", "basquete": "Quadra de basquete", "volei": "Quadra de vôlei", "poli": "Quadra poliesportiva", "areia": "Quadra de areia"}
 PROGRAMAS = {
     "sobmedida": "Brinquedão sob medida: campo, lojinhas, ondas, túnel e tobogã juntos, montado em blocos",
@@ -66,6 +75,7 @@ PROGRAMAS = {
     "buffet": "Buffet infantil: brinquedo, baby, máquinas e mesas para os pais",
     "completo": "Tudo junto: brinquedão, kids, baby, faz de conta e eletrônicos", "brinquedos": "Kids e baby, sem máquinas",
     "parque": "Parque de trampolins: camas, basquete, ninja, escalada, tirolesa e piscina de espuma, no piso elevado",
+    "mundo": "Mundo de bolinhas: casas em cúpula, nave, vulcão, tubos e pistas num mar de bolinhas (linha moderna)",
     "torres": "Brinquedão grande em torres, com eletrônicos", "eletronicos": "Só eletrônicos", "baby": "Baby, de 0 a 3 anos",
     "radical": "Radical: trampolim, ninja e eletrônicos", "esportivo": "Esportivo: campo com gols, brinquedão e eletrônicos",
 }
@@ -88,7 +98,7 @@ def _areas():
     """As áreas do Arquiteto na ordem em que a tela mostra: as do jeito da casa primeiro."""
     todas = {}
     base = {k: copy.deepcopy(v) for k, v in projeto3d.AREAS.items()}
-    for chave in ("blocos", "parque", "vila", "linha", "brinquedao", "kids", "camakids", "baby", "campo", "esportivo", "trampolim", "ninja"):
+    for chave in ("mundo", "blocos", "parque", "vila", "linha", "brinquedao", "kids", "camakids", "baby", "campo", "esportivo", "trampolim", "ninja"):
         area = copy.deepcopy(AREAS_DA_CASA.get(chave) or base.get(chave))
         if not area:
             continue
@@ -111,9 +121,14 @@ def _montar_catalogo():
     return {"areas": areas, "componentes": dados.get("componentes") or {}, "fixos": dados.get("fixos") or [], "itens": dados["itens"]}
 
 
-def catalogo():
-    """O catálogo do Arquiteto: as áreas e os produtos do site com a medida (guardado até alguém mexer no catálogo)."""
-    return get_cached_catalog_page("arquiteto", (), _montar_catalogo)
+def catalogo(ensinados=()):
+    """O catálogo do Arquiteto: as áreas e os produtos do site com a medida (guardado até alguém mexer no catálogo).
+
+    O repertório entra fora do que fica guardado: ele muda com o programa e com o que a equipe ensina (`ensinados`).
+    """
+    from . import repertorio
+
+    return {**get_cached_catalog_page("arquiteto", (), _montar_catalogo), "repertorio": repertorio.para_tela(ensinados)}
 
 
 # ======================================================================
@@ -214,13 +229,29 @@ BLOCOS_DO_PARQUE = {
     "ninja": ("Ninja", 1, 2), "wipeout": ("Wipe Out", 2, 2), "cotonete": ("Luta de cotonete", 2, 1), "equilibrio": ("Equilíbrio", 2, 1), "radical": ("Radical", 2, 1),
     "escorrega": ("Escorregador com bolinhas", 3, 1), "tirolesa": ("Tirolesa", 3, 1), "entrada": ("Entrada", 1, 1), "vao": ("Vão livre", 1, 1),
 }
-FAMILIAS_DE_BLOCOS = {"blocos": BLOCOS, "parque": BLOCOS_DO_PARQUE}
+#: Os blocos do mundo de bolinhas (mundo.js, `BLOCOS_DO_MUNDO`): módulos de 1 m.
+BLOCOS_DO_MUNDO = {
+    "portal": ("Portal de arcos", 2, 1), "cupula": ("Casa em cúpula", 3, 3), "capsula": ("Torre cápsula", 2, 2), "nave": ("Nave", 4, 4), "robo": ("Robô", 3, 2),
+    "vulcao": ("Vulcão de escalar", 5, 5), "pistas": ("Escorregador de pistas", 4, 4), "tubo": ("Tobogã em S", 3, 4), "sacada": ("Sacada com arcos", 5, 2),
+    "ponte": ("Ponte de fitas", 3, 1), "teia": ("Teia suspensa", 4, 4), "chafariz": ("Chafariz de bolinhas", 1, 1), "telao": ("Telão de acertar", 3, 1),
+    "bicho": ("Bicho macio", 2, 1), "doce": ("Coluna doce", 1, 1), "sombra": ("Guarda-sol gigante", 3, 3), "boia": ("Pista de boia", 2, 7), "barco": ("Barco", 3, 4),
+    "giro": ("Túnel em espiral", 2, 2), "petala": ("Camas em pétala", 4, 3), "bolao": ("Bolão", 1, 1), "areia": ("Praia de areia", 3, 3),
+    # as formas a mais (formas.js, `FORMAS_A_MAIS`)
+    "carrossel": ("Carrossel", 3, 3), "tambor": ("Torre tambor", 4, 4), "tunelar": ("Túnel no ar", 3, 1), "laser": ("Túnel de luz", 2, 2), "casulos": ("Árvore de casulos", 3, 3),
+}
+FAMILIAS_DE_BLOCOS = {"blocos": BLOCOS, "parque": BLOCOS_DO_PARQUE, "mundo": BLOCOS_DO_MUNDO}
 OPCOES_DO_BLOCO = {
     "vira": ("frente", "tras", "esq", "dir"), "entrada": ("esq", "dir"), "fundo": ("estadio", "torcida", "nenhum"),
     "arte": ("rede", "janela", "castelo", "marca", "furado", "discos", "estrelas", "liso", "aberto"),
     "prova": ("argolas", "cordas", "varas", "sacos", "barras", "discos"), "nivel": ("alto", "medio", "baixo"),
+    "feitio": ("arcos", "luzes", "urso", "bicho", "relogio", "babado", "cogumelo", "janelas", "xadrez", "coroa", "lava", "faixas", "gomos", "ondas", "reto", "listras", "bolinhas", "liso",
+               "palmeiras", "palmeira", "doces", "coracao", "nuvem", "pontas", "orelhas",
+               "lona", "xicaras", "bichinhos", "cores", "listrado", "cristal", "aros", "malha", "vigias", "laser", "arcoiris", "estrelado", "casulo", "gota", "lanterna"),
 }
-BASES = {"blocos": ("", "grama", "madeira", "azul"), "parque": ("", "rede")}
+#: As fachadas dos brinquedões (peles.js, `PELES`) e o céu do teto (`ambiente.ceu`, cena.js).
+PELES = ("arcos", "engrenagens", "som", "bicho", "castelo", "robo", "circo", "oceano")
+CEUS = ("estrelas", "nuvens")
+BASES = {"blocos": ("", "grama", "madeira", "azul"), "parque": ("", "rede"), "mundo": ("", "areia", "macio")}
 MAX_BLOCOS = 240
 
 
@@ -271,6 +302,8 @@ def _objeto(o):
             s["texto"] = texto(o["texto"], 24)
         if o.get("lado") in (1, -1):
             s["lado"] = o["lado"]
+        if o.get("pele") in PELES:
+            s["pele"] = o["pele"]
         _cores(o, ("piso", "piso2"), s)
         if s["area"] in BASES:
             s["nx"], s["nz"] = int(numero(o.get("nx"), 1, 40, 8)), int(numero(o.get("nz"), 1, 40, 2))
@@ -316,6 +349,8 @@ def _objeto(o):
     _cores(o, ("cor",), s)
     if o.get("travado") is True:
         s["travado"] = True
+    if o.get("livre") is True:  # a pessoa deixou esta coisa ficar em cima de outra
+        s["livre"] = True
     if texto(o.get("nome"), 80):
         s["nome"] = texto(o["nome"], 80)
     if texto(o.get("nota"), 300):
@@ -349,6 +384,10 @@ def limpar_conjunto(bruto):
     return {"objetos": lista, "largura": numero(bruto.get("w"), 0.02, 80, lista[0]["w"]), "fundo": numero(bruto.get("d"), 0.02, 80, lista[0]["d"]), "altura": numero(bruto.get("h"), 0, 30, lista[0]["h"])}
 
 
+#: As linhas do sorteio (LINHAS, repertorio.js).
+LINHAS = ("moderno", "padrao", "tematico")
+
+
 def limpar_gerador(g):
     """As escolhas do gerador, para a próxima vez abrir igual: o modelo, os pesos, as máquinas que podem entrar e as quantidades pedidas."""
     ids = lambda v, n: [str(c)[:80] for c in v[:n] if isinstance(c, (str, int))] if isinstance(v, list) else []  # noqa: E731
@@ -364,12 +403,71 @@ def limpar_gerador(g):
             s[c] = [k for k in g[c][:20] if k in APOIO]
     if isinstance(g.get("lojas"), list):
         s["lojas"] = [k for k in g["lojas"][:12] if k in LOJAS]
-    for c in ("blocos", "parque"):
+    for c in ("blocos", "parque", "mundo"):
         if isinstance(g.get(c), list):
             s[c] = [k for k in g[c][:20] if _chave(k)]
+    if isinstance(g.get("linhas"), list) and any(k in LINHAS for k in g["linhas"]):
+        s["linhas"] = [k for k in LINHAS if k in g["linhas"]]
+    if texto(g.get("obs"), 400):
+        s["obs"] = texto(g["obs"], 400)
     if texto(g.get("texto"), 24):
         s["texto"] = texto(g["texto"], 24)
     return s
+
+
+#: O que se pode pedir dentro do brinquedão de blocos (QUER, blocos.js) e do parque (QUER_NO_PARQUE, parque.js).
+PEDIDOS_DOS_BLOCOS = ("campo", "lojas", "muro", "ondas", "toboga", "escorregador", "piscina", "cama", "tunel", "redev", "maquinas")
+PEDIDOS_DO_PARQUE = ("camas", "basquete", "inclinada", "queimada", "fosso", "rampa", "pulo", "escalada", "ninja", "wipeout", "cotonete", "equilibrio", "radical", "escorrega", "tirolesa")
+PEDIDOS_DO_MUNDO = tuple(k for k in BLOCOS_DO_MUNDO if k not in ("portal", "ponte", "tunelar"))
+#: O que a pessoa diz quando nenhuma ideia ficou boa (QUEIXAS, pensar.js).
+QUEIXAS = {
+    "apertado": "Muito apertado", "vazio": "Sobrou espaço vazio", "maior": "Quero o brinquedo maior", "menor": "O brinquedo está grande demais", "mais_maquinas": "Quero mais máquinas", "menos_maquinas": "Máquinas demais",
+    "pequenos": "Faltou para os pequenos", "lugar": "As coisas no lugar errado", "outras": "Quero outros brinquedos", "cores": "Não gostei das cores",
+}
+
+
+def area_da_sala(contorno):
+    n = len(contorno)
+    return abs(sum(contorno[i][0] * contorno[(i + 1) % n][1] - contorno[(i + 1) % n][0] * contorno[i][1] for i in range(n))) / 2
+
+
+def limpar_licao(bruto):
+    """O resumo de uma ideia para o gerador aprender com ela. None quando não há nada nela que ensine."""
+    if not isinstance(bruto, dict):
+        return None
+    dic = lambda v, n: list(v.items())[:n] if isinstance(v, dict) else []  # noqa: E731
+    s = {
+        "areas": {k: round(numero(v, 0, 5000), 1) for k, v in dic(bruto.get("areas"), 20) if k in AREAS_DA_CASA or _chave(k)},
+        "itens": {str(k)[:80]: int(numero(v, 0, 60)) for k, v in dic(bruto.get("itens"), 80) if numero(v, 0, 60) >= 1},
+        "apoio": [k for k in (bruto.get("apoio") if isinstance(bruto.get("apoio"), list) else [])[:40] if k in APOIO],
+        "ocupacao": round(numero(bruto.get("ocupacao"), 0, 100), 1),
+        "tema": bruto.get("tema") if bruto.get("tema") in TEMAS else "",
+        "conceito": texto(bruto.get("conceito"), 60), "principal": _chave(bruto.get("principal")) or "",
+        "formato": _chave(bruto.get("formato")) or "",
+        "motivos": [k for k in (bruto.get("motivos") if isinstance(bruto.get("motivos"), list) else [])[:12] if k in QUEIXAS],
+    }
+    if bruto.get("linha") in LINHAS:
+        s["linha"] = bruto["linha"]
+    # "gostei das cores" e "gostei do faz de conta" também ensinam, mesmo sem brinquedo nenhum junto
+    return s if s["areas"] or s["itens"] or s["apoio"] or s["tema"] else None
+
+
+def licao_do_documento(doc):
+    """A lição do projeto aprovado: o que havia nele, tirado do próprio documento."""
+    areas, itens, apoio, chao = {}, {}, [], 0.0
+    for o in doc["objetos"]:
+        if o["tipo"] == "area":
+            areas[o["area"]] = areas.get(o["area"], 0) + o["w"] * o["d"]
+        elif o["tipo"] == "item":
+            itens[str(o["ref"])] = itens.get(str(o["ref"]), 0) + 1
+        elif o["tipo"] == "apoio":
+            apoio.append(o["apoio"])
+        if o["tipo"] != "peca" and not o.get("y"):
+            chao += o["w"] * o["d"]
+    if not areas and not itens:
+        return None
+    # só o chão das coisas: a faixa de uso entra na conta da tela, que é uns 15% maior
+    return limpar_licao({"areas": areas, "itens": itens, "apoio": apoio, "ocupacao": min(80, chao / max(1, area_da_sala(doc["espaco"]["contorno"])) * 115), "tema": doc["tema"], "conceito": "", "principal": max(areas, key=areas.get) if areas else ""})
 
 
 def limpar_documento(bruto):
@@ -402,12 +500,18 @@ def limpar_documento(bruto):
             _cores(amb["piso"], ("cor", "cor2"), q)
             if isinstance(amb["piso"].get("ondas"), bool):
                 q["ondas"] = amb["piso"]["ondas"]
+            if amb["piso"].get("desenho") in DESENHOS_DO_PISO:
+                q["desenho"] = amb["piso"]["desenho"]
             if amb["piso"].get("tipo") in ("vinilico", "porcelanato", "madeira", "borracha"):
                 q["tipo"] = amb["piso"]["tipo"]
             a["piso"] = q
         if amb.get("sanca") is False:
             a["sanca"] = False
+        if isinstance(amb.get("rodape"), bool):
+            a["rodape"] = amb["rodape"]
         _cores(amb, ("teto",), a)
+        if amb.get("ceu") in (*CEUS, "liso"):  # "liso" desliga o céu que vem com o tema
+            a["ceu"] = amb["ceu"]
         doc["ambiente"] = a
     ger = bruto.get("gerador")
     if isinstance(ger, dict):
@@ -424,7 +528,7 @@ def resumo_do_documento(doc, bruto=None):
     """O que a lista mostra sem abrir o documento: a medida, a área, as quantidades e a nota da conferência."""
     contorno = doc["espaco"]["contorno"]
     xs, zs = [p[0] for p in contorno], [p[1] for p in contorno]
-    area = abs(sum(contorno[i][0] * contorno[(i + 1) % len(contorno)][1] - contorno[(i + 1) % len(contorno)][0] * contorno[i][1] for i in range(len(contorno)))) / 2
+    area = area_da_sala(contorno)
     tipos = [o["tipo"] for o in doc["objetos"]]
     bruto = bruto if isinstance(bruto, dict) else {}
     return {

@@ -12,6 +12,7 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 from django.contrib.auth.models import Group, User
 from django.core.cache import cache
@@ -21,8 +22,8 @@ from PIL import Image
 
 from core.models import BrinquedosProjeto, Projetos
 
-from .arquiteto import ia, regras
-from .models import ElementoGuardado, ProjetoArquiteto, ProjetoPublicado
+from .arquiteto import ia, regras, repertorio
+from .models import ElementoGuardado, ImagemArquiteto, ProjetoArquiteto, ProjetoPublicado
 from .permissoes import PRODUCAO, VENDAS
 
 HOST = "interno.testserver"
@@ -91,6 +92,13 @@ class GuardarTests(BaseArquiteto):
         vendas.groups.add(Group.objects.get_or_create(name=VENDAS)[0])
         self.client.force_login(vendas)
         self.assertEqual(self.client.get("/arquiteto/", HTTP_HOST=HOST).status_code, 200)
+
+    def test_a_liberacao_de_ficar_em_cima_fica_no_documento(self):
+        placa = {"id": "p1", "tipo": "apoio", "apoio": "letreiro", "x": 0, "z": 0, "w": 1, "d": 0.2, "h": 0.5, "r": 0}
+        for valor, fica in ((True, True), (False, False), ("sim", False), (1, False), (None, False)):
+            with self.subTest(valor=valor):
+                limpo = regras.limpar_documento(documento(objetos=[{**placa, "livre": valor}]))["objetos"][0]
+                self.assertEqual(limpo.get("livre", False), fica)
 
     def test_blocos_soltos_sao_conferidos(self):
         doc = documento()
@@ -188,6 +196,201 @@ class OrdensDaArquitetaTests(TestCase):
         for arquivo, familia in (("blocos.js", regras.BLOCOS), ("parque.js", regras.BLOCOS_DO_PARQUE)):
             achados = {m[0]: (m[1], int(m[2]), int(m[3])) for m in re.findall(r'^  (\w+): \{ nome: "([^"]+)",(?: camada: \d,)? w: (\d+), d: (\d+)', (pasta / arquivo).read_text(encoding="utf-8"), re.M)}
             self.assertEqual(achados, familia, arquivo)
+        # no mundo de bolinhas, o servidor não pode conhecer peça nem medida que o desenho não tem
+        desenho = "\n".join((pasta / a).read_text(encoding="utf-8") for a in ("mundo.js", "formas.js"))
+        achados = {m[0]: (m[1], int(m[2]), int(m[3])) for m in re.findall(r'^  (\w+): \{ nome: "([^"]+)", w: (\d+), d: (\d+)', desenho, re.M)}
+        self.assertEqual(achados, regras.BLOCOS_DO_MUNDO)
+        # peça que o servidor não conhece some do projeto ao guardar, e leva embora a ligação que ela fazia
+        feitios = {f for lista in re.findall(r"feitios: \[([^\]]*)\]", desenho) for f in re.findall(r'"(\w+)"', lista)}
+        self.assertEqual(feitios - set(regras.OPCOES_DO_BLOCO["feitio"]), set())
+
+
+ARQUITETO_JS = Path(__file__).parent / "static" / "interno" / "arquiteto"
+
+
+class RepertorioTests(TestCase):
+    """O repertório de formatos: tudo que ele cita existe no desenho e nas listas do servidor."""
+
+    def test_cada_formato_so_cita_o_que_existe(self):
+        areas = regras._areas()
+        self.assertEqual(len(repertorio.CHAVES), len(repertorio.FORMATOS))
+        self.assertEqual(len({f["nome"] for f in repertorio.FORMATOS}), len(repertorio.FORMATOS))
+        for f in repertorio.FORMATOS:
+            with self.subTest(f["chave"]):
+                self.assertIn(f["linha"], regras.LINHAS)
+                self.assertIn(f["tema"], regras.TEMAS)
+                self.assertIn(f["ceu"], ("", *regras.CEUS))
+                self.assertIn(f["base"], regras.BASES["mundo"])
+                self.assertLess(f["m2"][0], f["m2"][1])
+                self.assertTrue(f["porque"] and f["regras"] and f["percurso"].endswith("."))
+                self.assertTrue(set(f["para"]) <= set(repertorio.PARA))
+                self.assertTrue(set(f["pesos"]) <= {*areas, "eletronicos"})
+                self.assertTrue(f["principal"] == "" or f["principal"] in f["pesos"])
+                self.assertTrue(set(f["mundo"]) <= set(regras.PEDIDOS_DO_MUNDO))
+                self.assertTrue(set(f["blocos"]) <= set(regras.PEDIDOS_DOS_BLOCOS))
+                self.assertTrue(set(f["parque"]) <= set(regras.PEDIDOS_DO_PARQUE))
+                self.assertTrue(set(f["lojas"]) <= set(regras.LOJAS))
+                self.assertTrue(set(f["pele"].values()) <= set(regras.PELES))
+                self.assertTrue(set(f["pele"]) <= set(repertorio.COM_PELE))
+                self.assertTrue(set(f["maquinas"]) <= set(repertorio.MAQUINAS))
+                self.assertTrue({*f["faz"], *f["apoio"]} <= set(regras.APOIO))
+                self.assertTrue(f["esporte"] == "" or f["esporte"] in regras.ESPORTES)
+                self.assertTrue(set(f["conta"]) <= {*f["mundo"], *f["pesos"], *(t for t, _ in f["soltos"]), "portal"})
+                for t, q in [*f["feitios"].items(), *map(tuple, f["soltos"])]:
+                    self.assertIn(t, regras.BLOCOS_DO_MUNDO)
+                    self.assertTrue(q == "" or q in self._feitios()[t], (t, q))
+
+    def _feitios(self):
+        desenho = "\n".join((ARQUITETO_JS / a).read_text(encoding="utf-8") for a in ("mundo.js", "formas.js"))
+        achados = {m[0]: re.findall(r'"(\w*)"', m[1]) for m in re.findall(r"^  (\w+): \{ nome: .*?feitios: \[([^\]]*)\]", desenho, re.M)}
+        return {t: achados.get(t, []) for t in regras.BLOCOS_DO_MUNDO}
+
+    def test_o_que_fica_no_alto_sempre_sobe_e_desce(self):
+        """Nada solto: quem põe robô, nave, cápsula ou sacada põe também por onde descer."""
+        for f in repertorio.FORMATOS:
+            if set(f["mundo"]) & {"robo", "nave", "capsula", "sacada"}:
+                self.assertTrue(set(f["mundo"]) & {"pistas", "tubo", "tambor"}, f["chave"])
+
+    def test_tem_formato_para_cada_linha_em_qualquer_sala(self):
+        for m2, lado, pe in ((20, 4, 3), (48, 6, 3), (108, 9, 4), (140, 10, 4), (280, 14, 4), (600, 20, 5)):
+            for linha in regras.LINHAS:
+                self.assertTrue([f for f in repertorio.FORMATOS if f["linha"] == linha and repertorio.cabe(f, m2, lado, pe)], (m2, linha))
+
+    def test_os_nomes_das_pecas_sao_os_do_desenho(self):
+        texto = "\n".join((ARQUITETO_JS / a).read_text(encoding="utf-8") for a in ("mundo.js", "formas.js"))
+        self.assertEqual(set(repertorio.VIDA), set(regras.BLOCOS_DO_MUNDO))
+        for chave, (nome, faz) in repertorio.VIDA.items():
+            self.assertIn(f'"{nome}"', texto, chave)
+            for proprio in re.findall(r"(?:é a|é o|babado a|cogumelo a|cogumelo o|faixas a|bichinhos o|estrelado o) ([A-ZÁ][\w-]+(?: (?:d[aeo]s?|que)? ?[A-ZÁ][\w-]+)*)", faz):
+                self.assertIn(f'"{proprio}"', texto, chave)
+
+    def test_as_linhas_da_tela_sao_as_do_servidor(self):
+        from .views_arquiteto import _linhas_pedidas
+
+        nomes = dict(re.findall(r'^  (\w+): \{ nome: "([^"]+)", sub:', (ARQUITETO_JS / "repertorio.js").read_text(encoding="utf-8"), re.M))
+        self.assertEqual(set(nomes), set(regras.LINHAS))
+        self.assertEqual(_linhas_pedidas(list(nomes.values())), set(regras.LINHAS))
+        self.assertEqual(_linhas_pedidas(["tematico", "outra", 3, None]), {"tematico"})
+        self.assertEqual(_linhas_pedidas("moderno"), set())
+
+    def test_o_texto_da_ia_leva_nome_funcao_e_caminho(self):
+        texto = ia.pensar.__globals__["repertorio"].texto_para_ia() + repertorio.pecas_para_ia()
+        for trecho in ("Nave Chuva de Bolinhas", "solta as bolinhas em chuva", "percurso: Sobe", "missao_lunar"):
+            self.assertIn(trecho, texto)
+
+    def test_formato_ensinado_so_com_o_que_a_casa_conhece(self):
+        bom = {"nome": "Doca das boias", "linha": "moderno", "tema": "praia", "ceu": "nuvens", "pesos": {"mundo": 50, "submarino": 30}, "mundo": ["boia", "capsula:xadrez", "foguete", "chafariz:roxo", {"bloco": "bicho"}],
+               "blocos": ["toboga", "elevador"], "pele": "oceano", "maquinas": ["simulador", "cofre"], "faz": ["mercadinho", "cassino"], "m2": [90, 40], "regras": ["O mar no meio."], "porque": "Todo mundo desce.", "percurso": "Sobe e desce."}
+        f = repertorio.limpar_formato(bom, "ref9")
+        self.assertEqual((f["chave"], f["mundo"], f["feitios"], f["blocos"], f["maquinas"], f["faz"]), ("ref9", ["boia", "capsula", "chafariz", "bicho"], {"capsula": "xadrez"}, ["toboga"], ["simulador"], ["mercadinho"]))
+        self.assertEqual(set(f["pesos"]), {"mundo", "blocos"})
+        self.assertEqual(f["pele"], {"blocos": "oceano"})
+        self.assertLess(f["m2"][0], f["m2"][1])
+        for ruim in (None, "texto", {}, {**bom, "linha": "futurista"}, {**bom, "tema": "marca"}, {**bom, "nome": ""}, {**bom, "pesos": {"submarino": 30}, "mundo": ["foguete"], "blocos": []}):
+            self.assertIsNone(repertorio.limpar_formato(ruim, "ref9"), ruim)
+
+
+class PensarComIATests(BaseArquiteto):
+    """A IA de mentira: o que volta com chave que não existe não chega à tela, e o cliente nunca vai junto."""
+
+    def responde(self, dados):
+        self.mandei = []
+
+        def falso(blocos, conteudo, esquema):
+            self.mandei.append((blocos, conteudo))
+            return esquema.model_validate(dados), "modelo-de-teste"
+
+        troca = [mock.patch.object(ia.porta, "_pedir", falso), mock.patch.object(ia, "chave_configurada", lambda: True)]
+        for t in troca:
+            t.start()
+            self.addCleanup(t.stop)
+
+    def conceito(self, **mais):
+        return {"linha": "moderno", "formato": "", "nome": "Ideia", "porque": "Porque sim.", "fatias": [{"area": "mundo", "peso": 50}], "ocupacao": 60, "lado": "fundo", "tema": "galaxia", "faz": [], "maquinas": [], "blocos": [], "parque": [],
+                "mundo": [], "pele": "", "ceu": "", **mais}
+
+    def pensar(self, conceitos, **pedido):
+        self.responde({"leitura": "Sala boa.", "conceitos": conceitos})
+        r = self.enviar("pensar", {"pedido": json.dumps({"sala": {"area": 140}, **pedido})})
+        return r, r.json()
+
+    def test_conceito_leva_linha_formato_e_pecas(self):
+        r, d = self.pensar([
+            self.conceito(nome="Missão", linha="tematico", formato="missao_lunar", mundo=["robo", "nave:coroa_falsa", "pistas:ondas", "elevador"], pele="robo", ceu="estrelas"),
+            self.conceito(nome="Só o formato", linha="padrao", formato="suspenso", fatias=[]),
+            self.conceito(nome="Formato que não existe", formato="nao_existe", pele="dragao", ceu="chuva"),
+        ])
+        self.assertEqual(r.status_code, 200)
+        a, b, c = d["conceitos"]
+        self.assertEqual((a["linha"], a["formato"], a["mundo"], a["feitios"], a["pele"], a["ceu"]), ("tematico", "missao_lunar", ["robo", "nave", "pistas"], {"pistas": "ondas"}, "robo", "estrelas"))
+        self.assertEqual((b["formato"], b["pesos"]), ("suspenso", {}))
+        self.assertEqual((c["linha"], c["formato"], c["pele"], c["ceu"]), ("moderno", "", "", ""))
+
+    def test_conceito_sem_nada_que_exista_cai(self):
+        r, d = self.pensar([self.conceito(formato="nao_existe", fatias=[{"area": "submarino", "peso": 50}], mundo=["elevador"])])
+        self.assertEqual(r.status_code, 503)
+        self.assertNotIn("conceitos", d)
+
+    def test_so_as_linhas_pedidas(self):
+        _r, d = self.pensar([self.conceito(nome="Um"), self.conceito(nome="Dois", linha="padrao", fatias=[{"area": "blocos", "peso": 50}])], linhas=["Padrão da casa"])
+        self.assertEqual([c["nome"] for c in d["conceitos"]], ["Dois"])
+        self.assertIn("padrao", self.mandei[0][1])
+
+    def test_linha_que_nao_existe_vale_a_do_formato(self):
+        saida = ia.limpar_conceitos([{**self.conceito(), "linha": "futurista", "formato": "porto_do_tesouro"}, {**self.conceito(), "linha": None}, "texto", None, {"nome": "Vazio"}], regras.catalogo())
+        self.assertEqual([c["linha"] for c in saida], ["tematico", "moderno"])
+
+    def test_o_nome_do_cliente_nunca_vai(self):
+        self.pensar([self.conceito()], cliente="Cliente Sigiloso", nome="Obra do Cliente Sigiloso")
+        self.assertNotIn("Sigiloso", json.dumps(self.mandei, ensure_ascii=False))
+
+    def test_imagem_de_referencia_vira_formato_das_ideias(self):
+        self.responde({
+            "tema": "praia", "estilo": "Porto colorido", "cores": ["#ffcc00"], "areas": ["mar"], "ideias": ["Boias penduradas"], "evitar": "Personagem Fulanildo no painel",
+            "formato": {"nome": "Baía do Fulanildo", "linha": "tematico", "tema": "praia", "ceu": "nuvens", "pesos": [{"area": "mundo", "peso": 60}], "mundo": ["barco", "areia", "canhao"], "blocos": [], "parque": [], "pele": "oceano", "maquinas": ["simulador"], "faz": [],
+                        "metros": [80, 400], "percurso": "Sobe no barco e desce na praia.", "composicao": ["O barco no fundo.", "O Fulanildo na porta."], "porque": "Todo mundo vira marujo."},
+        })
+        self.enviar("imagem", {"tipo": "referencia", "arquivos": jpg()})
+        imagem = ImagemArquiteto.objects.latest("id")
+        r = self.enviar("aprender", {"imagem": imagem.pk})
+        self.assertEqual(r.status_code, 200)
+        formato = r.json()["formato"]
+        self.assertEqual((formato["chave"], formato["nome"], formato["mundo"], formato["regras"]), (f"ref{imagem.pk}", "Porto colorido", ["barco", "areia"], ["O barco no fundo."]))
+        self.assertNotIn("Fulanildo", json.dumps(formato, ensure_ascii=False))
+        # e aparece no catálogo da tela, nas lições e no que a IA recebe da próxima vez
+        pagina = self.client.get(f"/arquiteto/{self.projeto.pk}/", HTTP_HOST=HOST)
+        self.assertIn(f"ref{imagem.pk}", {f["chave"] for f in pagina.context["dados"]["catalogo"]["repertorio"]})
+        self.assertEqual([f["chave"] for f in self.enviar("licoes").json()["formatos"]], [f"ref{imagem.pk}"])
+        _r, d = self.pensar([self.conceito(linha="tematico", formato=f"ref{imagem.pk}", fatias=[])])
+        self.assertEqual(d["conceitos"][0]["formato"], f"ref{imagem.pk}")
+        self.assertIn("Porto colorido", json.dumps(self.mandei[0][0], ensure_ascii=False))
+
+    def test_licao_guarda_a_linha_e_o_formato(self):
+        base = {"areas": {"mundo": 40}, "itens": {}, "tema": "galaxia"}
+        self.assertEqual({k: regras.limpar_licao({**base, "linha": "moderno", "formato": "estacao_da_nave"})[k] for k in ("linha", "formato")}, {"linha": "moderno", "formato": "estacao_da_nave"})
+        self.assertNotIn("linha", regras.limpar_licao({**base, "linha": "futurista", "formato": "<b>"}))
+        self.assertEqual(regras.limpar_licao({**base, "formato": "<b>"})["formato"], "")
+
+    def test_os_murais_os_pisos_e_os_ceus_do_servidor_sao_os_da_tela(self):
+        pasta = Path(__file__).parent / "static" / "interno" / "arquiteto"
+        for arquivo, nome, aceitos in (("casa.js", "MURAIS", regras.MURAIS), ("piso.js", "DESENHOS_DO_PISO", regras.DESENHOS_DO_PISO), ("teto.js", "CEUS", ("liso", *regras.CEUS))):
+            linha = re.search(rf"^export const {nome} = \{{(.*)\}};$", (pasta / arquivo).read_text(encoding="utf-8"), re.M)[1]
+            self.assertEqual({a or b for a, b in re.findall(r'(?:"(\w*)"|(\w+)): "', linha)}, set(aceitos), nome)
+        # cada tema usa um mural, um piso e um céu que existem
+        temas = (pasta / "casa.js").read_text(encoding="utf-8")
+        self.assertLessEqual(set(re.findall(r' mural: "(\w*)"', temas)), set(regras.MURAIS))
+        self.assertLessEqual(set(re.findall(r' desenho: "(\w+)"', temas)), set(regras.DESENHOS_DO_PISO))
+        self.assertLessEqual(set(re.findall(r' ceu: "(\w+)"', temas)), set(regras.CEUS))
+
+    def test_o_ambiente_da_sala_e_conferido(self):
+        doc = documento()
+        doc["ambiente"] = {"paredes": [{"cor": "#aabbcc", "mural": "arcos"}, {"mural": "<b>"}, 7], "piso": {"cor": "#112233", "desenho": "caminho", "ondas": True, "tipo": "madeira"}, "ceu": "liso", "rodape": True, "sanca": False}
+        a = regras.limpar_documento(doc)["ambiente"]
+        self.assertEqual(a["paredes"], [{"cor": "#aabbcc", "mural": "arcos"}, {}, {}])
+        self.assertEqual(a["piso"], {"cor": "#112233", "desenho": "caminho", "ondas": True, "tipo": "madeira"})
+        self.assertEqual((a["ceu"], a["rodape"], a["sanca"]), ("liso", True, False))
+        doc["ambiente"] = {"piso": {"desenho": ["caminho"]}, "ceu": "chuva", "rodape": "sim"}
+        self.assertEqual(regras.limpar_documento(doc)["ambiente"], {"piso": {}})
 
 
 class PasseioTests(BaseArquiteto):

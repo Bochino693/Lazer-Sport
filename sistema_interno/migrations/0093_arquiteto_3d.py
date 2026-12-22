@@ -10,7 +10,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("core", "0249_cartao_sem_acrescimo_e_ate_12x"),
+        ("core", "0141_pedido_projeto_3d"),
         ("sistema_interno", "0092_assinatura_representante_removida"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]

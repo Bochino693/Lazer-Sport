@@ -88,7 +88,8 @@ export function janela(raiz, { titulo, sub, classe = "", aoFechar }) {
   fundo.append(caixa); fundo.addEventListener("pointerdown", (e) => { if (e.target === fundo) fechar(); }); document.addEventListener("keydown", tecla, true); raiz.append(fundo); caixa.focus(); return { caixa, corpo, pe, fechar };
 }
 
-export const avisar = (nivel, titulo, texto = "") => { if (window.LSAviso) window.LSAviso.toast({ nivel, titulo, texto }); };
+/** `acao`: { rotulo, aoClicar }, um botão no próprio aviso. */
+export const avisar = (nivel, titulo, texto = "", acao = null) => { if (window.LSAviso) window.LSAviso.toast({ nivel, titulo, texto, ...(acao ? { acao } : {}) }); };
 export const confirmar = (op) => (window.LSAviso && window.LSAviso.confirmar ? window.LSAviso.confirmar(op) : Promise.resolve(true));
 
 /** Fala com o servidor. `dados`: texto, número, Blob ou lista. Erro vira Error com `.dados`. */

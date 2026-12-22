@@ -17,12 +17,14 @@ export async function carregarEfeitos(pasta) {
   return Object.fromEntries(n.map((k, i) => [k, m[i][k]]));
 }
 
-/** O ambiente que as peças brilhantes refletem: um estúdio quente com faixas de luz no teto e nas laterais. */
+/** As luzes da cena: tom quase neutro (a cor é do tema), a sala escura com sol bastante para o brinquedo aparecer. */
+export const LUZES = { ceu: ["#ffffff", "#a79f99"], sol: "#fff3e2", apoio: "#e6ecff", clara: { ceu: 0.78, sol: 1.62, apoio: 0.42, estudio: 0.5 }, escura: { ceu: 0.62, sol: 1.3, apoio: 0.34, estudio: 0.5 } };
+/** O ambiente que as peças brilhantes refletem: um estúdio com faixas de luz no teto e nas laterais, uma quente e uma fria. */
 export function estudio(T, renderer) {
   const c = new T.Scene(), caixa = new T.BoxGeometry(), pl = (cor, forca, x, y, z, a, b, d) => { const m = new T.Mesh(caixa, new T.MeshBasicMaterial({ color: new T.Color(cor).multiplyScalar(forca) })); m.position.set(x, y, z); m.scale.set(a, b, d); c.add(m); };
-  const sala = new T.Mesh(new T.BoxGeometry(24, 12, 24), new T.MeshBasicMaterial({ color: "#8d8074", side: T.BackSide })); sala.position.y = 4; c.add(sala);
-  pl("#5b5049", 1, 0, -1.9, 0, 24, 0.1, 24);
-  for (let i = -2; i <= 2; i++) pl("#fff1dc", 9, i * 4, 9.7, 0, 1.1, 0.1, 15);
+  const sala = new T.Mesh(new T.BoxGeometry(24, 12, 24), new T.MeshBasicMaterial({ color: "#88837f", side: T.BackSide })); sala.position.y = 4; c.add(sala);
+  pl("#5d5854", 1, 0, -1.9, 0, 24, 0.1, 24);
+  for (let i = -2; i <= 2; i++) pl("#fff8ee", 10, i * 4, 9.7, 0, 1.1, 0.1, 15);
   pl("#ffd9a8", 4, -11.7, 4, 0, 0.1, 5, 7); pl("#dfe9ff", 3.2, 11.7, 4.5, 2, 0.1, 5, 5); pl("#ffe6c4", 3, 0, 4, 11.7, 9, 4, 0.1);
   const pm = new T.PMREMGenerator(renderer), t = pm.fromScene(c, 0.025).texture; pm.dispose(); return t;
 }
@@ -63,10 +65,10 @@ export function criarReflexo(T, renderer, cena) {
 
 /** O caminho da imagem: { nivel, tamanho(w, h, dpr), desenhar(camera), reflexo }. */
 export function criarLuz(T, E, renderer, cena, { esconder = () => [] } = {}) {
-  const alvo = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples: 4 }), comp = new E.EffectComposer(renderer, alvo), reflexo = criarReflexo(T, renderer, cena), cam0 = new T.PerspectiveCamera(), base = new E.RenderPass(cena, cam0), ao = new E.GTAOPass(cena, cam0, 8, 8), bloom = new E.UnrealBloomPass(new T.Vector2(8, 8), 0.34, 0.55, 1.05), saida = new E.OutputPass(), fim = new E.ShaderPass(ACABAMENTO);
+  const alvo = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples: 4 }), comp = new E.EffectComposer(renderer, alvo), reflexo = criarReflexo(T, renderer, cena), cam0 = new T.PerspectiveCamera(), base = new E.RenderPass(cena, cam0), ao = new E.GTAOPass(cena, cam0, 8, 8), bloom = new E.UnrealBloomPass(new T.Vector2(8, 8), 0.42, 0.5, 1.55), saida = new E.OutputPass(), fim = new E.ShaderPass(ACABAMENTO);
   ao.updateGtaoMaterial({ radius: 0.42, distanceExponent: 1.4, thickness: 0.9, scale: 1.15, samples: 12, distanceFallOff: 0.8, screenSpaceRadius: false }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, radiusExponent: 1.6, rings: 2, samples: 12 }); ao.blendIntensity = 0.92;
-  // a rede, o vidro e o brilho somem do mapa de profundidade: senão a sombra sairia num plano cheio na frente de tudo
-  const guardados = []; ao.overrideVisibility = () => { guardados.length = 0; cena.traverse((m) => { const mt = m.material; if (!m.visible || !mt) return; const mats = Array.isArray(mt) ? mt : [mt]; if (m.isPoints || m.isLine || mats.some((q) => q.transparent || q.alphaTest > 0)) { guardados.push(m); m.visible = false; } }); }; ao.restoreVisibility = () => { guardados.forEach((m) => { m.visible = true; }); };
+  // a rede, o vidro, o brilho e o que pende do teto (`semCanto`) somem do mapa de profundidade: senão a sombra sairia num plano cheio na frente de tudo
+  const guardados = []; ao.overrideVisibility = () => { guardados.length = 0; cena.traverse((m) => { const mt = m.material; if (!m.visible || !mt) return; const mats = Array.isArray(mt) ? mt : [mt]; if (m.isPoints || m.isLine || m.userData.semCanto || mats.some((q) => q.transparent || q.alphaTest > 0)) { guardados.push(m); m.visible = false; } }); }; ao.restoreVisibility = () => { guardados.forEach((m) => { m.visible = true; }); };
   for (const p of [base, ao, bloom, saida, fim]) comp.addPass(p);
   let nivel = 2, W = 8, H = 8;
   function tamanho(w, h, dpr) { W = w; H = h; comp.setPixelRatio(dpr); comp.setSize(w, h); ao.setSize(Math.round(w * dpr * (dpr > 1.4 ? 0.6 : 1)), Math.round(h * dpr * (dpr > 1.4 ? 0.6 : 1))); }

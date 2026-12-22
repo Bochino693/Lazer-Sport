@@ -84,6 +84,7 @@ export const PROGRAMAS = {
   torres: { nome: "Brinquedão grande", sub: "em torres altas, com eletrônicos", icone: "bi-buildings", bom: [60, 600], pesos: { brinquedao: 50, eletronicos: 26 }, faz: [], apoio: ["recepcao", "sapateira"], temas: ["selva", "cidade", "espaco"] },
   eletronicos: { nome: "Arcade", sub: "só eletrônicos, nas paredes e em ilhas", icone: "bi-joystick", bom: [20, 900], pesos: { eletronicos: 85 }, faz: [], apoio: ["recepcao", "totem"], temas: ["neon", "espaco", "moderno"] },
   parque: { nome: "Parque de trampolins", sub: "camas, basquete, ninja, escalada, tirolesa e piscina de espuma", icone: "bi-grid-3x3", bom: [70, 1500], pe: 3.2, pesos: { principal: 72, eletronicos: 10 }, principal: ["parque"], blocos: [[], [], []], faz: [], apoio: ["recepcao", "sapateira", "armario", "banco"], temas: ["colorido", "neon", "moderno"] },
+  mundo: { nome: "Mundo de bolinhas", sub: "casas em cúpula, nave, vulcão, tubos e pistas num mar de bolinhas", icone: "bi-stars", bom: [36, 900], pe: 2.7, pesos: { principal: 58, eletronicos: 14 }, principal: ["mundo"], faz: [], apoio: ["recepcao", "sapateira", "banco"], temas: ["galaxia", "macaron", "minicidade"] },
   baby: { nome: "Baby", sub: "de 0 a 3 anos, tudo baixo e macio", icone: "bi-balloon-heart", bom: [14, 120], pesos: { baby: 70 }, faz: ["mesinha", "cozinha", "painel_sensorial"], apoio: ["recepcao", "sapateira", "banco"], temas: ["natural", "doces", "mar"] },
   radical: { nome: "Radical", sub: "trampolim, ninja e eletrônicos", icone: "bi-lightning-charge", bom: [90, 900], pesos: { trampolim: 45, ninja: 20, eletronicos: 22 }, faz: [], apoio: ["recepcao", "sapateira", "armario"], temas: ["neon", "moderno", "espaco"] },
   esportivo: { nome: "Esportivo", sub: "campo com gols, brinquedo e eletrônicos", icone: "bi-dribbble", bom: [90, 1200], pesos: { campo: 44, principal: 18, eletronicos: 18 }, principal: ["linha", "blocos", "esportivo", "vila"], faz: [], apoio: ["recepcao", "sapateira", "banco"], temas: ["cidade", "selva", "moderno"] },
@@ -278,7 +279,7 @@ const bateNaParte = (q, y, h, p, folga = EPS) => (p.y === 0 ? y < 2 : y + h > p.
 /** Ocupa o chão (o piso, a fita de LED e o que está no alto não fecham a passagem)? */
 const noChao = (o) => ((o.tipo !== "peca" && o.tipo !== "apoio") || (o.y || 0) < 2) && (o.tipo !== "peca" || (o.h || 0) > 0.12);
 /** As peças soltas de um mesmo conjunto contam como um corpo só. */
-function corpos(objetos, catalogo, pe) {
+export function corpos(objetos, catalogo, pe) {
   const lista = [], grupos = new Map();
   for (const o of objetos) {
     if (!noChao(o)) continue;
@@ -372,14 +373,54 @@ export class Passagem {
   }
 }
 
+/* ---------------------------------------------------------------- uma coisa e a outra */
+const altoDe = (c) => (c.o.tipo === "area" ? Math.max(c.o.h || 0, 2) : c.o.h || 0);
+/** O vão livre entre dois corpos, em metros (0 = encostados ou um sobre o outro). */
+export const vaoEntre = (a, b) => { const x = Math.max(a.x0 - b.x1, b.x0 - a.x1, 0), z = Math.max(a.z0 - b.z1, b.z0 - a.z1, 0); return Math.hypot(x, z); };
+/**
+ * "batida" = um em cima do outro; "uso" = um na faixa que o outro precisa livre; "" = tudo bem.
+ * O que a pessoa liberou ("Pode ficar em cima de outro", `o.livre`) não bate em ninguém; `rigor` ignora a liberação.
+ */
+export function batem(a, b, rigor = false) {
+  if (!rigor && (a.o.livre || b.o.livre)) return "";
+  // peça solta dentro de uma área ou de outra peça é montagem, não batida
+  if (a.o.tipo === "peca" || b.o.tipo === "peca") return "";
+  if (a.partes || b.partes) {
+    // o que passa por baixo do circuito suspenso só bate se for mais alto que o vão
+    const [p, o] = a.partes ? [a, b] : [b, a]; if (!sobrepoe(p.zona, o.corpo, -1.2)) return "";
+    const doOutro = o.partes ? o.partes.filter((k) => !k.uso).map((k) => ({ q: k.q, y: k.y, h: k.y ? 0.5 : 2 })) : [{ q: o.corpo, y: o.o.y || 0, h: altoDe(o) }];
+    if (doOutro.some((k) => p.partes.some((r) => !r.uso && bateNaParte(k.q, k.y, k.h, r)))) return "batida";
+    return doOutro.some((k) => p.partes.some((r) => r.uso && bateNaParte(k.q, k.y, k.h, r, 0.03))) ? "uso" : "";
+  }
+  const [ya, yb] = [a.o.y || 0, b.o.y || 0]; if (ya >= yb + altoDe(b) - 0.02 || yb >= ya + altoDe(a) - 0.02) return ""; // um apoiado em cima do outro (o vaso na mesa)
+  if (sobrepoe(a.corpo, b.corpo)) return "batida";
+  return sobrepoe(a.corpo, b.zona, 0.03) || sobrepoe(a.zona, b.corpo, 0.03) ? "uso" : "";
+}
+/**
+ * O que impede a coisa de ficar onde está: { k: "fora" | "pilar" | "porta" | "batida", com } ou null. A liberada só respeita
+ * a parede e a porta. `juntos` (Set de ids): só com esses a liberação vale; é o rigor de quem acabou de chegar.
+ */
+export function impede(c, outros, sala, juntos = null) {
+  if (c.o.tipo === "peca") return sobraParaFora(c.corpo, sala) ? { k: "fora" } : null;
+  if (!cabeNaSala(c.corpo, sala)) return { k: "fora" };
+  if (!c.o.livre || juntos) for (const { o, q } of sala.obstaculos) if (noPilar(c, q)) return { k: "pilar", com: o };
+  for (const h of sala.halls) if (naPorta(c, h)) return { k: "porta" };
+  for (const b of outros) if (batem(c, b, !!juntos && !juntos.has(b.o.id)) === "batida") return { k: "batida", com: b.o };
+  return null;
+}
+const noPilar = (c, q) => (c.partes ? c.partes.some((p) => !p.uso && sobrepoe(p.q, q)) : sobrepoe(c.corpo, q)), naPorta = (c, h) => (c.partes ? c.partes.some((p) => !p.uso && p.y === 0 && sobrepoe(p.q, h, 0.03)) : sobrepoe(c.corpo, h, 0.03));
+/** A peça solta (o tapete, o rodapé) pode passar um palmo da linha; mais que isso está fora do lugar. */
+const sobraParaFora = (q, sala) => !cabeNaSala({ ...q, hw: Math.max(0.01, q.hw - 0.15), hd: Math.max(0.01, q.hd - 0.15) }, sala);
+
 /* ---------------------------------------------------------------- conferir (qualquer planta) */
 /**
  * O que está errado: { problemas: [{ codigo, nivel: "erro" | "aviso", texto, ids }], numeros, nota, itens }.
  * `erro` é o que impede (em cima do outro, fora da sala, sem passagem); `aviso`, o que se conversa.
+ * `liberados`: o que a pessoa deixou ficar em cima de outro, [{ texto, ids }]; é só lembrete, não conta na nota.
  */
 export function conferir(doc, catalogo) {
   const sala = prepararSala(doc.espaco);
-  const lista = corpos(doc.objetos, catalogo, sala.pe), altoDe = (c) => (c.o.tipo === "area" ? Math.max(c.o.h || 0, 2) : c.o.h || 0);
+  const lista = corpos(doc.objetos, catalogo, sala.pe);
   const problemas = [];
   const nome = (c) => nomeDe(c.o, catalogo);
   const por = (codigo, nivel, texto, ids = []) => problemas.push({ codigo, nivel, texto, ids });
@@ -387,7 +428,7 @@ export function conferir(doc, catalogo) {
   const temEntrada = sala.portas.length > 0 || sala.lados.some((l) => l.tipo === "aberto");
   if (!temEntrada) por("entrada", "erro", "A sala não tem entrada: ponha uma porta ou abra um dos lados.");
   for (const c of lista) {
-    if (!cabeNaSala(c.corpo, sala)) por("fora", "erro", `${nome(c)} passa da parede da sala.`, c.ids);
+    if (c.o.tipo === "peca" ? sobraParaFora(c.corpo, sala) : !cabeNaSala(c.corpo, sala)) por("fora", "erro", `${nome(c)} passa da parede da sala.`, c.ids);
     else if (!cabeNaSala(c.zona, sala)) por("uso-parede", "aviso", `${nome(c)}: a faixa de uso encosta na parede; afaste um pouco.`, c.ids);
     const alto = (c.o.y || 0) + (c.o.h || 0);
     const area = c.o.tipo === "area" ? (catalogo.areas || {})[c.o.area] : null;
@@ -396,27 +437,20 @@ export function conferir(doc, catalogo) {
     if (area && !(c.o.blocos || []).length && (Math.max(c.o.w, c.o.d) < Math.max(...area.min) - 0.01 || Math.min(c.o.w, c.o.d) < Math.min(...area.min) - 0.01)) {
       por("pequena", "aviso", `${nome(c)} está menor que o mínimo (${metros(area.min[0])} × ${metros(area.min[1])} m).`, c.ids);
     }
-    for (const { o, q } of sala.obstaculos) if (c.partes ? c.partes.some((p) => !p.uso && sobrepoe(p.q, q)) : sobrepoe(c.corpo, q)) por("pilar", "erro", `${nome(c)} está em cima ${o.tipo === "pilar" ? "de um pilar" : "de uma parte bloqueada"}.`, c.ids);
-    sala.halls.forEach((h, i) => { if (c.partes ? c.partes.some((p) => !p.uso && p.y === 0 && sobrepoe(p.q, h, 0.03)) : sobrepoe(c.corpo, h, 0.03)) por("porta", "erro", `${nome(c)} tampa a ${sala.portas[i].tipo === "saida" ? "saída" : "entrada"}.`, c.ids); });
+    if (!c.o.livre) for (const { o, q } of sala.obstaculos) if (noPilar(c, q)) por("pilar", "erro", `${nome(c)} está em cima ${o.tipo === "pilar" ? "de um pilar" : "de uma parte bloqueada"}.`, c.ids);
+    sala.halls.forEach((h, i) => { if (naPorta(c, h)) por("porta", "erro", `${nome(c)} tampa a ${sala.portas[i].tipo === "saida" ? "saída" : "entrada"}.`, c.ids); });
   }
   for (let i = 0; i < lista.length; i++) for (let j = i + 1; j < lista.length; j++) {
-    const a = lista[i], b = lista[j];
-    // peça solta dentro de uma área ou de outra peça é montagem, não batida
-    if (a.o.tipo === "peca" || b.o.tipo === "peca") continue;
-    if (a.partes || b.partes) {
-      // o que passa por baixo do circuito suspenso só bate se for mais alto que o vão
-      const [p, o] = a.partes ? [a, b] : [b, a], doOutro = o.partes ? o.partes.filter((k) => !k.uso).map((k) => ({ q: k.q, y: k.y, h: k.y ? 0.5 : 2 })) : [{ q: o.corpo, y: o.o.y || 0, h: altoDe(o) }];
-      if (doOutro.some((k) => p.partes.some((r) => !r.uso && bateNaParte(k.q, k.y, k.h, r)))) por("batida", "erro", `${nome(a)} e ${nome(b)} estão um em cima do outro.`, a.ids.concat(b.ids));
-      else if (doOutro.some((k) => p.partes.some((r) => r.uso && bateNaParte(k.q, k.y, k.h, r, 0.03)))) por("uso", "aviso", `${nome(o)} está na frente de ${nome(p)}: deixe 1 m para entrar e sair.`, a.ids.concat(b.ids));
-      continue;
-    }
-    if (sobrepoe(a.corpo, b.corpo)) por("batida", "erro", `${nome(a)} e ${nome(b)} estão um em cima do outro.`, a.ids.concat(b.ids));
-    else if (sobrepoe(a.corpo, b.zona, 0.03) || sobrepoe(a.zona, b.corpo, 0.03)) por("uso", "aviso", `${nome(a)} e ${nome(b)}: um está na faixa de uso do outro.`, a.ids.concat(b.ids));
+    const a = lista[i], b = lista[j], k = batem(a, b), ids = a.ids.concat(b.ids);
+    if (k === "batida") por("batida", "erro", `${nome(a)} e ${nome(b)} estão um em cima do outro.`, ids);
+    else if (k === "uso") { const v = vaoEntre(a.corpo, b.corpo); por("uso", "aviso", a.partes || b.partes ? `${nome(a.partes ? b : a)} está na frente de ${nome(a.partes ? a : b)}: deixe 1 m para entrar e sair.` : `${nome(a)} e ${nome(b)}: um está na faixa de uso do outro${v > 0.01 ? ` (só ${metros(v)} m entre eles)` : ""}.`, ids); }
   }
+  const cruza = new Map(); for (const c of lista) if (c.o.livre) cruza.set(c, [...lista.filter((b) => b !== c && batem(c, b, true) === "batida").map(nome), ...sala.obstaculos.filter((x) => noPilar(c, x.q)).map((x) => (x.o.tipo === "pilar" ? "um pilar" : "uma parte bloqueada"))]);
+  const liberados = [...cruza].map(([c, l]) => ({ texto: `Liberado para ficar em cima: ${nome(c)}${l.length ? ` (está em ${l.slice(0, 2).join(" e ")}${l.length > 2 ? ` e mais ${l.length - 2}` : ""})` : " (agora não está em cima de nada)"}.`, ids: c.ids }));
   const passagem = new Passagem(sala);
   const visto = passagem.alcance(lista.flatMap(tampam));
   if (temEntrada) {
-    for (const c of lista) if (c.o.tipo !== "peca" && !passagem.chega(visto, c.zona)) por("passagem", "erro", `Não há corredor de 1,20 m até ${nome(c)}.`, c.ids);
+    for (const c of lista) if (c.o.tipo !== "peca" && !(cruza.get(c) || []).length && !passagem.chega(visto, c.zona)) por("passagem", "erro", `Não há corredor de 1,20 m até ${nome(c)}.`, c.ids);
     sala.portas.forEach((p, i) => {
       if (sala.portas.length > 1 && !passagem.chega(visto, sala.halls[i])) por("porta", "erro", `Não se chega à ${p.tipo === "saida" ? "saída" : "porta"} ${i + 1}.`);
     });
@@ -429,7 +463,7 @@ export function conferir(doc, catalogo) {
     ocupacao: Math.round((uso / sala.area) * 100), areas: doc.objetos.filter((o) => o.tipo === "area").length,
     maquinas: maquinas.length, modelos: new Set(maquinas.map((o) => o.ref)).size, objetos: lista.length,
   };
-  return { problemas, numeros, nota: notaDe(problemas, numeros), passagem: { g: passagem.g, nx: passagem.nx, nz: passagem.nz, meio: passagem.meio, visto, x0: sala.x0, z0: sala.z0 }, sala };
+  return { problemas, liberados, numeros, nota: notaDe(problemas, numeros), passagem: { g: passagem.g, nx: passagem.nx, nz: passagem.nz, meio: passagem.meio, visto, x0: sala.x0, z0: sala.z0 }, sala };
 }
 function notaDe(problemas, n) {
   if (!n.objetos) return 0;
@@ -599,7 +633,7 @@ class Planta {
     return s + rnd() * 0.12;
   }
   /** Põe `o` no melhor lugar com passagem; devolve { ok } ou { motivo }. */
-  por(o, jeito, rnd) {
+  por(o, jeito, rnd, serve = null) {
     const item = o.tipo === "item" ? itemDe(o.ref, this.catalogo) : null;
     const area = o.tipo === "area" ? this.catalogo.areas[o.area] : null;
     if (area && this.sala.pe < area.pe_direito_minimo) return { motivo: `pede pé-direito de ${metros(area.pe_direito_minimo)} m; a sala tem ${metros(this.sala.pe)} m`, codigo: "altura" };
@@ -608,7 +642,7 @@ class Planta {
     let achou = false;
     // as de parede vão para a parede; sem parede livre, viram ilha no meio
     for (const modo of parede ? (area ? [true] : [true, false]) : [false]) {
-      const lugares = this.lugares(o, modo);
+      const lugares = serve ? this.lugares(o, modo).filter(serve) : this.lugares(o, modo);
       achou = achou || lugares.length > 0;
       lugares.forEach((c) => { c.nota = this.nota(o, c, jeito, rnd); });
       lugares.sort((a, b) => b.nota - a.nota);
@@ -676,6 +710,11 @@ export function novoParque(w, d, pe, semente, quer = {}, extra) {
   const nx = modulosEm(w, "parque"), nz = modulosEm(d, "parque");
   return novaArea("parque", w, d, { semente, nx, nz, alto: arred(Math.min(2.6, pe - 0.05)), base: quer.rede === false ? "" : "rede", blocos: comporArea("parque", nx, nz, pe, quer, semente), ...extra });
 }
+/** O mundo de bolinhas já composto para a medida: `quer` = { itens, feitios, mar: "" | "areia" | "macio" }. */
+export function novoMundo(w, d, pe, semente, quer = {}, extra) {
+  const nx = modulosEm(w, "mundo"), nz = modulosEm(d, "mundo");
+  return novaArea("mundo", vaoDe(nx, "mundo"), vaoDe(nz, "mundo"), { semente, nx, nz, alto: arred(Math.min(4.2, pe - 0.05)), ...(quer.mar ? { base: quer.mar } : {}), blocos: comporArea("mundo", nx, nz, Math.min(4.2, pe - 0.05), quer, semente), ...extra });
+}
 /** O brinquedão de blocos já montado para a medida: `quer` = { itens, lojas, alto }. */
 export function novosBlocos(w, d, pe, semente, quer = {}, extra) {
   const nx = modulosEm(w), nz = modulosEm(d), maquinas = (quer.itens || []).includes("maquinas"), alto = quer.alto || (pe >= 3.95 && nz >= 2 && nx <= 7 && !maquinas && !(quer.itens || []).length && semente % 3 === 0 ? 4 : pe >= 3.6 && maquinas ? 3.5 : pe >= 3.3 ? 3.2 : Math.min(2.6, pe - 0.1));
@@ -694,17 +733,18 @@ function tamanhoDaArea(a, alvo, sala) {
 }
 
 /** As máquinas do sortimento (só as do site; com `so`, só as escolhidas): um modelo de cada tipo antes de repetir, as com objeto 3D na frente. */
-function sortimento(catalogo, sala, rnd, so) {
+function sortimento(catalogo, sala, rnd, so, gosto = {}, clima = []) {
   const grupos = new Map();
   for (const i of catalogo.itens || []) {
     if (i.tipo === "grande" || Number(i.medidas[0]) + REGRAS.folgaTeto > sala.pe || (so && !so.has(String(i.id)))) continue;
     if (!grupos.has(i.desenho)) grupos.set(i.desenho, []);
     grupos.get(i.desenho).push(i);
   }
-  const listas = [...grupos.values()].map((l) => l.map((i) => ({ i, n: (i.modelo ? 0.5 : 0) + rnd() })).sort((a, b) => b.n - a.n).map((x) => x.i));
-  listas.sort(() => rnd() - 0.5);
+  const listas = [...grupos.values()].map((l) => l.map((i) => ({ i, n: (i.modelo ? 0.5 : 0) + (gosto[String(i.id)] || 0) * 1.5 + rnd() })).sort((a, b) => b.n - a.n)).sort((a, b) => b[0].n - a[0].n).map((l) => l.map((x) => x.i));
   const fila = [];
-  for (let k = 0; listas.some((l) => l[k]); k++) for (const l of listas) if (l[k]) fila.push(l[k]);
+  // o clima do conceito (corrida, disputa, clássico...) entra na frente e em dobro; as outras famílias acompanham
+  const doClima = (l) => clima.includes(l[0].desenho); listas.sort((a, b) => doClima(b) - doClima(a));
+  const vai = listas.map(() => 0); while (listas.some((l, i) => vai[i] < l.length)) listas.forEach((l, i) => { for (let k = 0; k < (doClima(l) ? 2 : 1); k++) if (vai[i] < l.length) fila.push(l[vai[i]++]); });
   return fila;
 }
 
@@ -737,15 +777,17 @@ function montar(espaco, programa, catalogo, fixos, jeito, semente, f) {
     const [wm, dm] = [Math.max(...a.min), Math.min(...a.min)];
     const q = (v2, minimo) => Math.max(minimo, Math.round(v2 * 4) / 4); // de 25 em 25 cm, nunca abaixo do mínimo
     const op = (programa.opcoes || {})[k] || {};
-    if (k === "blocos") { const L = Math.max(4.4, q(wm + (w - wm) * f, wm)), P = Math.max(2.2, q(dm + (d - dm) * f, dm)); return { a, alvo, o: novosBlocos(vaoDe(modulosEm(L)), vaoDe(modulosEm(P)), sala.pe, 1 + Math.floor(rnd() * 9999), { itens: op.itens, lojas: op.lojas }, op.texto ? { texto: op.texto } : {}) }; }
+    if (k === "blocos") { const miudo = sala.area < 46 && f < 0.5, L = Math.max(miudo ? (f ? 4.2 : 3.2) : 4.4, q(wm + (w - wm) * f, wm)), P = Math.max(miudo && !f ? 1.1 : 2.2, q(dm + (d - dm) * f, dm)); return { a, alvo, o: novosBlocos(vaoDe(modulosEm(L)), vaoDe(modulosEm(P)), sala.pe, 1 + Math.floor(rnd() * 9999), { itens: op.itens, lojas: op.lojas }, op.texto ? { texto: op.texto } : {}) }; }
+    if (k === "mundo") return { a, alvo, o: novoMundo(q(wm + (w - wm) * f, wm), q(dm + (d - dm) * f, dm), sala.pe, 1 + Math.floor(rnd() * 9999), { itens: op.itens, feitios: op.feitios, mar: op.mar }) };
     if (k === "parque") return { a, alvo, o: novoParque(vaoDe(modulosEm(q(wm + (w - wm) * f, wm), "parque"), "parque"), vaoDe(modulosEm(q(dm + (d - dm) * f, dm), "parque"), "parque"), sala.pe, 1 + Math.floor(rnd() * 9999), { itens: op.itens }) };
     return { a, alvo, o: novaArea(k, q(wm + (w - wm) * f, wm), q(dm + (d - dm) * f, dm), { semente: 1 + Math.floor(rnd() * 9999), ...(op.porte ? { porte: op.porte } : {}), ...(op.sem && op.sem.length ? { sem: op.sem } : {}), ...(op.lojas && op.lojas.length ? { lojas: op.lojas } : {}), ...(op.texto ? { texto: op.texto } : {}), ...(op.esporte ? { esporte: op.esporte } : {}) }) };
   }).concat(conjuntos.map((o) => ({ a: null, alvo: 0, o }))).sort((x, y) => y.o.w * y.o.d - x.o.w * x.o.d);
   // a recepção antes de tudo (é a única que tem de ficar na porta), depois as áreas, o que foi pedido, o sortimento e o resto do apoio
   const apoio = (programa.apoio || []).filter((k) => APOIO[k]);
   const porApoio = (lista) => lista.forEach((k) => { const o = novoApoio(k); const r = planta.por(o, jeito, rnd); if (r.ok) novos.push(o); else recusar(o, r, false); });
-  porApoio(apoio.filter((k) => k === "recepcao"));
+  const pequena = sala.area < 46; if (!pequena) porApoio(apoio.filter((k) => k === "recepcao"));
   for (const { o } of areas) { const r = planta.por(o, jeito, rnd); if (r.ok) novos.push(o); else recusar(o, r, true); }
+  if (pequena) porApoio(apoio.filter((k) => k === "recepcao"));
   porApoio((programa.faz || []).filter((k) => APOIO[k]).slice(0, sala.area < 50 ? 1 : sala.area < 90 ? 2 : 12));
   const pedidos = [];
   for (const { id, qtd } of programa.itens || []) for (let k = 0; k < limitar(Math.round(Number(qtd) || 0), 0, 30); k++) { const o = novoItem(id, catalogo); if (o) pedidos.push(o); }
@@ -757,7 +799,7 @@ function montar(espaco, programa, catalogo, fixos, jeito, semente, f) {
     meta = Math.max(4, util * (pesoE / Math.max(somaPesos, 60)));
     const jaTem = planta.postos.filter((p) => p.o.tipo === "item");
     postas = jaTem.reduce((s, p) => s + 4 * p.zona.hw * p.zona.hd, 0);
-    const fila = sortimento(catalogo, sala, rnd, programa.so ? new Set(programa.so.map(String)) : null);
+    const fila = sortimento(catalogo, sala, rnd, programa.so ? new Set(programa.so.map(String)) : null, programa.gosto, programa.clima);
     let falhas = 0;
     for (let volta = 0; volta < 3 + Math.floor(sala.area / 300) && postas < meta && falhas < 6; volta++) {
       for (const i of fila) {
@@ -777,7 +819,7 @@ function montar(espaco, programa, catalogo, fixos, jeito, semente, f) {
   return { objetos: fixos.concat(novos.flatMap((o) => (o.tipo === "conjunto" ? desempacotar(o.conteudo, o) : [o]))), fora, cumpriu: meta ? Math.min(1, postas / meta) : 1, grande: sala.area > 500 };
 }
 
-function melhorDe(espaco, programa, catalogo, fixos, jeito, semente) {
+export function melhorDe(espaco, programa, catalogo, fixos, jeito, semente) {
   let melhor = null;
   for (const f of [1, 0.7, 0.4, 0]) {
     const r = montar(espaco, programa, catalogo, fixos, jeito, semente, f);
@@ -814,25 +856,31 @@ export function projetar(espaco, programa, catalogo, { fixos = [], semente = 1, 
 
 /** Põe UMA coisa a mais no melhor lugar da planta que já existe (os outros não se mexem). */
 export function encaixar(doc, objeto, catalogo, semente = 1) {
-  const planta = new Planta(doc.espaco, catalogo, doc.objetos.filter((o) => o.id !== objeto.id));
-  const o = { ...objeto };
-  // o que tem medida própria (o modelo pronto, o elemento, a cópia) entra na medida dele ou não entra
-  const inteiro = objeto.inteiro || (o.blocos || []).length === 1; delete o.inteiro; const tentativas = inteiro ? [1] : o.tipo === "area" ? [1, 0.85, 0.7, 0.5, 0.3, 0] : [1];
-  const a = o.tipo === "area" ? catalogo.areas[o.area] : null;
-  let r = null;
-  for (const f of tentativas) {
-    if (a && !inteiro) {
-      const [wm, dm] = [Math.max(...a.min), Math.min(...a.min)], maior = Math.max(objeto.w, objeto.d), menor = Math.min(objeto.w, objeto.d);
-      o.w = arred(Math.max(Math.min(wm, maior), wm + (maior - wm) * f));
-      o.d = arred(Math.max(Math.min(dm, menor), dm + (menor - dm) * f));
-      if (o.area === "parque" && f < 1) { const n = novoParque(vaoDe(Math.max(3, Math.floor(o.w / 2)), "parque"), vaoDe(Math.max(3, Math.floor(o.d / 2)), "parque"), doc.espaco.pe_direito || 4, o.semente || 1); Object.assign(o, { w: n.w, d: n.d, nx: n.nx, nz: n.nz, blocos: n.blocos }); }
-      if (o.area === "blocos" && f < 1) { const n = novosBlocos(vaoDe(modulosEm(Math.max(o.w, 3.3))), vaoDe(modulosEm(Math.max(o.d, 1.1))), doc.espaco.pe_direito || 4, o.semente || 1); Object.assign(o, { w: n.w, d: n.d, nx: n.nx, nz: n.nz, alto: n.alto, blocos: n.blocos }); }
+  return testador({ ...doc, objetos: doc.objetos.filter((o) => o.id !== objeto.id) }, catalogo)(objeto, { semente });
+}
+/** Uma pergunta atrás da outra sobre a mesma planta: `(objeto, { semente, serve }) => { objeto } | { motivo }`, sem pôr nada. */
+export function testador(doc, catalogo) {
+  const planta = new Planta(doc.espaco, catalogo, doc.objetos), pe = doc.espaco.pe_direito || 4;
+  return (objeto, { semente = 1, serve = null } = {}) => {
+    const o = { ...objeto };
+    // o que tem medida própria (o modelo pronto, o elemento, a cópia) entra na medida dele ou não entra
+    const inteiro = objeto.inteiro || (o.blocos || []).length === 1; delete o.inteiro; const tentativas = inteiro ? [1] : o.tipo === "area" ? [1, 0.85, 0.7, 0.5, 0.3, 0] : [1];
+    const a = o.tipo === "area" ? catalogo.areas[o.area] : null; let r = null;
+    for (const f of tentativas) {
+      if (a && !inteiro) {
+        const [wm, dm] = [Math.max(...a.min), Math.min(...a.min)], maior = Math.max(objeto.w, objeto.d), menor = Math.min(objeto.w, objeto.d);
+        o.w = arred(Math.max(Math.min(wm, maior), wm + (maior - wm) * f));
+        o.d = arred(Math.max(Math.min(dm, menor), dm + (menor - dm) * f));
+        if (o.area === "mundo" && f < 1) { const n = novoMundo(o.w, o.d, pe, o.semente || 1, { mar: o.base }); Object.assign(o, { w: n.w, d: n.d, nx: n.nx, nz: n.nz, alto: n.alto, blocos: n.blocos }); }
+        if (o.area === "parque" && f < 1) { const n = novoParque(vaoDe(Math.max(3, Math.floor(o.w / 2)), "parque"), vaoDe(Math.max(3, Math.floor(o.d / 2)), "parque"), pe, o.semente || 1); Object.assign(o, { w: n.w, d: n.d, nx: n.nx, nz: n.nz, blocos: n.blocos }); }
+        if (o.area === "blocos" && f < 1) { const n = novosBlocos(vaoDe(modulosEm(Math.max(o.w, 3.3))), vaoDe(modulosEm(Math.max(o.d, 1.1))), pe, o.semente || 1); Object.assign(o, { w: n.w, d: n.d, nx: n.nx, nz: n.nz, alto: n.alto, blocos: n.blocos }); }
+      }
+      r = planta.por(o, JEITOS[0], sorteio(semente), serve);
+      if (r.ok) { planta.postos.pop(); return { objeto: o }; }
+      if (r.codigo === "altura") break;
     }
-    r = planta.por(o, JEITOS[0], sorteio(semente));
-    if (r.ok) return { objeto: o };
-    if (r.codigo === "altura") break;
-  }
-  return { motivo: r.motivo };
+    return { motivo: r.motivo, codigo: r.codigo };
+  };
 }
 
 /** O conjunto guardado posto em { x, z, r }: objetos novos, com o mesmo grupo se forem vários. */

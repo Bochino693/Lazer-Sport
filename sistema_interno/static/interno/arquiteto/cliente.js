@@ -6,6 +6,7 @@
 import * as M from "./motor.js";
 import { carregarBibliotecas, criarPalco } from "./palco.js";
 import { criarCena, eIlustrativo } from "./cena.js";
+import { temaEscuro } from "./casa.js";
 import { criarMedidas, medidaDe, botaoDasMedidas } from "./medidas.js";
 import { sequencia } from "./passeio.js";
 import { abrirCinema } from "./cinema.js";
@@ -14,7 +15,7 @@ import { el, icone, botao, janela } from "./ui.js";
 export async function iniciar(raiz) {
   const dados = JSON.parse(document.getElementById("aqDados").textContent), acha = (s) => raiz.querySelector(s), espera = acha(".aq-abrindo"), doc = dados.documento, catalogo = dados.catalogo, ilustrativo = (o) => eIlustrativo(o, catalogo);
   let libs; try { libs = await carregarBibliotecas(raiz.dataset); } catch (erro) { espera.replaceChildren(el("strong", { text: "O 3D não abriu." }), el("p", { text: "Confira a internet e abra o link de novo." })); throw erro; }
-  const { T } = libs, estilo = getComputedStyle(raiz), corDe = (v, p) => estilo.getPropertyValue(v).trim() || p, escuro = ["espaco", "neon"].includes(doc.tema);
+  const { T } = libs, estilo = getComputedStyle(raiz), corDe = (v, p) => estilo.getPropertyValue(v).trim() || p, escuro = temaEscuro(doc.tema);
   const palco = criarPalco(acha("canvas"), libs, { camadaNomes: acha(".aq-nomes"), fundo: corDe("--aq-fundo-3d", "#ffe3c4"), luzDoChao: corDe("--aq-luz-3d", "#fffaf2") }), cena = criarCena(T, { ...libs, receitas: new Map(Object.entries(dados.criados || {})), aoMudar: () => palco.pedir(true) }), medidas = criarMedidas(T, palco, { cor: corDe("--acento", "#f2700f"), corSala: corDe("--cota", "#6a4a35") });
   const salaG = cena.desenharSala(doc), sala = salaG.userData.sala, grupos = new Map(); palco.mundo.add(salaG); for (const o of doc.objetos) { const g = cena.desenharObjeto(o, doc, catalogo); g.userData.id = o.id; grupos.set(o.id, g); palco.mundo.add(g); }
   palco.iluminar(sala, { escuro }); medidas.sala(doc); medidas.nomes(doc, catalogo, { ilustrativo });

@@ -224,3 +224,32 @@ class ElementoGuardado(Prime):
 
     def __str__(self):
         return self.nome
+
+
+class LicaoDoGerador(Prime):
+    """O que a equipe ensinou ao gerador: a ideia que ela aprovou, escolheu, misturou ou recusou.
+
+    `dados` é o resumo do que havia nela (regras.limpar_licao): m² de cada área,
+    as máquinas, o tema, o conceito e, na recusa, o que não ficou bom. Não leva
+    nome de cliente nem o projeto: apagar o projeto não apaga o aprendizado.
+    """
+
+    class Tipo(models.TextChoices):
+        APROVADO = "aprovado", "Projeto aprovado"
+        ESCOLHIDA = "escolhida", "Ideia escolhida"
+        MESCLADA = "mesclada", "Ideia feita da mistura"
+        RECUSADA = "recusada", "Ideia recusada"
+
+    projeto = models.ForeignKey(ProjetoArquiteto, on_delete=models.SET_NULL, null=True, blank=True, related_name="licoes")
+    tipo = models.CharField(max_length=12, choices=Tipo.choices)
+    area = models.FloatField("m² da sala", default=0)
+    dados = models.JSONField(default=dict)
+    criado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+
+    class Meta:
+        verbose_name = "Lição do gerador"
+        verbose_name_plural = "Lições do gerador"
+        ordering = ("-id",)
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} ({self.area:.0f} m²)"

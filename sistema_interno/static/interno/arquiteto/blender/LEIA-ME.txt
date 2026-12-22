@@ -1,0 +1,13 @@
+LAZER & SPORT - O PROJETO NO BLENDER
+
+1. Tire tudo do .zip (botão direito, "Extrair tudo").
+2. Instale o Blender, se ainda não tiver. É grátis: https://www.blender.org/download/ (versão 4.2 ou mais nova).
+3. Windows: dois cliques em "Abrir no Blender.bat" e escolha:
+     1  abrir o projeto, com luz e câmeras prontas
+     2  tirar as fotos realistas
+     3  tirar as fotos e fazer o filme do passeio
+   Mac e Linux: abra "abrir-no-mac-e-linux.command".
+4. O que ficar pronto aparece na pasta "pronto".
+5. Para o cliente ver: no Arquiteto 3D, Apresentar > Foto realista > "Trazer as fotos prontas".
+
+As medidas e as cores são as do projeto na hora em que o pacote foi baixado. Mudou o projeto? Baixe outro pacote.

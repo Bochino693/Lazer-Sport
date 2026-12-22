@@ -1,6 +1,6 @@
-/* O arrumador numa linha de trabalho à parte: a tela não trava enquanto ele procura as plantas. */
-import { projetar } from "./motor.js";
+/* A cabeça da Arquiteta numa linha de trabalho à parte: a tela não trava enquanto ela pensa. */
+import { TAREFAS } from "./tarefas.js";
 self.onmessage = (e) => {
-  const { n, espaco, programa, catalogo, op } = e.data;
-  try { self.postMessage({ n, ideias: projetar(espaco, programa, catalogo, { ...op, aoAndar: (f) => self.postMessage({ n, andou: f }) }) }); } catch (erro) { self.postMessage({ n, erro: String((erro && erro.message) || erro) }); }
+  const { n, tarefa, pedido, catalogo } = e.data;
+  try { self.postMessage({ n, r: TAREFAS[tarefa](pedido, catalogo, (a) => self.postMessage({ n, andou: a })) }); } catch (erro) { console.error(erro); self.postMessage({ n, erro: String((erro && erro.message) || erro) }); }
 };

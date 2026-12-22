@@ -27,6 +27,7 @@
 import { TEMAS, ARTES, LOJAS_DA_VILA, NOMES_DAS_LOJAS, ESPORTES } from "./casa.js";
 import { sorteio } from "./motor.js";
 import { BLOCOS_DO_PARQUE, MODELOS_DO_PARQUE, MEDIDAS_DO_PARQUE, QUER_NO_PARQUE, montarParque, comporParque } from "./parque.js";
+import { BLOCOS_DO_MUNDO, MODELOS_DO_MUNDO, MEDIDAS_DO_MUNDO, QUER_NO_MUNDO, montarMundo, comporMundo } from "./mundo.js";
 
 const a3 = (v) => Math.round(v * 1000) / 1000, cm = (v) => (Math.round(v * 100) / 100).toFixed(2).replace(".", ",");
 export const MEDIDAS = { coluna: 0.09, travessa: 0.08, base: 0.1, modulo: 1.05, menor: 0.82, maior: 1.32, guarda: 1.02 };
@@ -54,10 +55,16 @@ export const BLOCOS = {
   muro: { nome: "Muro de ondas", camada: 2, w: 4, d: 1, min: [2, 1], icone: "bi-tsunami", cor: "#f97316", piso: 1, sobe: 1, sub: "ondas furadas do chão ao topo" },
   torre: { nome: "Torre", camada: 2, w: 1, d: 1, min: [1, 1], icone: "bi-building", cor: "#db2777", piso: 1, sobe: 1, sub: "sobe até o piso mais alto" },
 };
-Object.assign(BLOCOS, BLOCOS_DO_PARQUE);
-/** As famílias de blocos: o brinquedão (módulo de ~1 m, dois andares) e o parque de trampolins (módulo de ~2 m, um piso elevado). */
-const medidasDe = (area) => (area === "parque" ? MEDIDAS_DO_PARQUE : MEDIDAS);
-export const eDeBlocos = (area) => area === "blocos" || area === "parque";
+Object.assign(BLOCOS, BLOCOS_DO_PARQUE, BLOCOS_DO_MUNDO);
+/**
+ * As famílias de blocos: o brinquedão (módulo de ~1 m, dois andares), o parque de trampolins (módulo de ~2 m, um
+ * piso elevado) e o mundo de bolinhas (módulo de 1 m, formas soltas num mar). `aberta`: o vazio entre os blocos faz
+ * parte do brinquedo (corredor ou mar), então a malha não encolhe em volta deles.
+ */
+export const FAMILIAS = { blocos: { nome: "Brinquedão", V: MEDIDAS }, parque: { nome: "Parque de trampolins", V: MEDIDAS_DO_PARQUE, aberta: 1 }, mundo: { nome: "Mundo de bolinhas", V: MEDIDAS_DO_MUNDO, aberta: 1 } };
+export const medidasDe = (area) => (FAMILIAS[area] || FAMILIAS.blocos).V;
+export const eDeBlocos = (area) => area in FAMILIAS;
+export const eAberta = (area) => !!(FAMILIAS[area] || {}).aberta;
 export const blocosDa = (area) => Object.fromEntries(Object.entries(BLOCOS).filter(([, b]) => (b.fam || "blocos") === area));
 export const FECHOS = { "": "O do bloco", rede: "Rede", janela: "Janela em X", castelo: "Janela de castelo", marca: "Placa com o nome", furado: "Furado", discos: "Discos", estrelas: "Estrelas", liso: "Liso", aberto: "Aberto" };
 export const FUNDOS_DO_CAMPO = ["estadio", "torcida", "nenhum"];
@@ -83,14 +90,19 @@ export const vaoDe = (n, area) => { const V = medidasDe(area); return a3(n * V.m
 export const moduloDe = (o) => { const c = medidasDe(o.area).coluna; return [(o.w - c) / o.nx, (o.d - c) / o.nz]; };
 /** A malha de uma área esticada: os módulos ficam do tamanho certo e entram ou saem no fim. */
 export function ajustarMalha(o) {
-  const V = medidasDe(o.area), maior = o.area === "parque" ? V.maior : 1.24, menor = o.area === "parque" ? V.menor : 0.86;
+  const V = medidasDe(o.area), maior = eAberta(o.area) ? V.maior : 1.24, menor = eAberta(o.area) ? V.menor : 0.86;
   const certo = (v, n, usados) => { let q = Math.max(1, n || modulosEm(v, o.area)); while ((v - V.coluna) / q > maior) q++; while (q > Math.max(1, usados) && (v - V.coluna) / q < menor) q--; return q; };
   const l = o.blocos || [], ux = Math.max(1, ...l.map((b) => b.x + b.w)), uz = Math.max(1, ...l.map((b) => b.z + b.d)); o.nx = certo(o.w, o.nx, ux); o.nz = certo(o.d, o.nz, uz); return o;
 }
 /** Os blocos sozinhos, na família da área. */
-export const comporArea = (area, nx, nz, alto, quer, semente) => (area === "parque" ? comporParque(nx, nz, quer || {}, sorteio(semente * 11 + 5), (b, l) => cabeBloco(b, l, nx, nz)) : comporBlocos(nx, nz, alto, quer, semente));
-export const modelosDa = (area) => (area === "parque" ? MODELOS_DO_PARQUE : MODELOS_DE_BLOCOS);
-export const querDa = (area) => (area === "parque" ? QUER_NO_PARQUE : QUER);
+export const comporArea = (area, nx, nz, alto, quer, semente) => (area === "parque" ? comporParque(nx, nz, quer || {}, sorteio(semente * 11 + 5), (b, l) => cabeBloco(b, l, nx, nz)) : area === "mundo" ? comporMundo(nx, nz, quer || {}, sorteio(semente * 13 + 7), (b, l) => cabeBloco(b, l, nx, nz), alto) : comporBlocos(nx, nz, alto, quer, semente));
+export const modelosDa = (area) => (area === "parque" ? MODELOS_DO_PARQUE : area === "mundo" ? MODELOS_DO_MUNDO : MODELOS_DE_BLOCOS);
+export const querDa = (area) => (area === "parque" ? QUER_NO_PARQUE : area === "mundo" ? QUER_NO_MUNDO : QUER);
+/** O mundo de bolinhas a partir da área (o mesmo formato de montarBlocos). */
+export function montarOMundo(W, D, H, semente, op = {}) {
+  const nx = op.nx || modulosEm(W, "mundo"), nz = op.nz || modulosEm(D, "mundo"), lista = op.blocos ? op.blocos : comporArea("mundo", nx, nz, H, {}, semente);
+  return montarMundo(W, D, H, semente, limparBlocos(lista.filter((b) => (BLOCOS[b.t] || {}).fam === "mundo"), nx, nz), nx, nz, op);
+}
 /** O parque de trampolins a partir da área (o mesmo formato de montarBlocos). */
 export function montarOParque(W, D, H, semente, op = {}) {
   const nx = op.nx || modulosEm(W, "parque"), nz = op.nz || modulosEm(D, "parque"), lista = op.blocos ? op.blocos : comporArea("parque", nx, nz, H, {}, semente);
@@ -308,7 +320,17 @@ export const QUER = { campo: "Campo de futebol", lojas: "Lojinhas", muro: "Muro 
  * Os blocos para uma malha de nx × nz com o que a pessoa quer: `quer` = { itens: [chaves de QUER], lojas: [chaves] }.
  * Sem pedido, escolhe pelo tamanho e pela altura. A mesma semente dá o mesmo brinquedo. Vazio quando não cabe nada.
  */
-export function comporBlocos(nx, nz, alto = 3.2, quer = {}, semente = 1) {
+export function comporBlocos(nx, nz, alto = 3.2, quer = {}, semente = 1) { return comDescida(comporSo(nx, nz, alto, quer, semente), nx, nz, alto); }
+/** Quem sobe tem de descer: sem tobogã nem escorregador, abre lugar para um; se nem assim couber, o brinquedo fica só no térreo. */
+function comDescida(s, nx, nz, alto) {
+  const doAlto = (b) => camadasDe(b).some((c) => c === 1 || c === 2), certo = (l) => !montarBlocos(vaoDe(nx), vaoDe(nz), alto + 0.05, 1, { blocos: l, nx, nz, alto }).avisos.length; if (!s.some(doAlto) || (s.some((b) => b.t === "toboga" || b.t === "escorregador") && certo(s))) return s;
+  const tenta = (l) => { const alem = l.filter(doAlto), ops = []; for (const n of [2, 3]) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) ops.push([x, z, n, 1, "esq"], [x, z, n, 1, "dir"], [x, z, 1, n, "frente"]); for (const [x, z, w, d, vira] of ops) { const b = { t: "escorregador", x, z, w, d, vira }; if (!cabeBloco(b, l, nx, nz) || alem.some((o) => x < o.x + o.w && x + w > o.x && z < o.z + o.d && z + d > o.z)) continue; const r = [...l, b]; if (certo(r)) return r; } return null; };
+  /** Sem as células que `fora` marca: o bloco comprido encolhe, o que não encolhe sai. */
+  const abre = (fora) => s.flatMap((b) => { const c = celulas(b).filter(([i, k]) => !fora(i, k)); if (c.length === b.w * b.d) return [b]; const xs = c.map((q) => q[0]), zs = c.map((q) => q[1]); if (!c.length || b.t === "toboga" || b.t === "loja") return []; const n = { ...b, x: Math.min(...xs), z: Math.min(...zs) }; n.w = Math.max(...xs) - n.x + 1; n.d = Math.max(...zs) - n.z + 1; const B = BLOCOS[b.t]; return n.w * n.d === c.length && Math.max(n.w, n.d) >= Math.max(...B.min) && Math.min(n.w, n.d) >= Math.min(...B.min) ? [n] : []; });
+  const sobe = s.find((b) => BLOCOS[b.t].sobe) || s[0], longe = sobe.x + sobe.w / 2 > nx / 2 ? (n) => (i) => i < n : (n) => (i) => i >= nx - n; let r = tenta(s); for (const n of [2, 3]) if (!r && nx > n) r = tenta(abre(longe(n))); for (const n of [2, 3]) if (!r && nz > n) r = tenta(abre((i, k) => k >= nz - n)); if (r) return r;
+  const chao = s.filter((b) => BLOCOS[b.t].camada === 0 && b.t !== "escorregador"); return chao.length ? chao : [{ t: nx >= 2 && nz >= 2 ? "piscina" : "percurso", x: 0, z: 0, w: nx, d: nz }];
+}
+function comporSo(nx, nz, alto = 3.2, quer = {}, semente = 1) {
   const rnd = sorteio(semente * 7 + 3), pede = quer.itens && quer.itens.length ? new Set(quer.itens) : null, q = (k, senao) => (pede ? pede.has(k) : senao), s = [], por = (t, x, z, w, d, e) => { const n = { t, x, z, w, d, ...e }; if (cabeBloco(n, s, nx, nz)) { s.push(n); return true; } return false; };
   const temAlto = alto >= 3.05, lojas = quer.lojas && quer.lojas.length ? quer.lojas : ["salao", "cozinha", "mercadinho", "oficina", "petshop", "hospital"], pequenos = ["triangulos", "sacos", "rolos", "almofadas", "varas"].sort(() => rnd() - 0.5); let nP = 0;
   /** As brincadeiras de cima entre dois pontos de uma linha: `ao(u, comprimento, tipo, extra)` põe. */
@@ -316,10 +338,10 @@ export function comporBlocos(nx, nz, alto = 3.2, quer = {}, semente = 1) {
   /* dois andares: a piscina grande embaixo, os dois pisos em cima e a subida na ponta */
   if (alto >= 3.9 && nx >= 4 && nx <= 7 && nz >= 2 && nz <= 4 && !(pede && (pede.has("campo") || pede.has("lojas") || pede.has("muro")))) {
     const w = nx - 1, zs = nz - 1; por("subida", w, zs, 1, 1); por("piscina", 0, 0, w, nz, { entrada: "dir" }); if (nz >= 2) por("toboga", 0, 0, 2, 2, { vira: "tras" });
-    for (const n of [1, 2]) { if (n === 1) { por("piso", 0, 1, 1, 1, { n }); for (let i = 1; i < w; i++) por(i % 2 ? "almofadas" : "triangulos", i, zs, 1, 1, { n }); } else for (let k = 0; k < nz; k++) for (let i = 0; i < w; i++) por(k === zs && (i === 0 || i === w - 1) ? "piso" : ["sacos", "triangulos", "rolos"][(i + k) % 3], i, k, 1, 1, { n }); }
+    for (const n of [1, 2]) { if (n === 1) { for (let k = 1; k <= zs; k++) por("piso", 0, k, 1, 1, { n }); for (let i = 1; i < w; i++) por(i % 2 ? "almofadas" : "triangulos", i, zs, 1, 1, { n }); } else for (let k = 0; k < nz; k++) for (let i = 0; i < w; i++) por(k === zs && (i === 0 || i === w - 1) ? "piso" : ["sacos", "triangulos", "rolos"][(i + k) % 3], i, k, 1, 1, { n }); }
     por("escorregador", Math.max(0, w - 2), zs, Math.min(2, w), 1, { vira: "esq" }); return rnd() < 0.5 && !quer.semEspelho ? espelhar(s, nx) : s;
   }
-  const emL = nz >= 5 && nx >= 5, campo = temAlto && nx >= 7 && nz >= 3 && nz < 7 && q("campo", nz < 5 && nx >= 10), muro = temAlto && q("muro", emL || (nx >= 9 && nz >= 2 && !campo && rnd() < 0.4)), temTobo = q("toboga", true) && nz >= 2 && nx >= 4, cama = q("cama", !temAlto && nx >= 9) && nx >= 7 && nz >= 2, esc = q("escorregador", !temAlto && nx >= 7) && nz >= 2;
+  const emL = nz >= 5 && nx >= 5, campo = temAlto && nx >= 7 && nz >= 3 && nz < 7 && q("campo", nz < 5 && nx >= 10), muro = temAlto && q("muro", emL || (nx >= 9 && nz >= 2 && !campo && rnd() < 0.4)), temTobo = q("toboga", true) && nz >= 2 && nx >= 3, cama = q("cama", !temAlto && nx >= 9) && nx >= 7 && nz >= 2, esc = q("escorregador", !temAlto && nx >= 7) && nz >= 2;
   let fim = nx; if (cama) { por("cama", nx - 2, 0, 2, Math.min(2, nz)); fim -= 2; }
   por("subida", fim - 1, 0, 1, 1); let ini = 0; const naPiscina = q("piscina", !temAlto || (!emL && !campo && rnd() < 0.5));
   if (emL) { // o circuito em L: o braço vem pela esquerda até a frente
@@ -354,3 +376,5 @@ export const MODELOS_DE_BLOCOS = {
   estadio: { nome: "Campo com ondas por cima", sub: "8,5 × 4,3 m, altura 3,60", w: 8.5, d: 4.3, alto: 3.6, nx: 8, nz: 4, tema: "cidade", base: "grama", blocos: [
     { t: "campo", x: 3, z: 1, w: 5, d: 3, fundo: "torcida" }, { t: "ondas", x: 3, z: 0, w: 4, d: 1 }, { t: "piso", x: 7, z: 0, w: 1, d: 1 }, { t: "redonda", x: 2, z: 0, w: 1, d: 1 }, { t: "piso", x: 1, z: 0, w: 1, d: 1 }, { t: "toboga", x: 0, z: 0, w: 2, d: 2, vira: "frente" }] },
 };
+/** Põe um modelo pronto dentro da área `o`. */
+export function usarModelo(o, k) { const m = JSON.parse(JSON.stringify(modelosDa(o.area)[k])); Object.assign(o, { w: m.w, d: m.d, alto: m.alto, nx: m.nx, nz: m.nz, blocos: m.blocos, tema: m.tema }); delete o.andar; delete o.pintura; if (m.base) o.base = m.base; else delete o.base; return o; }

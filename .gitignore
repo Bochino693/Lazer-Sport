@@ -15,3 +15,8 @@ privado/
 gerador_apk/build/
 gerador_apk/dist/
 gerador_apk/*.spec
+
+# o Arquiteto 3D para Windows: o roteiro do Blender (cópia) e o ícone entram só na hora de compilar
+ferramentas/arquiteto/arquiteto-linux
+ferramentas/arquiteto/montar_no_blender.py
+ferramentas/arquiteto/rsrc_windows_*.syso

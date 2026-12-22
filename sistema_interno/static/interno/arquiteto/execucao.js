@@ -15,6 +15,10 @@
    e as pranchas dizem isso.
    ====================================================================== */
 
+import { BLOCOS_DO_MUNDO } from "./mundo.js";
+import { AVISO_MECANICO, circuitoDe, ligacoesDe, mecanismosDe, percursoDaEnergia, vidaDoModulo } from "./circuito.js";
+import { AVISO_ESCULTURAL, MATERIAIS, MUNDO, bolinhasDe, cadastroDe, cavaletesDe, fichaDaPeca, quemCarrega } from "./materiais.js";
+
 export const CRITERIOS = {
   diametro: 48.3, // mm, o tubo sem a espuma
   parede: 2.65, // mm
@@ -26,11 +30,13 @@ export const CRITERIOS = {
   peso: 0.35, // kN/m² do piso com a espuma
   ponto: 1.5, // kN, uma pessoa pesada no meio da travessa
   piso: 15, // mm, o painel do piso
+  dinamico: 1.5, // vezes o peso da peça que gira (partida, freio e balanço)
 };
 export const NOMES_DOS_CRITERIOS = {
   diametro: ["Diâmetro do tubo", "mm"], parede: ["Parede do tubo", "mm"], fy: ["Escoamento do aço (fy)", "MPa"], barra: ["Barra comercial", "m"],
   serra: ["Perda da serra", "mm"], desconto: ["Desconto da conexão, por ponta", "mm"], carga: ["Carga de uso nos pisos", "kN/m²"],
   peso: ["Peso do piso com espuma", "kN/m²"], ponto: ["Carga concentrada", "kN"], piso: ["Espessura do painel do piso", "mm"],
+  dinamico: ["Majoração da peça que gira", "×"],
 };
 const a3 = (v) => Math.round(v * 1000) / 1000;
 const RAD = Math.PI / 180;
@@ -58,7 +64,12 @@ const FABRICA = {
 };
 /** As peças compridas do parque: a medida e a pegada são comprimento × largura. */
 const COMPRIDAS = ["prova_ninja", "trave_duelo", "barra_radical", "trilho_tirolesa"];
-const daFabrica = (tipo) => FABRICA[tipo] || ["Z", tipo.charAt(0).toUpperCase() + tipo.slice(1).replace(/_/g, " "), "brincadeiras", "un"];
+/** As peças de sempre estão em FABRICA; as do mundo (e as que ainda não têm cadastro) vêm de materiais.js. */
+const daFabrica = (tipo, d) => { if (FABRICA[tipo]) return FABRICA[tipo]; const c = cadastroDe(tipo, d); return [c.letra, c.nome, c.processo, "un"]; };
+/** As do mundo que correm ao longo de z: a medida é largura × comprimento, com o topo atrás. */
+const DESCEM = { escorregador_largo: (d) => d.comprimento, escada_colorida: (d) => d.comprimento, pista_boia: (d) => d.comprimento + d.freio, passagem: (d) => d.comprimento };
+/** As que têm o comprimento em x e a largura em z. */
+const DEITADAS = ["lagarta", "tunel_fitas"], EM_LINHA = ["gradil", "varal"];
 
 /** A medida de uma peça como a fábrica lê (cm). */
 function medidaDaPeca({ tipo, d }) {
@@ -73,6 +84,20 @@ function medidaDaPeca({ tipo, d }) {
   if (tipo === "onda") return `${t(d.comprimento)} × ${t(d.largura)}`;
   if (tipo === "escorregador") return `${t(d.comprimento)} × ${t(d.largura)} · altura ${t(d.altura)}`;
   if (tipo === "rampa_rolos") return `${t(d.comprimento)} × ${t(d.largura)} · sobe ${t(d.altura)} · ${d.rolos} rolos`;
+  if (tipo === "tubo_curvo") return `Ø ${t(d.diametro)} · em ${t(d.largura)} × ${t(d.profundidade)} · altura ${t(d.altura)}`;
+  if (tipo === "escorregador_largo") return `${t(d.largura)} × ${t(d.comprimento)} · altura ${t(d.altura)} · ${Math.round(d.pistas)} pista${d.pistas > 1 ? "s" : ""}`;
+  if (tipo === "pista_boia") return `${t(d.largura)} × ${t(d.comprimento)} + freio de ${t(d.freio)} · altura ${t(d.altura)}`;
+  if (tipo === "escada_colorida") { const n = Math.max(2, Math.round(d.altura / 0.27)); return `${t(d.largura)} × ${t(d.comprimento)} · altura ${t(d.altura)} · ${n} degraus de ${t(d.altura / n)}`; }
+  if (tipo === "rede_suspensa") return `${t(d.largura)} × ${t(d.profundidade)} · barriga de ${t(d.flecha)}`;
+  if (tipo === "vulcao") return `Ø ${t(d.diametro)} na base · Ø ${t(d.topo)} no topo · altura ${t(d.altura)}`;
+  if (tipo === "tunel_giro") return `${t(d.largura)} × ${t(d.profundidade)} × ${t(d.altura)} · boca Ø ${t(d.diametro)}`;
+  if (DEITADAS.includes(tipo)) return `${t(d.comprimento)} × ${t(d.largura)} × ${t(d.altura)}`;
+  if (tipo === "passagem") return `vão de ${t(d.largura)} × ${t(d.altura)} · comprimento ${t(d.comprimento)}`;
+  if (tipo === "nave_chuva") return `Ø ${t(d.diametro)} · galeria Ø ${t(d.galeria * 2)} · topo a ${t(d.altura)}`;
+  if (tipo === "colunas_curvas") return `${Math.round(d.quantidade)} un · altura ${t(d.altura)}`;
+  if (!FABRICA[tipo] && d.diametro && d.largura && d.profundidade) return `Ø ${t(d.diametro)} · em ${t(d.largura)} × ${t(d.profundidade)} · altura ${t(d.altura)}`;
+  if (d.diametro && d.altura && !d.largura && !d.comprimento) return `Ø ${t(d.diametro)} × ${t(d.altura)}`;
+  if (d.diametro && !d.altura && !d.largura && !d.comprimento && !d.profundidade) return `Ø ${t(d.diametro)}`;
   if (d.diametro && d.profundidade) return `Ø ${t(d.diametro)} × ${t(d.profundidade)}`;
   if (d.diametro && d.comprimento) return `Ø ${t(d.diametro)} × ${t(d.comprimento)}`;
   const longa = COMPRIDAS.includes(tipo), l = longa ? d.comprimento : d.largura ?? d.comprimento, p = longa ? d.largura : d.profundidade, a = d.altura;
@@ -85,8 +110,8 @@ const areaDaPeca = ({ tipo, d }) => (tipo === "meio_piso" ? (d.largura * d.profu
 function pegada(pc) {
   if (pc.tipo === "tubo_s") return { x0: pc.p[0] - pc.d.desvio - pc.d.diametro / 2, x1: pc.p[0] + pc.d.desvio + pc.d.diametro / 2, z0: pc.p[2], z1: pc.p[2] + pc.d.avanco };
   if (pc.tipo === "espiral") { const R = pc.d.raio + pc.d.diametro / 2; return { x0: pc.p[0] - R, x1: pc.p[0] + R, z0: pc.p[2] - R, z1: pc.p[2] + R }; }
-  if (["disco", "argola", "wipeout"].includes(pc.tipo)) { const R = pc.d.diametro / 2; return { x0: pc.p[0] - R, x1: pc.p[0] + R, z0: pc.p[2] - R, z1: pc.p[2] + R }; }
-  const d = COMPRIDAS.includes(pc.tipo) ? { largura: pc.d.comprimento, profundidade: pc.d.largura } : pc.tipo === "tunel_tela" || pc.tipo === "tronco" ? { largura: pc.d.comprimento, profundidade: pc.d.diametro } : pc.tipo === "rede_v" || pc.tipo === "escorregador_onda" ? { largura: pc.d.comprimento, profundidade: pc.d.largura } : pc.tipo === "onda" ? { largura: pc.d.comprimento, profundidade: pc.d.largura } : pc.d, l = (d.largura ?? d.comprimento ?? d.diametro ?? 0.2) / 2, p = (d.profundidade ?? (pc.tipo === "rampa_rolos" || pc.tipo === "escorregador" ? d.largura : d.espessura) ?? 0.1) / 2;
+  if (["disco", "argola", "wipeout"].includes(pc.tipo) || (pc.d.diametro && !pc.d.largura && !pc.d.comprimento && !pc.d.profundidade)) { const R = pc.d.diametro / 2; return { x0: pc.p[0] - R, x1: pc.p[0] + R, z0: pc.p[2] - R, z1: pc.p[2] + R }; }
+  const d = EM_LINHA.includes(pc.tipo) ? { largura: pc.d.largura ?? pc.d.comprimento, profundidade: 0.06 } : !FABRICA[pc.tipo] && pc.d.comprimento && pc.d.diametro ? { largura: pc.d.comprimento, profundidade: pc.d.diametro } : pc.d.raio1 ? { largura: 2 * pc.d.raio1, profundidade: 2 * pc.d.raio1 } : DESCEM[pc.tipo] ? { largura: pc.d.largura, profundidade: DESCEM[pc.tipo](pc.d) } : DEITADAS.includes(pc.tipo) ? { largura: pc.d.comprimento, profundidade: pc.d.largura } : !FABRICA[pc.tipo] && pc.d.comprimento && pc.d.largura && !pc.d.profundidade ? { largura: pc.d.largura, profundidade: pc.d.comprimento } : COMPRIDAS.includes(pc.tipo) ? { largura: pc.d.comprimento, profundidade: pc.d.largura } : pc.tipo === "tunel_tela" || pc.tipo === "tronco" ? { largura: pc.d.comprimento, profundidade: pc.d.diametro } : pc.tipo === "rede_v" || pc.tipo === "escorregador_onda" ? { largura: pc.d.comprimento, profundidade: pc.d.largura } : pc.tipo === "onda" ? { largura: pc.d.comprimento, profundidade: pc.d.largura } : pc.d, l = (d.largura ?? d.comprimento ?? d.diametro ?? 0.2) / 2, p = (d.profundidade ?? (pc.tipo === "rampa_rolos" || pc.tipo === "escorregador" ? d.largura : d.espessura) ?? 0.1) / 2;
   const [hx, hz] = pc.tipo === "rampa_rolos" || pc.tipo === "escorregador" ? [d.comprimento / 2, d.largura / 2] : pc.tipo === "degraus_espuma" ? [(Math.round(d.degraus || 1) * 0.3) / 2, d.largura / 2] : [l, p];
   const c = Math.abs(Math.cos(pc.r * RAD)), s = Math.abs(Math.sin(pc.r * RAD)), ex = hx * c + hz * s, ez = hx * s + hz * c;
   return { x0: pc.p[0] - ex, x1: pc.p[0] + ex, z0: pc.p[2] - ez, z1: pc.p[2] + ez };
@@ -129,9 +154,24 @@ export function modeloDaEstrutura(est, criterios) {
   const colunas = pecas.filter((p) => p.tipo === "coluna");
   let barrasDe = pecas.filter((p) => p.tipo === "barra");
   if (!barrasDe.length && colunas.length) barrasDe = travessasDosPisos(pecas, colunas);
-  const eixosX = juntarValores(colunas.map((p) => p.p[0]), 0.2).map((x, i) => ({ nome: letra(i), x }));
-  const eixosZ = juntarValores(colunas.map((p) => p.p[2]), 0.2).map((z, i) => ({ nome: String(i + 1), z }));
+  const mods = est.modulos || [], mundo = !!mods.length && mods.every((m) => BLOCOS_DO_MUNDO[m.tipo]), dentroDe = (x, z) => mods.findIndex((m) => x > m.x0 - 0.02 && x < m.x1 + 0.02 && z > m.z0 - 0.02 && z < m.z1 + 0.02);
+  const longeDe = (m, x, z) => Math.hypot(Math.max(m.x0 - x, 0, x - m.x1), Math.max(m.z0 - z, 0, z - m.z1));
+  /** O bloco da peça: o que a contém; a que sai um pouco para fora (o portal, em cima da borda) é do bloco mais perto. */
+  const maisPerto = (x, z) => { const i = dentroDe(x, z); if (i >= 0) return i; let r = -1, d = 0.9; mods.forEach((m, k) => { const q = longeDe(m, x, z); if (q < d) { d = q; r = k; } }); return r; };
+  /* De quem é cada tubo do mundo. O pé e a travessa em cima da divisa de dois blocos são de quem tem travessa chegando neles, não do primeiro da lista. */
+  const donoDe = new Map(); if (mundo) {
+    const cand = (x, z) => mods.map((m, i) => (longeDe(m, x, z) < 0.12 ? i : -1)).filter((i) => i >= 0), T = barrasDe.map((p) => { const m = p.d.comprimento / 2, dx = Math.cos(p.r * RAD) * m, dz = -Math.sin(p.r * RAD) * m; return { p, y: p.p[1], pontas: [[p.p[0] - dx, p.p[2] - dz], [p.p[0] + dx, p.p[2] + dz]], c: cand(p.p[0], p.p[2]) }; }), toca = (t, x, z) => t.pontas.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.1);
+    for (const t of T) t.dono = t.c.length === 1 ? t.c[0] : -1; const certas = T.filter((t) => t.dono >= 0), quem = ([x, z], y) => new Set(certas.filter((t) => Math.abs(t.y - y) < 0.2 && toca(t, x, z)).map((t) => t.dono));
+    for (const t of T.filter((t) => t.dono < 0)) { const [A, B] = t.pontas.map((q) => quem(q, t.y)), k = t.c.find((i) => A.has(i) && B.has(i)); t.dono = k ?? maisPerto(t.p.p[0], t.p.p[2]); }
+    for (const t of T) donoDe.set(t.p, t.dono); for (const p of colunas) { const n = cand(p.p[0], p.p[2]).map((k) => [k, T.filter((t) => t.dono === k && toca(t, p.p[0], p.p[2])).length]).sort((a, b) => b[1] - a[1]); donoDe.set(p, n.length && n[0][1] ? n[0][0] : maisPerto(p.p[0], p.p[2])); }
+  }
+  // no mundo cada brinquedo tem a estrutura dele: os eixos são a malha dos módulos e o pé leva o número do bloco (3.1, 3.2...)
+  const chao = mundo && est.nx && est.ocupacao && est.ocupacao.chao[0], linhasDe = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a3(a + ((b - a) * i) / n));
+  const eixosX = (chao ? linhasDe(chao.x0, chao.x1, est.nx) : juntarValores(colunas.map((p) => p.p[0]), 0.2)).map((x, i) => ({ nome: letra(i), x }));
+  const eixosZ = (chao ? linhasDe(chao.z0, chao.z1, est.nz) : juntarValores(colunas.map((p) => p.p[2]), 0.2)).map((z, i) => ({ nome: String(i + 1), z }));
+  const pes = mundo ? mods.flatMap((_, i) => colunas.filter((p) => donoDe.get(p) === i).sort((a, b) => a.p[2] - b.p[2] || a.p[0] - b.p[0]).map((p, k) => ({ x: p.p[0], z: p.p[2], nome: `${i + 1}.${k + 1}` }))) : [];
   const eixo = (x, z) => {
+    if (pes.length) return pes.reduce((m, p) => (Math.hypot(p.x - x, p.z - z) < Math.hypot(m.x - x, m.z - z) ? p : m), pes[0]).nome;
     const mais = (l, k, v) => l.reduce((m, e) => (Math.abs(e[k] - v) < Math.abs(m[k] - v) ? e : m), l[0]);
     return eixosX.length ? mais(eixosX, "x", x).nome + mais(eixosZ, "z", z).nome : "";
   };
@@ -145,17 +185,17 @@ export function modeloDaEstrutura(est, criterios) {
   for (const p of colunas) {
     // a coluna emenda no eixo da travessa de cada andar, dentro da conexão, como nos dois .3ds da fábrica
     const topo = p.p[1] + p.d.altura, cortes = [p.p[1]];
-    for (const y of lances) { const e = a3(y); if (e > cortes[cortes.length - 1] + 0.5 && topo - e > 0.3) cortes.push(e); }
+    if (!mundo) for (const y of lances) { const e = a3(y); if (e > cortes[cortes.length - 1] + 0.5 && topo - e > 0.3) cortes.push(e); }
     cortes.push(a3(topo));
     for (let i = 0; i < cortes.length - 1; i++) {
       const a = cortes[i], b = cortes[i + 1];
-      barras.push({ papel: topo - p.p[1] < 0.35 ? "pe" : "coluna", a: [p.p[0], a, p.p[2]], b: [p.p[0], b, p.p[2]], eixo: a3(b - a), corte: a3(b - a), dia: p.d.diametro, cor: p.cor, lance: i, no: eixo(p.p[0], p.p[2]) });
+      barras.push({ papel: topo - p.p[1] < 0.35 ? "pe" : "coluna", a: [p.p[0], a, p.p[2]], b: [p.p[0], b, p.p[2]], eixo: a3(b - a), corte: a3(b - a), dia: p.d.diametro, cor: p.cor, lance: i, bloco: donoDe.get(p), no: eixo(p.p[0], p.p[2]) });
     }
   }
   for (const p of barrasDe) {
     const m = p.d.comprimento / 2, dx = Math.cos(p.r * RAD) * m, dz = -Math.sin(p.r * RAD) * m, y = a3(p.p[1] + p.d.diametro / 2);
     const a = [a3(p.p[0] - dx), y, a3(p.p[2] - dz)], b = [a3(p.p[0] + dx), y, a3(p.p[2] + dz)];
-    barras.push({ papel: "travessa", a, b, eixo: a3(p.d.comprimento), corte: a3(p.d.comprimento - (2 * c.desconto) / 1000), dia: p.d.diametro, cor: p.cor, lance: lanceDe(y), no: `${eixo(a[0], a[2])}–${eixo(b[0], b[2])}`, y });
+    barras.push({ papel: "travessa", a, b, eixo: a3(p.d.comprimento), corte: a3(p.d.comprimento - (2 * c.desconto) / 1000), dia: p.d.diametro, cor: p.cor, lance: lanceDe(y), bloco: donoDe.get(p), no: `${eixo(a[0], a[2])}–${eixo(b[0], b[2])}`, y });
   }
   for (const p of pecas.filter((x) => x.tipo === "rampa_rolos")) {
     const c2 = Math.cos(p.r * RAD), s2 = Math.sin(p.r * RAD), dia = 0.1, L = p.d.comprimento, H = p.d.altura;
@@ -171,19 +211,19 @@ export function modeloDaEstrutura(est, criterios) {
     const doPapel = barras.filter((b) => b.papel === papel), cortes = [...new Set(doPapel.map((b) => mm(b.corte)))].sort((a, b) => b - a);
     for (const b of doPapel) b.marca = LETRA_DO_PAPEL[papel] + (cortes.indexOf(mm(b.corte)) + 1);
   }
-  barras.forEach((b, i) => { b.id = "b" + i; });
+  barras.forEach((b, i) => { b.id = "b" + i; b.bloco = b.bloco ?? maisPerto((b.a[0] + b.b[0]) / 2, (b.a[2] + b.b[2]) / 2); });
 
   /* as outras peças, com a marca e o módulo onde ficam */
-  const modulos = est.modulos || [];
+  const modulos = mundo ? mods.map((x, i) => ({ ...x, vida: vidaDoModulo(est, i) })) : mods;
   const outras = pecas.filter((p) => !["coluna", "barra"].includes(p.tipo));
   const porLetra = new Map();
   const saida = outras.map((p, i) => {
-    const [L, nome, processo, unidade] = daFabrica(p.tipo), medida = medidaDaPeca(p);
+    const [L, nome, processo, unidade] = daFabrica(p.tipo, p.d), medida = medidaDaPeca(p), novo = !FABRICA[p.tipo];
     if (!porLetra.has(L)) porLetra.set(L, []);
     const chaves = porLetra.get(L), k = p.tipo + "|" + medida;
     if (!chaves.includes(k)) chaves.push(k);
-    const m = modulos.find((x) => p.p[0] >= x.x0 - 0.02 && p.p[0] <= x.x1 + 0.02 && p.p[2] >= x.z0 - 0.3 && p.p[2] <= x.z1 + 0.6);
-    return { ...p, id: "p" + i, marca: L + (chaves.indexOf(k) + 1), nome, medida, processo, unidade, area: unidade === "m2" ? a3(areaDaPeca(p)) : 0, modulo: m ? m.nome : "", pegada: pegada(p) };
+    const b = mundo && (p.tipo === "caixa_areia" || !["borda", "cerco", "encher", "base"].includes(processo)) ? maisPerto(p.p[0], p.p[2]) : -1, m = mundo ? modulos[b] : modulos.find((x) => p.p[0] >= x.x0 - 0.02 && p.p[0] <= x.x1 + 0.02 && p.p[2] >= x.z0 - 0.3 && p.p[2] <= x.z1 + 0.6);
+    return { ...p, id: "p" + i, marca: L + (chaves.indexOf(k) + 1), nome, medida, processo, unidade, area: unidade === "m2" ? a3(areaDaPeca(p)) : 0, modulo: m ? m.nome : "", bloco: b, pegada: pegada(p), ficha: fichaDaPeca({ tipo: p.tipo, d: p.d, marca: L, mundo: novo }) };
   });
 
   /* os nós: quantas travessas chegam em cada coluna, em cada lance */
@@ -205,12 +245,15 @@ export function modeloDaEstrutura(est, criterios) {
   const xs = saida.flatMap((p) => [p.pegada.x0, p.pegada.x1]).concat(colunas.flatMap((p) => [p.p[0] - p.d.diametro / 2, p.p[0] + p.d.diametro / 2]));
   const zs = saida.flatMap((p) => [p.pegada.z0, p.pegada.z1]).concat(colunas.flatMap((p) => [p.p[2] - p.d.diametro / 2, p.p[2] + p.d.diametro / 2]));
   const caixa = { x0: a3(Math.min(...xs)), x1: a3(Math.max(...xs)), z0: a3(Math.min(...zs)), z1: a3(Math.max(...zs)), h: a3(Math.max(0.1, est.altura || 0, ...colunas.map((p) => p.p[1] + p.d.altura), ...saida.map((p) => p.p[1] + (p.d.altura || 0)))) };
-  const m = { eixosX, eixosZ, barras, pecas: saida, nos: listaNos, conexoes, bases, montantes: colunas.filter((p) => p.p[1] >= 0.2).map((p) => ({ x: p.p[0], z: p.p[2], y: p.p[1], h: p.d.altura })), suspensas: [...new Set(colunas.filter((p) => p.p[1] >= 0.2).map((p) => eixo(p.p[0], p.p[2])))].filter((e) => !bases.some((b) => b.eixo === e)), lances, modulos, caixa, criterios: c, titulo: est.titulo || "Estrutura", regras: est.regras || [] };
+  const m = { eixosX, eixosZ, barras, pecas: saida, nos: listaNos, conexoes, bases, montantes: colunas.filter((p) => p.p[1] >= 0.2).map((p) => ({ x: p.p[0], z: p.p[2], y: p.p[1], h: p.d.altura })), suspensas: [...new Set(colunas.filter((p) => p.p[1] >= 0.2).map((p) => eixo(p.p[0], p.p[2])))].filter((e) => !bases.some((b) => b.eixo === e)), lances, modulos, caixa, criterios: c, titulo: est.titulo || "Estrutura", regras: est.regras || [], mundo, malha: chao ? { x0: chao.x0, x1: chao.x1, z0: chao.z0, z1: chao.z1, nx: est.nx, nz: est.nz } : null };
+  m.esculturais = [...new Set(saida.filter((p) => p.ficha.escultural).map((p) => p.nome))];
+  if (mundo) { m.ligacoes = ligacoesDe(est); m.circuito = circuitoDe(est); m.mecanismos = mecanismosDe(est); m.energia = percursoDaEnergia(est, caixa); m.cargas = cargasProprias(m); }
   // o tubo retangular do parque: a medida é a da fábrica e a parede é a primeira em que tudo passa
   if (est.tubo) for (const parede of est.tubo.paredes) { c.parede = parede; if (!calcular(m, { ...c }).reprovadas) break; }
   m.corte = planoDeCorte(barras, c);
   m.materiais = materiais(m);
-  m.etapas = processos(m);
+  m.etapas = mundo ? processosDoMundo(m) : processos(m);
+  m.peso = { estrutura: Math.round(m.corte.metros * pesoDoTubo(c)), pecas: Math.round(saida.filter((p) => p.ficha.material !== "bolinhas" && p.ficha.material !== "areia").reduce((s, p) => s + p.ficha.peso, 0)) };
   m.calculo = calcular(m);
   return m;
 }
@@ -254,14 +297,25 @@ function materiais(m) {
   if (tubo) {
     por("Estrutura", `Tubo ${nomeDoTubo(c)}`, m.corte.barras, `barras de ${br(c.barra, 0)} m`, `${br(tubo, 1)} m cortados · ${br(tubo * pesoDoTubo(c), 0)} kg`);
     for (const n of m.conexoes) por("Estrutura", `Conexão: ${n.nome}`, n.qtd, "un", "modelo da conexão a confirmar");
-    por("Estrutura", "Base de coluna", m.bases.length, "un", "fixação no piso a confirmar");
-    por("Acabamento", "Espuma tubular", Math.ceil(tubo * 1.05), "m", "com 5% de perda");
+    por("Estrutura", c.ret ? "Sapata de aço da coluna" : "Base de coluna", m.bases.length, "un", c.ret ? "150 × 150 × 8 mm, 4 furos; fixação a confirmar" : "fixação no piso a confirmar");
+    por("Acabamento", c.ret ? `Espuma com capa para tubo ${c.ret[0]} × ${c.ret[1]}` : "Espuma tubular", Math.ceil(tubo * 1.05), "m", "com 5% de perda");
   }
-  const grupos = { pisos: "Pisos", redes: "Redes e painéis", brincadeiras: "Brincadeiras", descidas: "Descidas", chao: "Piscinas, camas e degraus", acabamento: "Acabamento", base: "Pisos" };
+  const grupos = { pisos: "Pisos", redes: "Redes e painéis", brincadeiras: "Brincadeiras", descidas: "Descidas", chao: "Piscinas, camas e degraus", acabamento: "Acabamento", base: "Pisos", borda: "Borda e entrada", casca: "Formas e cascas", ligacao: "Ligações do circuito alto", guarda: "Subidas, redes e guarda-corpos", cerco: "Borda e entrada", soltos: "Brinquedos do mar", eletrica: "Elétrica", encher: "Recheio" };
   const mapa = new Map();
   for (const p of m.pecas) { if (!mapa.has(p.marca)) mapa.set(p.marca, { ...p, qtd: 0, soma: 0 }); const x = mapa.get(p.marca); x.qtd++; x.soma += p.area; }
   for (const p of [...mapa.values()].sort((a, b) => a.marca.localeCompare(b.marca, "pt-BR", { numeric: true }))) por(grupos[p.processo] || "Outros", `${p.marca} · ${p.nome} · ${p.medida} cm`, p.qtd, "un", p.soma ? `${br(p.soma)} m²` : "");
+  if (m.mundo) for (const i of insumos(m)) por("Insumos (estimativa)", i.nome, i.qtd, i.unidade, i.obs);
   return linhas;
+}
+/** O que comprar de cada material, pela superfície e pelo volume das peças: [{ nome, qtd, unidade, obs }]. */
+export function insumos(m) {
+  const soma = (k, f) => m.pecas.filter((p) => p.ficha.material === k).reduce((s, p) => s + f(p), 0), area = (k) => soma(k, (p) => p.ficha.superficie), vol = (k) => soma(k, (p) => p.ficha.volume), l = [], por = (nome, v, unidade, obs, dez = 0) => { if (v > 0) l.push({ nome, qtd: dez ? Math.ceil(v / dez) * dez : Math.ceil(v), unidade, obs }); };
+  const F = area("fibra"), P = area("painel"), E = vol("espuma"); por("Manta de fibra de vidro 450 g/m²", F * 5 * 1.1, "m²", "5 camadas e 10% de perda", 5); por("Resina de laminação", F * 5.6 * 1.1, "kg", "resina com retardante de chama", 5); por("Gel coat nas cores do projeto", F * 0.7, "kg", "uma demão de 0,5 mm");
+  por("Chapa de 18 mm (compensado naval ou PEAD)", (area("chapa") * 1.3) / 3.52, "chapas de 2,20 × 1,60 m", "com 30% de recorte"); por("Compensado de 15 mm dos pisos e degraus", (P * 1.15) / 3.52, "chapas de 2,20 × 1,60 m", "com 15% de recorte"); por("Espuma D33", E * 1.1, "m³", "com 10% de perda");
+  por("Capa vinílica com laudo", (E * 10 + P * 1.2) * 1.1, "m²", "peças de espuma e pisos", 5); por("Lona vinílica", area("lona") * 1.15, "m²", "saias, túnel e teto"); por("Rede de proteção", area("rede") * 1.15, "m²", "malha de 4,5 cm"); por("Rede de corda de 12 mm", area("corda") * 1.1, "m²", "malha de 10 cm");
+  por("Cavaletes de tubo das descidas", m.pecas.reduce((s, p) => s + p.ficha.cavaletes, 0), "un", "quadro de tubo 60 × 80 com sapata"); por("Guarda-corpo de tubo", soma("tubo", (p) => p.d.largura || p.d.comprimento || 0), "m", "corrimão a 95 cm"); por("Pontos de elétrica com DR", soma("eletrica", () => 1), "un", "tomada fora do mar");
+  for (const p of m.pecas.filter((x) => x.tipo === "mar_bolinhas")) { const cs = String(p.texto || "").split(" ").filter(Boolean), n = bolinhasDe(p.d); por("Bolinhas de 7 cm", n * 1.05, "un", `${cs.length || 1} cores em partes iguais; 5% de reserva`, 500); }
+  por("Areia lavada", soma("areia", (p) => p.ficha.peso), "kg", "conferir o peso no piso do imóvel", 50); return l;
 }
 /** As peças juntas por marca: [{ marca, nome, medida, qtd, area }]. */
 export function porMarca(pecas) {
@@ -315,6 +369,45 @@ function processos(m) {
   return e;
 }
 
+/** O mundo de bolinhas: borda e base, a estrutura de cada bloco, os pisos, as formas, os brinquedos, a luz e, por último, as bolinhas. */
+function processosDoMundo(m) {
+  const e = [], c = m.criterios, ids = (l) => l.map((x) => x.id), do_ = (...k) => m.pecas.filter((p) => k.includes(p.processo)), de = (mat) => m.pecas.filter((p) => p.ficha.material === mat && p.processo !== "encher"), n = (l, um, dois) => `${l.length} ${l.length === 1 ? um : dois}`, kg = (l) => l.reduce((s, p) => s + p.ficha.peso, 0);
+  const por = (fase, titulo, x) => { if (x.vazio) return; delete x.vazio; e.push({ codigo: (fase === "fabrica" ? "F" : "M") + (e.filter((y) => y.fase === fase).length + 1), fase, titulo, texto: "", fazer: [], conferir: [], ferramentas: [], barras: [], pecas: [], ...x }); }, tem = m.barras.length > 0;
+  const nomes = (l) => { const q = new Map(); for (const p of l) q.set(p.nome, (q.get(p.nome) || 0) + 1); const k = [...q]; return k.slice(0, 4).map(([t, v]) => `${v} × ${t.toLowerCase().replace(" em s", " em S")}`).join(", ") + (k.length > 4 ? ` e mais ${k.length - 4}` : ""); }, avisa = (l) => (l.some((p) => p.ficha.escultural) ? [AVISO_ESCULTURAL] : []);
+  /* ------ na fábrica: um material de cada vez */
+  por("fabrica", "Corte dos tubos", { vazio: !tem, desenho: "corte", texto: `${m.barras.length} peças em ${m.corte.barras} barras de ${br(c.barra, 0)} m, com ${Math.round(m.corte.aproveitamento * 100)}% de aproveitamento.`, fazer: [`Conferir o tubo recebido: ${nomeDoTubo(c)}.`, "Cortar na ordem do plano, da peça maior para a menor.", "Marcar cada peça na hora (C1, T2...) a 10 cm da ponta."], conferir: ["Comprimento com tolerância de ± 1 mm.", "Corte no esquadro (90°)."], ferramentas: ["Serra de fita ou policorte", "Trena", "Esquadro"], barras: ids(m.barras) });
+  por("fabrica", "Solda, sapatas e pintura", { vazio: !tem, desenho: "conexoes", texto: `${n(m.bases, "pé", "pés")} com sapata e ${n(m.nos, "nó", "nós")} de travessa.`, fazer: ["Soldar a sapata de 150 × 150 × 8 mm no pé e a chapa de topo em cada ponta de travessa.", "Furar em gabarito, tirar a rebarba e pintar a pó.", "Montar uma mesa de prova antes de liberar o lote."], conferir: ["A travessa fecha no pé sem forçar.", "Solda cheia, sem respingo nem ponta."], ferramentas: ["Solda MIG", "Furadeira de bancada", "Gabarito de furo"], barras: ids(m.barras) });
+  const F = de("fibra"), partes = F.reduce((s, p) => s + p.ficha.partes, 0); por("fabrica", "Modelos e moldes da fibra", { vazio: !F.length, desenho: "chapas", texto: `${nomes(F)}: cerca de ${partes} moldes.`, fazer: MATERIAIS.fibra.como.slice(0, 2).concat("Marcar no molde as bocas, as janelas e os pontos de fixação."), conferir: ["Cada parte passa na porta e no elevador do local (medir antes).", "Medida do modelo igual à da folha da peça."], ferramentas: ["CNC de espuma ou plaina", "Massa e lixadeira", "Cera desmoldante"], pecas: ids(F) });
+  por("fabrica", "Laminação, estrutura interna e pintura", { vazio: !F.length, desenho: "chapas", texto: `${br(F.reduce((s, p) => s + p.ficha.superficie, 0), 0)} m² de fibra, cerca de ${Math.round(kg(F))} kg com a estrutura interna.`, fazer: ["Gel coat na cor do projeto e 5 camadas de manta de 450 g/m².", "Colar as costelas de tubo e as porcas de fixação antes da última camada.", "Lixar as bordas, dar polimento e fechar a montagem de prova."], conferir: MATERIAIS.fibra.conferir, ferramentas: ["Rolo de laminação", "Máscara e exaustão", "Politriz"], pecas: ids(F) });
+  const C = de("chapa"); por("fabrica", "Chapas recortadas", { vazio: !C.length, desenho: "chapas", texto: `${nomes(C)}.`, fazer: MATERIAIS.chapa.como, conferir: MATERIAIS.chapa.conferir, ferramentas: ["Router CNC", "Tupia", "Cabine de pintura"], pecas: ids(C) });
+  const P = de("painel"); por("fabrica", "Pisos, meios pisos e degraus", { vazio: !P.length, desenho: "chapas", texto: `${n(P, "peça", "peças")}, ${br(P.reduce((s, p) => s + p.ficha.superficie, 0), 1)} m².`, fazer: MATERIAIS.painel.como, conferir: MATERIAIS.painel.conferir, ferramentas: ["Serra circular", "Tupia", "Grampeador pneumático"], pecas: ids(P) });
+  const E = de("espuma"); por("fabrica", "Espuma e capas", { vazio: !E.length, desenho: "chapas", texto: `${nomes(E)}.`, fazer: MATERIAIS.espuma.como, conferir: MATERIAIS.espuma.conferir, ferramentas: ["Serra de espuma ou fio quente", "Máquina de costura industrial"], pecas: ids(E) });
+  const R = de("rede").concat(de("corda"), de("lona")); por("fabrica", "Redes, cordas e lonas", { vazio: !R.length, desenho: "chapas", texto: `${nomes(R)}.`, fazer: ["Cortar cada rede e cada lona no vão da folha, com a sobra da borda.", "Reforçar a borda com corda ou bainha dupla.", "Pôr olhais e ilhoses a cada 50 cm."], conferir: MATERIAIS.rede.conferir, ferramentas: ["Agulha de rede", "Máquina de costura industrial", "Prensa de ilhós"], pecas: ids(R) });
+  const T = de("tubo").concat(de("cama")); por("fabrica", "Guarda-corpos e quadros de tubo", { vazio: !T.length, desenho: "chapas", texto: `${nomes(T)}.`, fazer: MATERIAIS.tubo.como, conferir: ["Altura do corrimão de 95 cm ou mais.", ...MATERIAIS.tubo.conferir], ferramentas: ["Curvadora", "Solda MIG", "Pintura a pó"], pecas: ids(T) });
+  const X = de("eletrica"); por("fabrica", "Elétrica na bancada", { vazio: !X.length, desenho: "lista", texto: `${nomes(X)}.`, fazer: MATERIAIS.eletrica.como, conferir: MATERIAIS.eletrica.conferir, ferramentas: ["Multímetro", "Alicate de crimpar"], pecas: ids(X) });
+  const mec = (m.mecanismos || []).filter((k) => k.motor); por("fabrica", "Motores e sopradores na bancada", { vazio: !mec.length, desenho: "lista", texto: `${mec.map((k) => k.nome).join(", ")}.`, fazer: ["Receber do responsável técnico o motor, o redutor e o soprador já dimensionados.", "Montar cada conjunto na bancada, com tampa, embreagem e fim de curso.", "Rodar 24 horas e medir barulho e temperatura."], conferir: ["Para no botão de parada e quando alguém segura.", "Tampas só abrem com ferramenta.", AVISO_MECANICO], ferramentas: ["Bancada de teste", "Multímetro", "Tacômetro"] });
+  por("fabrica", "Separação por etapa e embarque", { desenho: "lista", texto: "Cada etapa da montagem sai num lote com o número dela.", fazer: ["Separar os tubos e as peças por etapa (M1, M2...): o que entra primeiro sai primeiro do caminhão.", "Embalar a fibra em manta, sem empilhar.", "Pôr a folha da etapa em cada lote."], conferir: ["Os lotes fecham com a lista de cada etapa.", "Ferragens contadas e com 5% de reserva."], ferramentas: ["Etiquetas", "Manta e filme de embalagem"], barras: ids(m.barras), pecas: ids(m.pecas) });
+  /* ------ no local */
+  por("montagem", "Marcação no piso", { desenho: "base", texto: `${tem ? `${n(m.bases, "pé", "pés")} e o contorno de ` : "O contorno de "}${n(m.modulos, "bloco", "blocos")}, a partir do canto ${m.eixosX[0].nome}${m.eixosZ[0].nome}.`, fazer: ["Conferir o nível, o esquadro e a carga que o piso do imóvel aguenta.", "Riscar a malha de módulos da prancha e o contorno de cada bloco.", ...(tem ? ["Marcar o centro de cada pé (1.1, 1.2...)."] : [])], conferir: ["As duas diagonais com a mesma medida (± 5 mm).", "Faixa livre em volta e saída desimpedida."], ferramentas: ["Nível a laser", "Trena de 20 m", "Linha de marcar"], pecas: ids(do_("base")) });
+  por("montagem", "Borda macia e entrada", { vazio: !do_("borda").length, desenho: "iso", texto: `${nomes(do_("borda"))}.`, fazer: ["Limpar o piso e estender o forro de proteção.", "Assentar a borda pelo fundo e pelos lados.", "Deixar o trecho da frente solto, para passar a carga, e fechar antes de encher."], conferir: ["Nenhuma fresta entre os trechos.", "A borda não sai do lugar com o empurrão de um adulto."], ferramentas: ["Furadeira", "Trena"], pecas: ids(do_("borda")) });
+  const ordem = m.modulos.map((x, i) => [x, i]).sort((a, b) => a[0].z0 - b[0].z0 || a[0].x0 - b[0].x0), T0 = (x) => (x.vida ? x.vida.nome : x.nome.replace(/:.*/, ""));
+  for (const [x, i] of ordem) { const b = m.barras.filter((k) => k.bloco === i), cols = b.filter((k) => k.papel === "coluna" || k.papel === "pe"); por("montagem", `Estrutura · ${T0(x)}`, { vazio: !b.length, bloco: i, desenho: "iso", texto: `${n(cols, "pé", "pés")} e ${n(b.filter((k) => !cols.includes(k)), "travessa", "travessas")}, bloco ${i + 1}.`, fazer: [`Pôr os pés nos pontos ${i + 1}.1 a ${i + 1}.${cols.length}.`, "Ligar as travessas de cima e depois as da subida, sem apertar de vez.", "Esquadrejar, chumbar as sapatas e dar o aperto final."], conferir: ["Prumo dos pés (até 3 mm por metro).", "Travessas no nível e diagonais iguais."], ferramentas: ["Chave de impacto", "Nível de bolha", "Escada", "Capacete"], barras: ids(b) }); }
+  por("montagem", "Pisos e subidas por dentro", { vazio: !do_("pisos").length, desenho: "iso", texto: `${n(do_("pisos"), "painel", "painéis")}.`, fazer: ["Começar pelos meios pisos, de baixo para cima.", "Apoiar cada painel no quadro dele e aparafusar por baixo.", "Cobrir os parafusos."], conferir: ["O piso não balança nem range com uma pessoa em cima.", "Frestas menores que 8 mm ou maiores que 25 mm (a confirmar com a norma)."], ferramentas: ["Parafusadeira", "Chave Allen"], pecas: ids(do_("pisos")) });
+  for (const [x, i] of ordem) { const l = do_("casca", "descidas").filter((p) => p.bloco === i), maior = Math.max(0, ...l.map((p) => p.ficha.peso / p.ficha.partes)), so = l.length === 1; por("montagem", `${l.some((p) => p.ficha.material === "fibra") ? "Fibra" : "Forma"} · ${T0(x)}`, { vazio: !l.length, bloco: i, desenho: "iso", texto: `${so ? `${l[0].ficha.partes} ${l[0].ficha.partes > 1 ? "partes" : "parte"}` : nomes(l)}, bloco ${i + 1}. A parte mais pesada tem cerca de ${Math.round(maior)} kg: ${quemCarrega(maior)}.`, fazer: ["Montar as partes no chão e conferir as emendas.", l.some((p) => p.processo === "descidas") ? "Erguer pela boca, prender no andar e só então apoiar o pé." : "Erguer, vestir na estrutura e aparafusar por dentro, de baixo para cima.", "Fechar as emendas e cobrir os parafusos."], conferir: [l.some((p) => p.processo === "descidas") ? "Emendas lisas no sentido da descida e chegada livre." : "Nenhuma fresta, quina viva ou ponta aparente.", ...avisa(l)], ferramentas: [maior > 100 ? "Talha ou guincho" : "Cintas de içar", "Parafusadeira", "Escada"], pecas: ids(l) }); }
+  const L = do_("ligacao"), nomeDe = (i) => T0(m.modulos[i]); por("montagem", "Ligações do circuito alto", { vazio: !L.length && !(m.ligacoes || []).length, desenho: "iso", texto: m.ligacoes && m.ligacoes.length ? m.ligacoes.map((k) => (k.por === null ? `${nomeDe(k.de)} com ${nomeDe(k.para)}` : `${nomeDe(k.de)}, ${nomeDe(k.por)} e ${nomeDe(k.para)}`)).join("; ") + "." : `${nomes(L)}.`, fazer: ["Conferir a cota dos dois pisos antes de abrir a boca.", "Assentar a soleira sobre as duas travessas e nivelar.", "Prender a moldura nas duas cascas e fechar a manga."], conferir: ["Vão livre de 70 cm ou mais, sem coluna no meio.", "Degrau entre os dois pisos de no máximo 5 mm.", "Nenhuma fresta de 8 a 25 mm na soleira."], ferramentas: ["Nível a laser", "Parafusadeira", "Serra tico-tico"], pecas: ids(L) });
+  por("montagem", "Escadas, guarda-corpos e redes", { vazio: !do_("guarda").length, desenho: "iso", texto: `${nomes(do_("guarda"))}.`, fazer: ["Prender as escadas na travessa e no piso.", "Fechar os lados altos com guarda-corpo e rede, de dentro para fora.", "Vestir com espuma e capa todo pé ao alcance das crianças."], conferir: ["Nenhum lado aberto acima de 60 cm de altura.", "Cada guarda-corpo aguenta o empurrão de um adulto.", ...avisa(do_("guarda").filter((p) => p.tipo === "rede_suspensa"))], ferramentas: ["Parafusadeira", "Agulha de rede", "Esticador"], pecas: ids(do_("guarda")) });
+  const G = do_("cerco"); por("montagem", "Gradil em volta do mar", { vazio: !G.length, desenho: "iso", texto: `${nomes(G)}, ${br(G.reduce((s, p) => s + (p.d.largura || p.d.comprimento || 0), 0), 1)} m no total.`, fazer: ["Prender os montantes na caixa da borda, começando pelos cantos de trás.", "Encaixar os quadros e esticar a rede.", "Regular a mola do portãozinho da entrada."], conferir: ["Nenhum vão entre o gradil e a borda por onde passe uma bolinha.", "O gradil aguenta o empurrão de um adulto.", "O portão fecha sozinho e não prende dedo."], ferramentas: ["Parafusadeira", "Chave Allen", "Agulha de rede"], pecas: ids(G) });
+  por("montagem", "Brinquedos do mar", { vazio: !do_("soltos").length, desenho: "iso", texto: `${nomes(do_("soltos"))}.`, fazer: ["Assentar do fundo para a frente.", "Prender mastros e colunas no piso antes de soltar."], conferir: ["O que é alto não balança.", "Distância livre em volta de cada um."], ferramentas: ["Furadeira", "Chaves"], pecas: ids(do_("soltos")) });
+  const K = (m.mecanismos || []).filter((k) => k.motor), luz = (m.mecanismos || []).filter((k) => k.energia);
+  por("montagem", "Luz e elétrica", { vazio: !do_("eletrica").length && !luz.length, desenho: do_("eletrica").length ? "iso" : "energia", texto: do_("eletrica").length ? `${nomes(do_("eletrica"))}.` : `${luz.length} pontos.`, fazer: ["Assentar o gabinete e prender.", "Passar os cabos por fora do mar, em eletroduto.", "Ligar no circuito com DR e testar."], conferir: ["O DR desliga no botão de teste.", "Nenhum fio ao alcance das crianças."], ferramentas: ["Multímetro", "Alicates"], pecas: ids(do_("eletrica")) });
+  por("montagem", "Motores e sopradores", { vazio: !K.length, desenho: "energia", texto: `${K.map((k) => k.nome).join(", ")}.`, fazer: ["Prender cada motor na base dele, com a tampa aparafusada por cima.", "Girar à mão uma volta inteira antes de ligar.", "Ligar um de cada vez, na velocidade mais baixa."], conferir: ["O botão de parada desliga tudo o que se mexe.", "Nenhum dedo entra entre o que gira e o que fica parado.", AVISO_MECANICO], ferramentas: ["Chaves", "Multímetro", "Tacômetro"], pecas: [] });
+  const mar = m.pecas.find((p) => p.tipo === "mar_bolinhas"); por("montagem", mar ? "Encher o mar de bolinhas" : "Encher de areia", { vazio: !do_("encher").length, desenho: "iso", texto: mar ? `Cerca de ${(Math.round(bolinhasDe(mar.d) / 500) / 2).toFixed(1).replace(".", ",")} mil bolinhas de 7 cm, até ${Math.round(mar.d.altura * 100)} cm.` : "Areia lavada até a marca.", fazer: ["Fechar o trecho da frente da borda.", "Aspirar o fundo e recolher parafuso, prego e ferramenta.", "Encher por último, misturando as cores."], conferir: ["Nada no fundo além das bolinhas.", "Altura marcada na borda em quatro pontos."], ferramentas: ["Aspirador", "Sacos de transporte"], pecas: ids(do_("encher")) });
+  por("montagem", "Conferência final e entrega", { desenho: "iso", texto: "Tudo no lugar, conferido item a item antes de abrir para o público.", fazer: ["Reapertar e marcar todas as ligações.", "Percorrer cada brinquedo por dentro, com um adulto.", "Fotografar os quatro lados e preencher o termo de entrega."], conferir: ["Lista de segurança da última prancha toda marcada.", "ART do engenheiro no local."], ferramentas: ["Lista de segurança", "Máquina de fotos"] });
+  const usadas = new Set(e.filter((x) => x.fase === "montagem").flatMap((x) => x.pecas)), fora = m.pecas.filter((p) => !usadas.has(p.id)); // nada fica sem etapa: o que sobrar entra com os brinquedos
+  if (fora.length) { const k = e.find((x) => x.titulo === "Brinquedos do mar") || e.filter((x) => x.fase === "montagem").slice(-2)[0]; k.pecas.push(...ids(fora)); }
+  return e;
+}
+
 /* ---------------------------------------------------------------- o memorial */
 /** O tubo: área (mm²), inércia (mm⁴), módulo resistente elástico e plástico (mm³), raio de giração (mm), peso (kg/m). */
 export function secao(c) {
@@ -326,11 +419,34 @@ export function secao(c) {
   return { A, I, W: I / (D / 2), Z: (D ** 3 - d ** 3) / 6, r: Math.sqrt(I / A), peso: pesoDoTubo(c) };
 }
 /** Confere cada travessa (flexão e flecha) e cada coluna (compressão) com o critério dado. */
+/** A chapa que passa por cima de uma travessa do meio descarrega nela também: a peça vira um pedaço por quadro. */
+function porQuadro(p, barras) {
+  if (p.tipo !== "plataforma") return [p]; const q = p.pegada, meio = (i, a, b, o0, o1) => { const o = i ? 0 : 2, l = barras.filter((k) => k.papel === "travessa" && Math.abs(k.a[i] - k.b[i]) < 0.05 && Math.abs(k.a[1] - p.p[1]) < 0.22 && k.a[i] > a + 0.2 && k.a[i] < b - 0.2 && Math.min(Math.max(k.a[o], k.b[o]), o1) - Math.max(Math.min(k.a[o], k.b[o]), o0) > (o1 - o0) * 0.8); return [a, ...juntarValores(l.map((k) => k.a[i]), 0.1), b]; };
+  const xs = meio(0, q.x0, q.x1, q.z0, q.z1), zs = meio(2, q.z0, q.z1, q.x0, q.x1); if (xs.length < 3 && zs.length < 3) return [p];
+  return xs.slice(1).flatMap((x, i) => zs.slice(1).map((z, k) => ({ ...p, pegada: { x0: xs[i], x1: x, z0: zs[k], z1: z } })));
+}
+/** Onde o alto de uma escada ou de um escorregador encosta: { y, emX, linha, u0, u1, vao } (o topo fica atrás, em -z). */
+function cabeceira(p) {
+  const vao = { escada_colorida: p.d.comprimento, escorregador_largo: p.d.comprimento, pista_boia: p.d.comprimento, escada_parque: p.d.profundidade, rampa_parque: p.d.profundidade }[p.tipo]; if (!vao) return null;
+  const g = p.r * RAD, c = Math.cos(g), s = Math.sin(g), t = -((p.tipo === "pista_boia" ? p.d.comprimento + p.d.freio : vao) / 2), x = p.p[0] + t * s, z = p.p[2] + t * c, emX = Math.abs(c) > 0.7, m = p.d.largura / 2, u = emX ? x : z;
+  return { y: p.p[1] + p.d.altura - 0.05, emX, linha: emX ? z : x, u0: u - m, u1: u + m, vao: vao / (cavaletesDe(p.tipo, p.d) + 1) };
+}
+/**
+ * O que cada brinquedo do mundo pendura na estrutura dele além do piso e da gente: [{ bloco, y, fixa, movel }] em kN. A casca que fica no alto
+ * entra pelo peso estimado (`fixa`); a peça maior do brinquedo com motor entra como carga móvel (`movel`), com a majoração de partida e balanço.
+ */
+function cargasProprias(m) {
+  return m.modulos.map((x, i) => {
+    const alto = Math.max(0, ...m.barras.filter((b) => b.bloco === i && b.papel === "travessa").map((b) => b.a[1])); if (!alto) return null; const mec = m.mecanismos.find((k) => k.i === i && k.acoes.includes("gira")), l = m.pecas.filter((p) => p.bloco === i && !["pisos", "descidas", "encher"].includes(p.processo) && !["escada_colorida", "luva_macia"].includes(p.tipo) && p.p[1] + (p.d.altura || 0) > alto + 0.2);
+    const gira = mec ? l.reduce((a, p) => (!a || p.ficha.peso > a.ficha.peso ? p : a), null) : null, kN = (p) => (p.ficha.peso * 9.81) / 1000;
+    return { bloco: i, y: alto, nome: x.vida ? x.vida.nome : x.nome, fixa: a3(l.filter((p) => p !== gira).reduce((s, p) => s + kN(p), 0)), movel: gira ? a3(kN(gira) * m.criterios.dinamico) : 0, gira: gira ? gira.nome : "" };
+  }).filter((k) => k && (k.fixa || k.movel));
+}
 /** Os tubos comerciais, do mais leve ao mais pesado (diâmetro x parede, mm): para sugerir o primeiro que passa. */
 const TUBOS = [[42.4, 2.65], [48.3, 2.65], [48.3, 3], [48.3, 3.35], [48.3, 3.75], [60.3, 3], [60.3, 3.75], [60.3, 4.5], [76.1, 3.75]];
 function calcular(m, outro = null) {
   const c = outro || m.criterios, s = secao(c), E = 200000, ga = 1.1, gg = 1.4, gq = 1.5;
-  const pisos = m.pecas.filter((p) => ["plataforma", "meio_piso", "rampa_rolos", "roda", "tunel_tela", "rede_v", "cama_parque"].includes(p.tipo)), alturaDe = (p) => p.p[1] + (p.tipo === "cama_parque" ? p.d.altura : 0);
+  const pisos = m.pecas.filter((p) => ["plataforma", "meio_piso", "rampa_rolos", "roda", "tunel_tela", "rede_v", "cama_parque"].includes(p.tipo)).flatMap((p) => porQuadro(p, m.barras)), descidas = m.pecas.map(cabeceira).filter(Boolean), alturaDe = (p) => p.p[1] + (p.tipo === "cama_parque" ? p.d.altura : 0);
   const vigas = new Map(), reacoes = new Map(), nosDe = [...m.bases.map((k) => ({ x: k.x, z: k.z, h: k.altura, chao: true })), ...(m.montantes || [])];
   /** O vão de verdade de uma travessa: quantos quadros existem entre as duas colunas que chegam ao chão, e o maior trecho dela. */
   const livre = (b) => {
@@ -340,6 +456,7 @@ function calcular(m, outro = null) {
     if (!dentro.some(firme)) { const x0 = antes.reverse(), nx = x0.findIndex(firme), ny = depois.findIndex(firme); const cruzado = (k) => { const c = nosDe.filter((p) => Math.abs(p[e] - k[e]) < 0.13 && (p.chao ? p.h > y - 0.15 : p.y < y + 0.2 && p.y + p.h > y - 0.2)); return c.some((p) => p.chao && p[f] < k[f] + 0.05) && c.some((p) => p.chao && p[f] > k[f] - 0.05); }; q += nx > 0 ? nx : nx < 0 && x0.length && !cruzado(x0[0]) ? 1 : 0; q += ny > 0 ? ny : ny < 0 && depois.length && !cruzado(depois[0]) ? 1 : 0; }
     return { quadros: q, a };
   };
+  const noAlto = new Map((m.cargas || []).map((k) => [k.bloco, { ...k, metros: Math.max(1, m.barras.filter((b) => b.bloco === k.bloco && b.papel === "travessa" && Math.abs(b.a[1] - k.y) < 0.12).reduce((t, b) => t + b.eixo, 0)) }]));
   for (const b of m.barras) {
     if (b.papel !== "travessa" && b.papel !== "inclinada") continue;
     if (b.papel === "travessa" && b.a[1] < 0.16) continue; // deitada no piso: apoia no comprimento todo
@@ -355,15 +472,22 @@ function calcular(m, outro = null) {
       if (p.tipo === "rampa_rolos" || p.tipo === "roda") faixa += emX === lx >= lz ? menor / 2 : 0; // apoiam só nas duas laterais
       else faixa += (emX === lx >= lz ? 1 - (menor / maior) ** 2 / 3 : 2 / 3) * (menor / 2); // as quatro bordas, a 45°
     }
+    // a escada e o escorregador penduram metade do peso deles na travessa em que encostam
+    for (const k of descidas) {
+      if (b.papel !== "travessa" || Math.abs(k.y - b.a[1]) > 0.24 || emX !== k.emX || Math.abs((emX ? b.a[2] : b.a[0]) - k.linha) > 0.3) continue;
+      const u0 = emX ? x0 : z0, u1 = emX ? x1 : z1, junto = Math.min(u1, k.u1) - Math.max(u0, k.u0); if (junto > 0.05) faixa += (k.vao / 2) * (junto / (u1 - u0));
+    }
     // a inclinada apoia no pé do meio quando existe um
     let L = b.papel === "inclinada" ? Math.abs(b.a[0] - b.b[0]) || Math.abs(b.a[2] - b.b[2]) : b.eixo;
     const meio = [(b.a[0] + b.b[0]) / 2, (b.a[2] + b.b[2]) / 2], ym = (b.a[1] + b.b[1]) / 2;
     if (b.papel === "inclinada" && m.bases.some((k) => Math.hypot(k.x - meio[0], k.z - meio[1]) < 0.15 && k.altura > ym - 0.25)) L /= 2;
     if (b.papel === "travessa") L = livre(b).a || L;
-    const g = c.peso * faixa + (s.peso * 9.81) / 1000, q = c.carga * faixa;
-    let Md = Math.max(((gg * g + gq * q) * L * L) / 8, faixa ? ((gg * g * L) / 8 + (gq * c.ponto) / 4) * L : (gg * g * L * L) / 8);
+    // a casca e a peça que gira se espalham pelas travessas do andar do brinquedo
+    const pende = b.papel === "travessa" ? noAlto.get(b.bloco) : null, daqui = pende && Math.abs(b.a[1] - pende.y) < 0.12 ? pende : null;
+    const g = c.peso * faixa + (s.peso * 9.81) / 1000 + (daqui ? daqui.fixa / daqui.metros : 0), q = c.carga * faixa + (daqui ? daqui.movel / daqui.metros : 0);
+    let Md = Math.max(((gg * g + gq * q) * L * L) / 8, faixa ? ((gg * g * L) / 8 + (gq * c.ponto) / 4) * L : ((gg * g + gq * q) * L * L) / 8);
     const MRd = (Math.min(s.Z, 1.5 * s.W) * c.fy) / ga / 1e6; let uso = Md / MRd;
-    let limite = (L * 1000) / 350, flecha = faixa ? Math.max((5 * (g + q) * (L * 1000) ** 4) / (384 * E * s.I), (c.ponto * 1000 * (L * 1000) ** 3) / (48 * E * s.I)) : (5 * g * (L * 1000) ** 4) / (384 * E * s.I);
+    let limite = (L * 1000) / 350, flecha = faixa ? Math.max((5 * (g + q) * (L * 1000) ** 4) / (384 * E * s.I), (c.ponto * 1000 * (L * 1000) ** 3) / (48 * E * s.I)) : (5 * (g + q) * (L * 1000) ** 4) / (384 * E * s.I);
     // no trecho suspenso a de baixo, a de cima e os montantes trabalham juntos, como uma viga em quadro: a força passa pelos nós e entorta as duas
     const n = livre(b); if (faixa && n.quadros > 1) { Md *= n.quadros; uso = Md / MRd; flecha *= 1 + 1.6 * (n.quadros - 1); limite *= n.quadros; } const suspensa = n.quadros > 1 ? n.quadros : 0;
     const k = `${b.marca}|${faixa.toFixed(2)}|${L.toFixed(2)}|${suspensa}`, v = { marca: b.marca, onde: b.no, vao: a3(L), faixa: a3(faixa), suspensa, Md, MRd, uso, flecha, limite, passa: uso <= 1 && flecha <= limite, qtd: 1 };
@@ -376,6 +500,7 @@ function calcular(m, outro = null) {
     if (!perto.length) { const cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2; perto = m.bases.map((k) => [Math.hypot(k.x - cx, k.z - cz), k]).sort((a, b) => a[0] - b[0]).slice(0, 4).map((a) => a[1]); }
     for (const k of perto) reacoes.set(k.eixo, (reacoes.get(k.eixo) || 0) + N / perto.length);
   }
+  for (const k of m.cargas || []) { const pes = [...new Set(m.barras.filter((b) => b.bloco === k.bloco && b.papel === "coluna").map((b) => b.no))]; for (const p of pes) reacoes.set(p, (reacoes.get(p) || 0) + (gg * k.fixa + gq * k.movel) / pes.length); }
   const colunas = m.bases.map((k) => {
     const lances = m.barras.filter((b) => b.papel === "coluna" && b.no === k.eixo), Lmax = Math.max(0.1, ...lances.map((b) => b.eixo));
     const N = (reacoes.get(k.eixo) || 0) + (gg * k.altura * 3 * s.peso * 9.81) / 1000;
@@ -397,3 +522,5 @@ export const NAO_CONFERIDO = [
   "Cargas dinâmicas da cama elástica, da roda e dos itens pendurados.",
   "Atendimento item a item da NBR 16071 e das exigências do Corpo de Bombeiros e do shopping.",
 ];
+/** O que o engenheiro completa neste brinquedo: a lista de sempre e, no mundo, as peças esculturais pelo nome. */
+export const naoConferido = (m) => [...(m.mundo && m.esculturais.length ? [`${m.esculturais.join(", ")}: ${AVISO_ESCULTURAL.charAt(0).toLowerCase() + AVISO_ESCULTURAL.slice(1)}`] : []), ...NAO_CONFERIDO.filter((t) => !m.mundo || !/cama elástica|trecho suspenso/.test(t)), ...(m.mundo && (m.mecanismos || []).some((k) => k.motor) ? [`${m.mecanismos.filter((k) => k.motor).map((k) => k.nome).join(", ")}: ${AVISO_MECANICO.charAt(0).toLowerCase() + AVISO_MECANICO.slice(1)} A peça que gira entrou na conta pelo peso estimado × ${br(m.criterios.dinamico, 1)}; desbalanço, fadiga e freio não entraram.`] : []), ...(m.mundo ? ["Resistência das ligações, parafusos e soldas.", "Peso das bolinhas, da areia e das peças de fibra sobre o piso do imóvel."] : [])];

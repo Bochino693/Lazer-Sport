@@ -5522,7 +5522,7 @@ class UnidadeMontagem(Prime):
 # O Arquiteto 3D (LEIA-ME-V10, 191): as tabelas moram num arquivo só delas.
 from .models_arquiteto import (  # noqa: E402,F401
     ImagemArquiteto,
-    ElementoGuardado, ObjetoCriado,
+    ElementoGuardado, LicaoDoGerador, ObjetoCriado,
     ProcessoFeito,
     ProjetoArquiteto, ProjetoPublicado,
     RevisaoProjeto,

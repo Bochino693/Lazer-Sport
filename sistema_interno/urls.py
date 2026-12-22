@@ -119,7 +119,7 @@ from .views_objetos_3d import Objetos3DInnerView
 from .views_montar_3d import MontarTresDView
 from .views_arquiteto import (
     ArquitetoView, ArquivoArquitetoView, CapaArquitetoView, PdfArquitetoView, ProjetoArquitetoView,
-    ProjetoProducaoView, ProjetosProducaoView, manifesto_arquiteto,
+    ProgramaArquitetoView, ProjetoProducaoView, ProjetosProducaoView, manifesto_arquiteto,
 )
 from .views_pedidos_projeto3d import PedidoProjeto3DView, PedidosProjeto3DView
 from .views_restaurar_fotos import RestaurarFotosView
@@ -238,6 +238,7 @@ urlpatterns = [
     path('site/objetos-3d/montar/', MontarTresDView.as_view(), name='montar_3d_inner'),
     # O ARQUITETO 3D: os espaços que a fábrica projeta (LEIA-ME-V10, seção 191)
     path('arquiteto/', ArquitetoView.as_view(), name='arquiteto'),
+    path('arquiteto/programa/', ProgramaArquitetoView.as_view(), name='arquiteto_programa'),
     path('arquiteto/app.webmanifest', manifesto_arquiteto, name='arquiteto_manifesto'),
     path('arquiteto/<int:pk>/', ProjetoArquitetoView.as_view(), name='arquiteto_projeto'),
     path('arquiteto/<int:pk>/capa/', CapaArquitetoView.as_view(), name='arquiteto_capa'),

@@ -22,7 +22,7 @@
    do projeto de execução cotam.
    ====================================================================== */
 import { sorteio } from "./motor.js";
-import { montarBlocos, montarOParque } from "./blocos.js";
+import { montarBlocos, montarOMundo, montarOParque } from "./blocos.js";
 
 export const PADRAO = { coluna: 0.12, travessa: 0.1, modulo: 1.077, fileira: 1.07, andares: [0.12, 1.11, 2.1], guarda: 1.09, degrau: 0.45 };
 const a3 = (v) => Math.round(v * 1000) / 1000;
@@ -48,9 +48,9 @@ export const TEMAS = {
     casa: { coluna: "#1e90ff", travessa: "#ffa500", pisos: ["#0f7a2f", "#facc15", "#0f7a2f"], espuma: ["#ff7a1a", "#facc15", "#1e90ff", "#22a045"], toboga: "#ff7a1a", saia: ["#7a1f27", "#7a1f27"], roda: "#ffa500" } },
   praia: { nome: "Praia", mural: "mar", cor: "#00b0c9", paredes: ["#5fc6d0", "#5fc6d0", "#f5ecd2", "#f5ecd2"], piso: { cor: "#12a3b0", cor2: "#e5d3b0" },
     casa: { coluna: "#8ee000", travessa: "#1e8fff", pisos: ["#1e8fff", "#f59e0b", "#1e8fff"], espuma: ["#fde047", "#f59e0b", "#1e8fff", "#8ee000"], toboga: "#1e9be8", saia: ["#f59e0b", "#1e8fff"], roda: "#f59e0b" } },
-  espaco: { nome: "Espaço", mural: "espaco", cor: "#7c3aed", paredes: ["#1c1650", "#1c1650", "#2a2270", "#2a2270"], piso: { cor: "#2b2f55", cor2: "#5b4bd6" },
+  espaco: { nome: "Espaço", mural: "espaco", cor: "#7c3aed", escuro: true, teto: "#15132c", ceu: "estrelas", led: "#a78bfa", paredes: ["#1c1650", "#1c1650", "#2a2270", "#2a2270"], piso: { cor: "#2b2f55", cor2: "#5b4bd6" },
     casa: { coluna: "#e5e7ff", travessa: "#8b5cf6", pisos: ["#22d3ee", "#8b5cf6", "#f472b6"], espuma: ["#22d3ee", "#f472b6", "#facc15", "#a78bfa"], toboga: "#22d3ee", saia: ["#4c1d95", "#1e3a8a"], roda: "#f472b6" } },
-  neon: { nome: "Neon arcade", mural: "neon", cor: "#d946ef", estilo: "neon", paredes: ["#14122b", "#14122b", "#1b1838", "#1b1838"], piso: { cor: "#1a1c33", cor2: "#2d1f5c" },
+  neon: { nome: "Neon arcade", mural: "neon", cor: "#d946ef", estilo: "neon", escuro: true, teto: "#15132c", led: "#e879f9", paredes: ["#14122b", "#14122b", "#1b1838", "#1b1838"], piso: { cor: "#1a1c33", cor2: "#2d1f5c" },
     casa: { coluna: "#3b4260", travessa: "#22d3ee", pisos: ["#d946ef", "#22d3ee", "#a3e635"], espuma: ["#d946ef", "#22d3ee", "#a3e635", "#facc15"], toboga: "#d946ef", saia: ["#312e81", "#1f2937"], roda: "#22d3ee" } },
   doces: { nome: "Mundo dos doces", mural: "doces", cor: "#ec4899", paredes: ["#ffd3e6", "#ffd3e6", "#fff0c9", "#fff0c9"], piso: { cor: "#f9c4dc", cor2: "#bfeee4" },
     casa: { coluna: "#ffffff", travessa: "#ff8cc0", pisos: ["#7fdcd0", "#ffd166", "#ff8cc0"], espuma: ["#ff8cc0", "#7fdcd0", "#ffd166", "#b79cf0"], toboga: "#ff6fae", saia: ["#ff8cc0", "#7fdcd0"], roda: "#ffd166" } },
@@ -58,8 +58,30 @@ export const TEMAS = {
     casa: { coluna: "#ef4444", travessa: "#facc15", pisos: ["#2563eb", "#facc15", "#ef4444"], espuma: ["#ef4444", "#facc15", "#2563eb", "#22c55e"], toboga: "#ef4444", saia: ["#2563eb", "#ef4444"], roda: "#facc15" } },
   natural: { nome: "Natural", mural: "colinas", cor: "#8aa68a", paredes: ["#e4e8db", "#e4e8db", "#f4efe6", "#f4efe6"], piso: { cor: "#dcc7a5", cor2: "#b9c9ac" },
     casa: { coluna: "#f1ece2", travessa: "#c79b6d", pisos: ["#9db39a", "#e3b98a", "#d98f73"], espuma: ["#d98f73", "#e8c78f", "#9db39a", "#8fb0c0"], toboga: "#9db39a", saia: ["#c9b18f", "#9db39a"], roda: "#e3b98a" } },
+  /* Os do repertório (repertorio.py): as paletas dos espaços que o dono juntou. `mar`: as bolinhas; `forma`: as cascas.
+     O ambiente: `volta` (o mural corre as quatro paredes), `escuro`, `teto`, `ceu` (teto.js), `led` (a cor da fita), `rodape` (fita no chão) e `piso.desenho` (piso.js). */
+  minicidade: { nome: "Mini cidade à noite", mural: "noite", volta: true, cor: "#c2272d", escuro: true, teto: "#14142e", ceu: "estrelas", led: "#ffb27a", rodape: true, paredes: ["#2b2a5e", "#2b2a5e", "#2b2a5e", "#2b2a5e"], piso: { cor: "#8a86b8", cor2: "#a39fd0", desenho: "caminho" },
+    casa: { coluna: "#1b1e26", travessa: "#1b1e26", pisos: ["#c2272d", "#f0682a", "#9b86d4"], espuma: ["#f0682a", "#9b86d4", "#f3e3d3", "#2f6f63"], toboga: "#f3e3d3", saia: ["#17181d", "#f3e3d3"], roda: "#f0682a", mar: ["#ffffff", "#f4c7a8", "#8d93a5", "#3a3f4d", "#e9e4df"], forma: ["#c2272d", "#9b86d4", "#f0682a", "#2f6f63", "#f3c04b"], claro: "#f6efe4", escuro: "#1b1e26" } },
+  galaxia: { nome: "Galáxia futurista", mural: "circuito", volta: true, cor: "#6d3fd6", escuro: true, teto: "#14132b", ceu: "estrelas", led: "#5ff0f2", rodape: true, paredes: ["#3a3d5c", "#3a3d5c", "#3a3d5c", "#3a3d5c"], piso: { cor: "#7c82a0", cor2: "#6b6fa0", desenho: "circulos" },
+    casa: { coluna: "#d9dde6", travessa: "#19c2c9", pisos: ["#6d3fd6", "#e13aa6", "#19c2c9"], espuma: ["#e13aa6", "#6d3fd6", "#19c2c9", "#f6c12d"], toboga: "#e13aa6", saia: ["#2a2350", "#19c2c9"], roda: "#19c2c9", mar: ["#ffffff", "#7a4fe0", "#19c2c9", "#e13aa6", "#c9cdd8"], forma: ["#6d3fd6", "#e13aa6", "#19c2c9", "#3f4a7a", "#f6c12d"], claro: "#eef0f6", escuro: "#232738" } },
+  macaron: { nome: "Macaron", mural: "arcos", volta: true, cor: "#b99be6", ceu: "nuvens", led: "#ffd3e2", paredes: ["#f3e7fb", "#f3e7fb", "#f3e7fb", "#f3e7fb"], piso: { cor: "#fbeee6", cor2: "#f8d3c4", desenho: "xadrez" },
+    casa: { coluna: "#ffffff", travessa: "#b99be6", pisos: ["#b99be6", "#f5a9c4", "#8fd9d0"], espuma: ["#f5a9c4", "#b99be6", "#ffd45e", "#8fd9d0"], toboga: "#f5a9c4", saia: ["#b99be6", "#f5a9c4"], roda: "#ffd45e", mar: ["#ffffff", "#f7bcd2", "#c3aef0", "#a9e2dc", "#fbe3ea"], forma: ["#b99be6", "#f5a9c4", "#8fd9d0", "#7a5bc4", "#ffd45e"], claro: "#fff8f3", escuro: "#4a3a78" } },
+  turbo: { nome: "Turbo azul e laranja", mural: "faixas", volta: true, cor: "#1f5fbf", teto: "#1d2740", led: "#bfe4ff", paredes: ["#7fc0ec", "#7fc0ec", "#7fc0ec", "#7fc0ec"], piso: { cor: "#c3ccd6", cor2: "#ff9a45", desenho: "curvas" },
+    casa: { coluna: "#20242c", travessa: "#20242c", pisos: ["#1f5fbf", "#ff7a1f", "#ffc629"], espuma: ["#ff7a1f", "#1f5fbf", "#ffc629", "#7cc7ea"], toboga: "#ffc629", saia: ["#1f5fbf", "#ff7a1f"], roda: "#ffc629", mar: ["#ffffff", "#1f5fbf", "#7cc7ea", "#ffc629", "#ff7a1f"], forma: ["#1f5fbf", "#ff7a1f", "#ffc629", "#e8432e", "#7cc7ea"], claro: "#fdf6e6", escuro: "#1b2230" } },
+  menta: { nome: "Menta e areia", mural: "menta", volta: true, cor: "#3f9b74", ceu: "nuvens", led: "#fff0c9", paredes: ["#abe5cd", "#abe5cd", "#abe5cd", "#abe5cd"], piso: { cor: "#efe9da", cor2: "#b5dfca", desenho: "bolas" },
+    casa: { coluna: "#ffffff", travessa: "#3f9b74", pisos: ["#3f9b74", "#e9c98f", "#8fcfb0"], espuma: ["#8fcfb0", "#e9c98f", "#e58a3a", "#3f9b74"], toboga: "#2f7a5b", saia: ["#3f9b74", "#f3ead6"], roda: "#e58a3a", mar: ["#ffffff", "#8fcfb0", "#f0b445", "#e6efe8", "#bfe0cf"], forma: ["#3f9b74", "#e9c98f", "#8fcfb0", "#e58a3a", "#2f7a5b"], claro: "#fbf5e6", escuro: "#23493a" } },
+  vulcao: { nome: "Ilha do vulcão", mural: "vulcao", volta: true, cor: "#f0641a", ceu: "nuvens", led: "#ffdca0", paredes: ["#7fd0ea", "#7fd0ea", "#7fd0ea", "#7fd0ea"], piso: { cor: "#f0d9a6", cor2: "#4fb8dc", desenho: "curvas" },
+    casa: { coluna: "#7a4a26", travessa: "#7a4a26", pisos: ["#f0641a", "#1f9d5b", "#ffc51f"], espuma: ["#f0641a", "#1aa6b8", "#ffc51f", "#e8388a"], toboga: "#ffc51f", saia: ["#7a4a26", "#1f9d5b"], roda: "#ffc51f", mar: ["#1f8fe0", "#5cc0f0", "#ffffff", "#0f6fc0", "#a9def5"], forma: ["#f0641a", "#1aa6b8", "#ffc51f", "#e8388a", "#1f9d5b"], claro: "#fff4dc", escuro: "#4a2c16" } },
+  pop: { nome: "Pop art", mural: "pop", volta: true, cor: "#7c3fc4", teto: "#35236b", led: "#fff3c4", paredes: ["#f7f2ea", "#f7f2ea", "#f7f2ea", "#f7f2ea"], piso: { cor: "#f4f1ec", cor2: "#e4dcf2", desenho: "bolas" },
+    casa: { coluna: "#f4f1ec", travessa: "#7c3fc4", pisos: ["#7c3fc4", "#ff7a3c", "#7fd13b"], espuma: ["#ff7a3c", "#7fd13b", "#3cc6c9", "#f28fb8"], toboga: "#7fd13b", saia: ["#17181d", "#ffffff"], roda: "#f7d23e", mar: ["#ffffff", "#9fdcd8", "#7c3fc4", "#1f5a4a", "#f1edf6"], forma: ["#7c3fc4", "#ff7a3c", "#f28fb8", "#3cc6c9", "#7fd13b"], claro: "#fff7ee", escuro: "#17181d" } },
+  faisca: { nome: "Faísca preto e amarelo", mural: "faiscas", volta: true, cor: "#ffc51f", teto: "#23232c", led: "#ffd75a", rodape: true, paredes: ["#5a5968", "#5a5968", "#5a5968", "#5a5968"], piso: { cor: "#a5a6b0", cor2: "#ffc51f", desenho: "hexagonos" },
+    casa: { coluna: "#17191e", travessa: "#17191e", pisos: ["#ffc51f", "#ff6a21", "#6b3fc0"], espuma: ["#ff6a21", "#ffc51f", "#6b3fc0", "#f4f1ea"], toboga: "#ffc51f", tubos: ["#ffffff", "#ffc51f"], saia: ["#17191e", "#ff6a21"], roda: "#ff6a21", mar: ["#4a4c55", "#ff6a21", "#ffc51f", "#2b2d34", "#f4f1ea"], forma: ["#ff6a21", "#ffc51f", "#6b3fc0", "#3a3d47", "#19b6b0"], claro: "#f6f1e6", escuro: "#17191e" } },
+  laboratorio: { nome: "Laboratório branco", mural: "circuito", volta: true, cor: "#f28c1e", led: "#ffffff", rodape: true, paredes: ["#eef1f5", "#eef1f5", "#eef1f5", "#eef1f5"], piso: { cor: "#dfe3e8", cor2: "#f9c078", desenho: "terrazzo" },
+    casa: { coluna: "#eef0f3", travessa: "#2b303a", pisos: ["#f28c1e", "#eef0f3", "#ffd42e"], espuma: ["#f28c1e", "#ffd42e", "#2b303a", "#19a8c9"], toboga: "#ffd42e", saia: ["#eef0f3", "#2b303a"], roda: "#ffd42e", mar: ["#ffe14a", "#ffffff", "#9aa1ab", "#4f5661", "#f6c12d"], forma: ["#f28c1e", "#f2f3f5", "#ffd42e", "#19a8c9", "#4f5661"], claro: "#ffffff", escuro: "#232833" } },
 };
-export const MURAIS = { "": "Lisa", mar: "Fundo do mar", selva: "Selva", espaco: "Espaço", neon: "Neon", doces: "Doces", cidade: "Cidade", colinas: "Colinas" };
+export const MURAIS = { "": "Lisa", mar: "Fundo do mar", ondas: "Ondas e peixes", selva: "Selva", vulcao: "Ilha do vulcão", espaco: "Espaço", orbitas: "Planetas e órbitas", circuito: "Painéis de nave", neon: "Neon", doces: "Doces", arcos: "Arcos e portas", cidade: "Cidade", noite: "Cidade à noite", colinas: "Colinas", menta: "Colinas e nuvens", baloes: "Balões e nuvens", pop: "Pop art", faixas: "Faixas de velocidade", faiscas: "Raios e círculos" };
+/** O tema pede a luz baixa (a fita, as telas e o céu aparecem mais)? */
+export const temaEscuro = (tema) => !!(TEMAS[tema] || {}).escuro;
 
 /** As cores do sob medida: as do tema ou, com uma cor raiz escolhida à mão, uma paleta feita dela. */
 export function coresDaCasa(tema, cor, paletaDaCor) {
@@ -562,5 +584,5 @@ export function campo(W, D, H, semente, op = {}) {
   return { pecas, modulos, niveis, topo: tela ? at : ag, perfil: pc, altura: Math.max(tela ? at : 0, e.cesta && !sem.includes("cesta") ? alto + 0.75 : ag), titulo: `${e.nome} ${cm(W)} × ${cm(D)} m`,
     regras: [`${e.nome} de ${cm(cx)} × ${cm(cz)} m, em ${e.texto}.`, e.gol && !sem.includes("gol") ? `Dois gols de ${cm(lg)} × ${cm(ag)} m, com rede.` : "", e.cesta && !sem.includes("cesta") ? `Duas tabelas, aro a ${cm(alto)} m.` : "", e.rede && !sem.includes("rede") ? "Rede no meio, com postes estofados." : "", tela ? `Tela de ${cm(at)} m em volta, com a entrada na frente.` : "Sem tela em volta."].filter(Boolean) };
 }
-export const DA_CASA = { blocos: montarBlocos, parque: montarOParque, vila, linha, brinquedao: torre, kids: ilha, camakids: camaKids, campo };
+export const DA_CASA = { blocos: montarBlocos, parque: montarOParque, mundo: montarOMundo, vila, linha, brinquedao: torre, kids: ilha, camakids: camaKids, campo };
 export const OPCOES_DA_LINHA = { toboga: "Tobogã", escorregador: "Escorregador", cama: "Cama elástica", rampa: "Rampa de rolos", roda: "Roda", ondas: "Ondas de rede", sacos: "Sacos", rolos: "Rolos", tunel: "Túnel", janela: "Mirante" };

@@ -1,9 +1,10 @@
 /* A lista do Arquiteto 3D: o projeto novo (com a sala desenhada enquanto se digita) e as ações de cada um. */
 import { criarPedido, avisar, confirmar } from "./ui.js";
+import { noPrograma } from "./programa.js";
 
 const numero = (v) => parseFloat(String(v).replace(",", ".")) || 0;
 export function iniciar(raiz) {
-  if (raiz.dataset.pronto) return; raiz.dataset.pronto = "1";
+  if (raiz.dataset.pronto) return; raiz.dataset.pronto = "1"; const oferta = raiz.querySelector("#aqlPrograma"); if (noPrograma() && oferta) oferta.hidden = true;
   const pedir = criarPedido(raiz.dataset.url, raiz.querySelector("[name=csrfmiddlewaretoken]").value), form = raiz.querySelector("#aqlNovo"), svg = raiz.querySelector("#aqlPrevia"), pedido = new URLSearchParams(location.search).get("pedido");
   function desenhar() {
     // a sala em perspectiva simples: o piso, as duas paredes do fundo e as cotas

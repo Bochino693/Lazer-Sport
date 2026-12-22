@@ -6,6 +6,7 @@
 import * as M from "./motor.js";
 import { carregarBibliotecas, criarPalco } from "./palco.js";
 import { criarCena, eIlustrativo } from "./cena.js";
+import { temaEscuro } from "./casa.js";
 import { criarMedidas, medidaDe, botaoDasMedidas } from "./medidas.js";
 import { estruturasDo } from "./estruturas.js";
 import { porMarca } from "./execucao.js";
@@ -74,7 +75,7 @@ export async function iniciar(raiz) {
 
   /* ------------------------------------------------ o que aparece no 3D */
   function desenharEspaco() { const g = new T.Group(), s = cena.desenharSala(doc); g.add(s); for (const o of doc.objetos) { const q = cena.desenharObjeto(o, doc, catalogo); q.userData.id = o.id; g.add(q); } return { g, sala: s.userData.sala }; }
-  function verEspaco() { if (montagem) { montagem.soltar(); montagem = null; } onde = null; if (!espaco) espaco = desenharEspaco(); palco.mundo.add(espaco.g); palco.iluminar(espaco.sala, { escuro: ["espaco", "neon"].includes(doc.tema) }); medidas.ligar({ sala: true, nomes: true }); medidas.sala(doc); medidas.nomes(doc, catalogo, { ilustrativo }); lado.hidden = true; noPainel(); naBarra(); arrumar(); palco.mostrarTudo(espaco.sala, 0); palco.pedir(true); }
+  function verEspaco() { if (montagem) { montagem.soltar(); montagem = null; } onde = null; if (!espaco) espaco = desenharEspaco(); palco.mundo.add(espaco.g); palco.iluminar(espaco.sala, { escuro: temaEscuro(doc.tema) }); medidas.ligar({ sala: true, nomes: true }); medidas.sala(doc); medidas.nomes(doc, catalogo, { ilustrativo }); lado.hidden = true; noPainel(); naBarra(); arrumar(); palco.mostrarTudo(espaco.sala, 0); palco.pedir(true); }
   const tudoDaEtapa = () => { noPainel(); noLado(); naBarra(); };
   function abrirEstrutura(e, i = null) {
     if (espaco) palco.mundo.remove(espaco.g); if (montagem) montagem.soltar(); onde = e; daPessoa = false; medidas.ligar({ sala: false }); montagem = criarMontagem({ palco, cena, medidas, estrutura: e }); montagem.aoTrocar(tudoDaEtapa); palco.iluminar(montagem.sala); if (i === null) { montagem.inteira(); tudoDaEtapa(); } else montagem.etapa(i); montagem.enquadrar(0);

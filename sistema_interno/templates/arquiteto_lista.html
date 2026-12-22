@@ -72,6 +72,7 @@
       {% endfor %}
     </div>
     {% include "includes/paginacao.html" with pagina=page_obj %}
+    <p class="aql-antigos" id="aqlPrograma"><a href="{% url 'arquiteto_programa' %}" download data-no-soft-nav="true"><i class="bi bi-windows me-1" aria-hidden="true"></i>Baixar o Arquiteto 3D para Windows</a> <span>Abre em janela própria e tira fotos realistas com o Blender do computador.</span></p>
     {% if pedidos_antigos %}<p class="aql-antigos"><a href="{% url 'pedidos_projeto_3d' %}">Ver os {{ pedidos_antigos }} pedidos antigos que vieram do site</a></p>{% endif %}
   </section>
 </div>
