@@ -48,6 +48,9 @@ const FABRICA = {
   triangulo: ["O", "Obstáculo de espuma", "brincadeiras", "un"], rolo: ["O", "Rolo de espuma", "brincadeiras", "un"], rolos: ["O", "Conjunto de rolos", "brincadeiras", "un"], sacos: ["O", "Sacos de empurrar", "brincadeiras", "un"], pendulos: ["O", "Bolas penduradas", "brincadeiras", "un"],
   campo: ["V", "Piso do campo", "base", "m2"], rede_volei: ["Q", "Rede com postes", "brincadeiras", "un"], gol: ["Q", "Gol com rede", "brincadeiras", "un"], tabela: ["Q", "Tabela de basquete", "brincadeiras", "un"], arco: ["Q", "Portal", "brincadeiras", "un"],
   loja: ["Y", "Lojinha de faz de conta", "brincadeiras", "un"], painel_arte: ["N", "Painel da frente", "acabamento", "m2"], onda: ["W", "Onda furada", "brincadeiras", "un"], tubo_s: ["S", "Tobogã de tubo em S", "descidas", "un"], teto_rede: ["R", "Rede de teto", "redes", "m2"], fita_led: ["X", "Fita de LED quente", "acabamento", "un"],
+  espiral: ["S", "Tobogã em espiral", "descidas", "un"], escorregador_onda: ["S", "Escorregador de pistas", "descidas", "un"], tunel_tela: ["U", "Túnel de tela", "brincadeiras", "un"], rede_v: ["W", "Rede em V", "brincadeiras", "un"], argola: ["W", "Argola com rede", "brincadeiras", "un"],
+  arco_entrada: ["Q", "Arco de entrada", "brincadeiras", "un"], almofada: ["O", "Placa de espuma", "brincadeiras", "un"], varas: ["O", "Varas penduradas", "brincadeiras", "un"], tela_furada: ["R", "Tela furada da ponta", "redes", "m2"], janela_castelo: ["J", "Painel de tijolos com janela", "redes", "m2"],
+  painel_estadio: ["N", "Painel do estádio", "acabamento", "m2"], colchonete: ["V", "Colchonete da saída", "chao", "un"], disco: ["V", "Tapete redondo", "chao", "un"], base_chao: ["V", "Piso da base", "base", "m2"],
   roda: ["W", "Roda de ripas", "brincadeiras", "un"], ondas: ["W", "Ondas de rede", "brincadeiras", "un"], colmeia: ["W", "Colmeia", "brincadeiras", "un"], led: ["X", "Fita de LED", "acabamento", "un"],
 };
 const daFabrica = (tipo) => FABRICA[tipo] || ["Z", tipo.charAt(0).toUpperCase() + tipo.slice(1).replace(/_/g, " "), "brincadeiras", "un"];
@@ -57,6 +60,11 @@ function medidaDaPeca({ tipo, d }) {
   const c = (v) => Math.round(v * 1000) / 10, t = (v) => String(c(v)).replace(".", ",");
   if (tipo === "toboga") return `Ø ${t(0.76)} · giro de ${t(d.raio * 2)} · altura ${t(d.altura)} · ${br(d.voltas, 1)} volta`;
   if (tipo === "tubo_s") return `Ø ${t(d.diametro)} · avanço ${t(d.avanco)} · altura ${t(d.altura)}`;
+  if (tipo === "espiral") return `Ø ${t(d.diametro)} · giro de ${t(d.raio * 2 + d.diametro)} · altura ${t(d.altura)} · ${br(d.voltas, 0)} volta${d.voltas > 1 ? "s" : ""}`;
+  if (tipo === "escorregador_onda") return `${t(d.comprimento)} × ${t(d.largura)} · altura ${t(d.altura)} · ${Math.round(d.pistas)} pista${d.pistas > 1 ? "s" : ""}`;
+  if (tipo === "argola") return `Ø ${t(d.diametro)}${d.cheio === 1 ? " · piso inteiro" : d.cheio ? " · meia rede" : ""}`;
+  if (tipo === "disco") return `Ø ${t(d.diametro)} × ${t(d.espessura)}`;
+  if (tipo === "rede_v") return `${t(d.comprimento)} × ${t(d.largura)} × ${t(d.altura)}`;
   if (tipo === "onda") return `${t(d.comprimento)} × ${t(d.largura)}`;
   if (tipo === "escorregador") return `${t(d.comprimento)} × ${t(d.largura)} · altura ${t(d.altura)}`;
   if (tipo === "rampa_rolos") return `${t(d.comprimento)} × ${t(d.largura)} · sobe ${t(d.altura)} · ${d.rolos} rolos`;
@@ -66,12 +74,14 @@ function medidaDaPeca({ tipo, d }) {
   return [l, p, a].filter((v) => v).map(t).join(" × ") + (d.quantidade > 1 ? ` · ${Math.round(d.quantidade)} un` : d.degraus > 1 ? ` · ${d.degraus} degraus` : "");
 }
 const areaDaPeca = ({ tipo, d }) => (tipo === "meio_piso" ? (d.largura * d.profundidade) / 2
-  : (d.largura || d.comprimento || 0) * (["plataforma", "piso_eva", "colchao", "quadra", "campo", "teto_rede"].includes(tipo) ? d.profundidade || 0 : d.altura || d.profundidade || 0));
+  : (d.largura || d.comprimento || 0) * (["plataforma", "piso_eva", "colchao", "quadra", "campo", "teto_rede", "base_chao"].includes(tipo) ? d.profundidade || 0 : d.altura || d.profundidade || 0));
 
 /** O retângulo no chão de uma peça ({ x0, x1, z0, z1 }), com o giro dela. */
 function pegada(pc) {
   if (pc.tipo === "tubo_s") return { x0: pc.p[0] - pc.d.desvio - pc.d.diametro / 2, x1: pc.p[0] + pc.d.desvio + pc.d.diametro / 2, z0: pc.p[2], z1: pc.p[2] + pc.d.avanco };
-  const d = pc.tipo === "onda" ? { largura: pc.d.comprimento, profundidade: pc.d.largura } : pc.d, l = (d.largura ?? d.comprimento ?? d.diametro ?? 0.2) / 2, p = (d.profundidade ?? (pc.tipo === "rampa_rolos" || pc.tipo === "escorregador" ? d.largura : d.espessura) ?? 0.1) / 2;
+  if (pc.tipo === "espiral") { const R = pc.d.raio + pc.d.diametro / 2; return { x0: pc.p[0] - R, x1: pc.p[0] + R, z0: pc.p[2] - R, z1: pc.p[2] + R }; }
+  if (["disco", "argola"].includes(pc.tipo)) { const R = pc.d.diametro / 2; return { x0: pc.p[0] - R, x1: pc.p[0] + R, z0: pc.p[2] - R, z1: pc.p[2] + R }; }
+  const d = pc.tipo === "tunel_tela" ? { largura: pc.d.comprimento, profundidade: pc.d.diametro } : pc.tipo === "rede_v" || pc.tipo === "escorregador_onda" ? { largura: pc.d.comprimento, profundidade: pc.d.largura } : pc.tipo === "onda" ? { largura: pc.d.comprimento, profundidade: pc.d.largura } : pc.d, l = (d.largura ?? d.comprimento ?? d.diametro ?? 0.2) / 2, p = (d.profundidade ?? (pc.tipo === "rampa_rolos" || pc.tipo === "escorregador" ? d.largura : d.espessura) ?? 0.1) / 2;
   const [hx, hz] = pc.tipo === "rampa_rolos" || pc.tipo === "escorregador" ? [d.comprimento / 2, d.largura / 2] : pc.tipo === "degraus_espuma" ? [(Math.round(d.degraus || 1) * 0.3) / 2, d.largura / 2] : [l, p];
   const c = Math.abs(Math.cos(pc.r * RAD)), s = Math.abs(Math.sin(pc.r * RAD)), ex = hx * c + hz * s, ez = hx * s + hz * c;
   return { x0: pc.p[0] - ex, x1: pc.p[0] + ex, z0: pc.p[2] - ez, z1: pc.p[2] + ez };
@@ -185,12 +195,12 @@ export function modeloDaEstrutura(est, criterios) {
   const NOME_DO_NO = (n) => { const s = n.dirs, k = s.size; return (k >= 4 ? "Cruz (4 travessas)" : k === 3 ? "T (3 travessas)" : k === 2 ? ((s.has("+x") && s.has("-x")) || (s.has("+z") && s.has("-z")) ? "Passante (2 em linha)" : "Canto (2 travessas)") : "Ponta (1 travessa)") + (n.inclinada ? " + inclinada" : ""); };
   const listaNos = [...nos.values()].map((n) => ({ eixo: n.eixo, lance: n.lance, p: n.p, tipo: NOME_DO_NO(n), chegam: n.dirs.size + (n.inclinada ? 1 : 0) }));
   const conexoes = contar(listaNos, (n) => n.tipo);
-  const bases = colunas.map((p) => ({ eixo: eixo(p.p[0], p.p[2]), x: p.p[0], z: p.p[2], altura: p.d.altura })).sort((a, b) => a.x - b.x || a.z - b.z);
+  const bases = colunas.filter((p) => p.p[1] < 0.2).map((p) => ({ eixo: eixo(p.p[0], p.p[2]), x: p.p[0], z: p.p[2], altura: p.d.altura })).sort((a, b) => a.x - b.x || a.z - b.z);
 
   const xs = saida.flatMap((p) => [p.pegada.x0, p.pegada.x1]).concat(colunas.flatMap((p) => [p.p[0] - p.d.diametro / 2, p.p[0] + p.d.diametro / 2]));
   const zs = saida.flatMap((p) => [p.pegada.z0, p.pegada.z1]).concat(colunas.flatMap((p) => [p.p[2] - p.d.diametro / 2, p.p[2] + p.d.diametro / 2]));
   const caixa = { x0: a3(Math.min(...xs)), x1: a3(Math.max(...xs)), z0: a3(Math.min(...zs)), z1: a3(Math.max(...zs)), h: a3(Math.max(0.1, est.altura || 0, ...colunas.map((p) => p.p[1] + p.d.altura), ...saida.map((p) => p.p[1] + (p.d.altura || 0)))) };
-  const m = { eixosX, eixosZ, barras, pecas: saida, nos: listaNos, conexoes, bases, lances, modulos, caixa, criterios: c, titulo: est.titulo || "Estrutura", regras: est.regras || [] };
+  const m = { eixosX, eixosZ, barras, pecas: saida, nos: listaNos, conexoes, bases, montantes: colunas.filter((p) => p.p[1] >= 0.2).map((p) => ({ x: p.p[0], z: p.p[2], y: p.p[1], h: p.d.altura })), suspensas: [...new Set(colunas.filter((p) => p.p[1] >= 0.2).map((p) => eixo(p.p[0], p.p[2])))].filter((e) => !bases.some((b) => b.eixo === e)), lances, modulos, caixa, criterios: c, titulo: est.titulo || "Estrutura", regras: est.regras || [] };
   m.corte = planoDeCorte(barras, c);
   m.materiais = materiais(m);
   m.etapas = processos(m);
@@ -303,12 +313,23 @@ export function secao(c) {
   return { A, I, W: I / (D / 2), Z: (D ** 3 - d ** 3) / 6, r: Math.sqrt(I / A), peso: pesoDoTubo(c) };
 }
 /** Confere cada travessa (flexão e flecha) e cada coluna (compressão) com o critério dado. */
-function calcular(m) {
-  const c = m.criterios, s = secao(c), E = 200000, ga = 1.1, gg = 1.4, gq = 1.5;
-  const pisos = m.pecas.filter((p) => ["plataforma", "meio_piso", "rampa_rolos", "roda"].includes(p.tipo));
-  const vigas = new Map(), reacoes = new Map();
+/** Os tubos comerciais, do mais leve ao mais pesado (diâmetro x parede, mm): para sugerir o primeiro que passa. */
+const TUBOS = [[42.4, 2.65], [48.3, 2.65], [48.3, 3], [48.3, 3.35], [48.3, 3.75], [60.3, 3], [60.3, 3.75], [60.3, 4.5], [76.1, 3.75]];
+function calcular(m, outro = null) {
+  const c = outro || m.criterios, s = secao(c), E = 200000, ga = 1.1, gg = 1.4, gq = 1.5;
+  const pisos = m.pecas.filter((p) => ["plataforma", "meio_piso", "rampa_rolos", "roda", "tunel_tela", "rede_v"].includes(p.tipo));
+  const vigas = new Map(), reacoes = new Map(), nosDe = [...m.bases.map((k) => ({ x: k.x, z: k.z, h: k.altura, chao: true })), ...(m.montantes || [])];
+  /** O vão de verdade de uma travessa: quantos quadros existem entre as duas colunas que chegam ao chão, e o maior trecho dela. */
+  const livre = (b) => {
+    const emX = Math.abs(b.a[0] - b.b[0]) >= Math.abs(b.a[2] - b.b[2]), e = emX ? "x" : "z", f = emX ? "z" : "x", i = emX ? 0 : 2, o = emX ? 2 : 0, y = b.a[1], u0 = Math.min(b.a[i], b.b[i]), u1 = Math.max(b.a[i], b.b[i]);
+    const l = nosDe.filter((k) => Math.abs(k[f] - b.a[o]) < 0.13 && (k.chao ? k.h > y - 0.15 : k.y < y + 0.2 && k.y + k.h > y - 0.2)).sort((p, q) => p[e] - q[e]), dentro = l.filter((k) => k[e] > u0 + 0.12 && k[e] < u1 - 0.12), pts = [u0, ...dentro.map((k) => k[e]), u1], a = a3(Math.max(...pts.slice(1).map((v, k) => v - pts[k])));
+    const firme = (k) => k.chao, antes = l.filter((k) => k[e] <= u0 + 0.12), depois = l.filter((k) => k[e] >= u1 - 0.12); let q = dentro.some(firme) ? 1 : dentro.length + 1;
+    if (!dentro.some(firme)) { const x0 = antes.reverse(), nx = x0.findIndex(firme), ny = depois.findIndex(firme); const cruzado = (k) => { const c = nosDe.filter((p) => Math.abs(p[e] - k[e]) < 0.13 && (p.chao ? p.h > y - 0.15 : p.y < y + 0.2 && p.y + p.h > y - 0.2)); return c.some((p) => p.chao && p[f] < k[f] + 0.05) && c.some((p) => p.chao && p[f] > k[f] - 0.05); }; q += nx > 0 ? nx : nx < 0 && x0.length && !cruzado(x0[0]) ? 1 : 0; q += ny > 0 ? ny : ny < 0 && depois.length && !cruzado(depois[0]) ? 1 : 0; }
+    return { quadros: q, a };
+  };
   for (const b of m.barras) {
     if (b.papel !== "travessa" && b.papel !== "inclinada") continue;
+    if (b.papel === "travessa" && b.a[1] < 0.16) continue; // deitada no piso: apoia no comprimento todo
     const emX = Math.abs(b.a[0] - b.b[0]) >= Math.abs(b.a[2] - b.b[2]), x0 = Math.min(b.a[0], b.b[0]), x1 = Math.max(b.a[0], b.b[0]), z0 = Math.min(b.a[2], b.b[2]), z1 = Math.max(b.a[2], b.b[2]);
     let faixa = 0;
     for (const p of pisos) {
@@ -325,16 +346,21 @@ function calcular(m) {
     let L = b.papel === "inclinada" ? Math.abs(b.a[0] - b.b[0]) || Math.abs(b.a[2] - b.b[2]) : b.eixo;
     const meio = [(b.a[0] + b.b[0]) / 2, (b.a[2] + b.b[2]) / 2], ym = (b.a[1] + b.b[1]) / 2;
     if (b.papel === "inclinada" && m.bases.some((k) => Math.hypot(k.x - meio[0], k.z - meio[1]) < 0.15 && k.altura > ym - 0.25)) L /= 2;
+    if (b.papel === "travessa") L = livre(b).a || L;
     const g = c.peso * faixa + (s.peso * 9.81) / 1000, q = c.carga * faixa;
-    const Md = Math.max(((gg * g + gq * q) * L * L) / 8, faixa ? ((gg * g * L) / 8 + (gq * c.ponto) / 4) * L : (gg * g * L * L) / 8);
-    const MRd = (Math.min(s.Z, 1.5 * s.W) * c.fy) / ga / 1e6, uso = Md / MRd;
-    const flecha = faixa ? Math.max((5 * (g + q) * (L * 1000) ** 4) / (384 * E * s.I), (c.ponto * 1000 * (L * 1000) ** 3) / (48 * E * s.I)) : (5 * g * (L * 1000) ** 4) / (384 * E * s.I), limite = (L * 1000) / 350;
-    const k = `${b.marca}|${faixa.toFixed(2)}|${L.toFixed(2)}`, v = { marca: b.marca, onde: b.no, vao: a3(L), faixa: a3(faixa), Md, MRd, uso, flecha, limite, passa: uso <= 1 && flecha <= limite, qtd: 1 };
+    let Md = Math.max(((gg * g + gq * q) * L * L) / 8, faixa ? ((gg * g * L) / 8 + (gq * c.ponto) / 4) * L : (gg * g * L * L) / 8);
+    const MRd = (Math.min(s.Z, 1.5 * s.W) * c.fy) / ga / 1e6; let uso = Md / MRd;
+    let limite = (L * 1000) / 350, flecha = faixa ? Math.max((5 * (g + q) * (L * 1000) ** 4) / (384 * E * s.I), (c.ponto * 1000 * (L * 1000) ** 3) / (48 * E * s.I)) : (5 * g * (L * 1000) ** 4) / (384 * E * s.I);
+    // no trecho suspenso a de baixo, a de cima e os montantes trabalham juntos, como uma viga em quadro: a força passa pelos nós e entorta as duas
+    const n = livre(b); if (faixa && n.quadros > 1) { Md *= n.quadros; uso = Md / MRd; flecha *= 1 + 1.6 * (n.quadros - 1); limite *= n.quadros; } const suspensa = n.quadros > 1 ? n.quadros : 0;
+    const k = `${b.marca}|${faixa.toFixed(2)}|${L.toFixed(2)}|${suspensa}`, v = { marca: b.marca, onde: b.no, vao: a3(L), faixa: a3(faixa), suspensa, Md, MRd, uso, flecha, limite, passa: uso <= 1 && flecha <= limite, qtd: 1 };
     if (vigas.has(k)) vigas.get(k).qtd++; else vigas.set(k, v);
   }
   for (const p of pisos) {
-    const q = p.pegada, perto = m.bases.filter((k) => k.x >= q.x0 - 0.2 && k.x <= q.x1 + 0.2 && k.z >= q.z0 - 0.2 && k.z <= q.z1 + 0.2 && k.altura >= p.p[1] - 0.6);
+    const q = p.pegada; let perto = m.bases.filter((k) => k.x >= q.x0 - 0.2 && k.x <= q.x1 + 0.2 && k.z >= q.z0 - 0.2 && k.z <= q.z1 + 0.2 && k.altura >= p.p[1] - 0.6);
     const N = (gg * c.peso + gq * c.carga) * (q.x1 - q.x0) * (q.z1 - q.z0) * (p.tipo === "meio_piso" ? 0.5 : 1);
+    // piso suspenso: o peso dele desce pelas colunas mais próximas que chegam ao chão
+    if (!perto.length) { const cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2; perto = m.bases.map((k) => [Math.hypot(k.x - cx, k.z - cz), k]).sort((a, b) => a[0] - b[0]).slice(0, 4).map((a) => a[1]); }
     for (const k of perto) reacoes.set(k.eixo, (reacoes.get(k.eixo) || 0) + N / perto.length);
   }
   const colunas = m.bases.map((k) => {
@@ -346,12 +372,14 @@ function calcular(m) {
   }).sort((a, b) => b.uso - a.uso);
   const lista = [...vigas.values()].sort((a, b) => Math.max(b.uso, b.flecha / b.limite) - Math.max(a.uso, a.flecha / a.limite));
   const reprovadas = lista.filter((v) => !v.passa).concat(colunas.filter((k) => !k.passa));
-  return { secao: s, vigas: lista, colunas, reprovadas: reprovadas.length, maiorUso: Math.max(0, ...lista.map((v) => Math.max(v.uso, v.flecha / v.limite)), ...colunas.map((k) => k.uso)), maiorBase: Math.max(0, ...colunas.map((k) => k.N)), temEstrutura: m.barras.length > 0 };
+  let sugestao = null;
+  if (reprovadas.length && !outro) for (const [diametro, parede] of TUBOS) { const k = { ...c, diametro, parede }; if (pesoDoTubo(k) <= pesoDoTubo(c)) continue; if (!calcular(m, k).reprovadas) { sugestao = { diametro, parede }; break; } }
+  return { sugestao, secao: s, vigas: lista, colunas, reprovadas: reprovadas.length, maiorUso: Math.max(0, ...lista.map((v) => Math.max(v.uso, v.flecha / v.limite)), ...colunas.map((k) => k.uso)), maiorBase: Math.max(0, ...colunas.map((k) => k.N)), temEstrutura: m.barras.length > 0 };
 }
 /** O que o memorial NÃO confere (vai escrito na prancha). */
 export const NAO_CONFERIDO = [
   "Estabilidade horizontal do conjunto (empurrão, balanço das crianças) e necessidade de contraventamento ou fixação na parede.",
-  "Resistência das conexões, dos parafusos e das soldas.",
+  "Resistência das conexões, dos parafusos e das soldas. No trecho suspenso, a rigidez das ligações entre as travessas e os montantes, que o cálculo supõe firmes.",
   "Fixação das bases e resistência do piso do imóvel.",
   "Cargas dinâmicas da cama elástica, da roda e dos itens pendurados.",
   "Atendimento item a item da NBR 16071 e das exigências do Corpo de Bombeiros e do shopping.",

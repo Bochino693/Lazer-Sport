@@ -4,7 +4,7 @@
    de cada coisa e volta. Só cálculo: a tela do cliente, o vídeo e o Blender
    usam a mesma rota.
    ====================================================================== */
-import { prepararSala, corpoDe, nomeDe, usoDe, dentroDoContorno, APOIO } from "./motor.js";
+import { prepararSala, corpoDe, partesDe, nomeDe, usoDe, dentroDoContorno, APOIO } from "./motor.js";
 
 const RAD = Math.PI / 180;
 /** A frente de um objeto: { x, z (o ponto de quem olha), alvo: [x, y, z], giro (graus, para onde a frente aponta) }. */
@@ -26,8 +26,8 @@ class Chao {
   constructor(doc, catalogo) {
     const s = (this.sala = prepararSala(doc.espaco)); this.g = Math.max(0.2, Math.max(s.x1 - s.x0, s.z1 - s.z0) / 160);
     this.nx = Math.ceil((s.x1 - s.x0) / this.g) + 1; this.nz = Math.ceil((s.z1 - s.z0) / this.g) + 1; this.livre = new Uint8Array(this.nx * this.nz);
-    const corpos = doc.objetos.filter((o) => (o.y || 0) < 1.9 && !(o.tipo === "area" && o.area === "campo") && !(o.tipo === "peca" && o.h < 0.1)).map(corpoDe).concat(s.obstaculos.map((q) => q.q)), folga = 0.25;
-    void catalogo; void usoDe;
+    const corpos = doc.objetos.filter((o) => (o.y || 0) < 1.9 && !(o.tipo === "area" && o.area === "campo") && !(o.tipo === "peca" && o.h < 0.1)).flatMap((o) => { const ps = partesDe(o, catalogo, s.pe); return ps ? ps.filter((k) => k.y < 1.9 && !k.uso).map((k) => k.q) : [corpoDe(o)]; }).concat(s.obstaculos.map((q) => q.q)), folga = 0.25;
+    void usoDe;
     for (let k = 0; k < this.nz; k++) for (let i = 0; i < this.nx; i++) {
       const x = s.x0 + i * this.g, z = s.z0 + k * this.g;
       if (!dentroDoContorno(x, z, s.contorno)) continue;

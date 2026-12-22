@@ -18,6 +18,11 @@ from core.home_cache import get_cached_catalog_page
 
 #: As áreas do jeito da casa, somadas às do core/projeto3d.py. `uso`: a faixa livre por lado.
 AREAS_DA_CASA = {
+    "blocos": {
+        "nome": "Brinquedão de blocos", "sub": "Você monta: campo, lojinhas, piscina, ondas, túnel, tobogã... em linha, em L, em U ou suspenso.",
+        "icone": "bi-bricks", "min": (2.1, 1.0), "ideal": (9.6, 2.2), "max": (30.0, 20.0), "max_principal": (15.0, 3.9),
+        "seguranca": 0.0, "uso": {"frente": 1.0, "tras": 0.05, "lados": 0.1}, "parede": True, "pe_direito_minimo": 2.5,
+    },
     "vila": {
         "nome": "Kid Play com lojinhas", "sub": "Lojas de faz de conta no térreo, andar de brincar em cima, subida de ondas e tobogã de tubo.",
         "icone": "bi-shop-window", "min": (4.8, 2.3), "ideal": (8.4, 2.6), "max": (13.0, 4.4),
@@ -46,10 +51,12 @@ AREAS_DA_CASA = {
 }
 ICONES = {"esportivo": "bi-trophy", "brinquedao": "bi-boxes", "baby": "bi-balloon-heart", "trampolim": "bi-arrow-up-circle", "ninja": "bi-lightning-charge"}
 
-TEMAS = {"moderno": "Moderno preto e laranja", "mar": "Fundo do mar", "selva": "Selva", "praia": "Praia", "espaco": "Espaço", "neon": "Neon arcade", "doces": "Mundo dos doces", "cidade": "Cidade", "natural": "Natural"}
+TEMAS = {"moderno": "Moderno preto e laranja", "colorido": "Colorido", "preto": "Preto com neon", "circo": "Preto colorido", "branco": "Branco colorido", "uva": "Roxo e verde", "mar": "Fundo do mar", "selva": "Selva", "praia": "Praia", "espaco": "Espaço", "neon": "Neon arcade", "doces": "Mundo dos doces", "cidade": "Cidade", "natural": "Natural"}
 MURAIS = ("", "mar", "selva", "espaco", "neon", "doces", "cidade", "colinas")
 ESPORTES = {"futebol": "Campo de futebol", "futsal": "Quadra de futsal", "basquete": "Quadra de basquete", "volei": "Quadra de vôlei", "poli": "Quadra poliesportiva", "areia": "Quadra de areia"}
 PROGRAMAS = {
+    "sobmedida": "Brinquedão sob medida: campo, lojinhas, ondas, túnel e tobogã juntos, montado em blocos",
+    "circuito": "Circuito suspenso: o brinquedo anda por cima e as máquinas ficam embaixo",
     "kidplay": "Kid Play: lojinhas embaixo, brincadeira em cima e tobogã, com algumas máquinas", "compacto": "Compacto: um brinquedo e poucas máquinas, para loja pequena",
     "buffet": "Buffet infantil: brinquedo, baby, máquinas e mesas para os pais",
     "completo": "Tudo junto: brinquedão, kids, baby, faz de conta e eletrônicos", "brinquedos": "Kids e baby, sem máquinas",
@@ -75,7 +82,7 @@ def _areas():
     """As áreas do Arquiteto na ordem em que a tela mostra: as do jeito da casa primeiro."""
     todas = {}
     base = {k: copy.deepcopy(v) for k, v in projeto3d.AREAS.items()}
-    for chave in ("vila", "linha", "brinquedao", "kids", "camakids", "baby", "campo", "esportivo", "trampolim", "ninja"):
+    for chave in ("blocos", "vila", "linha", "brinquedao", "kids", "camakids", "baby", "campo", "esportivo", "trampolim", "ninja"):
         area = copy.deepcopy(AREAS_DA_CASA.get(chave) or base.get(chave))
         if not area:
             continue
@@ -179,6 +186,39 @@ def _espaco(bruto):
     return {"contorno": pontos, "arestas": lados, "pe_direito": numero(bruto.get("pe_direito"), 2, 30, 4), "portas": portas, "obstaculos": obstaculos}
 
 
+# Os blocos do brinquedão de blocos (blocos.js, `BLOCOS`): só entram os que o desenho conhece.
+BLOCOS = ("campo", "loja", "piscina", "cubos", "cama", "percurso", "escorregador", "piso", "ondas", "tunel", "redev", "sacos", "rolos", "triangulos", "almofadas", "varas", "toboga",
+          "subida", "redonda", "muro", "torre")
+OPCOES_DO_BLOCO = {
+    "vira": ("frente", "tras", "esq", "dir"), "entrada": ("esq", "dir"), "fundo": ("estadio", "torcida", "nenhum"),
+    "arte": ("rede", "janela", "castelo", "marca", "furado", "discos", "estrelas", "liso", "aberto"),
+}
+BASES = ("", "grama", "madeira", "azul")
+MAX_BLOCOS = 160
+
+
+def _blocos(lista, nx, nz):
+    """Os blocos dentro da malha de nx × nz módulos (a sobreposição quem confere é o desenho)."""
+    saida = []
+    for b in lista[:MAX_BLOCOS] if isinstance(lista, list) else ():
+        if not isinstance(b, dict) or b.get("t") not in BLOCOS:
+            continue
+        x, z = int(numero(b.get("x"), 0, nx - 1)), int(numero(b.get("z"), 0, nz - 1))
+        q = {"t": b["t"], "x": x, "z": z, "w": int(numero(b.get("w"), 1, nx - x, 1)), "d": int(numero(b.get("d"), 1, nz - z, 1))}
+        if b.get("n") == 2:
+            q["n"] = 2
+        for c, valores in OPCOES_DO_BLOCO.items():
+            if b.get(c) in valores:
+                q[c] = b[c]
+        if b.get("loja") in LOJAS:
+            q["loja"] = b["loja"]
+        if b.get("esporte") in ESPORTES:
+            q["esporte"] = b["esporte"]
+        _cores(b, ("cor",), q)
+        saida.append(q)
+    return saida
+
+
 def _objeto(o):
     if not isinstance(o, dict) or o.get("tipo") not in ("area", "item", "apoio", "peca", "criado"):
         return None
@@ -203,6 +243,14 @@ def _objeto(o):
         if o.get("lado") in (1, -1):
             s["lado"] = o["lado"]
         _cores(o, ("piso", "piso2"), s)
+        if s["area"] == "blocos":
+            s["nx"], s["nz"] = int(numero(o.get("nx"), 1, 40, 8)), int(numero(o.get("nz"), 1, 40, 2))
+            s["blocos"] = _blocos(o.get("blocos"), s["nx"], s["nz"])
+            for c, a, b in (("alto", 1.8, 8), ("andar", 0.8, 6)):
+                if isinstance(o.get(c), (int, float)) and not isinstance(o.get(c), bool):
+                    s[c] = numero(o[c], a, b)
+            if o.get("base") in BASES:
+                s["base"] = o["base"]
         if not s["area"]:
             return None
     elif o["tipo"] == "item":
@@ -228,7 +276,7 @@ def _objeto(o):
         if not _chave(p.get("tipo")):
             return None
         s["peca"] = {"tipo": p["tipo"], "d": _dimensoes(p.get("d"))}
-        _cores(p, ("cor", "cor2"), s["peca"])
+        _cores(p, ("cor", "cor2", "cor3"), s["peca"])
         if texto(p.get("texto"), 24):
             s["peca"]["texto"] = texto(p["texto"], 24)
         for c in ("grupo", "rotulo", "nomeGrupo"):
@@ -261,6 +309,8 @@ def limpar_gerador(g):
             s[c] = [k for k in g[c][:20] if k in APOIO]
     if isinstance(g.get("lojas"), list):
         s["lojas"] = [k for k in g["lojas"][:12] if k in LOJAS]
+    if isinstance(g.get("blocos"), list):
+        s["blocos"] = [k for k in g["blocos"][:16] if _chave(k)]
     if texto(g.get("texto"), 24):
         s["texto"] = texto(g["texto"], 24)
     return s

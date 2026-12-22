@@ -28,11 +28,11 @@ export function estudio(T, renderer) {
 }
 
 const ACABAMENTO = {
-  name: "acabamento", uniforms: { tDiffuse: { value: null }, vinheta: { value: 0.32 }, vivo: { value: 1.08 }, contraste: { value: 1.05 }, tempo: { value: 0 } },
+  name: "acabamento", uniforms: { tDiffuse: { value: null }, vinheta: { value: 0.32 }, vivo: { value: 1.08 }, contraste: { value: 1.05 }, branco: { value: 1 }, tempo: { value: 0 } },
   vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float vinheta, vivo, contraste, tempo; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float vinheta, vivo, contraste, branco, tempo; varying vec2 vUv;
     float grao(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + tempo) * 43758.5453); }
-    void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); c.rgb = mix(vec3(l), c.rgb, vivo); c.rgb = (c.rgb - 0.5) * contraste + 0.5; vec2 q = vUv - 0.5; c.rgb *= 1.0 - vinheta * smoothstep(0.32, 0.82, length(q)); c.rgb += (grao(gl_FragCoord.xy) - 0.5) / 160.0; gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0), 1.0); }`,
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); c.rgb = mix(vec3(l), c.rgb, vivo); c.rgb = ((c.rgb - 0.5) * contraste + 0.5) / branco; vec2 q = vUv - 0.5; c.rgb *= 1.0 - vinheta * smoothstep(0.32, 0.82, length(q)); c.rgb += (grao(gl_FragCoord.xy) - 0.5) / 160.0; gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0), 1.0); }`,
 };
 
 /** O reflexo do piso. `piso(m)` liga a malha do piso; `desenhar(camera)` atualiza a imagem refletida. */
@@ -73,7 +73,8 @@ export function criarLuz(T, E, renderer, cena, { esconder = () => [] } = {}) {
   function desenhar(camera, n = nivel) {
     reflexo.forca(n >= 1 ? 1 : 0); if (n >= 1) reflexo.desenhar(camera, Math.round(W * 0.75), Math.round(H * 0.75), esconder());
     if (n <= 0) { renderer.render(cena, camera); return; }
-    base.camera = ao.camera = camera; ao.enabled = n >= 2 && camera.isPerspectiveCamera; fim.uniforms.vinheta.value = camera.isPerspectiveCamera ? 0.32 : 0; fim.uniforms.tempo.value = 0.37; comp.render();
+    base.camera = ao.camera = camera; ao.enabled = n >= 2 && camera.isPerspectiveCamera; fim.uniforms.vinheta.value = camera.isPerspectiveCamera && !api.semVinheta ? 0.32 : 0; fim.uniforms.tempo.value = 0.37; comp.render();
   }
-  return { reflexo, tamanho, desenhar, bloom, ao, acabamento: fim.uniforms, get nivel() { return nivel; }, set nivel(v) { nivel = v; }, soltar() { comp.dispose(); alvo.dispose(); reflexo.soltar(); } };
+  const api = { semVinheta: false, reflexo, tamanho, desenhar, bloom, ao, acabamento: fim.uniforms, get nivel() { return nivel; }, set nivel(v) { nivel = v; }, soltar() { comp.dispose(); alvo.dispose(); reflexo.soltar(); } };
+  return api;
 }

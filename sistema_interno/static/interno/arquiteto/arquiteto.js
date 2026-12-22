@@ -26,6 +26,8 @@ import { painelFotos } from "./painel-fotos.js";
 import { painelArquiteta } from "./painel-arquiteta.js";
 import { painelConferir } from "./painel-conferir.js";
 import { criarInspetor } from "./inspetor.js";
+import { criarMontador } from "./montador.js";
+import { ajustarMalha } from "./blocos.js";
 import { abrirApresentar } from "./apresentar.js";
 import { abrirAprovar } from "./aprovar.js";
 
@@ -192,7 +194,7 @@ export async function iniciar(raiz) {
     return campo === "w" ? [Math.min(...a.min), Math.max(...max)] : [Math.min(...a.min), Math.max(...max)];
   };
   /** A peça solta: esticar o grupo estica a medida dela (largura, profundidade, comprimento...). */
-  function esticarPeca(o, de) { if (o.tipo !== "peca") return; const d = o.peca.d, pares = [["w", ["largura", "comprimento", "diametro"]], ["d", ["profundidade", "largura"]], ["h", ["altura"]]]; for (const [c, nomes] of pares) { if (Math.abs(o[c] - de[c]) < 1e-6) continue; const n = nomes.find((k) => d[k] !== undefined && Math.abs((de.peca.d[k] ?? 0) - de[c]) < 0.06) || nomes.find((k) => d[k] !== undefined); if (n) d[n] = a3((de.peca.d[n] || de[c]) + (o[c] - de[c])); } }
+  function esticarPeca(o, de) { if (o.area === "blocos" && (o.w !== de.w || o.d !== de.d)) ajustarMalha(o); if (o.tipo !== "peca") return; const d = o.peca.d, pares = [["w", ["largura", "comprimento", "diametro"]], ["d", ["profundidade", "largura"]], ["h", ["altura"]]]; for (const [c, nomes] of pares) { if (Math.abs(o[c] - de[c]) < 1e-6) continue; const n = nomes.find((k) => d[k] !== undefined && Math.abs((de.peca.d[k] ?? 0) - de[c]) < 0.06) || nomes.find((k) => d[k] !== undefined); if (n) d[n] = a3((de.peca.d[n] || de[c]) + (o[c] - de[c])); } }
   E.esticarPeca = esticarPeca;
   function girarVarios(lista, c, g) { const s = Math.sin(g * RAD), k = Math.cos(g * RAD); for (const b of lista) { const o = E.objeto(b.id), dx = b.x - c[0], dz = b.z - c[1]; o.x = a3(c[0] + dx * k + dz * s); o.z = a3(c[1] - dx * s + dz * k); o.r = giro360((b.r || 0) + g); cena.posicionar(grupos.get(o.id), o); } }
   /** O ímã: encosta na parede (de costas para ela) e alinha com o vizinho; o resto anda de 5 em 5 cm. */
@@ -263,8 +265,9 @@ export async function iniciar(raiz) {
     desenharAlcas(); ajeitar(); E.avisa("painel", k);
   };
   Object.defineProperty(E, "painel", { get: () => painel });
+  E.arrumarMargens = arrumarMargens;
   function arrumarMargens() {
-    const cel = celular.matches, insp = !caixaInspetor.hidden;
+    const cel = celular.matches, insp = !caixaInspetor.hidden; if (raiz.classList.contains("aq-montando")) { palco.margens({ esq: 8, dir: 8, topo: cel ? 56 : 64, baixo: (raiz.querySelector(".aq-montador") || raiz).clientHeight + 12 }); return; }
     if (cel) palco.margens({ esq: 0, dir: 0, topo: 104, baixo: !raiz.classList.contains("aq-de-frente") && (painel || insp) ? Math.round(raiz.clientHeight * 0.48) : 118 }); else palco.margens({ esq: painel ? 416 : 84, dir: insp ? 316 : 8, topo: 64, baixo: 64 });
   }
   let vistaDaPessoa = false; tela.addEventListener("wheel", () => { vistaDaPessoa = true; }, { passive: true });
@@ -277,13 +280,13 @@ export async function iniciar(raiz) {
   barra.append(botao({ icone: "bi-chevron-left", titulo: "O anterior, de frente", classe: "aq-botao--icone", aoClicar: () => E.passar(-1) }), quem, botao({ icone: "bi-chevron-right", titulo: "O próximo, de frente", classe: "aq-botao--icone", aoClicar: () => E.passar(1) }), bLado, el("span", { class: "aq-barra-risco" }), botao({ icone: "bi-arrows-fullscreen", titulo: "Ver a sala toda", classe: "aq-botao--icone", aoClicar: E.verTudo }), bNomes, bCotas);
   function atualizarBarra() { const id = palco.foco ? palco.foco.userData.id : [...sel][0], o = id && E.objeto(id); ordem = ordem.length ? ordem : sequencia(E.doc, E.catalogo); const i = ordem.indexOf(id); quem.replaceChildren(icone("bi-zoom-in"), el("span", {}, o ? E.nome(o) : "Ver de frente", el("small", { text: o ? `${i >= 0 ? `${i + 1} de ${ordem.length} · ` : ""}${medidaDe(o)}` : "um por um" }))); bLado.disabled = !palco.foco; }
   E.ao("mudou", () => { ordem = []; atualizarBarra(); }); E.ao("escolha", atualizarBarra);
-  const inspetor = criarInspetor(E, caixaInspetor);
+  const inspetor = criarInspetor(E, caixaInspetor), montador = criarMontador(E); E.montar = (id) => montador.abrir(id);
   E.ao("escolha", () => { const quer = sel.size > 0 || E.ladoEscolhido !== null; const antes = caixaInspetor.hidden; caixaInspetor.hidden = !quer; if (quer) { inspetor(); if (celular.matches && painel) E.abrirPainel(null); } if (antes !== caixaInspetor.hidden) ajeitar(); });
 
   /* ================================================== o teclado */
   const digita = (e) => /^(input|textarea|select)$/i.test(e.target.tagName || "") || e.target.isContentEditable;
   document.addEventListener("keydown", (e) => {
-    if (digita(e) || raiz.querySelector(".aq-janela-fundo, .aq-cinema") || palco.modo === "pe") return; const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, p = e.shiftKey ? 0.5 : 0.05;
+    if (digita(e) || raiz.querySelector(".aq-janela-fundo, .aq-cinema") || palco.modo === "pe") return; if (montador.aberto && !(e.ctrlKey || e.metaKey)) return; const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, p = e.shiftKey ? 0.5 : 0.05;
     const f = ctrl ? { z: () => (e.shiftKey ? E.refazer() : E.desfazer()), y: E.refazer, d: E.duplicar, s: () => E.guardar(), a: () => E.escolher(E.doc.objetos.map((o) => o.id)) }[k] : { delete: () => sel.size && E.tirar([...sel]), backspace: () => sel.size && E.tirar([...sel]), r: () => E.girar(e.shiftKey ? -90 : 90), q: () => E.girar(-15), e: () => E.girar(15), f: () => sel.size && E.focar([...sel][0]), h: E.verTudo, escape: () => { if (palco.foco) E.verTudo(); else E.escolher([]); }, arrowleft: () => sel.size && E.andar(-p, 0), arrowright: () => sel.size && E.andar(p, 0), arrowup: () => sel.size && E.andar(0, -p), arrowdown: () => sel.size && E.andar(0, p), pageup: () => E.passar(-1), pagedown: () => E.passar(1) }[k];
     if (f) { e.preventDefault(); f(); }
   });

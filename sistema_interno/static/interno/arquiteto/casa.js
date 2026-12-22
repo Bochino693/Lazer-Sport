@@ -22,6 +22,7 @@
    do projeto de execução cotam.
    ====================================================================== */
 import { sorteio } from "./motor.js";
+import { montarBlocos } from "./blocos.js";
 
 export const PADRAO = { coluna: 0.12, travessa: 0.1, modulo: 1.077, fileira: 1.07, andares: [0.12, 1.11, 2.1], guarda: 1.09, degrau: 0.45 };
 const a3 = (v) => Math.round(v * 1000) / 1000;
@@ -31,6 +32,16 @@ const cm = (v) => (Math.round(v * 100) / 100).toFixed(2).replace(".", ",");
 export const TEMAS = {
   moderno: { nome: "Moderno preto e laranja", mural: "", cor: "#f28c1e", paredes: ["#d9c3a8", "#d9c3a8", "#e6d6c0", "#e6d6c0"], piso: { cor: "#8b8a8c", cor2: "#a49f9b", ondas: false },
     casa: { coluna: "#17191e", travessa: "#17191e", pisos: ["#f28c1e", "#ffb13d", "#f28c1e"], espuma: ["#f28c1e", "#f4f1ea", "#ffb13d", "#8f8bd6"], toboga: "#f1dcc3", saia: ["#17191e", "#f28c1e"], roda: "#f28c1e" } },
+  colorido: { nome: "Colorido", mural: "", cor: "#2563eb", paredes: ["#cfe3f7", "#cfe3f7", "#eef4fa", "#eef4fa"], piso: { cor: "#b9bfc6", cor2: "#8fb7de" },
+    casa: { coluna: "#2458d3", travessa: "#2458d3", pisos: ["#f58220", "#f58220", "#ffd21f"], espuma: ["#e6258c", "#ffe01b", "#2458d3", "#ff7a1a"], toboga: "#ff8a1f", tubos: ["#ff8a1f", "#f04fb0"], saia: ["#2458d3", "#f58220"], roda: "#ffe01b", painel: "#f04fb0", painel2: "#f58220", janela: "#ffe01b", escorregador: "#ff8a1f", escorregador2: "#ffe01b", degrau: "#ffe01b" } },
+  preto: { nome: "Preto com neon", mural: "", cor: "#e91e1e", paredes: ["#8c9096", "#8c9096", "#b9bdc2", "#b9bdc2"], piso: { cor: "#b99f7e", cor2: "#2f5597", ondas: false },
+    casa: { coluna: "#25282e", travessa: "#25282e", pisos: ["#e31b14", "#e8e21a", "#e31b14"], espuma: ["#f01fb8", "#e8e21a", "#1f6fd6", "#f01fb8"], toboga: "#e8e21a", tubos: ["#e8e21a", "#f01fb8"], saia: ["#17191d", "#e31b14"], roda: "#e8e21a", painel: "#4b4f57", painel2: "#f01fb8", janela: "#e8e21a", aro: "#f01fb8", bolas: ["#7be01b", "#f01fb8"], degrau: "#7be01b", escorregador: "#1f6fd6", tapete: "#e31b14" } },
+  circo: { nome: "Preto colorido", mural: "", cor: "#1d1fd8", paredes: ["#e9e4da", "#e9e4da", "#f6f3ed", "#f6f3ed"], piso: { cor: "#d8b98c", cor2: "#c9a877", ondas: false },
+    casa: { coluna: "#272a30", travessa: "#272a30", pisos: ["#1a12d6", "#e3e619", "#e3e619"], espuma: ["#f0641a", "#d6e021", "#e3141b", "#2a9fe8"], toboga: "#d81118", tubos: ["#d81118", "#d6e021", "#0a6fe0"], saia: ["#1c1e22", "#d81118"], roda: "#d6e021", painel: "#1c1e22", painel2: "#c40f16", janela: "#d6e021", tapete: "#d81118", degrau: "#d81118" } },
+  branco: { nome: "Branco colorido", mural: "", cor: "#22b8e6", paredes: ["#dfe9ef", "#dfe9ef", "#f5f8fa", "#f5f8fa"], piso: { cor: "#c9ced3", cor2: "#8fcf9a" },
+    casa: { coluna: "#f2f4f6", travessa: "#f2f4f6", pisos: ["#22b8e6", "#ff5fa8", "#7ed321"], espuma: ["#ffd400", "#22b8e6", "#ff5fa8", "#7ed321"], toboga: "#f7f8fa", tubos: ["#f7f8fa"], saia: ["#22b8e6", "#ff5fa8"], roda: "#ffd400", painel: "#ff5fa8", painel2: "#22b8e6", janela: "#ffd400", tapete: "#ff5fa8", degrau: "#ffd400" } },
+  uva: { nome: "Roxo e verde", mural: "", cor: "#5b12a8", paredes: ["#2aa9e8", "#2aa9e8", "#bfe6fb", "#bfe6fb"], piso: { cor: "#4d7a3f", cor2: "#c9bfe0" },
+    casa: { coluna: "#5a0fa6", travessa: "#a5cf3a", pisos: ["#3b0a6e", "#3b0a6e", "#5a0fa6"], espuma: ["#8af0a0", "#8af0a0", "#a5cf3a", "#ffe01b"], toboga: "#7a2fb0", tubos: ["#7a2fb0", "#ffee00"], saia: ["#5a0fa6", "#a5cf3a"], roda: "#a5cf3a", painel: "#7b39c4", painel2: "#ffd800", janela: "#b4e04a", castelo: 1, bolas: ["#7be01b", "#2aa9e8"], degrau: "#a5cf3a", escorregador: "#1673e6", arco: "#5a0fa6" } },
   mar: { nome: "Fundo do mar", mural: "mar", cor: "#0ea5e9", paredes: ["#12b5c4", "#12b5c4", "#e8dcc0", "#e8dcc0"], piso: { cor: "#1b6fb5", cor2: "#cdb98f" },
     casa: { coluna: "#f4f7fb", travessa: "#f4f7fb", pisos: ["#1d8fe0", "#e9e21b", "#f0862a"], espuma: ["#e9e21b", "#6f7fe8", "#ff2fa3", "#f0862a"], toboga: "#f4f7fb", saia: ["#ff2fd0", "#f97316"], roda: "#e9e21b" } },
   selva: { nome: "Selva", mural: "selva", cor: "#22c55e", estilo: "selva", paredes: ["#c9dc9a", "#c9dc9a", "#e7efcf", "#e7efcf"], piso: { cor: "#cfc8ba", cor2: "#2f5a34" },
@@ -551,5 +562,5 @@ export function campo(W, D, H, semente, op = {}) {
   return { pecas, modulos, niveis, topo: tela ? at : ag, perfil: pc, altura: Math.max(tela ? at : 0, e.cesta && !sem.includes("cesta") ? alto + 0.75 : ag), titulo: `${e.nome} ${cm(W)} × ${cm(D)} m`,
     regras: [`${e.nome} de ${cm(cx)} × ${cm(cz)} m, em ${e.texto}.`, e.gol && !sem.includes("gol") ? `Dois gols de ${cm(lg)} × ${cm(ag)} m, com rede.` : "", e.cesta && !sem.includes("cesta") ? `Duas tabelas, aro a ${cm(alto)} m.` : "", e.rede && !sem.includes("rede") ? "Rede no meio, com postes estofados." : "", tela ? `Tela de ${cm(at)} m em volta, com a entrada na frente.` : "Sem tela em volta."].filter(Boolean) };
 }
-export const DA_CASA = { vila, linha, brinquedao: torre, kids: ilha, camakids: camaKids, campo };
+export const DA_CASA = { blocos: montarBlocos, vila, linha, brinquedao: torre, kids: ilha, camakids: camaKids, campo };
 export const OPCOES_DA_LINHA = { toboga: "Tobogã", escorregador: "Escorregador", cama: "Cama elástica", rampa: "Rampa de rolos", roda: "Roda", ondas: "Ondas de rede", sacos: "Sacos", rolos: "Rolos", tunel: "Túnel", janela: "Mirante" };

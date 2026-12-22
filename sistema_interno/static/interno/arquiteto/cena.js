@@ -12,6 +12,7 @@
    são juntadas (uma sala cheia cai de milhares de desenhos para centenas).
    ====================================================================== */
 import { desenhosDaVila } from "./desenhos-vila.js";
+import { desenhosDosBlocos } from "./desenhos-blocos.js";
 import { pecasDaArea } from "./estruturas.js";
 import { desenhosDaCasa, criarApoio, mural, desenharPiso } from "./desenhos.js";
 import { criarReceitas, BIBLIOTECA, conferirReceita } from "./receitas.js";
@@ -40,13 +41,14 @@ export function ambienteDo(doc) {
 export function criarCena(T, extras) {
   const base = desenhosBase(T, extras.utilidades), h = base.ferramentas, DESENHOS = { ...base.desenhos, ...desenhosExtra(T, h) };
   Object.assign(DESENHOS, desenhosDaCasa(T, h), desenhosDaVila(T, h));
+  const novos = desenhosDosBlocos(T, h), painel = DESENHOS.painel_arte; Object.assign(DESENHOS, novos, { painel_arte: (d, cor, extra) => (d.furo ? novos.boca_do_painel(d, cor, extra) : painel(d, cor, extra)) });
   const apoio = criarApoio(T, h), receita = criarReceitas(T, h), maquina = extras.maquinas(T, () => extras.aoMudar && extras.aoMudar());
   const originais = new WeakMap(), guardaTemas = { userData: {} }, pintados = new Map(), redes = new Map();
 
   /* ------------------------------------------------ uma peça */
   function desenharPeca(pc) {
     const g = new T.Group(), f = DESENHOS[pc.tipo] || ((d, cor) => { const m = h.malha(h.caixa(d.largura || 0.4, d.altura || 0.4, d.profundidade || 0.2), h.material(cor)); m.position.y = (d.altura || 0.4) / 2; return [m]; });
-    for (const m of f(pc.d, pc.cor || "#94a3b8", { cor2: pc.cor2, texto: pc.texto })) g.add(m);
+    for (const m of f(pc.d, pc.cor || "#94a3b8", { cor2: pc.cor2, cor3: pc.cor3, texto: pc.texto })) g.add(m);
     if (pc.tipo === "toboga" && pc.cor2) emDuasCores(g, pc.cor, pc.cor2);
     g.position.set(...pc.p); g.rotation.y = (pc.r || 0) * RAD;
     if (pc.id) g.userData.peca = pc.id;

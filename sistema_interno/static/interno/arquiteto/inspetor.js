@@ -6,6 +6,7 @@ import * as M from "./motor.js";
 import { TEMAS, MURAIS, ESPORTES, OPCOES_DA_LINHA, LOJAS_DA_VILA, NOMES_DAS_LOJAS } from "./casa.js";
 import { pecasDaArea } from "./estruturas.js";
 import { ambienteDo } from "./cena.js";
+import { BLOCOS, BASES, ajustarMalha, comporBlocos, espelhar } from "./blocos.js";
 import { medidaDe } from "./medidas.js";
 import { el, icone, botao, fichas, campoMedida, campoTexto, interruptor, paleta, secao, avisar, confirmar } from "./ui.js";
 
@@ -61,14 +62,23 @@ export function criarInspetor(E, caixa) {
       campoMedida({ rotulo: "Do chão", valor: o.y || 0, min: 0, max: 12, passo: 0.05, travado: t || o.tipo === "area", aoMudar: (v) => { o.y = v; E.mudou({ ids: [o.id], posicao: true }); E.avisa("escolha"); } }), campoMedida({ rotulo: "Giro", valor: Math.round(o.r || 0), min: -360, max: 720, passo: 15, casas: 0, unidade: "°", travado: t, aoMudar: (v) => { o.r = ((v % 360) + 360) % 360; E.mudou({ ids: [o.id], posicao: true }); E.avisa("escolha"); } })); return g;
   }
   function area(o, a) {
+    if (o.area === "blocos") return blocos(o);
     const s = [], sem = new Set(o.sem || []), partes = partesDe(o.area, o.porte, E.catalogo), chaves = Object.keys(partes);
     s.push(secao("Desenho", el("div", { class: "aq-linha" }, botao({ icone: "bi-shuffle", texto: "Outra versão", titulo: "Outro arranjo, na mesma medida", aoClicar: () => { o.semente = 1 + Math.floor(Math.random() * 99999); refaz(o); } }), o.area === "vila" ? botao({ icone: "bi-symmetry-vertical", texto: "Espelhar", aoClicar: () => { const x = pecasDaArea(o, E.doc.espaco, E.doc.tema); o.lado = -(o.lado || x.lado || 1); refaz(o); } }) : null, botao({ icone: "bi-bricks", texto: "Soltar as peças", titulo: "Cada peça vira um objeto: dá para mover, trocar a cor e tirar uma a uma", aoClicar: () => soltarPecas(o) }))));
     if ((a.portes || []).length) s.push(secao("Porte", fichas({ opcoes: a.portes.map((p) => ({ v: p.chave, nome: p.nome })), valor: o.porte || a.portes.at(-1).chave, aoMudar: (v) => { o.porte = v; delete o.sem; refaz(o); } })));
     if (o.area === "campo") s.push(secao("Esporte", fichas({ opcoes: Object.entries(ESPORTES).map(([v, e]) => ({ v, nome: e.nome, cores: e.piso })), valor: o.esporte || "futebol", aoMudar: (v) => { o.esporte = v; delete o.piso; delete o.piso2; refaz(o); } }), campoMedida({ rotulo: "Altura da tela", valor: typeof o.tela === "number" ? o.tela : 3, min: 1, max: 8, passo: 0.25, aoMudar: (v) => { o.tela = v; refaz(o); } })));
     if (o.area === "vila") s.push(secao("Lojinhas (na ordem que você tocar)", fichas({ varias: true, opcoes: LOJAS_DA_VILA.map((v) => ({ v, nome: NOMES_DAS_LOJAS[v] })), valor: o.lojas || [], aoMudar: (v) => { if (v.length) o.lojas = v; else delete o.lojas; refaz(o); } }), campoTexto({ rotulo: "Nome na placa", valor: o.texto || "", limite: 24, dica: "KIDS PLAY", aoMudar: (t) => { if (t) o.texto = t; else delete o.texto; refaz(o); } })));
     if (chaves.length) s.push(secao("O que tem", ...chaves.map((k) => interruptor({ rotulo: partes[k], valor: !sem.has(k), aoMudar: (v) => { if (v) sem.delete(k); else sem.add(k); if (sem.size) o.sem = [...sem]; else delete o.sem; refaz(o); } }))));
-    s.push(secao("Tema desta área", fichas({ classe: "aq-fichas--temas", opcoes: [{ v: "", nome: "O do projeto" }, ...Object.entries(TEMAS).map(([v, t]) => ({ v, nome: t.nome, cores: [t.casa.coluna, ...t.casa.pisos.slice(0, 2), t.casa.toboga] }))], valor: o.tema || "", aoMudar: (v) => { if (v) o.tema = v; else delete o.tema; delete o.cor; delete o.pintura; refaz(o); } })));
-    return s;
+    s.push(tema(o)); return s;
+  }
+  function tema(o) {
+    return secao("Tema desta área", fichas({ classe: "aq-fichas--temas", opcoes: [{ v: "", nome: "O do projeto" }, ...Object.entries(TEMAS).map(([v, t]) => ({ v, nome: t.nome, cores: [t.casa.coluna, ...t.casa.pisos.slice(0, 2), t.casa.toboga] }))], valor: o.tema || "", aoMudar: (v) => { if (v) o.tema = v; else delete o.tema; delete o.cor; delete o.pintura; refaz(o); } }));
+  }
+  /** O brinquedo de blocos: o resumo, os avisos e a porta do montador. */
+  function blocos(o) {
+    const est = pecasDaArea(o, E.doc.espaco, E.doc.tema), conta = new Map(); for (const b of est.blocos || []) { const n = b.t === "loja" ? NOMES_DAS_LOJAS[b.loja] || "Lojinha" : BLOCOS[b.t].nome; conta.set(n, (conta.get(n) || 0) + 1); }
+    return [secao("O brinquedo", botao({ icone: "bi-bricks", texto: "Montar bloco a bloco", classe: "aq-botao--ok aq-botao--grande", aoClicar: () => E.montar(o.id) }), el("p", { class: "aq-mini", text: [...conta].map(([n, q]) => (q > 1 ? `${q} ${n.toLowerCase()}` : n)).join(" · ") }), ...(est.avisos || []).slice(0, 3).map((t) => el("p", { class: "aq-nota" }, icone("bi-exclamation-triangle"), el("span", { text: t }))), el("div", { class: "aq-linha" }, botao({ icone: "bi-shuffle", texto: "Outra ideia", titulo: "O sistema monta outro, na mesma medida", aoClicar: () => { o.semente = 1 + Math.floor(Math.random() * 99999); ajustarMalha(o); o.blocos = comporBlocos(o.nx, o.nz, o.alto || 3.2, {}, o.semente); refaz(o); } }), botao({ icone: "bi-symmetry-vertical", texto: "Espelhar", aoClicar: () => { o.blocos = espelhar(est.blocos, est.nx); refaz(o); } }), botao({ icone: "bi-bricks", texto: "Soltar as peças", titulo: "Cada peça passa a se mover sozinha", aoClicar: () => soltarPecas(o) }))),
+      secao("Medida da estrutura", el("div", { class: "aq-grade2" }, campoMedida({ rotulo: "Altura", valor: o.alto || est.topo, min: 1.8, max: Math.max(1.8, E.doc.espaco.pe_direito || 4), passo: 0.05, aoMudar: (v) => { o.alto = v; refaz(o); } }), campoMedida({ rotulo: "Piso de cima", valor: est.andar, min: 0.9, max: 5, passo: 0.05, aoMudar: (v) => { o.andar = v; refaz(o); } })), fichas({ rotulo: "Base", valor: o.base || "", opcoes: Object.entries(BASES).map(([v, nome]) => ({ v, nome })), aoMudar: (v) => { if (v) o.base = v; else delete o.base; refaz(o); } }), campoTexto({ rotulo: "Nome na placa", valor: o.texto || "", limite: 24, dica: "LAZER & SPORT", aoMudar: (t) => { if (t) o.texto = t; else delete o.texto; refaz(o); } })), tema(o)];
   }
   /** A área vira peças soltas, no mesmo lugar e com as mesmas cores: cada uma se mexe sozinha. */
   async function soltarPecas(o) {

@@ -5,6 +5,8 @@
    ====================================================================== */
 import * as M from "./motor.js";
 import { ESPORTES } from "./casa.js";
+import { MODELOS_DE_BLOCOS } from "./blocos.js";
+import { usarModelo, miniatura } from "./montador.js";
 import { el, icone, fichas, vazio, avisar, botao, campoTexto, campoMedida } from "./ui.js";
 
 const PECAS = {
@@ -16,10 +18,13 @@ export function painelAdicionar(E, caixa) {
   const cartao = ({ nome, sub, foto, ic, selo, aoClicar }) => el("button", { type: "button", class: "aq-cartao", on: { click: aoClicar }, title: "Pôr no projeto: " + nome }, foto ? el("img", { src: foto, alt: "", loading: "lazy" }) : el("span", { class: "aq-figura" }, icone(ic || "bi-box-seam")), el("span", {}, el("strong", { text: nome }), el("small", { text: sub })), selo ? el("em", { text: selo }) : null, icone("bi-plus-lg"));
   const limpo = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), acha = (n) => !busca || limpo(n).includes(limpo(busca));
   const med = (w, d, h) => `${M.metros(w)} × ${M.metros(d)}${h ? ` · alt. ${M.metros(h)}` : ""} m`;
-  function porArea(k, extra = {}) { const a = E.catalogo.areas[k], s = E.sala(), W = Math.max(s.x1 - s.x0, s.z1 - s.z0), D = Math.min(s.x1 - s.x0, s.z1 - s.z0); E.por(M.novaArea(k, Math.max(Math.max(...a.min), Math.min(Math.max(...a.ideal), W - 0.6)), Math.max(Math.min(...a.min), Math.min(Math.min(...a.ideal), D * 0.6)), { semente: 1 + Math.floor(Math.random() * 9999), ...extra })); }
+  /** Um brinquedão pronto (modelo) entra na medida dele; o "do zero" abre direto no montador. */
+  function porModelo(k) { const o = usarModelo(M.novaArea("blocos", 4, 2, { semente: 1 + Math.floor(Math.random() * 9999) }), k); if (o.alto > (E.doc.espaco.pe_direito || 4)) o.alto = Math.max(2.4, (E.doc.espaco.pe_direito || 4) - 0.05); E.por({ ...o, inteiro: true }); }
+  function porArea(k, extra = {}) { if (k === "blocos") { const s = E.sala(), W = Math.max(s.x1 - s.x0, s.z1 - s.z0), D = Math.min(s.x1 - s.x0, s.z1 - s.z0); E.por(M.novosBlocos(Math.min(9.54, Math.max(4.4, W - 1)), Math.min(2.19, Math.max(1.2, D * 0.5)), s.pe, 1 + Math.floor(Math.random() * 9999))); return; } const a = E.catalogo.areas[k], s = E.sala(), W = Math.max(s.x1 - s.x0, s.z1 - s.z0), D = Math.min(s.x1 - s.x0, s.z1 - s.z0); E.por(M.novaArea(k, Math.max(Math.max(...a.min), Math.min(Math.max(...a.ideal), W - 0.6)), Math.max(Math.min(...a.min), Math.min(Math.min(...a.ideal), D * 0.6)), { semente: 1 + Math.floor(Math.random() * 9999), ...extra })); }
   function mostrar() {
     const c = []; campo.hidden = aba !== "maquinas" && aba !== "pecas";
-    if (aba === "brinquedos") for (const [k, a] of Object.entries(E.catalogo.areas)) { if (k !== "campo") c.push(cartao({ nome: a.nome, sub: `a partir de ${med(a.min[0], a.min[1])}`, ic: a.icone, aoClicar: () => porArea(k) })); }
+    if (aba === "brinquedos") for (const [k, a] of Object.entries(E.catalogo.areas)) { if (k !== "campo") c.push(cartao({ nome: a.nome, sub: k === "blocos" ? "você escolhe cada bloco e onde vai" : `a partir de ${med(a.min[0], a.min[1])}`, ic: a.icone, aoClicar: () => porArea(k) })); }
+    if (aba === "brinquedos") c.push(el("h4", { class: "aq-subtitulo", text: "Brinquedões prontos para mudar" }), ...Object.entries(MODELOS_DE_BLOCOS).map(([k, m]) => { const b = cartao({ nome: m.nome, sub: m.sub, ic: "bi-bricks", aoClicar: () => porModelo(k) }); b.querySelector(".aq-figura").replaceWith(el("span", { class: "aq-figura aq-figura--mini" }, miniatura(m))); return b; }));
     if (aba === "maquinas") for (const i of E.catalogo.itens) { if (!acha(i.nome)) continue; const [h, w, d] = i.medidas, n = E.doc.objetos.filter((o) => String(o.ref) === String(i.id)).length; c.push(cartao({ nome: i.nome, sub: med(w, d, h) + (i.modelo ? "" : " · ilustrativo"), foto: i.capa, selo: n ? `${n} no projeto` : i.modelo ? "3D" : "", aoClicar: () => { E.por(M.novoItem(i.id, E.catalogo)); mostrar(); } })); }
     if (aba === "esportes") for (const [k, e] of Object.entries(ESPORTES)) c.push(cartao({ nome: e.nome, sub: e.gol ? "com gols" + (e.cesta ? " e cestas" : "") : e.cesta ? "com cestas" : "com rede", ic: k === "basquete" ? "bi-dribbble" : "bi-flag", aoClicar: () => porArea("campo", { esporte: k }) }));
     if (aba === "faz" || aba === "apoio") for (const [k, a] of Object.entries(M.APOIO)) { const faz = a.grupo === "fazdeconta" || a.grupo === "pequenos"; if (faz === (aba === "faz")) c.push(cartao({ nome: a.nome, sub: med(a.w, a.d, a.h), ic: faz ? "bi-shop" : a.grupo === "decoracao" ? "bi-flower1" : "bi-person-workspace", selo: a.novo ? "ideia nova" : "", aoClicar: () => E.por(M.novoApoio(k), { livre: !!a.alto }) })); }
