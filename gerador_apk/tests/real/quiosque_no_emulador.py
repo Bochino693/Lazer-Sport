@@ -23,6 +23,11 @@ Os outros testes conferem o ARQUIVO. Este instala o APK e faz o que o operador f
           CÓDIGO do jogo escreve -- motor que não abre o código criptografado não escreve nada.
           Depois faz o roteiro do "provar" com o Speed Kids criptografado, se ele veio junto.
 
+  montar --jogo ID / pecas
+          o mesmo para um jogo com PEÇAS ANDROID (Arduino pelo USB, câmera): monta o jogo real pelo
+          Gerador, instala e abre no emulador e confere, no registro do Android, que o Godot
+          CARREGOU cada peça e que o jogo ficou aberto.
+
 Uso:
   python tests/real/quiosque_no_emulador.py montar --raiz DIR --godot GODOT --modelo android_release.apk --saida DIR
   python tests/real/quiosque_no_emulador.py provar --pasta DIR_DOS_APKS --saida DIR_DAS_PROVAS
@@ -31,6 +36,8 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import base64
+import io
 import json
 import os
 import re
@@ -115,6 +122,48 @@ def para_emulador(apk: Path, modelo: Path, destino: Path, onde: dict, fer, senha
         sobra.unlink(missing_ok=True)
 
 
+SONDA = """extends Node
+# So na prova: conta no registro do Android se o jogo esta andando (nao vai em jogo nenhum de verdade).
+var quadros = 0
+var tempo = 0.0
+
+func _ready():
+	set("pause_mode", 2)
+	set("process_mode", 3)
+
+func _process(delta):
+	quadros += 1
+	tempo += delta
+	if tempo >= 3.0:
+		var cena = get_tree().current_scene
+		print("LSSONDA quadros=", quadros, " parado=", get_tree().paused, " cena=", cena.name if cena != null else "nenhuma")
+		tempo = 0.0
+"""
+
+
+def por_a_sonda(fonte: Path, pasta: str) -> None:
+    """Acrescenta a sonda ao .zip do código do jogo (o projeto fica em <raiz do zip>/<pasta>)."""
+    novo = fonte.with_suffix(".sonda.zip")
+    with zipfile.ZipFile(fonte) as entrada, zipfile.ZipFile(novo, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as saida:
+        saida.comment = entrada.comment
+        projeto = "/".join(p for p in (entrada.namelist()[0].split("/")[0], pasta.strip("/"), "project.godot") if p)
+        for item in entrada.infolist():
+            dados = entrada.read(item)
+            if item.filename == projeto:
+                texto = dados.decode("utf-8").replace("\r\n", "\n")
+                linha = 'LsSonda="*res://ls_sonda.gd"\n'
+                texto = (texto.replace("[autoload]\n", "[autoload]\n\n" + linha, 1) if "[autoload]\n" in texto
+                         else texto + "\n[autoload]\n\n" + linha)
+                dados = texto.encode("utf-8")
+                projeto = ""
+            saida.writestr(item, dados)
+        if projeto:
+            raise SystemExit(f"FALHOU: não achei {projeto} no código do jogo para pôr a sonda")
+        base = "/".join(p for p in (entrada.namelist()[0].split("/")[0], pasta.strip("/")) if p)
+        saida.writestr(f"{base}/ls_sonda.gd", SONDA)
+    os.replace(novo, fonte)
+
+
 def montar(args) -> int:
     raiz = Path(args.raiz).resolve()
     saida = Path(args.saida).resolve()
@@ -129,7 +178,17 @@ def montar(args) -> int:
     from lsgerador.config import Config, Pastas
     from lsgerador.ferramentas import Ferramentas
     from lsgerador.montar import Montador, Pedido
-    from lsgerador.verificar import QUIOSQUE_OK
+    from lsgerador.verificar import PECAS_OK, QUIOSQUE_OK
+
+    slug, titulo, repo = JOGO
+    variante = {"id": f"{slug}-android", "nome": titulo, "repo": repo, "ref": "main", "pasta": "",
+                "motor": "3.6", "preset": "", "plataforma": "android"}
+    if args.jogo:      # um jogo do catálogo, com as peças Android dele
+        from site_dos_jogos import variantes
+        variante = {"nome": args.jogo, **variantes()[args.jogo]}
+        slug, titulo, repo = variante["jogo"], args.jogo, variante["repo"]
+    motor = variante["motor"]
+    versao = "3.6.3" if motor == "3.6" else motor
 
     log(f"=== 1/4 Preparar a pasta do Gerador ({raiz})")
     pastas = Pastas(raiz).criar()
@@ -138,15 +197,16 @@ def montar(args) -> int:
     fer = Ferramentas(pastas, conf, log=log)
     _ligar(fer.pasta_jdk, Path(os.environ["JAVA_HOME"]))
     _ligar(fer.sdk, Path(os.environ.get("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"]))
-    godot = fer.pasta_godot("3.6") / Path(args.godot).name
+    godot = fer.pasta_godot(motor) / Path(args.godot).name
     godot.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(args.godot, godot)
     godot.chmod(0o755)
-    oficial = raiz / "appdata" / "Godot" / "templates" / "3.6.stable" / "android_release.apk"
+    oficial = (raiz / "appdata" / "Godot" / ("templates" if motor == "3.6" else "export_templates")
+               / f"{versao}.stable" / "android_release.apk")
     oficial.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(args.modelo, oficial)
     fer.garantir_keystore()
-    fer.configurar_editor("3.6")
+    fer.configurar_editor(motor)
     falta = quiosque.o_que_falta(fer)
     if falta:
         log(f"FALHOU: falta para o quiosque: {falta}")
@@ -154,8 +214,7 @@ def montar(args) -> int:
     onde = quiosque.ferramentas(fer)
     log("   ferramentas do Android: " + str(onde["d8"].parent.parent))
 
-    slug, titulo, repo = JOGO
-    log(f"=== 2/4 Montar o {titulo} ({repo}) com a trava do serial e com o quiosque")
+    log(f"=== 2/4 Montar o {titulo} ({repo}) com a trava do serial e com o que o jogo pede do Android")
     fonte = raiz / f"{slug}.zip"
     if args.fonte:   # (um .zip do código já baixado: para rodar onde o GitHub não é alcançável)
         shutil.copy2(args.fonte, fonte)
@@ -164,11 +223,11 @@ def montar(args) -> int:
     else:
         commit = baixar_do_github(repo, fonte)
     log(f"   commit {commit[:7] or '?'}")
+    if args.jogo:
+        por_a_sonda(fonte, variante.get("pasta") or "")
     # (o Godot de Linux sem tela não fecha sozinho depois de importar: o godot_sem_tela.py fecha)
     comando_godot = [sys.executable, str(Path(__file__).with_name("godot_sem_tela.py")), str(godot)]
     site = SiteFalso(fonte, chave=CHAVE, numero=31, serial=SERIAL, jogo=slug)
-    variante = {"id": f"{slug}-android", "nome": titulo, "repo": repo, "ref": "main", "pasta": "",
-                "motor": "3.6", "preset": "", "plataforma": "android"}
     resultado = Montador(site, fer, pastas, conf, log=log, godot_cmd=comando_godot).montar(
         Pedido(variante=variante, jogo=slug, titulo=titulo, nova=True, estabelecimento="CI", criptografar=False))
     print(resultado.relatorio, flush=True)
@@ -177,7 +236,10 @@ def montar(args) -> int:
     apk = resultado.arquivo
     log(f"ARQUIVO: {apk.name} ({apk.stat().st_size / 1e6:.1f} MB)")
     defeitos = []
-    if QUIOSQUE_OK not in resultado.relatorio:
+    if args.jogo:
+        if PECAS_OK not in resultado.relatorio:
+            defeitos.append("a conferência do Gerador não confirmou as peças Android no APK")
+    elif QUIOSQUE_OK not in resultado.relatorio:
         defeitos.append("a conferência do Gerador não confirmou o modo quiosque no APK")
 
     log("=== 3/4 O APK conferido pelas ferramentas do Android")
@@ -187,9 +249,10 @@ def montar(args) -> int:
         if linha.startswith(("package:", "sdkVersion", "targetSdkVersion", "launchable-activity",
                              "leanback-launchable-activity", "native-code", "application-label:")):
             log("   " + linha[:200])
-    if "leanback-launchable-activity" not in cracha:
+    if not args.jogo and "leanback-launchable-activity" not in cracha:
         defeitos.append("o Android não vê o jogo como app de TV (leanback)")
-    if f"launchable-activity: name='{TELA_DO_JOGO}'" not in cracha:
+    # (com peças, a tela que abre pode ser uma do próprio jogo; no Godot 4 é um apelido que o aapt2 não mostra)
+    if motor == "3.6" and ("launchable-activity: name='" + ("" if args.jogo else TELA_DO_JOGO + "'")) not in cracha:
         defeitos.append("o Android não vê a tela que abre o jogo")
     _ferramenta(pasta_bt / "zipalign", "-c", "-p", "4", apk)
     log("   alinhamento: certo")
@@ -198,13 +261,16 @@ def montar(args) -> int:
     for linha in assinatura.splitlines():
         if "scheme" in linha and "true" in linha or "certificate DN" in linha:
             log("   " + linha.strip())
-    for esquema in ("v1 scheme (JAR signing): true", "v2 scheme (APK Signature Scheme v2): true"):
+    minimo = int((re.search(r"(?m)^(?:minSdkVersion|sdkVersion):'(\d+)'", cracha) or [0, "21"])[1])
+    # (a assinatura v1 só serve para Android anterior ao 7: jogo que pede o 7 ou mais novo sai sem ela)
+    for esquema in (["v1 scheme (JAR signing): true"] if minimo < 24 else []) + [
+            "v2 scheme (APK Signature Scheme v2): true"]:
         if esquema not in assinatura:
             defeitos.append(f"assinatura: faltou “{esquema}”")
     if "CN=Lazer Sport" not in assinatura:
         defeitos.append("o APK não saiu assinado com a chave do Gerador")
     with zipfile.ZipFile(apk) as zf:
-        faltas = quiosque.faltas_no_apk(zf)
+        faltas = [] if args.jogo else quiosque.faltas_no_apk(zf)
         x = Axml(zf.read("AndroidManifest.xml"))
         pacote = x.atributo(x.raiz(), "package", android=False)
         sobras = [n for n in zf.namelist() if n.endswith(".idsig")]
@@ -222,10 +288,13 @@ def montar(args) -> int:
     _ferramenta(onde["java"], "-jar", onde["apksigner"], "verify", emulador)
     with zipfile.ZipFile(emulador) as zf:
         motores = sorted(n.split("/")[1] for n in zf.namelist() if n.endswith("/libgodot_android.so"))
-        if quiosque.faltas_no_apk(zf):
+        if not args.jogo and quiosque.faltas_no_apk(zf):
             defeitos.append("a cópia para emulador perdeu o quiosque")
     log(f"   {emulador.name}: {emulador.stat().st_size / 1e6:.1f} MB, motores: {', '.join(motores)}")
-    (saida / "jogo.json").write_text(json.dumps({"pacote": pacote, "titulo": titulo, "commit": commit,
+    plugins = sorted({texto.rsplit(".", 1)[1] for texto in x.palavras
+                      if re.fullmatch(r"org\.godotengine\.plugin\.v[12]\.\w+", texto)})
+    log(f"   plugins do Godot no manifesto: {', '.join(plugins) or 'nenhum'}")
+    (saida / "jogo.json").write_text(json.dumps({"plugins": plugins, "pacote": pacote, "titulo": titulo, "commit": commit,
                                                   "arquivo": apk.name, "serial": SERIAL}), encoding="utf-8")
     for defeito in defeitos:
         log(f"FALHOU: {defeito}")
@@ -265,6 +334,7 @@ class Aparelho:
         self.provas = provas
         self.inicio = f"{pacote}/{TELA_DE_INICIO}"
         self._quedas_vistas = set()
+        self.foto_no_log = False
         # Android TV: pelas características de fábrica ou pela marca "leanback" (o emulador de TV só tem a marca)
         self.de_tv = ("tv" in sh("getprop", "ro.build.characteristics")
                       or bool(re.search(r"android\.software\.leanback\b", sh("pm", "list", "features"))))
@@ -402,10 +472,16 @@ class Aparelho:
         try:
             from PIL import Image
             imagem = Image.open(caminho).convert("RGB")
+            dimensoes = f"{imagem.width}x{imagem.height}"
             pequena = imagem.resize((96, 54))
             cores = len(set(pequena.getdata()))
             brilho = sum(sum(p) for p in pequena.getdata()) / (96 * 54 * 3)
-            return f"{imagem.width}x{imagem.height}, {cores} cores diferentes, brilho médio {brilho:.0f}/255"
+            if self.foto_no_log:        # (miniatura: dá para ver a tela sem baixar nada)
+                imagem.thumbnail((360, 360))
+                miniatura = io.BytesIO()
+                imagem.save(miniatura, "JPEG", quality=60)
+                print(f"MINIATURA {nome}: {base64.b64encode(miniatura.getvalue()).decode()}", flush=True)
+            return f"{dimensoes}, {cores} cores diferentes, brilho médio {brilho:.0f}/255"
         except Exception as exc:  # sem o Pillow a foto fica só guardada
             return f"guardada ({len(dados)} bytes; {type(exc).__name__})"
 
@@ -978,6 +1054,88 @@ def criptografados(args) -> int:
     return 1 if falhou else 0
 
 
+# ====================================================================== as peças Android dos jogos
+def pecas(args) -> int:
+    """Instala e abre o jogo; o Android tem que contar que cada peça foi carregada, e o jogo fica aberto."""
+    pasta, provas = Path(args.pasta), Path(args.saida)
+    provas.mkdir(parents=True, exist_ok=True)
+    adb("wait-for-device", tempo=300)
+    prender_a_tela(True)
+    ficha = json.loads((pasta / "jogo.json").read_text(encoding="utf-8"))
+    pacote, titulo = ficha["pacote"], ficha["titulo"]
+    a = Aparelho(pacote, provas)
+    log(f"=== {titulo} no Android {sh('getprop', 'ro.build.version.release')}: {ficha['arquivo']}")
+    defeitos = []
+
+    def conferir(certo, frase, detalhe=""):
+        log(f"   {'✔' if certo else '✘'} {frase}" + (f"  [{detalhe}]" if detalhe and not certo else ""))
+        if not certo:
+            defeitos.append(frase)
+        return bool(certo)
+
+    instalou = adb("install", "-r", "-g", pasta / "jogo-emulador.apk", tempo=420)
+    if conferir("Success" in instalou, "o APK instala", instalou[-300:]):
+        time.sleep(ASSENTAR_DEPOIS_DE_INSTALAR)
+        a.marcar("pecas")
+        a.abrir_pela_lista()
+        aberto = lambda: [nome for nome in ficha["plugins"] if not any(
+            re.search(rf"Completed initialization for Godot plugin {nome}\b", linha) for linha in registro())]
+        registro = lambda: desde_a_marca("pecas")
+        esperar(lambda: not aberto() or not a.pid(), 90)
+        time.sleep(40)             # (o jogo passa da abertura para o menu)
+        linhas = registro()
+        for linha in linhas:
+            if re.search(r"GodotPluginRegistry|Unable to load|SCRIPT ERROR|UnsatisfiedLink|ClassNotFound|NoClassDef", linha):
+                log("      | " + linha[:220])
+        if not ficha["plugins"]:    # (o Lazer Shot chama a câmera só na hora da foto: nada para o Godot carregar antes)
+            log("   este jogo não tem plugin: aqui só se prova que ele abre e fica aberto com as peças dentro")
+        for nome in aberto():
+            conferir(False, f"o Godot carregou a peça {nome}")
+        for nome in set(ficha["plugins"]) - set(aberto()):
+            conferir(True, f"o Godot carregou a peça {nome}")
+        conferir(not any("Unable to load Godot plugin" in linha for linha in linhas), "nenhuma peça foi recusada")
+        conferir(not a.mostrar_quedas("ao abrir"), "o jogo não caiu")
+        conferir(a.pid(), "o jogo continua aberto depois de 40 segundos")
+        a.foto_no_log = True
+        log("   na frente: " + a.na_frente() + "; foto: " + a.foto("aberto"))
+
+        # A trava segura o jogo até o serial entrar: sem digitar o serial, "ficou aberto" não prova que ele anda.
+        def sonda() -> list:
+            return [(int(q), p.lower() == "true", c) for q, p, c in
+                    re.findall(r"LSSONDA quadros=(\d+) parado=(\w+) cena=(.*)", "\n".join(registro()))]
+        antes = esperar(sonda, 30)
+        conferir(antes and antes[-1][1], "sem o serial, o jogo fica parado na trava", str(antes[-1:]))
+        for vez in range(3):
+            if not a.jogo_na_frente():      # (há jogo que abre uma tela do Android por cima, na primeira vez)
+                log("   por cima do jogo: " + a.na_frente() + " (volto para o jogo)")
+                a.tecla("BACK")
+                time.sleep(4)
+                if not a.jogo_na_frente():
+                    a.abrir_pela_lista()
+                    time.sleep(6)
+            sh("input", "text", ficha["serial"])
+            time.sleep(2)
+            a.tecla("ENTER")
+            if esperar(lambda: sonda() and not sonda()[-1][1], 20):
+                break
+            log(f"   o serial não entrou ({vez + 1}ª vez): na frente {a.na_frente()}; foto: {a.foto(f'serial{vez}')}")
+        liberou = sonda()
+        if conferir(liberou and not liberou[-1][1], "com o serial digitado, o jogo é liberado", str(liberou[-1:])):
+            time.sleep(45)          # (carrega, aquece, chega ao menu)
+            agora = sonda()
+            quadros = agora[-1][0] - liberou[-1][0]
+            conferir(quadros > 20 and not agora[-1][1], f"o jogo anda depois do serial ({quadros} quadros em 45 s)")
+            conferir(not a.mostrar_quedas("depois do serial"), "o jogo não caiu depois do serial")
+            conferir(a.pid(), "o jogo continua aberto depois do serial")
+            log(f"   cena: {agora[-1][2]}; na frente: {a.na_frente()}; foto: {a.foto('jogando')}")
+        log("   o que o jogo escreveu:")
+        for linha in [x for x in registro() if re.match(r"\w/[Gg]odot\s*\(", x) and "LSSONDA" not in x][-25:]:
+            log("      " + linha[:220])
+        (provas / "registro.txt").write_text(adb("logcat", "-d", "-v", "time", tempo=180), encoding="utf-8")
+    log("TUDO CERTO" if not defeitos else f"FALHOU: {'; '.join(defeitos)}")
+    return 1 if defeitos else 0
+
+
 def main() -> int:
     for fluxo in (sys.stdout, sys.stderr):
         try:
@@ -992,14 +1150,18 @@ def main() -> int:
     m.add_argument("--modelo", required=True)
     m.add_argument("--saida", required=True)
     m.add_argument("--fonte", default="")
+    m.add_argument("--jogo", default="", help="um jogo do catalogo.json (o id da versão), com as peças Android dele")
     p = sub.add_parser("provar")
     p.add_argument("--pasta", required=True)
     p.add_argument("--saida", required=True)
     c = sub.add_parser("criptografados")
     c.add_argument("--pasta", required=True)
     c.add_argument("--saida", required=True)
+    n = sub.add_parser("pecas")
+    n.add_argument("--pasta", required=True)
+    n.add_argument("--saida", required=True)
     args = ap.parse_args()
-    return {"montar": montar, "provar": provar, "criptografados": criptografados}[args.o_que](args)
+    return {"montar": montar, "provar": provar, "criptografados": criptografados, "pecas": pecas}[args.o_que](args)
 
 
 if __name__ == "__main__":

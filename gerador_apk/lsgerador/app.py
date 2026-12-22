@@ -156,6 +156,26 @@ def _quiosque_no_pacote() -> bool:
         return False
 
 
+def _pecas_no_pacote() -> bool:
+    """O que põe as peças Android dos jogos no APK veio com o programa (o .exe tem de trazer)?"""
+    try:
+        from .axml import publico
+        from .nativos import TELA_CHEIA, _conhecidas, classes_do_dex
+        return bool(_conhecidas()) and bool(publico()) and any("TelaCheia" in c for c in
+                                                               classes_do_dex(TELA_CHEIA.read_bytes()))
+    except Exception:
+        return False
+
+
+def _opengl_no_pacote() -> bool:
+    """A ficha do OpenGL por software (para PC sem OpenGL) veio com o programa?"""
+    try:
+        from . import opengl
+        return len(opengl.ficha()["dentro"]) == 2
+    except Exception:
+        return False
+
+
 class _Autoteste:
     """Abre, confere que a tela carregou de verdade, grava o resultado e fecha."""
 
@@ -173,6 +193,8 @@ class _Autoteste:
         dados = {"app": NOME, "versao": VERSAO, "janela": getattr(self.nucleo, "janela", ""),
                  "atualizado_de": getattr(self.nucleo, "atualizado_de", ""),
                  "modelos": _modelos_no_pacote(), "quiosque": _quiosque_no_pacote(),
+                 "pecas": _pecas_no_pacote(),
+                 "opengl": _opengl_no_pacote(),
                  "zstd": _abre_zstandard(), **dados}
         try:
             self.arquivo.parent.mkdir(parents=True, exist_ok=True)

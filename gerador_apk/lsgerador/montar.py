@@ -17,6 +17,8 @@ A ordem:
      (o preset do jogo; se ele não traz, o Gerador cria -- presets.py);
   6. roda o Godot para exportar;
   7. DESFAZ os passos do item 5 (sempre, mesmo se der erro);
+      APK de jogo com PEÇAS ANDROID (o Arduino pelo USB, a câmera): elas foram
+      preparadas no passo 3 e entram no motor antes de o Godot rodar (nativos.py);
   7b. APK de jogo que pede o MODO QUIOSQUE (a TV Box abre direto no jogo): coloca
       o complemento e assina de novo, com a mesma chave (quiosque.py). Se este PC
       não tiver como fazer isso, a montagem para no passo 3 -- antes do serial;
@@ -41,10 +43,10 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import VERSAO, quiosque, trava
+from . import VERSAO, importar, nativos, opengl, quiosque, trava
 from .chaves import (TAMANHO_POOL_PADRAO, chave_do_serial, chave_pool, digital_da_chave, indice_pool, pool_de)
 from .compilar import compilar_template
-from .fonte import descartar_obra, preparar_fonte
+from .fonte import FilaDoCodigo, descartar_obra, preparar_fonte
 from .ferramentas import ALIAS_ASSINATURA
 from .licenca import conteudo_licenca_local, hash_serial, novo_sal, validar
 from .presets import PRESET_AUTOMATICO, aplicar_montagem, garantir_preset, pacote_android, preset_do_jogo
@@ -52,8 +54,11 @@ from .util import Cancelado, ErroGerador, rodar, sha256_arquivo, tamanho_legivel
 from .verificar import (motor_blindado, motor_tem_a_chave, scripts_com_outra_extensao, scripts_embutidos,
                         verificar)
 
-TEMPO_IMPORTAR = 30 * 60
-TEMPO_EXPORTAR = 45 * 60
+#: O Godot trabalhando não tem hora para acabar: a 1ª montagem de um jogo com imagens grandes leva muitos
+#: minutos num PC simples. O que o para é PARAR DE TRABALHAR (sem escrever, sem usar o processador e sem
+#: nenhum recurso novo pronto); o tempo total é só a última rede de proteção.
+TEMPO_PARADO = 6 * 60
+TEMPO_EXPORTAR = 4 * 3600
 
 
 @dataclass
@@ -139,7 +144,7 @@ def ler_historico(pastas, limite=500):
 
 class Montador:
     def __init__(self, site, ferramentas, pastas, config, log=print, progresso=None, cancelar=None,
-                 godot_cmd=None, compilar_fn=None, trava_fonte=None, passo=None, quiosque_fn=None,
+                 godot_cmd=None, compilar_fn=None, fila=None, passo=None, quiosque_fn=None,
                  motores=None):
         self.site = site
         self.fer = ferramentas
@@ -155,7 +160,7 @@ class Montador:
         self._motores = motores
         self._prontos = {}  # (motor, plataforma) -> arquivo do motor pronto, ou None (já perguntado)
         self._quiosque_fn = quiosque_fn or quiosque.aplicar   # testes: ferramentas do Android de mentira
-        self._trava_fonte = trava_fonte  # evita baixar o mesmo código ao mesmo tempo que a sincronização
+        self._fila = fila or FilaDoCodigo()  # o GERAR e o download automático dos jogos não se atropelam
         self._passo = passo  # a tela acompanha: "pc", "cripto", "serial", "codigo", "montar", "conferir"
         self.ultima_licenca = None  # a máquina desta montagem (para a tela oferecer "tentar de novo")
 
@@ -336,13 +341,15 @@ class Montador:
         # 3. o código do jogo -- ANTES do serial: se o download falhar, ou o código tiver algo que
         #    impede a montagem, nenhuma máquina fica criada à toa no site
         self._etapa("Baixando o código do jogo", "codigo")
-        if self._trava_fonte is not None:
-            with self._trava_fonte:  # não colidir com a sincronização em segundo plano
-                projeto, commit = preparar_fonte(self.site, v, self.p, self.log, self.progresso, self.cancelar)
-        else:
+        with self._fila.do_gerar(v["repo"], self.log, self.progresso, self.cancelar):
             projeto, commit = preparar_fonte(self.site, v, self.p, self.log, self.progresso, self.cancelar)
         self._conferir_o_codigo(projeto, pedido, avisos)
         com_quiosque = self._quiosque_do_jogo(projeto, pedido, avisos)
+        pecas = self._pecas_do_jogo(projeto, pedido)
+        if pecas:
+            modelo = template_oficial or self._motor_de_modelo(mestra, motor, plataforma)
+            if modelo is not None:      # (None: o motor só fica pronto depois do serial -- elas entram lá)
+                pecas = self._preparar_pecas(pecas, modelo, avisos)
         fonte = (projeto, commit)
 
         # 4. a máquina (serial) -- sem trava não tem: nada é criado no site
@@ -350,7 +357,7 @@ class Montador:
             self.log("SEM A TRAVA DO SERIAL: nenhuma máquina e nenhum serial são criados no site.")
             chave, digital, template = self._resolver_cripto(mestra, "", pedido, motor, plataforma)
             return self._montar_maquina(pedido, None, chave, digital, template, plataforma == "android",
-                                        godot_cmd, avisos, fonte, com_quiosque)
+                                        godot_cmd, avisos, fonte, com_quiosque, pecas)
         if pedido.nova:
             if not pedido.estabelecimento.strip():
                 raise ErroGerador("Digite o nome do estabelecimento.")
@@ -374,7 +381,7 @@ class Montador:
             else:
                 chave, digital, template, template_so_arm = "", "", template_oficial, False
             return self._montar_maquina(pedido, lic, chave, digital, template, template_so_arm, godot_cmd, avisos,
-                                        fonte, com_quiosque)
+                                        fonte, com_quiosque, pecas)
         except ErroGerador as exc:
             if pedido.nova:
                 ref = f"Nº {int(numero):04d}" if numero else f"serial {serial}"
@@ -433,8 +440,82 @@ class Montador:
                                   "Gerador baixar o que falta e gere de novo. Nada foi gerado.")
         return True
 
+    def _pecas_do_jogo(self, projeto: Path, pedido):
+        """As peças Android que este jogo traz (None = nenhuma). Roda ANTES do serial: falta de ferramenta
+        ou de arquivo para a montagem aqui, sem deixar máquina criada à toa no site."""
+        v = pedido.variante
+        if v["plataforma"] != "android":
+            return None
+        texto, preset = self._preset_do_jogo(projeto, v)
+        pecas = nativos.procurar(projeto, v["motor"], texto, preset)
+        if not pecas:
+            return None
+        self.log(f"Este jogo traz peças Android ({pecas.nomes()}): elas entram no APK.")
+        falta = nativos.o_que_falta(pecas, self.fer)
+        if falta:
+            raise ErroGerador(f"Este jogo traz peças Android ({pecas.nomes()}) e falta neste PC para colocá-las no "
+                              "APK: " + ", ".join(falta) + ". Abra “Este PC”, deixe o Gerador baixar o que falta e "
+                              "gere de novo. Nada foi gerado.")
+        return pecas
+
+    @staticmethod
+    def _preset_do_jogo(projeto: Path, v: dict) -> tuple:
+        """(texto do export_presets.cfg, nome do preset desta plataforma) -- vazios se o jogo não traz."""
+        try:
+            texto = (projeto / "export_presets.cfg").read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return "", ""
+        return texto, (v.get("preset") or "").strip() or preset_do_jogo(texto, v["plataforma"])
+
+    def _motor_de_modelo(self, mestra: str, motor: str, plataforma: str):
+        """Um motor deste PC para preparar as peças em cima (os de todas as chaves são iguais fora a chave)."""
+        pronto = self._motor_pronto(motor, plataforma)
+        if pronto is not None:
+            return pronto
+        pares = self._pool_compilado(mestra, motor, plataforma)
+        return self.fer.template_por_digital(motor, plataforma, pares[0][1]) if pares else None
+
+    def _preparar_pecas(self, pecas, modelo: Path, avisos: list):
+        self._etapa(f"Preparando as peças Android do jogo ({pecas.nomes()})")
+        feitas = nativos.preparar(pecas, modelo, self.fer, self.log, self.cancelar)
+        avisos.extend(feitas.avisos)
+        return feitas
+
+    def _exportar(self, comando, projeto: Path, env, saida, montando: str, precisa) -> int:
+        """Roda o Godot até o arquivo sair, mostrando o avanço de verdade.
+
+        Na 1ª vez de cada código o próprio Godot converte as imagens e os sons antes de montar, na mesma
+        chamada (é como os scripts dos jogos fazem). Até a 2.1.8 isso era uma chamada à parte, com
+        "--editor --quit" -- que às vezes sai antes de converter qualquer coisa."""
+        olho = importar.Acompanhar(projeto, precisa)
+        convertendo = not olho.terminou
+        if convertendo:
+            self._etapa("Preparando as imagens e os sons do jogo (só na 1ª vez deste código)")
+        else:
+            self._etapa(montando)
+        estado = {"convertendo": convertendo, "vez": 0}
+
+        def _pulso() -> bool:
+            if not estado["convertendo"]:
+                return False
+            estado["vez"] += 1
+            if estado["vez"] % 2:       # a pasta é olhada a cada 2 s
+                return False
+            andou = olho.atualizar()
+            if olho.terminou:
+                estado["convertendo"] = False
+                self._etapa(montando)
+                return True
+            if self.progresso:
+                self.progresso(f"Preparando as imagens e os sons do jogo: {olho.feitos} de {olho.total} "
+                               "(só na 1ª vez deste código)", olho.peso_feito, olho.peso_total)
+            return andou
+
+        return rodar(comando, cwd=projeto, env=env, saida=saida, cancelar=self.cancelar, timeout=TEMPO_EXPORTAR,
+                     pulso=_pulso, parado=TEMPO_PARADO)
+
     def _montar_maquina(self, pedido, lic, chave, digital, template, template_so_arm, godot_cmd, avisos,
-                        fonte, com_quiosque: bool = False) -> Resultado:
+                        fonte, com_quiosque: bool = False, pecas=None) -> Resultado:
         v = pedido.variante
         motor, plataforma = v["motor"], v["plataforma"]
         sem_trava = lic is None
@@ -485,7 +566,17 @@ class Montador:
             env["GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"] = self.config.senha_da_assinatura()
 
         trava_posta = None
+        motor_com_pecas = self.p.downloads / f"motor-com-pecas-{os.getpid()}.apk"
         try:
+            if pecas is not None:       # o motor DESTA montagem leva as peças do jogo dentro
+                if isinstance(pecas, nativos.Pecas):
+                    pecas = self._preparar_pecas(pecas, template, avisos)
+                for velho in self.p.downloads.glob("motor-com-pecas-*.apk"):    # (sobra de um PC que desligou)
+                    try:
+                        velho.unlink()
+                    except OSError:
+                        pass
+                template = nativos.por_no_motor(pecas, template, motor_com_pecas)
             if sem_trava:
                 self._etapa("Ligando a criptografia (SEM a trava do serial)", "montar")
                 if estado_trava != "nenhuma":
@@ -532,16 +623,41 @@ class Montador:
                         pistas["erros"].append(linha.strip()[:220])
                         del pistas["erros"][:-2]
 
-                # Godot 3 numa pasta recém-extraída: importa os recursos antes
-                if motor.startswith("3.") and not (projeto / ".import").exists():
-                    self._etapa("Importando os recursos do jogo (só na 1ª vez deste código)")
-                    rodar(_comando_godot(godot_cmd, motor, "--path", projeto, "--editor", "--quit"),
-                          cwd=projeto, env=env, saida=_saida, cancelar=self.cancelar, timeout=TEMPO_IMPORTAR)
-
-                self._etapa(f"Montando o {'APK' if plataforma == 'android' else 'EXE'} no Godot {motor}")
+                if motor.startswith("3."):
+                    importar.limitar_qualidade(projeto)     # 8x mais rápido, sem diferença que se veja
+                # O EXE não usa as imagens no formato da TV Box: não faz o PC gastar minutos com elas.
+                # (a trava já guardou o project.godot original: o desfazer devolve)
+                if motor.startswith("3.") and plataforma == "windows":
+                    ajustado = importar.so_para_windows(projeto)
+                    if ajustado is not None:
+                        trava_posta.escrever(projeto / "project.godot", ajustado.encode("utf-8"))
+                if pecas is not None and pecas.ajustes:
+                    antes = (projeto / "project.godot").read_bytes()
+                    trava_posta.escrever(projeto / "project.godot", nativos.ajustar_projeto(antes, pecas.ajustes))
+                precisa = importar.formatos_ligados(projeto, motor)
                 flag = "--export" if motor.startswith("3.") else "--export-release"
-                codigo = rodar(_comando_godot(godot_cmd, motor, "--path", projeto, flag, preset, temporario),
-                               cwd=projeto, env=env, saida=_saida, cancelar=self.cancelar, timeout=TEMPO_EXPORTAR)
+                comando = _comando_godot(godot_cmd, motor, "--path", projeto, flag, preset, temporario)
+                montando = f"Montando o {'APK' if plataforma == 'android' else 'EXE'} no Godot {motor}"
+                pasta_godot = self.fer.pasta_godot(motor)
+                env = opengl.ambiente(pasta_godot, env)
+                codigo = self._exportar(comando, projeto, env, _saida, montando, precisa)
+                if (codigo != 0 and (pistas["sem_video"] or opengl.quebrou(codigo)) and opengl.serve(motor)
+                        and not opengl.ligado(pasta_godot)):
+                    self.log("O vídeo deste PC não serve para o Godot (" +
+                             ("sem OpenGL" if pistas["sem_video"] else f"ele caiu, código {codigo:#x}") +
+                             "): vou usar um OpenGL por software, só no Godot deste Gerador.")
+                    self._etapa("O vídeo deste PC não serve para o Godot: preparando um por software")
+                    opengl.ligar(self.fer, pasta_godot, self.site)
+                    env = opengl.ambiente(pasta_godot, env)
+                    pistas.update(sem_video=False, erros=[])
+                    temporario.unlink(missing_ok=True)
+                    codigo = self._exportar(comando, projeto, env, _saida, montando, precisa)
+                # O Godot pode sair "com sucesso" deixando recurso sem converter (acontece quando uma
+                # montagem anterior foi cancelada no meio): agora que ele já olhou a pasta, faz o que falta.
+                if codigo == 0 and importar.pendentes(projeto, precisa):
+                    self.log("Alguns recursos do jogo não ficaram prontos: completando e montando de novo.")
+                    temporario.unlink(missing_ok=True)
+                    codigo = self._exportar(comando, projeto, env, _saida, montando, precisa)
             if codigo != 0 or not temporario.exists() or temporario.stat().st_size < 1024:
                 if pistas["sem_video"]:
                     raise ErroGerador(
@@ -564,6 +680,10 @@ class Montador:
                     sobrou.append(f"{arquivo.name} ({exc.__class__.__name__})")
             if trava_posta is not None:
                 trava_posta.desfazer()
+            try:        # (por último: o antivírus pode estar segurando, e aí só sobra um arquivo temporário)
+                motor_com_pecas.unlink(missing_ok=True)
+            except OSError:
+                pass
             if sobrou:
                 self.log("ATENÇÃO: não consegui devolver ao estado original: " + ", ".join(sobrou) +
                          ". O código deste jogo será baixado de novo na próxima montagem.")
@@ -586,7 +706,7 @@ class Montador:
         # 8. confere e registra
         self._etapa("Conferindo o arquivo pronto", "conferir")
         rel = verificar(temporario, plataforma, motor, bool(chave), hash_hex, sal, chave, sem_trava=sem_trava,
-                        quiosque=com_quiosque)
+                        quiosque=com_quiosque, projeto=projeto, pecas=pecas)
         self.log(rel.texto())
         if not rel.ok:
             ruim = destino.with_name(destino.stem + ".REPROVADO" + destino.suffix)
