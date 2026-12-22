@@ -16360,6 +16360,12 @@ AS CAUSAS, E O QUE MUDOU.
   * PROGRAMA TRAVADO. Sem escrever nada e sem usar o processador por 6
     minutos, ele é fechado e a tela diz o motivo. Caixa de aviso do
     Windows aberta por trás é fechada, e o texto dela vai para a tela.
+  * PC SEM OPENGL. O Godot 3.6 só monta com OpenGL. Num PC sem ele
+    (acesso remoto, máquina virtual, driver de vídeo genérico) o Godot
+    abria uma caixa de aviso escondida e esperava um clique para sempre,
+    em TODO jogo do Godot 3.6. Agora o Gerador baixa uma vez um OpenGL
+    por software (o Mesa), põe só no Godot dele e monta de novo. O
+    Windows não é mexido.
   * A TELA CONTA. Mostra a última linha do trabalho, os MB que já
     chegaram e há quanto tempo foi a última novidade.
 
