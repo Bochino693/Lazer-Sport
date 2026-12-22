@@ -16377,6 +16377,14 @@ AS CAUSAS, E O QUE MUDOU.
   * A TELA CONTA. Mostra a última linha do trabalho, os MB que já
     chegaram e há quanto tempo foi a última novidade.
 
+SEM CRIPTOGRAFIA TAMBÉM GERA (pedido do dono: "com ou sem serial. com a
+criptografia sim ou nao tambem"). Com "Criptografar o jogo" desligado, o
+Gerador pedia um pacote do Godot que só existe em PC com o editor
+instalado à mão: em qualquer outro, dava erro. Agora sai do mesmo motor
+protegido que ele já baixa. O serial continua valendo; o código do jogo
+é que pode ser lido, e a tela avisa. Sem o serial a criptografia segue
+obrigatória, senão o jogo sairia sem proteção nenhuma.
+
 RÁPIDO DEPOIS DE INSTALADO (pedido do dono: "de forma rápida uma vez que
 tudo instalado"). O que já foi baixado e convertido não se faz de novo:
 motor, ferramentas, imagens, sons e, agora, o código Android das peças e
