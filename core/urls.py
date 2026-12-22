@@ -303,7 +303,7 @@ urlpatterns = [
     # Parceiros" no menu. A página de parceiros continua em
     # /estabelecimentos/, com link a partir da arena e da busca.
     path("arena/", ArenaView.as_view(), name="arena"),
-    # O "Monte seu espaço" do cliente saiu do site (LEIA-ME 191): projetar é só da
+    # O "Monte seu espaço" do cliente saiu do site (LEIA-ME 192): projetar é só da
     # fábrica, no Arquiteto 3D do painel. O endereço antigo leva para a home.
     path("monte-seu-projeto/", RedirectView.as_view(url="/", permanent=True), name="monte_seu_projeto"),
     path("api/painel-ao-vivo/", painel_ao_vivo, name="painel_ao_vivo"),
@@ -347,7 +347,7 @@ urlpatterns = [
 
     path("eventos/", EventosView.as_view(), name="eventos"),
     path("projetos/", ProjetosView.as_view(), name="projetos"),
-    # os projetos do Arquiteto 3D que a equipe pôs no site (LEIA-ME-V10, seção 191)
+    # os projetos do Arquiteto 3D que a equipe pôs no site (LEIA-ME-V10, seção 192)
     path("projetos/<int:pk>/capa-<int:versao>.jpg", Projeto3DCapaView.as_view(), name="projeto_3d_capa"),
     path("projetos/<int:pk>/<slug:slug>/", Projeto3DView.as_view(), name="projeto_3d"),
 
@@ -548,7 +548,7 @@ urlpatterns = [
         name="documento_assinado_publico",
     ),
 
-    # O passeio do cliente pelo projeto da fábrica, em 3D (LEIA-ME-V10, seção 191)
+    # O passeio do cliente pelo projeto da fábrica, em 3D (LEIA-ME-V10, seção 192)
     path("passeio/<uuid:codigo>/", PasseioView.as_view(), name="passeio_publico"),
     path("passeio/<uuid:codigo>/imagem/<int:pk>/", PasseioImagemView.as_view(), name="passeio_imagem"),
 

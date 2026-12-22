@@ -1,4 +1,4 @@
-"""O PASSEIO DO CLIENTE e os PROJETOS EM 3D DO SITE (LEIA-ME-V10, seção 191).
+"""O PASSEIO DO CLIENTE e os PROJETOS EM 3D DO SITE (LEIA-ME-V10, seção 192).
 
   /passeio/<código>/              o 3D com as medidas, para girar, andar por dentro e fazer o tour;
   /passeio/<código>/imagem/<id>/  as imagens que a equipe escolheu mostrar e as que estão coladas na sala;

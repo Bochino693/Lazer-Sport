@@ -1,4 +1,4 @@
-"""O motor do Arquiteto 3D conferido em Node, sem tela (LEIA-ME-V10, seção 191).
+"""O motor do Arquiteto 3D conferido em Node, sem tela (LEIA-ME-V10, seção 192).
 
 Cada parte de tests_js/arquiteto.mjs é um teste: as ideias sem nada em cima de
 nada, mexer sem estragar, as ligações do mundo de bolinhas, os elementos que

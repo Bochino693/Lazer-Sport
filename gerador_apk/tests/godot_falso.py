@@ -12,6 +12,8 @@ Guarda no arquivo do espião (GODOT_FALSO_ESPIAO) o que viu no projeto.
 GODOT_FALSO_MODO:
   ok           -> exporta normal (criptografado se a montagem pediu);
   falha        -> sai com erro sem gerar nada;
+  falha_uma_vez -> sai com erro na 1ª vez; da 2ª em diante monta;
+  preso:N      -> o antivírus está com o arquivo provisório nas N primeiras vezes (o recado do Godot de verdade);
   vaza         -> "esquece" de criptografar a licença (o hash fica aberto);
   sem_trava    -> o script da trava não entra no pacote;
   sem_registro -> o script entra, mas o autoload "Licenca" não fica registrado;
@@ -20,6 +22,9 @@ GODOT_FALSO_MODO:
   script_aberto-> "esquece" de criptografar um script do jogo (main.gd);
   poe_trava    -> o pacote sai com a trava dentro e registrada mesmo que o projeto não a tenha
                   (para a montagem SEM TRAVA: o Gerador tem que reprovar);
+  converte_na_segunda -> na 1ª vez exporta "com sucesso" sem converter as imagens (só na 2ª converte);
+  nunca_converte -> exporta "com sucesso" e nunca converte as imagens;
+  sem_video    -> PC sem OpenGL: avisa e sai com erro, a não ser com o OpenGL por software (GALLIUM_DRIVER);
   desvio       -> as configurações saem com um desvio do registro da trava ("Licenca.standalone").
 
 O motor do arquivo exportado é o do template que o preset aponta
@@ -49,11 +54,6 @@ def anotar(dados):
             f.write(json.dumps(dados) + "\n")
 
 
-if "--editor" in args:
-    (proj / ".import").mkdir(exist_ok=True)
-    anotar({"tipo": "importar", "args": args})
-    sys.exit(0)
-
 if "--export" in args:
     flag, motor = "--export", "3"
 elif "--export-release" in args:
@@ -80,9 +80,45 @@ if f'name="{preset}"' not in presets:  # como o Godot de verdade
     print(f"ERROR: Invalid export preset name: {preset}")
     sys.exit(1)
 
-if modo == "falha":
+if modo == "sem_video" and not os.environ.get("GALLIUM_DRIVER"):
+    print("ALERT: Unable to initialize Video driver: Your video card driver does not support any of the supported "
+          "OpenGL versions.")
+    sys.exit(255)
+vezes = Path((espiao or str(proj)) + ".vezes")
+vez = int(vezes.read_text()) + 1 if vezes.exists() else 1
+if modo.startswith(("falha", "preso")):
+    vezes.write_text(str(vez))
+if modo == "falha" or (modo == "falha_uma_vez" and vez == 1):
     print("ERROR: falha de mentira")
     sys.exit(1)
+if modo.startswith("preso:") and vez <= int(modo.split(":")[1]):
+    Path(saida).write_bytes(b"PK pela metade" * 200)
+    print("ERROR: Safe save failed. This may be a permissions problem, but also may happen because you are running "
+          "a paranoid antivirus.")
+    print("ERROR: Export: Could not unzip temporary unaligned APK.")
+    print(f'ERROR: Project export for preset "{preset}" failed.')
+    sys.exit(1)
+
+# --- a conversão das imagens e dos sons (o Godot de verdade faz na mesma chamada, antes de montar)
+convertidos = {}
+marca = proj / ".import" / "ja-passou"
+converter = modo != "nunca_converte" and (modo != "converte_na_segunda" or marca.exists())
+for arq_import in proj.rglob("*.import"):
+    if not arq_import.is_file():
+        continue
+    texto_import = arq_import.read_text(encoding="utf-8")
+    convertidos[arq_import.relative_to(proj).as_posix()] = texto_import.encode("utf-8")
+    for formato, alvo in re.findall(r'^path(?:\.(\w+))?="res://([^"]+)"', texto_import, re.MULTILINE):
+        if formato and f"vram_compression/import_{formato}=false" in projeto_godot:
+            continue
+        if converter:
+            (proj / alvo).parent.mkdir(parents=True, exist_ok=True)
+            (proj / alvo).write_bytes(b"GDST" + b"\0" * 60)
+        if (proj / alvo).exists():
+            convertidos[alvo] = (proj / alvo).read_bytes()
+if modo == "converte_na_segunda":
+    marca.parent.mkdir(exist_ok=True)
+    marca.write_text("1")
 
 if motor == "3":
     cripto = "script_export_mode=2" in presets
@@ -138,6 +174,7 @@ if modo == "outra_chave" and chave_env:
 abertos = ("licenca_local.gd",) if modo == "vaza" else ("main.gd",) if modo == "script_aberto" else ()
 arquivos, cifrados = pacotes.scripts_exportados(scripts, motor, cripto, chave, abertos)
 arquivos["project.binary"] = pacotes.project_binary(autoloads)
+arquivos.update(convertidos)
 
 # --- o motor: o do template que o preset pede (o Godot de verdade copia o template e põe o jogo dentro)
 modelo = Path(_texto_de(lidos.valor(f"preset.{indice}.options", "custom_template/release") or ""))

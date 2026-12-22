@@ -5519,7 +5519,7 @@ class UnidadeMontagem(Prime):
         return f"{self.nome} ({self.numero}/{self.de})"
 
 
-# O Arquiteto 3D (LEIA-ME-V10, 191): as tabelas moram num arquivo só delas.
+# O Arquiteto 3D (LEIA-ME-V10, 192): as tabelas moram num arquivo só delas.
 from .models_arquiteto import (  # noqa: E402,F401
     ImagemArquiteto,
     ElementoGuardado, LicaoDoGerador, ObjetoCriado,

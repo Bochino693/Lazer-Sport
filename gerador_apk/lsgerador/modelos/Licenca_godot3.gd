@@ -33,6 +33,8 @@ const JOGO := "__JOGO__"
 const ARQUIVO := "user://licenca.cfg"
 const TRAVA := "user://trava.cfg"
 const EMBUTIDO := "res://licenca_local.gd"
+const RECADO := "user://lazer_liberado"
+const SEM_NINGUEM := "user://lazer_sem_ninguem"
 
 # Quantos erros de serial até BLOQUEAR a máquina de vez.
 const MAX_ERROS := 5
@@ -47,6 +49,11 @@ var _erros := 0          # tentativas erradas já feitas neste aparelho
 var _bloqueado := false  # máquina bloqueada de vez
 
 var _cortina : CanvasLayer = null
+var _fundo : ColorRect = null
+var _centro : CenterContainer = null
+var _area := Rect2()     # onde o quadro da ativação está agora
+var _parados := {}       # partes do jogo que "nunca pausam", paradas pela trava (id -> modo de antes)
+var _quadro := 0
 var _vb : VBoxContainer = null
 var _titulo : Label = null
 var _msg : Label = null
@@ -57,6 +64,8 @@ var _fonte_base = null
 
 
 var _trancado := false
+var _liberado := false
+var _pedidos := []        # permissões que o jogo pediu com a máquina trancada
 
 func _ready() -> void:
 	pause_mode = Node.PAUSE_MODE_PROCESS
@@ -215,15 +224,99 @@ func _processo_trava() -> void:
 
 func _process(_delta) -> void:
 	_processo_trava()
+	if _trancado:
+		if _quadro % 10 == 0:
+			_congelar(get_tree().root)
+		_quadro += 1
+		_acompanhar_a_tela()
+
+# Atrás da trava NADA do jogo anda. As partes marcadas como "nunca pausa" seguiam
+# vivas e pegavam as teclas do serial (um 5 digitado virava "crédito" e sumia do
+# campo: serial certo dava errado, e errar demais bloqueia a máquina).
+func _congelar(no: Node) -> void:
+	if no == self:
+		return
+	if no.pause_mode == Node.PAUSE_MODE_PROCESS:
+		var id := no.get_instance_id()
+		if not _parados.has(id):
+			_parados[id] = no.pause_mode
+		no.pause_mode = Node.PAUSE_MODE_STOP
+	for filho in no.get_children():
+		_congelar(filho)
+
+func _descongelar() -> void:
+	for id in _parados:
+		var no = instance_from_id(id)
+		if no != null and is_instance_valid(no) and no.pause_mode == Node.PAUSE_MODE_STOP:
+			no.pause_mode = _parados[id]
+	_parados.clear()
 
 func _liberar() -> void:
 	_trancado = false
+	_descongelar()
+	_liberado = true
+	_avisar_o_android(true)
 	AudioServer.set_bus_mute(0, false)
 	if _cortina:
 		_cortina.visible = false
 	get_tree().paused = false
+	call_deferred("_fazer_pedidos")
+
+# ---- Permissões do Android: só depois do ativador ---------------------
+# Na montagem o Gerador troca o OS.request_permission(s) do jogo por esta função:
+# com a máquina trancada o pedido espera, e o Android só pergunta depois do serial.
+# nome vazio = todas as permissões do aplicativo.
+
+func pedir_permissao(nome: String = "") -> bool:
+	if not _liberado:
+		if not _pedidos.has(nome):
+			_pedidos.append(nome)
+		return false
+	var calar := _sem_ninguem()
+	if nome != "":
+		var inteiro := nome if "." in nome else "android.permission." + nome
+		calar = [inteiro] if calar.has(inteiro) else []
+	if calar.empty():
+		return OS.request_permissions() if nome == "" else OS.request_permission(nome)
+	for cada in calar:      # o mesmo que o jogo ouve quando alguém não permite
+		get_tree().call_deferred("emit_signal", "on_request_permissions_result", cada, false)
+	return false
+
+# O aparelho acabou de ligar e abriu o jogo sozinho: não há ninguém para responder, e a
+# pergunta ficaria por cima do jogo. A parte Android deixa escrito o que seria perguntado.
+# Aberto à mão, ou passado o começo, o pedido segue para o Android como sempre.
+func _sem_ninguem() -> Array:
+	var f := File.new()
+	if OS.get_ticks_msec() > 120000 or f.open(SEM_NINGUEM, File.READ) != OK:
+		return []
+	var nomes := Array(f.get_as_text().split("\n", false))
+	f.close()
+	return nomes
+
+func _fazer_pedidos() -> void:
+	var pedidos := _pedidos.duplicate()
+	_pedidos.clear()
+	if pedidos.has(""):
+		pedidos = [""]
+	for nome in pedidos:
+		pedir_permissao(nome)
+
+# Conta para a parte Android do Gerador (ferramentas_dev/ligar) se já foi ativado.
+# É só um recado: ele não abre nada, quem tranca é este script.
+func _avisar_o_android(ativado: bool) -> void:
+	if OS.get_name() != "Android":
+		return
+	if ativado:
+		var f := File.new()
+		if f.open(RECADO, File.WRITE) == OK:
+			f.store_string("1")
+			f.close()
+	else:
+		var _e = Directory.new().remove(RECADO)
+		_e = Directory.new().remove(SEM_NINGUEM)     # (o serial vai ser digitado: há alguém aqui)
 
 func _mostrar_ativacao() -> void:
+	_avisar_o_android(false)
 	get_tree().paused = true
 	_titulo.text = "ATIVAÇÃO"
 	_msg.text = "Digite o serial desta máquina para liberar o jogo."
@@ -238,6 +331,7 @@ func _mostrar_ativacao() -> void:
 	_linha.grab_focus()
 
 func _mostrar_config() -> void:
+	_avisar_o_android(false)
 	get_tree().paused = true
 	_titulo.text = "APP MAL CONFIGURADO"
 	_msg.text = "Este jogo foi montado sem o serial embutido. Monte de novo pelo Gerador Lazer & Sport."
@@ -247,6 +341,7 @@ func _mostrar_config() -> void:
 	_cortina.visible = true
 
 func _mostrar_bloqueado() -> void:
+	_avisar_o_android(false)
 	get_tree().paused = true
 	_titulo.text = "MÁQUINA BLOQUEADA"
 	_titulo.add_color_override("font_color", Color(1, 0.35, 0.3))
@@ -289,7 +384,7 @@ func _ao_enter(_txt: String) -> void:
 
 func _montar_cortina() -> void:
 	_cortina = CanvasLayer.new()
-	_cortina.layer = 200
+	_cortina.layer = 100000  # acima de qualquer camada do jogo (há jogo que desenha na 9999)
 	add_child(_cortina)
 
 	var fundo := ColorRect.new()
@@ -297,11 +392,13 @@ func _montar_cortina() -> void:
 	fundo.set_anchors_and_margins_preset(Control.PRESET_WIDE)
 	fundo.mouse_filter = Control.MOUSE_FILTER_STOP
 	_cortina.add_child(fundo)
+	_fundo = fundo
 
 	var centro := CenterContainer.new()
 	centro.set_anchors_and_margins_preset(Control.PRESET_WIDE)
 	centro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cortina.add_child(centro)
+	_centro = centro
 
 	_vb = VBoxContainer.new()
 	_vb.alignment = BoxContainer.ALIGN_CENTER
@@ -340,20 +437,83 @@ func _montar_cortina() -> void:
 	get_viewport().connect("size_changed", self, "_ajustar_tamanhos")
 	call_deferred("_ajustar_tamanhos")
 
+# O teclado do Android, aberto na tela deitada, cobria o campo: o serial era digitado
+# às cegas. Com ele aberto o quadro sobe para a parte livre e o título sai.
+# Em tela inteira o Android 10 ou mais antigo não diz a altura dele (vem um número
+# negativo): aí o quadro fica sempre na parte que nenhum teclado cobre.
+func _altura_do_teclado() -> float:
+	if _linha == null or not _linha.visible or OS.get_name() != "Android":
+		return 0.0
+	var janela : Vector2 = OS.window_size
+	var altura : float = OS.get_virtual_keyboard_height()
+	if janela.y <= 0.0:
+		return 0.0
+	if altura < 0.0 or altura > janela.y:
+		altura = janela.y * (0.6 if janela.x > janela.y else 0.45)
+	return altura * get_viewport().get_visible_rect().size.y / janela.y
+
+# A tela nas medidas em que o jogo desenha, menos o que o teclado cobre. Há jogo que
+# gira a tela inteira para a TV em pé: sem esta conta o quadro saía cortado.
+func _area_da_tela(teclado: float) -> Rect2:
+	var vista : Vector2 = get_viewport().get_visible_rect().size
+	if vista.x <= 1 or vista.y <= 1:
+		vista = Vector2(1280, 720)
+	vista.y = max(vista.y - teclado, 1.0)
+	return get_viewport().global_canvas_transform.affine_inverse().xform(Rect2(Vector2.ZERO, vista))
+
+func _acompanhar_a_tela() -> void:
+	if _centro == null:
+		return
+	var teclado := _altura_do_teclado()
+	var area := _area_da_tela(teclado)
+	if area.is_equal_approx(_area):
+		return
+	_area = area
+	var toda := _area_da_tela(0.0)
+	_fundo.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	# O fundo passa MUITO das bordas: quando a janela cresce (abre pequena e vira tela cheia),
+	# o quadro seguinte já sai do tamanho novo, e o jogo apareceria na sobra.
+	var sobra := toda.size * 4.0
+	_fundo.rect_position = toda.position - sobra
+	_fundo.rect_size = toda.size + sobra * 2.0
+	_titulo.visible = teclado <= 0.0
+	_ajustar_tamanhos()
+	_centro.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_centro.rect_position = area.position
+	_centro.rect_size = area.size
+
 func _ajustar_tamanhos() -> void:
 	if _vb == null:
 		return
-	var tela : Vector2 = get_viewport().get_visible_rect().size
-	if tela.x <= 1 or tela.y <= 1:
-		tela = Vector2(1280, 720)
-	var larg : float = clamp(tela.x * 0.8, 320.0, 1100.0)
-	var alt_campo : float = clamp(tela.y * 0.09, 56.0, 110.0)
-	_vb.set("custom_constants/separation", int(clamp(tela.y * 0.025, 14.0, 40.0)))
+	var tela : Vector2 = _area_da_tela(_altura_do_teclado()).size
+	var escala : float = clamp(tela.y / 320.0, 0.5, 1.0)   # pouca altura livre: tudo encolhe junto
+	var larg : float = clamp(tela.x * 0.8, min(320.0, tela.x * 0.95), 1100.0)
+	var campo : float = min(tela.x * 0.92, 640.0)
+	var alt_campo : float = clamp(tela.y * 0.09, 56.0, 110.0) * escala
+	_vb.set("custom_constants/separation", int(clamp(tela.y * 0.025, 14.0, 40.0) * escala))
+	_letra(_titulo, int(64 * escala))
+	_letra(_msg, int(34 * escala))
+	_letra(_status, int(28 * escala))
+	_letra(_botao, int(40 * escala))
+	var letra := int(44 * escala)
+	_letra(_linha, letra)
+	var serial_todo := _largura_do_serial(letra)
+	if serial_todo > campo - 28.0:                          # o serial inteiro tem que aparecer no campo
+		_letra(_linha, int(max(14.0, letra * (campo - 28.0) / serial_todo)))
 	_titulo.rect_min_size = Vector2(larg, 0)
 	_msg.rect_min_size = Vector2(larg, 0)
 	_status.rect_min_size = Vector2(larg, 0)
-	_linha.rect_min_size = Vector2(clamp(tela.x * 0.5, 300.0, 640.0), alt_campo)
-	_botao.rect_min_size = Vector2(clamp(tela.x * 0.35, 240.0, 460.0), alt_campo)
+	_linha.rect_min_size = Vector2(campo, alt_campo)
+	_botao.rect_min_size = Vector2(clamp(tela.x * 0.35, min(240.0, tela.x * 0.9), 460.0), alt_campo)
+
+func _letra(no: Control, tam: int) -> void:
+	var f = no.get_font("font")
+	if f is DynamicFont:
+		f.size = tam
+
+func _largura_do_serial(_tam: int) -> float:
+	var f = _linha.get_font("font")
+	return f.get_string_size(_linha.placeholder_text).x
 
 
 # ---- Fonte / helpers de UI --------------------------------------------

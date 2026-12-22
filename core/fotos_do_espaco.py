@@ -4,7 +4,7 @@ Cada imagem é aberta e regravada aqui (JPEG, no máximo 1600 px): o que não é
 imagem não entra, e os dados do aparelho gravados na foto (o EXIF, com o
 lugar onde ela foi tirada) ficam para trás. Quem usa é o Arquiteto 3D
 (sistema_interno/views_arquiteto.py). Vieram do "Monte seu espaço", que saiu
-do site (LEIA-ME 191).
+do site (LEIA-ME 192).
 """
 
 from __future__ import annotations

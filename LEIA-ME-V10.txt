@@ -16328,7 +16328,250 @@ TestCodigo, test_nucleo_diagramas, test_servidor, test_janela,
 test_conteudo_do_exe, test_atualizar).
 
 
-191. ARQUITETO 3D: O PROGRAMA DA EMPRESA QUE PROJETA OS ESPAÇOS
+191. GERADOR 2.2.0: O GERAR TERMINA E TODO JOGO ABRE AO LIGAR
+==========================================================================
+
+O PEDIDO DO DONO (22/12/2026). "este gerador ainda nao funciona, não é
+possivel gravar nenhum jogo, so fica pensando infinitamente, se for
+assim nao serve de nada, reveja tudo e faça realmente gerar os apks o
+exe wndopws corretamrnte."
+
+COMO FOI PROCURADO. O .exe 2.1.8 publicado foi aberto num Windows limpo
+(Actions do Gerador) e um robô clicou em GERAR para as 22 versões do
+catálogo, com o código real de cada jogo (execução 51048170976). Saíram
+17. As outras cinco:
+  * STRIKE KIDS (APK E EXE): ainda "pensando" depois de 32 minutos, sem
+    nada mudar na tela. É a reclamação do dono, reproduzida.
+  * SUPER BOXING, SWISH ARENA E CRAQUE DE BOTÃO: o Godot recusava.
+
+AS CAUSAS, E O QUE MUDOU.
+  * ESPERA CALADA. O GERAR esperava, sem dizer nada, o download
+    automático de OUTRO jogo terminar. Agora o jogo pedido passa na
+    frente, e download que para de receber é refeito.
+  * CONVERSÃO SEM FIM. As imagens do Strike Kids eram convertidas para o
+    formato da TV Box na qualidade máxima, a mais lenta, sem avanço na
+    tela. Agora a qualidade é a que não muda o que se vê, o avanço
+    aparece, o EXE não converte o que só a TV Box usa, e montagem
+    interrompida só refaz o que falta (antes ela era dada como pronta e
+    o jogo saía sem imagens).
+  * PRESET RECUSADO. O preset dos três jogos pede uma exportação que o
+    Godot não faz por linha de comando. O Gerador arruma o preset na
+    hora de montar; o repositório do jogo não é tocado.
+  * PROGRAMA TRAVADO. Sem escrever nada e sem usar o processador por 6
+    minutos, ele é fechado e a tela diz o motivo. Caixa de aviso do
+    Windows aberta por trás é fechada, e o texto dela vai para a tela.
+  * PC SEM OPENGL. O Godot 3.6 só monta com OpenGL. Num PC sem ele
+    (acesso remoto, máquina virtual, driver de vídeo genérico) o Godot
+    abria uma caixa de aviso escondida e esperava um clique para sempre,
+    em TODO jogo do Godot 3.6. Agora o Gerador baixa uma vez um OpenGL
+    por software (o Mesa), põe só no Godot dele e monta de novo. O
+    Windows não é mexido.
+  * ANTIVÍRUS. O do Windows abre todo arquivo recém-gravado, e às vezes
+    o Godot perdia o APK por isso ("Safe save failed"): a montagem
+    falhava "do nada". Agora o Gerador espera o arquivo soltar e monta
+    de novo sozinho. Se não soltar em quatro tentativas, a tela pede
+    para pôr a pasta do Gerador nas exclusões do antivírus.
+  * NADA PELA METADE. Montagem que falha ou é cancelada não deixa mais
+    um "....montando.apk" na pasta de saída, que alguém poderia instalar
+    por engano.
+  * A TELA CONTA. Mostra a última linha do trabalho, os MB que já
+    chegaram e há quanto tempo foi a última novidade.
+
+SEM CRIPTOGRAFIA TAMBÉM GERA (pedido do dono: "com ou sem serial. com a
+criptografia sim ou nao tambem"). Com "Criptografar o jogo" desligado, o
+Gerador pedia um pacote do Godot que só existe em PC com o editor
+instalado à mão: em qualquer outro, dava erro. Agora sai do mesmo motor
+protegido que ele já baixa. O serial continua valendo; o código do jogo
+é que pode ser lido, e a tela avisa. Sem o serial a criptografia segue
+obrigatória, senão o jogo sairia sem proteção nenhuma.
+
+RÁPIDO DEPOIS DE INSTALADO (pedido do dono: "de forma rápida uma vez que
+tudo instalado"). O que já foi baixado e convertido não se faz de novo:
+motor, ferramentas, imagens, sons e, agora, o código Android das peças e
+do quiosque. A troca da chave no motor também ficou mais leve. Os tempos
+medidos estão em COMO FOI PROVADO.
+
+AS PEÇAS ANDROID (nova descoberta, mais séria que a demora). Os jogos
+que falam com o Arduino pelo USB ou com a câmera trazem código Android
+próprio. O APK do Gerador saía SEM ele: abria, mas a máquina não
+conversava com a placa. Agora entra tudo sozinho:
+  * SUPER BOXING: Arduino pelo USB, câmera USB, ligar com o aparelho e
+    tela cheia. SWISH ARENA: Arduino pelo USB e tela cheia.
+  * SLAM ARENA, STRIKE KIDS E DRAGON BOWLING: as peças prontas que o
+    jogo guarda em android/modelo_android.
+  * LAZER SHOT: a câmera e a seta do mouse escondida.
+  * GOL FLASH ARENA: Arduino pelo USB (addon do Godot 4).
+A conferência do fim passou a exigir as peças: APK sem elas não é
+entregue. Quem gerou APK destes sete jogos na 2.1.8 ou antes deve gerar
+de novo.
+
+A TELA DO SERIAL (achado digitando o serial num Android, como o
+operador). Seis defeitos na trava padrão, que vai em todos os jogos:
+  * O JOGO PEGAVA AS TECLAS. Partes que "nunca pausam" seguiam vivas
+    atrás da trava. No Dragon Bowling o 5 virava crédito e sumia do
+    campo: serial certo dava "Serial errado", e cinco erros bloqueiam a
+    máquina. Agora nada do jogo anda até o serial entrar, e depois tudo
+    volta ao que era.
+  * ATIVAÇÃO ESCONDIDA. No Gol Flash Arena a tela "carregando" do jogo
+    ficava na frente do quadro do serial: parecia jogo travado. Agora a
+    ativação fica por cima de qualquer tela do jogo.
+  * TELA EM PÉ. No jogo que gira a imagem para a TV em pé o quadro saía
+    cortado. Agora ele acompanha o giro.
+  * TECLADO POR CIMA. No Android de tela deitada o teclado cobria o
+    campo. Agora o quadro sobe para a parte livre.
+  * ANDROID 7 A 10. Em tela inteira eles não dizem a altura do teclado.
+    Agora, sem essa medida, o quadro fica na parte da tela que nenhum
+    teclado cobre.
+  * A JANELA QUE CRESCE. A do Windows abre pequena e vira tela cheia: o
+    quadro seguinte saía maior que o fundo da trava. Agora o fundo passa
+    das bordas. (A imagem de abertura do jogo, que o motor mostra antes
+    de qualquer código, continua a aparecer antes da ativação.)
+
+TELA LIMPA (pedido do dono: "nao quero poluição visual durante os jogos,
+eles devem, ser limpos e livres, so vao pedir o ativador"). O Gerador só
+mostra a tela de ATIVAÇÃO, uma vez. Depois do serial a trava some
+inteira: nem aviso, nem número, nem marca. Aberto de novo, o jogo vai
+direto. Textos como "DEMONSTRAÇÃO" e "MODO LIVRE" são do próprio jogo.
+
+TODO JOGO ABRE AO LIGAR O APARELHO (pedido do dono: "o dragon bowling
+alem dos outros jogos, vao rodar na aquario que permite a inicialização
+direta, entao todos devem ter, claro que as confirmações das permissoes
+sempre após o ativador"). O Gerador põe em todo APK uma peça pequena que
+faz duas coisas:
+  * LIGAR. O aparelho termina de ligar e o jogo abre. Até o Android 9 não
+    precisa de mais nada. Do Android 10 em diante o Android só deixa um
+    aplicativo abrir sozinho com "Sobrepor a outros apps" permitido: a
+    página dele é aberta uma vez, logo depois da ativação. É permitir e
+    apertar VOLTAR. Do Android 11 em diante ela abre na lista de
+    aplicativos: tocar no nome do jogo (o aviso na tela diz qual), ligar a
+    chave e voltar.
+  * NO ANDROID 14 (e, por garantia, nos mais novos), depois de permitir,
+    desligar a primeira vez PELO MENU do Android, e só depois pela tomada.
+    Esse Android demora a gravar a permissão: puxando a tomada antes, ele
+    a esquece, e o jogo pede de novo quando for aberto. No 11 ela é
+    gravada na hora.
+  * A PÁGINA SÓ ABRE COM ALGUÉM NA FRENTE DA MÁQUINA. Nunca com o
+    aparelho acabando de ligar, nem se o jogo já é a tela inicial (o
+    quiosque), que abre sem precisar dela.
+  * NADA PERGUNTADO ANTES DO SERIAL. Com a tela da ativação aberta, a
+    câmera, o Arduino no USB e a tela inicial ficam esperando. As
+    perguntas vêm depois do serial certo, com o jogo já na frente.
+  * LIGANDO SOZINHO, O JOGO NÃO PERGUNTA NADA. O Craque de Botão, o Lazer
+    Shot e o Super Boxing pedem as fotos ou a câmera toda vez que abrem.
+    Negada (ou só com "algumas fotos"), a pergunta voltava a cada ligada,
+    por cima do jogo, sem ninguém ali. Agora só pergunta depois do serial
+    ou quando alguém abre o jogo à mão, com o aparelho ligado há mais de
+    3 minutos.
+  * DRAGON BOWLING E STRIKE KIDS já abriam sozinhos, pelo código deles, e
+    continuam assim: a peça vai junto como segunda garantia. Eles também
+    se oferecem como TELA INICIAL do Android. Vale a pena escolher o jogo
+    (SEMPRE): a caixa liga direto nele. Até o Android 9 o Dragon Bowling
+    ainda abre essa página uns 20 segundos depois de ligar, às vezes mesmo
+    já escolhido (é do código do jogo); sem ninguém ali, ela sai sozinha
+    em poucos segundos (2, na prova) e o jogo continua.
+  * DEVOLVER A TV, no menu do operador desses jogos, continua valendo:
+    aí nada abre o jogo sozinho.
+  * O jogo precisa ser aberto uma vez depois de instalado. APK gerado
+    antes da 2.2.0 não tem isto: gerar de novo.
+
+O QUIOSQUE AO LIGAR A TV BOX. O Android às vezes fecha a tela do jogo no
+meio da abertura e abre de novo. O Godot caía nessa hora, e o Android
+esquecia que o jogo era a tela inicial (voltava a perguntar qual usar).
+Agora o jogo sai limpo e abre de novo sozinho.
+
+O MOTOR 3.6 PASSOU A SER O 3.6.3, o mesmo dos roteiros de APK dos jogos
+(as peças prontas foram feitas para ele).
+
+NO SITE. Nada muda no programa do site. gerador_apk/ é o espelho do
+Gerador 2.2.0. (A 2.1.9 foi preparada e não chegou a ser publicada: a
+2.2.0 leva tudo dela.)
+
+COMO FOI PROVADO. Tudo no Actions do Gerador, com o código real dos jogos.
+  * GERAR (execução 51135973453). O .exe 2.2.0 aberto num Windows limpo,
+    com o antivírus ligado, e um robô clicando em GERAR: as 22 versões, de
+    quatro jeitos cada (com serial, sem serial, com serial de novo, com
+    serial e sem criptografia). 88 gerações, 88 certas. Os nove EXE foram
+    abertos nos quatro jeitos: com serial pedem uma vez e, abertos de
+    novo, vão direto ao jogo; sem serial abrem direto.
+  * ABRIR NO ANDROID 14 (51135973453 e, já com a última correção, os três
+    jogos que pedem permissão em 51144637817). O APK final dos 13 jogos,
+    com serial, sem serial e sem criptografia: pede o serial uma vez,
+    joga, abre de novo direto e, com o aparelho religado, abre sozinho e
+    fica na frente. No APK sem serial o robô nega a permissão: nada cobre
+    o jogo ao ligar e, aberto à mão, o Android volta a perguntar.
+  * LIGAR O APARELHO (51135978806 e, para o Speed Kids, em que o emulador
+    caiu no meio, 51142249329). Os 13 jogos de Android no 7.1 e no 11:
+    nada perguntado na tela do serial, as perguntas depois dele, o
+    aparelho religado e o jogo aberto sozinho e na frente. O Dragon
+    Bowling e o Strike Kids também com o jogo escolhido como tela inicial
+    e na TV Box sem a tela de fábrica. O quiosque no 7.1, no 7.1 de TV, no
+    9, no 11 e no 14.
+  * OS TEMPOS, em segundos, na máquina do GitHub:
+
+                             1a vez     sem     com     sem    MB
+                             c/ser.  serial  serial  cripto
+  aqua-kids-android              63      24      27      24    34
+  aqua-kids-windows              20       8       9       8    40
+  craque-de-botao                87      25      30      25    55
+  dragon-bowling-tvbox           40      11      11      11    39
+  galaxia-x-windows              86      16      16      17   325
+  gol-flash-arena-windows        32       9      11       8   170
+  gol-flash-arena                76      21      26      20   110
+  grid-blast                     46      14      17      14    31
+  hit-music-windows              34       7       7       7    98
+  lazer-shot                     63      16      18      15    60
+  moto-jet-kids-android          64      25      27      24    34
+  moto-jet-kids-windows          18       7       7       7    40
+  sky-kids-android               91      19      21      22    34
+  sky-kids-windows               21      10       8       8    40
+  slam-arena-windows             27       7       7       8    45
+  slam-arena                     43      14      14      12    38
+  speed-kids-android             64      25      27      24    34
+  speed-kids-windows             21       8       9       7    40
+  strike-kids-windows            41       8      10       8   115
+  strike-kids                   280      12      14      12   108
+  super-boxing                   54      12      14      11    49
+  swish-arena                    54      13      16      12    37
+
+    A primeira vez do Strike Kids (APK) é a conversão das imagens para a
+    TV Box. O avanço aparece na tela, e não se repete.
+
+FALHAS ACHADAS NA PROVA E CORRIGIDAS ANTES DE PUBLICAR.
+  * Desligar a tela inicial do Dragon Bowling e do Strike Kids depois do
+    ativador fazia os dois pararem de abrir ao ligar: para eles, isso quer
+    dizer "o operador devolveu a TV".
+  * Do Android 11 em diante o jogo com quiosque achava que já era a tela
+    inicial e não pedia o "Sobrepor". Agora quem responde é o Android.
+  * "Conferir agora", clicado no instante em que a conferência anterior
+    terminava, era ignorado.
+  * Do Android 11 em diante a página do "Sobrepor" abre na lista de
+    aplicativos, e o aviso não dizia em qual tocar. Agora diz o nome do
+    jogo.
+  * No Android 14 o jogo não abria ao ligar: a permissão, dada pela
+    página, só é gravada quando o Android desliga normalmente, e o robô
+    cortava a energia antes. Daí o cuidado de desligar a primeira vez
+    pelo menu.
+  * No Craque de Botão, com só "algumas fotos" permitidas, a pergunta do
+    Android voltava a cada ligada e cobria o jogo. Corrigido primeiro na
+    trava; no APK sem serial, que não a leva, continuava (Craque de Botão
+    e Super Boxing). Agora ele tem um script só para isso.
+
+O QUE NÃO FOI PROVADO.
+  * A placa Arduino, a câmera e a TV Box Aquário de verdade: o emulador
+    não tem nenhuma das três. Uma caixa com gerenciador próprio pode ter a
+    sua lista de "iniciar com o sistema"; o jogo tem que estar nela.
+  * O PC do dono: a velocidade dele e o antivírus que ele usa.
+  * No Swish Arena, uma vez, no emulador do Android 11, o jogo fechou logo
+    depois do serial. Não se repetiu nas onze tentativas seguintes, e a
+    causa não foi achada. Ao fechar, o próprio jogo tem um defeito que o
+    derruba (scripts/jogo.gd, _exit_tree), a corrigir no repositório dele.
+
+TESTES. Gerador: 835 testes, no Linux e no Windows. Site: os seis módulos
+do Gerador (tests_gerador_*, tests_jogos_descobertos e
+tests_sem_assinatura_representante), 221 testes.
+
+
+192. ARQUITETO 3D: O PROGRAMA DA EMPRESA QUE PROJETA OS ESPAÇOS
 ==========================================================================
 
 OS PEDIDOS DO DONO (22/12/2026). Resumo do que ele pediu, em várias

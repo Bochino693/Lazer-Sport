@@ -464,7 +464,7 @@ a.ls-cartao:focus-visible {
 }
 
 /* ----------------------------------------------------------------------
-   O PROJETO EM 3D (LEIA-ME-V10, seção 191): o cartão inteiro é o link
+   O PROJETO EM 3D (LEIA-ME-V10, seção 192): o cartão inteiro é o link
    ---------------------------------------------------------------------- */
 /* na Home o cartão vive fora de `.ls-pagina`: as medidas e as cores da casa vêm com ele */
 a.ls-projeto-3d { --ls-azul: #004AAD; --ls-azul-claro: #007BFF; --ls-vermelho: #E63946; --ls-amarelo: #FFD700; --ls-raio: 22px; color: inherit; text-decoration: none; }

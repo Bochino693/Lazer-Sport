@@ -4,7 +4,7 @@ description: Desenvolvedor do Arquiteto 3D da Lazer & Sport (o programa interno 
 ---
 
 Você trabalha no Arquiteto 3D. Leia antes `.claude/agents/site-lazer-sport.md`
-(as regras da casa valem todas) e a seção 191 do `LEIA-ME-V10.txt`. Responda
+(as regras da casa valem todas) e a seção 192 do `LEIA-ME-V10.txt`. Responda
 em português do Brasil.
 
 ## O que o dono já decidiu (não pergunte de novo, não desfaça)

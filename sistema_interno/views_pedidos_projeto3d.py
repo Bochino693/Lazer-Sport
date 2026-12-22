@@ -1,7 +1,7 @@
 """PEDIDOS ANTIGOS DO SITE (Comercial > Arquiteto 3D > Pedidos antigos): os do "Monte seu espaço".
 
 O cliente montava o espaço no site e pedia o projeto; essa área saiu do ar a
-pedido do dono (LEIA-ME 191) e os pedidos que já tinham chegado ficaram. Aqui a equipe comercial vê a lista (o tamanho, o modelo, o
+pedido do dono (LEIA-ME 192) e os pedidos que já tinham chegado ficaram. Aqui a equipe comercial vê a lista (o tamanho, o modelo, o
 que coube e o que ficou de fora), abre a ficha com o MESMO 3D que o cliente
 viu (o app do site em modo "painel", refeito da escolha e da semente
 guardadas), chama no WhatsApp e anota a situação. As fotos do espaço que o

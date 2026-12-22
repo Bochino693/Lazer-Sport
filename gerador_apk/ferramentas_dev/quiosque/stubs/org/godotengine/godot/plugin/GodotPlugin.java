@@ -1,6 +1,7 @@
 package org.godotengine.godot.plugin;
 
 import android.app.Activity;
+import android.view.View;
 
 import java.util.List;
 
@@ -17,6 +18,16 @@ public abstract class GodotPlugin {
 
     protected Activity getActivity() {
         return null;
+    }
+
+    public View onMainCreate(Activity activity) {
+        return null;
+    }
+
+    public void onMainResume() {
+    }
+
+    public void onMainDestroy() {
     }
 
     public abstract String getPluginName();

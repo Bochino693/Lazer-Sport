@@ -171,7 +171,7 @@ class TestAxml(unittest.TestCase):
         with self.assertRaises(ErroAxml):
             x.por_elemento(app, "meta-data", {"inventado": "x"})
         with self.assertRaises(ErroAxml):
-            x.por_elemento(app, "meta-data", {"name": 1.5})
+            x.por_elemento(app, "meta-data", {"name": object()})
 
 
 class TestManifestoDoQuiosque(unittest.TestCase):
@@ -309,6 +309,12 @@ class TestComplementoPronto(unittest.TestCase):
         self.assertEqual(do_godot, {self.DO_GODOT: {("<init>", "(Lorg/godotengine/godot/Godot;)V")}})
         herdados = self.mencionadas[self.QUIOSQUE] - self.definidas[self.QUIOSQUE]
         self.assertEqual(herdados, {("getActivity", "()Landroid/app/Activity;")})
+
+    def test_fechado_no_meio_da_abertura_o_jogo_sai_limpo_em_vez_de_cair(self):
+        """Ao ligar o aparelho o Android 7.1 às vezes fecha a tela do jogo e abre de novo. Com o motor ainda
+        subindo a desmontagem do Godot cai, e a queda faz o Android esquecer quem é a tela inicial."""
+        self.assertIn(("onMainDestroy", "()V"), self.definidas[self.QUIOSQUE])
+        self.assertIn(("killProcess", "(I)V"), self.mencionadas["Landroid/os/Process;"])
 
     def test_a_tela_da_tecla_home_e_uma_tela_do_android(self):
         self.assertIn(("onCreate", "(Landroid/os/Bundle;)V"), self.definidas["Lbr/com/lazersport/kids/Inicio;"])
@@ -451,6 +457,23 @@ class TestAplicar(CasoComFerramentas):
     def aplicar(self, apk, **kw):
         self.tools = kw.pop("tools", None) or FerramentasDeMentira()
         quiosque.aplicar(apk, self.fer, "s3nh4-da-chave", log=self.log, rodar_fn=self.tools, **kw)
+
+    def test_na_segunda_montagem_nao_converte_de_novo(self):
+        apks = []
+        for vez, passos in enumerate((["d8", "zipalign", "sign", "verify"], ["zipalign", "sign", "verify"])):
+            apks.append(apk_exportado(self.tmp / f"JOGO-{vez}.apk"))
+            self.aplicar(apks[-1])
+            self.assertEqual([p for p, _ in self.tools.chamadas], passos)
+        codigos = []
+        for apk in apks:
+            with zipfile.ZipFile(apk) as z:
+                self.assertEqual(quiosque.faltas_no_apk(z), [])
+                codigos.append(z.read("classes.dex"))
+        self.assertEqual(codigos[0], codigos[1])
+        # outro d8: o guardado não serve
+        (self.fer.sdk / "build-tools" / "35.0.1" / "lib" / "d8.jar").write_bytes(b"outro")
+        self.aplicar(apk_exportado(self.tmp / "JOGO-2.apk"))
+        self.assertEqual(self.tools.chamadas[0][0], "d8")
 
     def test_coloca_o_quiosque_e_assina_de_novo(self):
         apk = apk_exportado(self.tmp / "JOGO-N0001.montando.apk")
@@ -601,8 +624,8 @@ class TestMontarComQuiosque(CasoComFerramentas):
         with zipfile.ZipFile(apk) as entrada, zipfile.ZipFile(novo, "w", zipfile.ZIP_DEFLATED) as saida:
             for info in entrada.infolist():
                 dados = entrada.read(info)
-                saida.writestr(info, quiosque.mudar_manifesto(EXPORTADO) if info.filename == "AndroidManifest.xml" else dados)
-            saida.writestr("classes.dex", DEX_DO_MOTOR + quiosque.DEX.read_bytes())
+                saida.writestr(info, quiosque.mudar_manifesto(dados) if info.filename == "AndroidManifest.xml" else dados)
+            saida.writestr("classes9.dex", quiosque.DEX.read_bytes())
         os.replace(novo, apk)
 
     def pedido(self, **kw):

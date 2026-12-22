@@ -1,4 +1,4 @@
-"""O ARQUITETO 3D: o programa da fábrica para projetar espaços (LEIA-ME-V10, seção 191).
+"""O ARQUITETO 3D: o programa da fábrica para projetar espaços (LEIA-ME-V10, seção 192).
 
   regras.py        as áreas sob medida, o catálogo com as medidas e a limpeza do documento;
   armazenamento.py o cofre das fotos dos clientes e dos PDFs aprovados;

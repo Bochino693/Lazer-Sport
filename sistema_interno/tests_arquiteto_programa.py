@@ -1,4 +1,4 @@
-"""O programa do Arquiteto 3D para Windows e o pacote do Blender (LEIA-ME-V10, seção 191).
+"""O programa do Arquiteto 3D para Windows e o pacote do Blender (LEIA-ME-V10, seção 192).
 
 O que se garante: só a equipe comercial baixa o programa; sem o arquivo a tela
 diz que não existe em vez de quebrar; o roteiro que o programa leva dentro

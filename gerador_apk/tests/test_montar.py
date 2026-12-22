@@ -2,18 +2,21 @@ import json
 import os
 import re
 import sys
+import threading
 import unittest
 import zipfile
+from pathlib import Path
 from unittest import mock
 
 from ajuda import (chave_pool, CHAVE, GODOT_FALSO, OUTRA_CHAVE, SHA, CasoComPasta, SiteFalso, arquivos_de_jogo,
                    chave_do_build, fixture, instalar_pool_falso, instalar_template_falso, zip_github)
-from lsgerador import trava
+from lsgerador import ligar, montar, trava
+from lsgerador.axml import Axml
 from lsgerador.chaves import chave_do_serial, digital_da_chave
 from lsgerador.ferramentas import Ferramentas
 from lsgerador.licenca import hash_serial
 from lsgerador.montar import Montador, Pedido, ler_historico, nome_do_arquivo
-from lsgerador.util import ErroGerador
+from lsgerador.util import Cancelado, ErroGerador
 from lsgerador.verificar import motor_blindado, motor_tem_a_chave
 
 VARIANTES = {
@@ -69,6 +72,8 @@ class CasoMontar(CasoComPasta):
         ambiente = mock.patch.dict(os.environ, {"GODOT_FALSO_MODO": modo, "GODOT_FALSO_ESPIAO": str(self.espiao)})
         ambiente.start()
         self.addCleanup(ambiente.stop)
+        for pausas in ("PAUSAS_DO_ANTIVIRUS", "PAUSAS_DE_OUTRA_FALHA"):      # as mesmas tentativas, sem a espera
+            self.enterContext(mock.patch.object(montar, pausas, tuple(0 for _ in getattr(montar, pausas))))
         self.etapas = []
         self.montador = Montador(self.site, self.fer, self.pastas, self.conf, log=self.log,
                                  progresso=lambda etapa, feito, total: self.etapas.append(etapa),
@@ -118,6 +123,27 @@ class CasoMontar(CasoComPasta):
 
 class TestMontar(CasoMontar):
     # ------------------------------------------------------------ os 4 tipos
+    def conferir_motor(self, visto, res, digital):
+        """O jogo saiu do motor DESTA chave (o APK, de uma cópia dele com a peça que abre o jogo ao ligar)."""
+        motor = self.fer.template_por_digital(self.v["motor"], self.v["plataforma"], digital)
+        if self.v["plataforma"] != "android":
+            self.assertIn(f'custom_template/release="{motor.as_posix()}"', visto["presets"])
+            return
+        copia = self.pastas.downloads / f"motor-com-pecas-{os.getpid()}.apk"
+        self.assertIn(f'custom_template/release="{copia.as_posix()}"', visto["presets"])
+        self.assertFalse(copia.exists())        # (e a cópia não fica no PC)
+        with zipfile.ZipFile(motor) as antes, zipfile.ZipFile(res.arquivo) as apk:
+            libs = [n for n in antes.namelist() if n.startswith("lib/")]
+            self.assertEqual(len(libs), 2)
+            for nome in libs:
+                self.assertEqual(antes.read(nome), apk.read(nome))
+            manifesto = Axml(apk.read("AndroidManifest.xml"))
+            app = manifesto.filhos(manifesto.raiz(), "application")[0]
+            self.assertEqual(manifesto.atributo(app, "name"), ligar.APLICACAO)
+            valores = {manifesto.atributo(i, "name"): manifesto.atributo(i, "value")
+                       for i in manifesto.filhos(app, "meta-data")}
+            self.assertEqual(valores[ligar.SEM_TRAVA], "sim" if res.sem_trava else "nao")
+
     def _montar_e_conferir(self, chave_variante, extensao):
         self.preparar(chave_variante)
         res = self.montador.montar(self.pedido())
@@ -140,8 +166,7 @@ class TestMontar(CasoMontar):
         self.assertNotIn("ABCDEFGHJKLMNPQR", visto["licenca"])
         chave_esp = self.chave_esperada
         self.assertNotEqual(chave_esp, CHAVE)  # a chave do build é DERIVADA, nunca a mestra
-        tpl = self.fer.template_por_digital(v["motor"], v["plataforma"], self.digital_esperado).as_posix()
-        self.assertIn(f'custom_template/release="{tpl}"', visto["presets"])
+        self.conferir_motor(visto, res, self.digital_esperado)
         if v["motor"] == "3.6":
             self.assertTrue(visto["no_window"])
             self.assertIn("script_export_mode=2", visto["presets"])
@@ -187,8 +212,8 @@ class TestMontar(CasoMontar):
 
     def test_godot3_apk(self):
         self._montar_e_conferir("3.6-android", ".apk")
-        # pasta recém-extraída no Godot 3: importa antes de exportar
-        self.assertEqual([x["tipo"] for x in self.vistos()], ["importar", "exportar"])
+        # uma chamada só: o próprio --export converte as imagens e os sons antes de montar
+        self.assertEqual([x["tipo"] for x in self.vistos()], ["exportar"])
 
     def test_godot3_exe(self):
         self._montar_e_conferir("3.6-windows", ".exe")
@@ -199,6 +224,46 @@ class TestMontar(CasoMontar):
 
     def test_godot4_exe(self):
         self._montar_e_conferir("4.6.1-windows", ".exe")
+
+    # ------------------------------------------------------------ as imagens e os sons do jogo
+    IMAGEM = ('[remap]\n\nimporter="texture"\ntype="StreamTexture"\npath.s3tc="res://.import/{0}.s3tc.stex"\n'
+              'path.etc="res://.import/{0}.etc.stex"\nmetadata={{\n"imported_formats": [ "s3tc", "etc" ],\n'
+              '"vram_texture": true\n}}\n\n[deps]\n\nsource_file="res://arte/fundo.png"\ndest_files=[ '
+              '"res://.import/{0}.s3tc.stex", "res://.import/{0}.etc.stex" ]\n\n[params]\n\n'
+              'compress/mode=2\ncompress/lossy_quality=1.0\n').format("fundo.png-" + "a" * 32)
+
+    def _com_imagem(self, arquivos):
+        arquivos["arte/fundo.png"] = "imagem de mentira " * 50
+        arquivos["arte/fundo.png.import"] = self.IMAGEM
+        if "[rendering]" not in arquivos["project.godot"]:
+            arquivos["project.godot"] += "\n[rendering]\n\nvram_compression/import_etc=true\n"
+
+    def test_o_exe_so_pede_o_formato_do_windows_e_o_avanco_aparece(self):
+        self.preparar("3.6-windows", mexer=self._com_imagem)
+        res = self.montador.montar(self.pedido())
+        self.assertTrue(res.arquivo.exists())
+        visto = [x for x in self.vistos() if x["tipo"] == "exportar"][0]
+        self.assertIn("vram_compression/import_etc=false", visto["projeto"])
+        self.assertTrue(any(e.startswith("Preparando as imagens e os sons do jogo") for e in self.etapas), self.etapas)
+        # e o project.godot do jogo volta a ser o que veio do GitHub
+        self.assertEqual((self.projeto() / "project.godot").read_text(encoding="utf-8"),
+                         self.arquivos_originais["project.godot"])
+
+    def test_conversao_que_ficou_pela_metade_e_completada(self):
+        # o Godot sai "com sucesso" sem ter convertido nada: era assim que o jogo saía sem imagem
+        self.preparar("3.6-android", mexer=self._com_imagem, modo="converte_na_segunda")
+        res = self.montador.montar(self.pedido())
+        self.assertTrue(res.arquivo.exists())
+        self.assertEqual([x["tipo"] for x in self.vistos()], ["exportar", "exportar"])
+        self.assertTrue(any("completando e montando de novo" in l for l in self.logs))
+        with zipfile.ZipFile(res.arquivo) as z:
+            self.assertTrue(any(n.endswith(".etc.stex") for n in z.namelist()))
+
+    def test_arquivo_sem_as_imagens_do_jogo_nao_passa(self):
+        self.preparar("3.6-android", mexer=self._com_imagem, modo="nunca_converte")
+        with self.assertRaisesRegex(ErroGerador, "fundo.png"):
+            self.montador.montar(self.pedido())
+        self.assertEqual([p for p in self.tmp.rglob("*.apk") if p.name.startswith("GRID") and "REPROVADO" not in p.name], [])
 
     # ------------------------------------------------------------ montar de novo / máquina existente
     def test_maquina_que_ja_existe_reaproveita_o_codigo(self):
@@ -219,6 +284,72 @@ class TestMontar(CasoMontar):
         self.site.jogo = "slam-arena"
         with self.assertRaisesRegex(ErroGerador, "SLAM-ARENA"):
             self.montador.montar(self.pedido(nova=False, busca="0007"))
+
+    # ------------------------------------------------------------ o que falha uma vez e passa na outra
+    def _vezes(self) -> int:
+        return int(Path(str(self.espiao) + ".vezes").read_text())
+
+    def test_antivirus_segurando_o_arquivo_monta_de_novo_sozinho(self):
+        for variante, presas in (("3.6-android", 1), ("4.6.1-android", 3), ("3.6-windows", 2)):
+            with self.subTest(variante=variante):
+                self.setUp()
+                self.preparar(variante, modo=f"preso:{presas}")
+                res = self.montador.montar(self.pedido())
+                self.assertTrue(res.arquivo.exists())
+                self.assertEqual(self._vezes(), presas + 1)
+                self.assertTrue(any("antivírus segurou" in e for e in self.etapas))
+                self.assertEqual(len(self.site.registrados), 1)      # uma máquina só, um serial só
+                self.conferir_projeto_limpo()
+
+    def test_antivirus_que_nao_solta_para_e_diz_o_que_fazer(self):
+        self.preparar("3.6-android", modo="preso:99")
+        with self.assertRaisesRegex(ErroGerador, "coloque a pasta .* nas exclusões"):
+            self.montador.montar(self.pedido())
+        self.assertEqual(self._vezes(), len(montar.PAUSAS_DO_ANTIVIRUS) + 1)
+        self.assertEqual(list((self.tmp / "saida").iterdir()), [])      # nada pela metade na pasta de quem usa
+        self.conferir_projeto_limpo()
+
+    def test_sobra_de_outra_montagem_que_nao_da_para_apagar(self):
+        self.preparar("3.6-android")
+        with mock.patch.object(montar, "apagar_arquivo", lambda _a: False), \
+                self.assertRaisesRegex(ErroGerador, "de uma montagem anterior, está aberto em outro programa"):
+            self.montador.montar(self.pedido())
+        self.assertEqual(self.vistos(), [])
+
+    def test_godot_que_falha_uma_vez_tem_outra_chance(self):
+        self.preparar("4.6.1-windows", modo="falha_uma_vez")
+        self.assertTrue(self.montador.montar(self.pedido()).arquivo.exists())
+        self.assertEqual(self._vezes(), 2)
+        self.conferir_projeto_limpo()
+
+    def test_cancelar_na_espera_para_na_hora(self):
+        self.preparar("3.6-android", modo="preso:99")
+        cancelar = threading.Event()
+        self.montador.cancelar = cancelar
+        antes = self.montador.progresso
+
+        def progresso(etapa, feito, total):
+            if "antivírus segurou" in etapa:
+                cancelar.set()
+            antes(etapa, feito, total)
+        self.montador.progresso = progresso
+        with mock.patch.object(montar, "PAUSAS_DO_ANTIVIRUS", (60,)), self.assertRaises(Cancelado):
+            self.montador.montar(self.pedido())
+        self.assertEqual(self._vezes(), 1)
+        self.assertEqual(list((self.tmp / "saida").iterdir()), [])
+        self.conferir_projeto_limpo()
+
+    def test_arquivo_pronto_aberto_em_outro_programa(self):
+        self.preparar("3.6-windows")
+        verdadeiro = montar.trocar_de_lugar
+
+        def preso(origem, destino):
+            if str(destino).endswith("0007.exe") or "REPROVADO" not in str(destino):
+                raise PermissionError(13, "em uso")
+            return verdadeiro(origem, destino)
+        with mock.patch.object(montar, "trocar_de_lugar", preso), \
+                self.assertRaisesRegex(ErroGerador, "aberto em outro programa"):
+            self.montador.montar(self.pedido())
 
     # ------------------------------------------------------------ o que NÃO pode acontecer
     def test_falha_do_godot_desfaz_tudo_e_ensina_a_tentar_de_novo(self):
@@ -244,10 +375,10 @@ class TestMontar(CasoMontar):
         self.conferir_projeto_limpo()
 
     # ------------------------------------------------------------ jogo novo: sem trava e/ou sem preset
-    def _exportou(self):
+    def _exportou(self, vezes=1):
         exportou = [x for x in self.vistos() if x["tipo"] == "exportar"]
-        self.assertEqual(len(exportou), 1)
-        return exportou[0]
+        self.assertEqual(len(exportou), vezes)
+        return exportou[-1]
 
     def test_jogo_sem_trava_ganha_a_trava_padrao_do_gerador(self):
         for variante in ("3.6-android", "4.6.1-windows"):
@@ -297,7 +428,7 @@ class TestMontar(CasoMontar):
         self.preparar("4.6.1-windows", modo="falha")
         with self.assertRaises(ErroGerador):
             self.montador.montar(self.pedido())
-        self.assertEqual(self._exportou()["trava"], trava.texto_da_trava("4.6.1", "HIT MUSIC (Windows)"))
+        self.assertEqual(self._exportou(vezes=2)["trava"], trava.texto_da_trava("4.6.1", "HIT MUSIC (Windows)"))
         self.conferir_projeto_limpo()
 
     # ------------------------------------------------------------ o arquivo pronto tem que ter a trava dentro
@@ -512,9 +643,7 @@ class TestMontar(CasoMontar):
                 self.assertEqual(visto["preset"], nome)
                 self.assertIn(f'name="{nome}"', visto["presets"])
                 self.assertIn(plataforma, visto["presets"])
-                tpl = self.fer.template_por_digital(self.v["motor"], self.v["plataforma"],
-                                                    self.digital_esperado).as_posix()
-                self.assertIn(f'custom_template/release="{tpl}"', visto["presets"])
+                self.conferir_motor(visto, res, self.digital_esperado)
                 if self.v["plataforma"] == "android":
                     self.assertIn('package/unique_name="com.lazersport.gridblast"', visto["presets"])
                 self.assertTrue(any("criando “" in l for l in self.logs))
@@ -669,8 +798,7 @@ class TestMontar(CasoMontar):
         self.assertNotIn("Licenca=", visto["projeto"])
         # a chave é a primeira do pool deste PC (não há serial para escolher outra)
         chave0 = chave_pool(CHAVE, 0)
-        tpl = self.fer.template_por_digital(v["motor"], v["plataforma"], digital_da_chave(chave0)).as_posix()
-        self.assertIn(f'custom_template/release="{tpl}"', visto["presets"])
+        self.conferir_motor(visto, res, digital_da_chave(chave0))
         self.assertIs(motor_tem_a_chave(res.arquivo, chave0), True)
         self.assertEqual(self.compilados, [])
         # a conferência diz o que o arquivo é, e confere o resto (criptografia e motor)
@@ -758,7 +886,7 @@ class TestMontar(CasoMontar):
         with self.assertRaises(ErroGerador) as ctx:
             self.montador.montar(self.pedido(sem_trava=True))
         self.assertNotIn("JÁ FOI CRIADO", str(ctx.exception))   # não há serial para reaproveitar
-        self.assertEqual(self._exportou()["trava"], "")
+        self.assertEqual(self._exportou(vezes=2)["trava"], "")
         self.conferir_projeto_limpo()
 
     # ------------------------------------------------------------ todos os scripts criptografados

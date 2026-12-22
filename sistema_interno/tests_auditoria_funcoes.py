@@ -38,7 +38,7 @@ MATRIZ = {
     "clientes_inner": COMERCIAL,
     "orcamentos_inner": COMERCIAL | FINANCEIRO,
     "pedidos_projeto_3d": COMERCIAL,
-    # o Arquiteto 3D (seção 191): o comercial projeta, a produção vê o que foi aprovado
+    # o Arquiteto 3D (seção 192): o comercial projeta, a produção vê o que foi aprovado
     "arquiteto": COMERCIAL,
     "projetos_producao": PRODUCAO,
     "dados_contrato_inner": {"gestao"},

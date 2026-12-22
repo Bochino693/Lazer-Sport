@@ -1,4 +1,4 @@
-// O Arquiteto 3D em Node, sem tela (LEIA-ME-V10, seção 191). uso: node arquiteto.mjs <parte> <catalogo.json>
+// O Arquiteto 3D em Node, sem tela (LEIA-ME-V10, seção 192). uso: node arquiteto.mjs <parte> <catalogo.json>
 //   ideias      as três ideias em várias salas: nada em cima de nada, nada fora, três jeitos diferentes, a mesma pergunta dá a mesma resposta
 //   tetobaixo   debaixo de mezanino (2,40 m) também sai brinquedo de verdade, sem torre, e nada passa do teto
 //   completo    sala pedida "completa" sai com brinquedo E eletrônicos em toda linha, do teto de 2,45 m para cima

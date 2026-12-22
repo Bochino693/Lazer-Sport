@@ -1,4 +1,4 @@
-"""ARQUITETO 3D: a fábrica projeta o espaço do cliente (LEIA-ME-V10, seção 191).
+"""ARQUITETO 3D: a fábrica projeta o espaço do cliente (LEIA-ME-V10, seção 192).
 
   /arquiteto/                     os projetos salvos e o "Novo projeto";
   /arquiteto/<id>/                o editor: a sala, os objetos, a Arquiteta (IA), as fotos;

@@ -10,11 +10,12 @@ import tempfile
 import threading
 import time
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
 from lsgerador import util
-from lsgerador.util import Cancelado, ErroGerador, rodar
+from lsgerador.util import Cancelado, ErroGerador, baixar, eh_windows, rodar
 
 PY = sys.executable
 
@@ -76,6 +77,30 @@ class RodarTeste(unittest.TestCase):
         rodar([PY, "-c", programa], saida=self.linhas.append)
         self.assertEqual(self.linhas, ["[=== ] 10% Baixando", "[=== ] 20% Baixando", "[=== ] 30% Baixando", "pronto"])
 
+    def test_programa_travado_e_parado_e_o_erro_diz(self):
+        # calado e sem usar o processador: travou (foi o que a tela mostrava como "carregando" sem fim)
+        inicio = time.monotonic()
+        with self.assertRaisesRegex(ErroGerador, "parou de responder"):
+            rodar([PY, "-c", "import time; time.sleep(60)"], parado=2)
+        self.assertLess(time.monotonic() - inicio, 20)
+
+    def test_programa_calado_que_trabalha_nao_e_parado(self):
+        # (gasta o processador sem escrever nada, como o Godot convertendo uma imagem grande)
+        programa = "import time\nf = time.monotonic() + 5\nwhile time.monotonic() < f: pass\nprint('fim')"
+        self.assertEqual(rodar([PY, "-c", programa], saida=self.linhas.append, parado=2.5), 0)
+        self.assertEqual(self.linhas, ["fim"])
+
+    def test_programa_calado_com_o_pulso_andando_nao_e_parado(self):
+        self.assertEqual(rodar([PY, "-c", "import time; time.sleep(5)"], pulso=lambda: True, parado=2), 0)
+
+    @unittest.skipUnless(eh_windows(), "caixa de aviso é do Windows")
+    def test_caixa_de_aviso_do_windows_e_fechada_e_o_texto_aparece(self):
+        programa = "import ctypes; ctypes.windll.user32.MessageBoxW(0, 'Sem OpenGL aqui', 'Aviso', 0)"
+        inicio = time.monotonic()
+        rodar([PY, "-c", programa], saida=self.linhas.append, timeout=60)
+        self.assertLess(time.monotonic() - inicio, 30)
+        self.assertTrue(any(x.startswith("ALERT:") and "Sem OpenGL aqui" in x for x in self.linhas), self.linhas)
+
     def test_a_entrada_chega_ao_programa(self):
         rodar([PY, "-c", "print(input().upper())"], saida=self.linhas.append, entrada="sim\n")
         self.assertEqual(self.linhas, ["SIM"])
@@ -134,6 +159,153 @@ class RodarTeste(unittest.TestCase):
         """Desliga o neto que o teste deixou vivo de propósito (e espera ele soltar os arquivos)."""
         (self.pasta / "parar").write_text("", encoding="utf-8")
         time.sleep(0.4)
+
+
+class _Servidor(BaseHTTPRequestHandler):
+    """Um servidor de arquivos com os defeitos da internet de verdade (cada teste liga o seu)."""
+    protocol_version = "HTTP/1.1"
+    dados = b""
+    continua = True          # aceita continuar do meio (Range)?
+    diz_tamanho = True
+    cortar_em = []           # em cada pedido, quantos bytes manda antes de derrubar a conexão (vazio = manda tudo)
+    pingar = False           # manda 1 byte de vez em quando, para sempre
+    pedidos = []
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        cls = type(self)
+        inicio = 0
+        faixa = self.headers.get("Range")
+        cls.pedidos.append(faixa)
+        if faixa and cls.continua and self.headers.get("If-Range") == '"v1"':
+            inicio = int(faixa.split("=")[1].rstrip("-"))
+        corpo = cls.dados[inicio:]
+        self.send_response(206 if inicio else 200)
+        if cls.diz_tamanho:
+            self.send_header("Content-Length", str(len(corpo)))
+        if cls.continua:
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("ETag", '"v1"')
+        if inicio:
+            self.send_header("Content-Range", f"bytes {inicio}-{len(cls.dados) - 1}/{len(cls.dados)}")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        try:
+            if cls.pingar:
+                while True:
+                    self.wfile.write(b".")
+                    self.wfile.flush()
+                    time.sleep(0.02)
+            self.wfile.write(corpo[:cls.cortar_em.pop(0)] if cls.cortar_em else corpo)
+        except OSError:
+            pass
+
+
+class BaixarTeste(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.destino = Path(self.tmp.name) / "arquivo.zip"
+        self.dados = bytes(range(256)) * 4000        # ~1 MB
+        self.servidor = type("Servidor", (_Servidor,), {"dados": self.dados, "pedidos": [], "cortar_em": []})
+        http = ThreadingHTTPServer(("127.0.0.1", 0), self.servidor)
+        http.daemon_threads = True
+        threading.Thread(target=http.serve_forever, daemon=True).start()
+        self.addCleanup(http.server_close)
+        self.addCleanup(http.shutdown)
+        self.url = f"http://127.0.0.1:{http.server_address[1]}/arquivo.zip"
+        pausa = mock.patch.object(util, "_esperar", lambda *a: None)
+        pausa.start()
+        self.addCleanup(pausa.stop)
+
+    def test_conexao_que_cai_no_meio_continua_de_onde_parou(self):
+        self.servidor.cortar_em = [300_000, 300_000]
+        avancos = []
+        baixar(self.url, self.destino, progresso=lambda f, t: avancos.append((f, t)))
+        self.assertEqual(self.destino.read_bytes(), self.dados)
+        self.assertEqual(self.servidor.pedidos, [None, "bytes=300000-", "bytes=600000-"])
+        self.assertEqual(avancos[-1], (len(self.dados), len(self.dados)))
+
+    def test_servidor_que_nao_continua_comeca_de_novo_e_nao_embola_o_arquivo(self):
+        self.servidor.continua = False
+        self.servidor.cortar_em = [300_000]
+        baixar(self.url, self.destino)
+        self.assertEqual(self.destino.read_bytes(), self.dados)
+        self.assertEqual(self.servidor.pedidos, [None, None])
+
+    def test_download_que_so_pinga_nao_fica_para_sempre(self):
+        self.servidor.pingar = True
+        self.servidor.diz_tamanho = False
+        inicio = time.monotonic()
+        with mock.patch.object(util, "JANELA_DO_DOWNLOAD", 0.4), self.assertRaises(ErroGerador) as e:
+            baixar(self.url, self.destino, tentativas=2)
+        self.assertLess(time.monotonic() - inicio, 8)
+        self.assertIn("a internet parou no meio do download", str(e.exception))
+        self.assertEqual(len(self.servidor.pedidos), 2)
+        self.assertEqual(list(Path(self.tmp.name).iterdir()), [])
+
+    def test_cancelar_no_meio_de_um_download_lento_e_na_hora(self):
+        self.servidor.pingar = True
+        cancelar = threading.Event()
+        threading.Timer(0.3, cancelar.set).start()
+        inicio = time.monotonic()
+        with self.assertRaises(Cancelado):
+            baixar(self.url, self.destino, cancelar=cancelar)
+        self.assertLess(time.monotonic() - inicio, 3)
+        self.assertEqual(list(Path(self.tmp.name).iterdir()), [])
+
+    def test_o_teto_de_tamanho_continua_valendo(self):
+        with self.assertRaises(ErroGerador):
+            baixar(self.url, self.destino, limite=1000)
+        self.assertEqual(len(self.servidor.pedidos), 1)
+
+
+class TestArquivoPreso(unittest.TestCase):
+    """O antivírus do Windows abre o arquivo que acaba de ser gravado: trocar o nome ou apagar tem que esperar."""
+
+    def setUp(self):
+        self.pasta = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.origem, self.destino = self.pasta / "novo", self.pasta / "pronto"
+        self.origem.write_bytes(b"novo")
+        self.destino.write_bytes(b"velho")
+        self.enterContext(mock.patch.object(util.time, "sleep", lambda _s: None))
+
+    def _preso(self, vezes, verdadeiro):
+        self.tentou = 0
+
+        def tentar(*a, **k):
+            self.tentou += 1
+            if self.tentou <= vezes:
+                raise PermissionError(13, "o antivírus está com ele")
+            return verdadeiro(*a, **k)
+        return tentar
+
+    def test_troca_quando_solta(self):
+        with mock.patch.object(util.os, "replace", self._preso(3, util.os.replace)):
+            util.trocar_de_lugar(self.origem, self.destino)
+        self.assertEqual((self.destino.read_bytes(), self.origem.exists(), self.tentou), (b"novo", False, 4))
+
+    def test_apaga_quando_solta(self):
+        with mock.patch.object(Path, "unlink", self._preso(2, Path.unlink)):
+            self.assertTrue(util.apagar_arquivo(self.origem))
+        self.assertFalse(self.origem.exists())
+        self.assertTrue(util.apagar_arquivo(self.origem))       # o que não existe já está apagado
+
+    def test_nunca_solta(self):
+        with mock.patch.object(util, "ESPERA_DO_ARQUIVO", 0), \
+                mock.patch.object(util.os, "replace", self._preso(99, None)), \
+                mock.patch.object(Path, "unlink", self._preso(99, None)):
+            with self.assertRaises(PermissionError):
+                util.trocar_de_lugar(self.origem, self.destino)
+            self.assertFalse(util.apagar_arquivo(self.origem))
+        self.assertEqual((self.origem.read_bytes(), self.destino.read_bytes()), (b"novo", b"velho"))
+
+    def test_outro_erro_nao_espera(self):
+        with self.assertRaises(FileNotFoundError):
+            util.trocar_de_lugar(self.pasta / "nao-existe", self.destino)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""A Arquiteta: a inteligência artificial que só cuida dos projetos (LEIA-ME-V10, seção 191).
+"""A Arquiteta: a inteligência artificial que só cuida dos projetos (LEIA-ME-V10, seção 192).
 
 Cinco trabalhos, todos pela mesma porta da leitura de orçamentos
 (importacao_word/ia.py: a chave ANTHROPIC_API_KEY e o modelo do servidor):

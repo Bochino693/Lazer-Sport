@@ -56,7 +56,7 @@ def _jpeg(tamanho=(320, 240), cor=(30, 120, 200), com_lugar=False):
 
 
 class SaiuDoSiteTests(TestCase):
-    """O "Monte seu espaço" do cliente saiu do site a pedido do dono (LEIA-ME 191): projetar é só da fábrica."""
+    """O "Monte seu espaço" do cliente saiu do site a pedido do dono (LEIA-ME 192): projetar é só da fábrica."""
 
     def setUp(self):
         cache.clear()

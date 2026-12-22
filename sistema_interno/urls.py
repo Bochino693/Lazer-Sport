@@ -236,7 +236,7 @@ urlpatterns = [
     path('site/jogos/<int:pk>/exe/', JogoGerarExeView.as_view(), name='jogo_gerar_exe'),
     path('site/objetos-3d/', Objetos3DInnerView.as_view(), name='objetos_3d_inner'),
     path('site/objetos-3d/montar/', MontarTresDView.as_view(), name='montar_3d_inner'),
-    # O ARQUITETO 3D: os espaços que a fábrica projeta (LEIA-ME-V10, seção 191)
+    # O ARQUITETO 3D: os espaços que a fábrica projeta (LEIA-ME-V10, seção 192)
     path('arquiteto/', ArquitetoView.as_view(), name='arquiteto'),
     path('arquiteto/programa/', ProgramaArquitetoView.as_view(), name='arquiteto_programa'),
     path('arquiteto/app.webmanifest', manifesto_arquiteto, name='arquiteto_manifesto'),
@@ -244,7 +244,7 @@ urlpatterns = [
     path('arquiteto/<int:pk>/capa/', CapaArquitetoView.as_view(), name='arquiteto_capa'),
     path('arquiteto/arquivo/<int:pk>/', ArquivoArquitetoView.as_view(), name='arquiteto_arquivo'),
     path('arquiteto/revisoes/<int:pk>/pdf/', PdfArquitetoView.as_view(), name='arquiteto_pdf'),
-    # os pedidos do "Monte seu espaço", que saiu do site (LEIA-ME 191)
+    # os pedidos do "Monte seu espaço", que saiu do site (LEIA-ME 192)
     path('site/projetos-3d/', PedidosProjeto3DView.as_view(), name='pedidos_projeto_3d'),
     path('site/projetos-3d/<int:pk>/', PedidoProjeto3DView.as_view(), name='pedido_projeto_3d'),
     # As análises gráficas e as fichas das telas de gestão (LEIA-ME-V10,
@@ -497,7 +497,7 @@ urlpatterns = [
     # A lista de montagem: as máquinas dos pedidos pagos e dos orçamentos
     # aprovados, a fila, as 7 etapas e as regras (LEIA-ME-V10, seção 112).
     path('producao/montagem/', ListaMontagemView.as_view(), name='lista_montagem'),
-    # os projetos aprovados no Arquiteto 3D: o 3D, os processos e as pranchas (seção 191)
+    # os projetos aprovados no Arquiteto 3D: o 3D, os processos e as pranchas (seção 192)
     path('producao/projetos/', ProjetosProducaoView.as_view(), name='projetos_producao'),
     path('producao/projetos/<int:pk>/', ProjetoProducaoView.as_view(), name='projeto_producao'),
     path('producao/guias/', GuiasProducaoView.as_view(), name='guias_producao'),

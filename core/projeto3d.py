@@ -11,7 +11,7 @@ engenharia da fábrica.
 Quem usa: o ARQUITETO 3D do painel (sistema_interno/arquiteto.py soma as
 áreas novas a estas) e a ficha dos pedidos antigos do "Monte seu espaço"
 (Comercial > Pedidos antigos do site). O "Monte seu espaço" do cliente saiu
-do site a pedido do dono (LEIA-ME 191): projetar é só da fábrica.
+do site a pedido do dono (LEIA-ME 192): projetar é só da fábrica.
 """
 
 from __future__ import annotations

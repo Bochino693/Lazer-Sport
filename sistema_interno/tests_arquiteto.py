@@ -1,4 +1,4 @@
-"""O Arquiteto 3D no servidor (LEIA-ME-V10, seção 191): guardar, o link do cliente e a página Projetos do site.
+"""O Arquiteto 3D no servidor (LEIA-ME-V10, seção 192): guardar, o link do cliente e a página Projetos do site.
 
 O que se garante: só quem é da equipe comercial projeta; a aba esquecida não
 apaga o trabalho novo; o que sai para o cliente e para o site vai sem notas,

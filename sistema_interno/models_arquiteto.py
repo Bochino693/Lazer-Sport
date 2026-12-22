@@ -1,4 +1,4 @@
-"""As tabelas do Arquiteto 3D (LEIA-ME-V10, seção 191). O documento do projeto: arquiteto/motor.js."""
+"""As tabelas do Arquiteto 3D (LEIA-ME-V10, seção 192). O documento do projeto: arquiteto/motor.js."""
 
 from __future__ import annotations
 

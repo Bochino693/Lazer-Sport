@@ -1,4 +1,4 @@
-"""Os projetos do Arquiteto 3D na página Projetos do site (LEIA-ME-V10, seção 191).
+"""Os projetos do Arquiteto 3D na página Projetos do site (LEIA-ME-V10, seção 192).
 
 A equipe escolhe, projeto por projeto, o que aparece (`ProjetoPublicado.visivel`).
 O site mostra a cópia publicada: a imagem de capa, o título e o texto escritos

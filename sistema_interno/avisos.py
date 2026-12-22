@@ -1031,7 +1031,7 @@ def _producao(user, gestor, total=None):
 
 
 def _projetos_3d(novos=None):
-    """Os projetos que clientes montaram no site (a área saiu do ar: LEIA-ME 191) e ninguém abriu ainda.
+    """Os projetos que clientes montaram no site (a área saiu do ar: LEIA-ME 192) e ninguém abriu ainda.
 
     Sem a tabela (a migração ainda não rodou), não avisa nada -- e não
     consulta de novo a cada página (core.objetos_3d.tabela_pronta).
