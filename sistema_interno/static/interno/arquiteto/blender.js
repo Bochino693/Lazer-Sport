@@ -40,7 +40,7 @@ export function cenasDe(E) {
   const grandes = sequencia(E.doc, E.catalogo).map(E.objeto).filter((o) => o && o.tipo !== "peca").sort((a, b) => (b.tipo === "area") - (a.tipo === "area") || b.w * b.h - a.w * a.h).slice(0, 5);
   for (const o of grandes) { const f = frenteDe(o, o.tipo === "area" ? Math.min(5, Math.max(1.8, o.w * 0.55)) : 1.8), lado = (o.r || 0) * RAD + 0.42, d = Math.hypot(f.x - o.x, f.z - o.z); cameras.push({ nome: E.nome(o), de: [Math.min(s.x1 - 0.25, Math.max(s.x0 + 0.25, o.x + Math.sin(lado) * d)), olho, Math.min(s.z1 - 0.25, Math.max(s.z0 + 0.25, o.z + Math.cos(lado) * d))].map(n3), para: f.alvo.map(n3), abertura: 58, fora: false }); }
   const rota = E.doc.objetos.length ? rotaDoPasseio(E.doc, E.catalogo, { maximo: 9, pausa: 1.3 }) : { quadros: [], fps: 30 };
-  return { versao: 1, nome: E.dados.nome, sala: { contorno: s.contorno, pe: s.pe, area: n3(s.area || 0) }, cameras, passeio: { fps: rota.fps, passo: 3, quadros: rota.quadros.filter((_, i) => i % 3 === 0).map((q) => [q.x, olho, q.z, ...q.alvo].map(n3)) } };
+  return { versao: 1, nome: E.dados.nome, sala: { contorno: s.contorno, pe: s.pe, area: n3(s.area || 0) }, cameras, passeio: { fps: rota.fps, passo: 3, quadros: rota.quadros.filter((_, i) => i % 3 === 0).map((q) => [q.x, q.y ?? olho, q.z, ...q.alvo].map(n3)) } };
 }
 
 /* ------------------------------------------------ as formas */

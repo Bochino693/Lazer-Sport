@@ -38,5 +38,16 @@ export function criarEstudio(palco) {
   }
   return { fotografar, caixaDe };
 }
+/**
+ * De onde fotografar o objeto `o` sem nada na frente: { giro, inclinacao }. Olha de alguns lados e alturas, liga a câmera a pontos da
+ * frente do objeto e conta quantas linhas batem na caixa de outro. Vence o lado mais livre; empate, o mais perto do jeito preferido.
+ */
+export function vistaLivre(o, objetos, { giro = 0.32, inclinacao = 0.16, longe = 9 } = {}) {
+  const outros = objetos.filter((q) => q !== o && q.id !== o.id && q.w && q.d).map((q) => ({ x: q.x, z: q.z, s: Math.sin((q.r || 0) * RAD), c: Math.cos((q.r || 0) * RAD), a: q.w / 2, b: q.d / 2, y0: q.y || 0, y1: (q.y || 0) + (q.h || 2) })), r0 = (o.r || 0) * RAD, s0 = Math.sin(r0), c0 = Math.cos(r0), pts = [-0.42, -0.15, 0.15, 0.42].flatMap((a) => [0.12, 0.45, 0.8].map((h) => [o.x + a * o.w * c0 + (o.d / 2) * s0, (o.y || 0) + h * (o.h || 2), o.z - a * o.w * s0 + (o.d / 2) * c0]));
+  /** O pedaço de reta de p a p + v entra na caixa q? */
+  const bate = (q, p, v) => { const dx = p[0] - q.x, dz = p[2] - q.z, P = [dx * q.c - dz * q.s, p[1], dx * q.s + dz * q.c], V = [v[0] * q.c - v[2] * q.s, v[1], v[0] * q.s + v[2] * q.c]; let t0 = 0.02, t1 = 1; for (const [k, m, n] of [[0, -q.a, q.a], [1, q.y0, q.y1], [2, -q.b, q.b]]) { if (Math.abs(V[k]) < 1e-6) { if (P[k] < m || P[k] > n) return false; continue; } const a = (m - P[k]) / V[k], b = (n - P[k]) / V[k]; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); if (t0 > t1) return false; } return true; };
+  let melhor = null; for (const i of [inclinacao, 0.32, 0.5, 0.72]) for (const g of [giro, -giro, 0, 0.62, -0.62, 0.95, -0.95]) { const G = r0 + g, v = [Math.sin(G) * Math.cos(i) * longe, Math.sin(i) * longe, Math.cos(G) * Math.cos(i) * longe], tapado = pts.filter((p) => outros.some((q) => bate(q, p, v))).length / pts.length, nota = tapado * 3 + Math.abs(i - inclinacao) * 0.8 + Math.abs(Math.abs(g) - Math.abs(giro)) * 0.3 + (g === giro ? 0 : 0.02); if (!melhor || nota < melhor.nota) melhor = { giro: G, inclinacao: i, nota, tapado }; }
+  return melhor;
+}
 /** O branco do fundo depois do tom e do acabamento: dividindo por ele, o papel fica branco de verdade. */
 const BRANCO = 0.94;

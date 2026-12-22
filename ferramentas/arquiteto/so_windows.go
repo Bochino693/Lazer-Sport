@@ -22,4 +22,15 @@ func semJanela(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000 | 0x00004000} // CREATE_NO_WINDOW | BELOW_NORMAL
 }
 
+// espacoLivre em bytes no disco daquela pasta (0: não deu para saber).
+func espacoLivre(pasta string) uint64 {
+	p, err := syscall.UTF16PtrFromString(pasta)
+	if err != nil {
+		return 0
+	}
+	var meu, total, livre uint64
+	syscall.NewLazyDLL("kernel32.dll").NewProc("GetDiskFreeSpaceExW").Call(uintptr(unsafe.Pointer(p)), uintptr(unsafe.Pointer(&meu)), uintptr(unsafe.Pointer(&total)), uintptr(unsafe.Pointer(&livre)))
+	return meu
+}
+
 func abrirPasta(pasta string) error { return exec.Command("explorer.exe", pasta).Start() }

@@ -3,13 +3,14 @@
 // Faz duas coisas:
 //  1. Abre o Arquiteto 3D numa janela própria (o Edge ou o Chrome em modo app, com a
 //     pasta dele: o login fica guardado), usando a placa de vídeo do computador.
-//  2. É a PONTE com o Blender instalado aqui (ponte.go): a tela manda o projeto, o
+//  2. É a PONTE com o Blender (ponte.go), que vem junto (junto.go): a tela manda o projeto, o
 //     programa abre o Blender escondido, tira as fotos realistas e faz o filme, e
 //     devolve tudo pronto para a tela guardar no projeto.
 //
 // O projeto continua no sistema (interno.lazersport.com.br): atualizou o sistema, o
 // programa já abre a versão nova. Fechou a janela, o programa termina (se o Blender
-// estiver trabalhando, espera ele acabar).
+// estiver trabalhando ou chegando, espera ele acabar). Na primeira vez pergunta se fica
+// na área de trabalho (instalar_windows.go).
 //
 // Mudou este arquivo ou o montar_no_blender.py? Rode ferramentas/arquiteto/montar.sh.
 package main
@@ -29,7 +30,7 @@ import (
 )
 
 const (
-	versao      = "1.0"
+	versao      = "1.1"
 	enderecoDoc = "https://interno.lazersport.com.br/arquiteto/"
 	portaBase   = 47831 // a tela procura o programa aqui (programa.js) e nas 3 seguintes
 )
@@ -67,6 +68,10 @@ func rodar() error {
 	servidor := &http.Server{Handler: p.rotas(), ReadHeaderTimeout: 10 * time.Second}
 	go servidor.Serve(ouvinte)
 	defer p.parar()
+	go p.garantirBlender()
+	if os.Getenv("LSARQ_SEM_JANELA") == "" || os.Getenv("LSARQ_INSTALAR") != "" {
+		instalar(pasta)
+	}
 
 	if os.Getenv("LSARQ_SEM_JANELA") != "" { // para testar: só a ponte
 		fmt.Println("ponte em", ouvinte.Addr())

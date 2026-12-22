@@ -2,7 +2,8 @@
 // Arquiteto 3D (a origem é conferida em todo pedido, e o nome do servidor também).
 //
 //	GET  /vivo       "arquiteto-3d" (outro .exe aberto; não diz nada do computador)
-//	GET  /quem       a versão, o Blender que achou
+//	GET  /quem       a versão, o Blender que achou e, se ele está chegando, quanto falta
+//	POST /trazer     tenta de novo a vinda do Blender (junto.go)
 //	POST /montar     o pacote .zip da tela; ?fotos=1&filme=1&largura=1920&amostras=160
 //	GET  /andamento  o que está fazendo, quanto falta, o que já saiu
 //	GET  /pronto/x   uma foto ou o filme
@@ -11,8 +12,8 @@
 //	POST /pasta      abre a pasta com tudo pronto
 //
 // Do pacote só saem dois arquivos, os dois de DADOS (projeto.glb e cenas.json). O
-// roteiro que o Blender roda é o que está dentro deste programa: nada que venha da
-// rede é executado aqui.
+// roteiro que o Blender roda é o que está dentro deste programa. Da rede só se executa
+// o Blender oficial, conferido pela soma escrita aqui dentro (junto.go).
 package main
 
 import (
@@ -65,11 +66,13 @@ type ponte struct {
 	ultimo   time.Time
 	blender  string
 	versaoBl string
+	recusado map[string]bool // Blender velho demais, para não perguntar a versão dele toda hora
+	junto    *junto
 }
 
 func novaPonte(pasta string, origens map[string]bool) *ponte {
 	_ = os.MkdirAll(pasta, 0o755)
-	p := &ponte{pasta: pasta, origens: origens, a: andamento{Estado: "parado", Fotos: []string{}}, ultimo: time.Now()}
+	p := &ponte{pasta: pasta, origens: origens, a: andamento{Estado: "parado", Fotos: []string{}}, ultimo: time.Now(), recusado: map[string]bool{}, junto: novoJunto(filepath.Join(filepath.Dir(pasta), "blender"))}
 	p.limparVelhos()
 	return p
 }
@@ -89,7 +92,10 @@ func (p *ponte) rotas() http.Handler {
 		p.acharBlender()
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		responder(w, 200, map[string]any{"programa": "arquiteto-3d", "versao": versao, "blender": p.blender != "", "versao_blender": p.versaoBl})
+		responder(w, 200, map[string]any{"programa": "arquiteto-3d", "versao": versao, "blender": p.blender != "", "versao_blender": p.versaoBl, "trazendo": p.junto.como()})
+	})
+	mux.HandleFunc("POST /trazer", func(w http.ResponseWriter, r *http.Request) {
+		responder(w, 200, map[string]any{"ok": p.garantirBlender()})
 	})
 	mux.HandleFunc("POST /montar", p.montar)
 	mux.HandleFunc("GET /andamento", func(w http.ResponseWriter, r *http.Request) {
@@ -153,7 +159,11 @@ func responder(w http.ResponseWriter, codigo int, v any) {
 func (p *ponte) montar(w http.ResponseWriter, r *http.Request) {
 	erro := func(codigo int, texto string) { responder(w, codigo, map[string]any{"erro": texto}) }
 	if p.acharBlender() == "" {
-		erro(409, "O Blender não está instalado neste computador.")
+		if v := p.junto.como(); v != nil && v.Estado != "erro" {
+			erro(409, "O Blender ainda está chegando. "+v.Texto)
+			return
+		}
+		erro(409, "O Blender não está neste computador.")
 		return
 	}
 	p.mu.Lock()
@@ -401,6 +411,9 @@ func (p *ponte) esperar() {
 	if fazendo {
 		<-acabou
 	}
+	for p.junto.vindo() { // ou o Blender pode estar chegando: termina, para já estar pronto na próxima vez
+		time.Sleep(time.Second)
+	}
 }
 
 func (p *ponte) esperarSilencio(t time.Duration) {
@@ -425,6 +438,15 @@ func (p *ponte) limparVelhos() {
 }
 
 /* ------------------------------------------------ onde está o Blender */
+// garantirBlender: tem? Se não, manda trazer. Diz se tem ou se está vindo.
+func (p *ponte) garantirBlender() bool {
+	p.mu.Lock()
+	p.recusado = map[string]bool{}
+	p.mu.Unlock()
+	return p.acharBlender() != "" || p.junto.trazer(func() bool { return p.acharBlender() != "" })
+}
+
+// acharBlender: o que veio junto e, sem ele, um que a pessoa já tinha instalado.
 func (p *ponte) acharBlender() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -434,39 +456,60 @@ func (p *ponte) acharBlender() string {
 		}
 		p.blender, p.versaoBl = "", ""
 	}
-	achado := os.Getenv("LSARQ_BLENDER")
-	if achado == "" && runtime.GOOS == "windows" {
-		var l []string
-		for _, base := range []string{os.Getenv("ProgramFiles"), os.Getenv("ProgramW6432"), os.Getenv("ProgramFiles(x86)")} {
-			if base == "" {
-				continue
-			}
-			g, _ := filepath.Glob(filepath.Join(base, "Blender Foundation", "Blender*", "blender.exe"))
-			sort.Slice(g, func(i, j int) bool { return numeroDe(g[i]) > numeroDe(g[j]) }) // o mais novo primeiro
-			l = append(append(l, g...), filepath.Join(base, "Steam", "steamapps", "common", "Blender", "blender.exe"))
-		}
-		achado = primeiroQueExiste(l)
+	if fixo := os.Getenv("LSARQ_BLENDER"); fixo != "" {
+		p.blender, p.versaoBl = fixo, versaoDe(fixo)
+		return fixo
 	}
-	if achado == "" {
-		if q, err := exec.LookPath("blender"); err == nil {
-			achado = q
-		}
+	nome := "blender"
+	if runtime.GOOS == "windows" {
+		nome = "blender.exe"
 	}
-	if achado != "" {
-		p.blender = achado
-		cmd := exec.Command(achado, "--version")
-		semJanela(cmd)
-		if b, err := cmd.Output(); err == nil {
-			p.versaoBl = strings.TrimSpace(strings.SplitN(string(b), "\n", 2)[0])
+	var l []string
+	junta := func(partes ...string) {
+		g, _ := filepath.Glob(filepath.Join(partes...))
+		sort.Slice(g, func(i, j int) bool {
+			return numeroDe(filepath.Base(filepath.Dir(g[i]))) > numeroDe(filepath.Base(filepath.Dir(g[j])))
+		}) // o mais novo primeiro
+		l = append(l, g...)
+	}
+	junta(p.junto.pasta, "[0-9]*", nome)
+	for _, base := range []string{os.Getenv("ProgramFiles"), os.Getenv("ProgramW6432"), os.Getenv("ProgramFiles(x86)")} {
+		if runtime.GOOS == "windows" && base != "" {
+			junta(base, "Blender Foundation", "Blender*", nome)
+			junta(base, "Steam", "steamapps", "common", "Blender", nome)
 		}
 	}
-	return achado
+	if q, err := exec.LookPath("blender"); err == nil {
+		l = append(l, q)
+	}
+	for _, c := range l {
+		if p.recusado[c] {
+			continue
+		}
+		if v := versaoDe(c); numeroDe(v) >= versaoMinima {
+			p.blender, p.versaoBl = c, v
+			return c
+		}
+		p.recusado[c] = true
+	}
+	return ""
+}
+
+func versaoDe(blender string) string {
+	cmd := exec.Command(blender, "--version")
+	semJanela(cmd)
+	b, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(strings.SplitN(string(b), "\n", 2)[0])
 }
 
 var numeros = regexp.MustCompile(`(\d+)\.(\d+)`)
 
-func numeroDe(caminho string) int {
-	m := numeros.FindStringSubmatch(filepath.Base(filepath.Dir(caminho)))
+// "Blender 5.3.1" -> 503
+func numeroDe(texto string) int {
+	m := numeros.FindStringSubmatch(texto)
 	if m == nil {
 		return 0
 	}

@@ -40,7 +40,7 @@ export const REGRAS = {
 
 /** A mobília: o apoio (recepção, bancos...), o faz de conta (mercadinho, oficina...) e a decoração.
     `novo`: ideia nova, que ainda não está no catálogo da fábrica (a lista e as pranchas dizem). */
-export const GRUPOS_DO_APOIO = { fazdeconta: "Faz de conta", pequenos: "Para os pequenos", apoio: "Recepção e pais", decoracao: "Decoração" };
+export const GRUPOS_DO_APOIO = { fazdeconta: "Faz de conta", pequenos: "Para os pequenos", apoio: "Recepção e pais", ilustrativo: "Só ilustrativo", decoracao: "Decoração" };
 const casa = (nome, extra) => ({ nome, grupo: "fazdeconta", w: 1.2, d: 0.7, h: 1.9, frente: 1.0, parede: true, perto: "baby", ...extra });
 export const APOIO = {
   mercadinho: casa("Mercadinho"),
@@ -62,6 +62,7 @@ export const APOIO = {
   banco: { nome: "Banco dos pais", grupo: "apoio", w: 1.5, d: 0.5, h: 0.45, frente: 0.5, parede: true, perto: "baby" },
   mesa: { nome: "Mesa com 4 cadeiras", grupo: "apoio", w: 1.6, d: 1.6, h: 0.75, frente: 0.3, tras: 0.3, lados: 0.3, perto: "baby" },
   sofa: { nome: "Sofá dos pais", grupo: "apoio", w: 1.8, d: 0.8, h: 0.8, frente: 0.6, parede: true, perto: "baby" },
+  jipe: { nome: "Simulador de jipe (ilustrativo, medida a confirmar)", grupo: "ilustrativo", w: 1.7, d: 2.8, h: 2.2, frente: 1.0, lados: 0.5, parede: true, perto: "maquinas", novo: true }, // fora do catálogo: só entra se a pessoa escolher
   vaso: { nome: "Vaso com planta", grupo: "decoracao", w: 0.5, d: 0.5, h: 1.5, perto: "porta" },
   letreiro: { nome: "Letreiro", grupo: "decoracao", w: 3.0, d: 0.12, h: 0.6, y: 2.2, alto: true },
   balao: { nome: "Balão pendurado", grupo: "decoracao", w: 0.7, d: 0.7, h: 0.7, y: 2.6, alto: true },
@@ -299,6 +300,8 @@ export function corpos(objetos, catalogo, pe) {
 const tampam = (c) => (c.miolo ? c.miolo.flatMap(tampam) : c.partes ? c.partes.filter((p) => p.y < 1.9).map((p) => p.q) : [c.zona]);
 
 /* ---------------------------------------------------------------- a passagem */
+let FILA = new Int32Array(0); // a fila de `alcance`, uma para todos: só vale durante a conta
+const GRADES = new Map(); // a grade vazia de cada sala: o gerador testa dezenas de plantas na mesma, e só a sala entra na conta
 /** Uma grade com o centro de quem anda: a meio corredor de toda parede, pilar e zona. */
 export class Passagem {
   constructor(sala) {
@@ -308,8 +311,10 @@ export class Passagem {
     this.meio = REGRAS.corredor / 2 - this.g / 2;
     this.nx = Math.max(1, Math.round(W / this.g));
     this.nz = Math.max(1, Math.round(D / this.g));
+    const chave = JSON.stringify([sala.contorno, sala.lados.map((l) => l.tipo), sala.portas.map((p) => [p.de, p.ate]), sala.muros, sala.obstaculos.map((o) => o.q)]), pronta = GRADES.get(chave);
+    if (pronta) { this.base = pronta.base; this.inicio = pronta.inicio; return; }
     this.base = new Uint8Array(this.nx * this.nz);
-    this.inicio = [];
+    this.inicio = []; if (GRADES.size > 5) GRADES.delete(GRADES.keys().next().value); GRADES.set(chave, this);
     for (let k = 0; k < this.nz; k++) for (let i = 0; i < this.nx; i++) if (dentroDoContorno(this.x(i), this.z(k), sala.contorno)) this.base[k * this.nx + i] = 1;
     for (const [a, b] of sala.muros) {
       this._marcar(this.base, Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), (x, z) => distSegmento(x, z, a, b) < this.meio);
@@ -354,16 +359,16 @@ export class Passagem {
   alcance(zonas, partida) {
     const livre = (partida || this.base).slice();
     for (const q of zonas) this._tampar(livre, q);
-    const visto = new Uint8Array(livre.length), fila = new Int32Array(livre.length), nx = this.nx;
+    const visto = new Uint8Array(livre.length), nx = this.nx, fila = FILA.length < livre.length ? (FILA = new Int32Array(livre.length)) : FILA;
     let ini = 0, fim = 0;
     const por = (c) => { if (livre[c] && !visto[c]) { visto[c] = 1; fila[fim++] = c; } };
     this.inicio.forEach(por);
     while (ini < fim) {
-      const c = fila[ini++], i = c % nx;
-      if (i > 0) por(c - 1);
-      if (i < nx - 1) por(c + 1);
-      if (c >= nx) por(c - nx);
-      if (c + nx < livre.length) por(c + nx);
+      const c = fila[ini++], i = c % nx; let v;
+      if (i > 0 && livre[(v = c - 1)] && !visto[v]) { visto[v] = 1; fila[fim++] = v; }
+      if (i < nx - 1 && livre[(v = c + 1)] && !visto[v]) { visto[v] = 1; fila[fim++] = v; }
+      if (c >= nx && livre[(v = c - nx)] && !visto[v]) { visto[v] = 1; fila[fim++] = v; }
+      if ((v = c + nx) < livre.length && livre[v] && !visto[v]) { visto[v] = 1; fila[fim++] = v; }
     }
     return visto;
   }
@@ -535,11 +540,11 @@ class Planta {
   toque(q) {
     const c = cantos(q);
     let n = 0, t = 0;
-    const perto = this.postos.filter((p) => p.zona.x0 < q.x1 + 0.1 && p.zona.x1 > q.x0 - 0.1 && p.zona.z0 < q.z1 + 0.1 && p.zona.z1 > q.z0 - 0.1);
+    const perto = this.postos.filter((p) => p.zona.x0 < q.x1 + 0.1 && p.zona.x1 > q.x0 - 0.1 && p.zona.z0 < q.z1 + 0.1 && p.zona.z1 > q.z0 - 0.1), paredes = this.sala.muros.filter(([a, b]) => Math.min(a[0], b[0]) < q.x1 + 0.2 && Math.max(a[0], b[0]) > q.x0 - 0.2 && Math.min(a[1], b[1]) < q.z1 + 0.2 && Math.max(a[1], b[1]) > q.z0 - 0.2);
     for (let i = 0; i < 4; i++) for (const f of [0.15, 0.5, 0.85]) {
       const a = c[i], b = c[(i + 1) % 4], x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f;
       t++;
-      if (this.sala.muros.some(([m, k]) => distSegmento(x, z, m, k) < 0.2) || perto.some((p) => distancia(p.zona, x, z) < 0.06)) n++;
+      if (paredes.some(([m, k]) => distSegmento(x, z, m, k) < 0.2) || perto.some((p) => distancia(p.zona, x, z) < 0.06)) n++;
     }
     return n / t;
   }

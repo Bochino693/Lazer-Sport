@@ -8,12 +8,15 @@
    A tela só é criada quando alguém pede um desenho: o módulo pode ser lido
    no Worker.
    ====================================================================== */
-import { mistura } from "./pincel.js";
+import { mistura, claridade } from "./pincel.js";
 
 const PI = Math.PI, VOLTA = PI * 2, f1 = (v) => Math.round(v * 100) / 100;
 export const TINTA = "#2b2140";
 /** A fonte dos letreiros (a mesma do site). Sem ela ainda carregada, vai a do sistema e a textura é refeita depois. */
 export const LETRA = "Poppins, Nunito, 'Trebuchet MS', system-ui, sans-serif";
+
+/** A cor da letra que se lê por cima de `c`. */
+export const sobre = (c) => (claridade(c) > 0.68 ? TINTA : "#ffffff");
 
 /* ------------------------------------------------ os caminhos (texto de SVG) */
 /** Uma elipse, girada `r` graus. */

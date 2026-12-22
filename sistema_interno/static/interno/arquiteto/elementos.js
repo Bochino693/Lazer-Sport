@@ -36,7 +36,7 @@ export const pintavel = (t) => { const m = BLOCOS[t] || {}; return !!(m.piso || 
 export function vidaDo(b) { const D = BLOCOS[b.t] || {}, q = D.vida; let v = null; try { v = Mundo.vidaDe ? Mundo.vidaDe(b) : null; } catch { /* bloco de outra família */ } v = v || (q && (q.nome ? q : q[b.feitio || (D.feitios || [""])[0]] || q[""])) || null; return v && v.nome ? v : null; }
 export const nomeDoBloco = (b) => (b.t === "loja" && NOMES_DAS_LOJAS[b.loja]) || (vidaDo(b) || {}).nome || (BLOCOS[b.t] || {}).nome || "Bloco";
 /** Os blocos que existem sozinhos: o vão do parque e a ponte (que liga dois) só fazem sentido dentro do brinquedo. */
-export const ELEMENTOS = { mundo: Object.keys(blocosDa("mundo")).filter((t) => t !== "ponte"), blocos: Object.keys(blocosDa("blocos")), parque: Object.keys(blocosDa("parque")).filter((t) => t !== "vao") };
+export const ELEMENTOS = { mundo: Object.keys(blocosDa("mundo")).filter((t) => !BLOCOS[t].liga), blocos: Object.keys(blocosDa("blocos")), parque: Object.keys(blocosDa("parque")).filter((t) => t !== "vao") };
 export const eElemento = (o) => o.tipo === "area" && eDeBlocos(o.area) && (o.blocos || []).length === 1;
 
 /** O bloco `t` sozinho na sala, na medida de fábrica (ou na pedida, arredondada para módulos inteiros). */
@@ -81,6 +81,10 @@ function emFrente(b, g, l, nx, nz) {
     const q = dentro(x, z) ? quemEsta(l, x, z) : null; if (q && q !== b && eAlto(q) && Mundo.abreEm(q, (g + 180) % 360, dx ? z - q.z : x - q.x)) saida.push({ q, n, x: x0, z: z0, fora: Math.abs(i - (lado - 1) / 2) });
   } return saida;
 }
+/** A frente do bloco: colada na borda ou noutro bloco ela não se vê (o telão é que mora na beira, olhando para dentro). */
+function deCara(b, o) { const g = FRENTE[b.vira || BLOCOS[b.t].padrao || "frente"], [dx, dz] = NO_RUMO[g], x0 = dx > 0 ? b.x + b.w : dx < 0 ? b.x - 1 : b.x + Math.floor(b.w / 2), z0 = dz > 0 ? b.z + b.d : dz < 0 ? b.z - 1 : b.z + Math.floor(b.d / 2); let n = 0; for (let x = x0, z = z0; n < 3 && x >= 0 && z >= 0 && x < o.nx && z < o.nz && !quemEsta(o.blocos, x, z); x += dx, z += dz) n++; return (3 - n) * 3 + (g === 180 ? 3 : g ? 1 : 0); }
+/** O primeiro bloco alto: sobra lado aberto com chão reto para uma ponte e outro bloco alto depois dela? */
+const temFuturo = (b, o) => [0, 90, 180, 270].some((g) => { const [dx, dz] = NO_RUMO[g], n = dx ? b.d : b.w, reto = dx > 0 ? o.nx - b.x - b.w : dx < 0 ? b.x : dz > 0 ? o.nz - b.z - b.d : b.z, larg = dx ? o.nz : o.nx; if (reto < 5) return false; for (let i = 0; i < n; i++) if (Mundo.abreEm(b, g, i)) { const r = (dx ? b.z : b.x) + i; if (r >= 1 && r <= larg - 3) return true; } return false; });
 /** Fica nos dois módulos logo depois do portal, por onde todo mundo passa. */
 const tapaPortal = (b, l) => l.some((q) => { if (q.t !== "portal" || q === b) return false; const [dx, dz] = NO_RUMO[FRENTE[q.vira || "frente"]], x0 = q.x - (dx > 0 ? 2 : 0), x1 = q.x + q.w + (dx < 0 ? 2 : 0), z0 = q.z - (dz > 0 ? 2 : 0), z1 = q.z + q.d + (dz < 0 ? 2 : 0); return b.x < x1 && b.x + b.w > x0 && b.z < z1 && b.z + b.d > z0; });
 /** Os blocos altos fora de um caminho inteiro (com subida e descida). `sozinho(o, b)`: nem ligação ele tem. */
@@ -107,15 +111,17 @@ export function comoLigar(o, b, avisos = null) {
   const melhora = (blocos, igual) => (igual ? quantos(blocos) <= antes : quantos(blocos) < antes) && (!avisos || avisos({ ...o, blocos }) <= base), pontes = meus.flatMap((q) => lugaresDaPonte(o, { de: q })).filter((p) => !meus.includes(p.para)).sort((p, q) => p.custo - q.custo).slice(0, 8);
   // quem está sozinho e de frente para outro alto se liga nele, mesmo que a descida ainda falte: é o conserto seguinte
   for (const p of pontes) if (melhora([...l, limpo(p)], meus.length === 1)) return { ponte: limpo(p), x: b.x, z: b.z, com: p.para, de: p.de };
-  if (meus.length === 1) {
-    const lugares = []; let provas = 0; for (let z = 0; z <= o.nz - b.d; z++) for (let x = 0; x <= o.nx - b.w; x++) { const n = Math.abs(x - b.x) + Math.abs(z - b.z), q = { ...b, x, z }; if (n && !tapaPortal(q, outros) && cabeBloco(q, outros, o.nx, o.nz)) lugares.push([n, q]); }
-    for (const [, n] of lugares.sort((p, q) => p[0] - q[0])) { const q = { ...o, blocos: [...outros, n] }, a = noAlto(q.blocos), perto = outros.find((v) => eAlto(v) && a.juntos(v, n)); if (perto) { if (melhora(q.blocos)) return { ponte: null, x: n.x, z: n.z, com: perto, de: b }; } else { const p = lugaresDaPonte(q, { de: n })[0]; if (p && melhora([...q.blocos, limpo(p)])) return { ponte: limpo(p), x: n.x, z: n.z, com: p.para, de: b }; } if (++provas > 60) break; }
-  }
+  const mudar = (igual) => {
+    if (meus.length > 1) return null; const lugares = []; let provas = 0; for (let z = 0; z <= o.nz - b.d; z++) for (let x = 0; x <= o.nx - b.w; x++) { const n = Math.abs(x - b.x) + Math.abs(z - b.z), q = { ...b, x, z }; if (n && !tapaPortal(q, outros) && cabeBloco(q, outros, o.nx, o.nz)) lugares.push([n, q]); }
+    for (const [, n] of lugares.sort((p, q) => p[0] - q[0])) { const q = { ...o, blocos: [...outros, n] }, a = noAlto(q.blocos), perto = outros.find((v) => eAlto(v) && a.juntos(v, n)); if (perto) { if (melhora(q.blocos, igual)) return { ponte: null, x: n.x, z: n.z, com: perto, de: b }; } else { const p = lugaresDaPonte(q, { de: n })[0]; if (p && melhora([...q.blocos, limpo(p)], igual)) return { ponte: limpo(p), x: n.x, z: n.z, com: p.para, de: b }; } if (++provas > 60) break; }
+    return null;
+  };
+  const mudou = mudar(false); if (mudou) return mudou;
   if (!eu || !eu.desce) for (const t of ["tubo", "pistas"]) {
     const D = BLOCOS[t], achou = []; if (!D) continue; for (const [w, d] of [[D.w, D.d], D.min]) for (const v of ["frente", "dir", "esq", "tras"]) { const [lw, ld] = v === "frente" || v === "tras" ? [w, d] : [d, w]; for (let z = 0; z <= o.nz - ld; z++) for (let x = 0; x <= o.nx - lw; x++) { const n = { t, x, z, w: lw, d: ld, vira: v }; if (!cabeBloco(n, l, o.nx, o.nz) || tapaPortal(n, l)) continue; const a = noAlto([...l, n]), q = meus.find((m) => a.juntos(m, n)); if (q) achou.push({ n, q }); } }
     for (const { n, q } of achou.slice(0, 24)) if (melhora([...l, n])) return { ponte: null, desce: n, x: b.x, z: b.z, com: q, de: b };
   }
-  return null;
+  return mudar(true);
 }
 /** Depois de mover ou tirar um bloco (`quem`): a ponte que ficou no ar é refeita, de preferência entre os mesmos dois, ou sai. Devolve o que mudou, em palavras. */
 export function religar(o, quem = null) {
@@ -124,6 +130,12 @@ export function religar(o, quem = null) {
     const l = lugaresDaPonte(o, { t: p.t, de: ponta || (quem && o.blocos.includes(quem) && eAlto(quem) ? quem : null) }), n = l.find((q) => q.de === quem || q.para === quem) || l.find((q) => alto.circuito.get(q.de) !== alto.circuito.get(q.para));
     if (n) { o.blocos.push({ ...copiar(p), x: n.x, z: n.z, w: n.w, d: n.d }); feito.push(`${nomeDoBloco(p)}: refiz entre ${nomeDoBloco(n.de)} e ${nomeDoBloco(n.para)}.`); } else feito.push(`${nomeDoBloco(p)} saiu: terminava no ar.`);
   } return feito;
+}
+
+/** Liga o que ficou solto lá em cima, sem ninguém pedir (a Arquiteta): refaz as pontes e põe o que falta, sem criar problema novo. { feito: [texto], solto: bloco | null }. */
+export function ligarTudo(o, avisos) {
+  const feito = religar(o); for (let n = 0; n < 6; n++) { const b = soltosNoAlto(o)[0]; if (!b) break; const j = comoLigar(o, b, avisos); if (!j) return { feito, solto: b }; const andou = j.x !== b.x || j.z !== b.z; Object.assign(b, { x: j.x, z: j.z }); for (const q of [j.ponte, j.desce]) if (q) o.blocos.push({ ...q }); feito.push(j.desce ? `Pus ${nomeDoBloco(j.desce)} encostado em ${nomeDoBloco(j.com)}, para ter descida.` : `Liguei ${nomeDoBloco(j.de)} com ${nomeDoBloco(j.com)}${j.ponte ? " por uma ponte" : ""}${andou ? `, mudando ${nomeDoBloco(b)} de lugar` : ""}.`); }
+  return { feito, solto: soltosNoAlto(o)[0] || null };
 }
 
 /** Brinquedos da mesma família, encostados e alinhados, viram um só: { objeto, tirar } ou { motivo }. */
@@ -159,13 +171,13 @@ export function melhorLugar(o, base, espaco, tema, { largura = 0, fundo = 0 } = 
   // a ponte só existe entre dois blocos altos, de frente um para o outro
   if (BLOCOS[base.t].liga && o.area === "mundo") { const p = lugaresDaPonte(o, { t: base.t })[0]; return p ? { ...base, x: p.x, z: p.z, w: p.w, d: p.d } : null; }
   const D = BLOCOS[base.t], tam = [...(largura || fundo ? [[largura || D.w, fundo || D.d]] : []), [D.w, D.d], [D.d, D.w], [Math.min(D.w, 2), Math.min(D.d, 2)], [D.w, Math.min(D.d, 1)], [Math.min(D.w, 2), 1], [1, Math.min(D.w, 2)], D.min].filter(([w, d]) => Math.max(w, d) >= Math.max(...D.min) && Math.min(w, d) >= Math.min(...D.min));
-  const cam = camadasDe(base), pq = eAberta(o.area), viz = (b) => { let s = 0; if (b.t === "portal") { const v = b.vira || "frente"; if (v === "frente" ? b.z + b.d === o.nz : v === "tras" ? b.z === 0 : v === "dir" ? b.x + b.w === o.nx : b.x === 0) s += (v === "frente" ? 30 : 20) - Math.abs(b.x + b.w / 2 - o.nx / 2); } for (const q of o.blocos) { if (!camadasDe(q).some((c) => cam.includes(c))) continue; const ox = Math.min(b.x + b.w, q.x + q.w) - Math.max(b.x, q.x), oz = Math.min(b.z + b.d, q.z + q.d) - Math.max(b.z, q.z); if (ox === 0 && oz > 0) s += oz; else if (oz === 0 && ox > 0) s += D.camada === 1 ? ox : -ox; else if (ox > 0 && oz > 0) s += 2; } return D.camada === 1 ? s : o.area === "mundo" && b.t !== "portal" ? s * 0.2 - (b.z + b.d) * 0.3 - (tapaPortal(b, o.blocos) ? 8 : 0) + (eAlto(b) ? ligacaoDe(b) : 0) : pq ? s * 0.2 : s - b.z * 0.4; };
+  const cam = camadasDe(base), pq = eAberta(o.area), viz = (b) => { let s = 0; if (b.t === "portal") { const v = b.vira || "frente"; if (v === "frente" ? b.z + b.d === o.nz : v === "tras" ? b.z === 0 : v === "dir" ? b.x + b.w === o.nx : b.x === 0) s += (v === "frente" ? 30 : 20) - Math.abs(b.x + b.w / 2 - o.nx / 2); } for (const q of o.blocos) { if (!camadasDe(q).some((c) => cam.includes(c))) continue; const ox = Math.min(b.x + b.w, q.x + q.w) - Math.max(b.x, q.x), oz = Math.min(b.z + b.d, q.z + q.d) - Math.max(b.z, q.z); if (ox === 0 && oz > 0) s += oz; else if (oz === 0 && ox > 0) s += D.camada === 1 ? ox : -ox; else if (ox > 0 && oz > 0) s += 2; } return D.camada === 1 ? s : o.area === "mundo" && b.t !== "portal" ? s * 0.2 - (b.z + b.d) * 0.3 - (tapaPortal(b, o.blocos) ? 8 : 0) + (eAlto(b) ? ligacaoDe(b) : 0) - (D.vira ? deCara(b, o) : 0) : pq ? s * 0.2 : s - b.z * 0.4; };
   // bloco alto novo prefere o lugar de onde já sai uma passagem para outro alto
-  const ligacaoDe = (b) => { const l = [...o.blocos, b]; return o.blocos.some(eAlto) ? (noAlto(l).ligado(b) ? 5 : lugaresDaPonte({ ...o, blocos: l }, { de: b }).length ? 6 : 0) : 0; };
+  const ligacaoDe = (b) => { const l = [...o.blocos, b]; return o.blocos.some(eAlto) ? (noAlto(l).ligado(b) ? 9 : lugaresDaPonte({ ...o, blocos: l }, { de: b }).length ? 12 : 0) + (soltosNoAlto({ ...o, blocos: l }).length < soltosNoAlto(o).length ? 10 : 0) : temFuturo(b, o) ? 4 : 0; };
   const avisos = (b) => { try { return (pecasDaArea({ ...o, blocos: [...o.blocos, b] }, espaco, tema).avisos || []).length; } catch { return 9; } };
   for (const [w, d] of tam) {
     const l = []; for (let z = 0; z <= o.nz - d; z++) for (let x = 0; x <= o.nx - w; x++) for (const v of D.vira ? [base.vira || D.padrao || "frente", "frente", "esq", "tras", "dir"].filter((q, i, a) => a.indexOf(q) === i) : [undefined]) { const b = { ...base, ...(v ? { vira: v } : {}), x, z, w, d }; if (cabeBloco(b, o.blocos, o.nx, o.nz)) l.push([viz(b), b]); }
-    if (l.length) return l.sort((a, b) => b[0] - a[0]).slice(0, D.vira ? 14 : 6).map(([n, b]) => [avisos(b), -n, b]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][2];
+    if (l.length) return l.sort((a, b) => b[0] - a[0]).slice(0, o.area === "mundo" ? 40 : D.vira ? 14 : 6).map(([n, b]) => [avisos(b), -n, b]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][2];
   }
   return null;
 }

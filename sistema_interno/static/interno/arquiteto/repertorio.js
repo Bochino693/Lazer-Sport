@@ -17,6 +17,18 @@ export const TEMAS_DA_LINHA = {
   padrao: ["moderno", "branco", "colorido", "circo", "cidade", "preto", "uva", "natural", "neon"],
   tematico: ["mar", "selva", "praia", "espaco", "doces", "natural", "cidade", "circo", "vulcao"],
 };
+/** As famílias de adesivo (adesivos.js, `FAMILIAS`) de cada tema: a sala conta uma história só, sem ônibus no circo. */
+const FAMILIAS_DO_TEMA = {
+  selva: ["selva", "bichos"], natural: ["bichos", "natureza"], menta: ["natureza", "bichos"], mar: ["mar"], praia: ["mar", "natureza"], vulcao: ["selva", "natureza"], espaco: ["espaco", "robos"], galaxia: ["espaco", "robos"], uva: ["natureza", "monstros"],
+  cidade: ["cidade"], minicidade: ["cidade", "natureza"], turbo: ["cidade", "robos"], circo: ["circo"], doces: ["doces", "natureza"], macaron: ["doces", "natureza"], branco: ["doces", "natureza"], colorido: ["bichos", "natureza"], pop: ["formas", "monstros"],
+  neon: ["formas", "esportes"], preto: ["formas", "esportes"], moderno: ["formas", "esportes"], faisca: ["robos", "formas"], laboratorio: ["robos", "monstros"],
+};
+/** O formato cuja história não é a da cor dele. */
+const FAMILIAS_DO_FORMATO = { oficina_dos_robos: ["robos"], dia_de_final: ["esportes", "formas"], estadio: ["esportes", "formas"], quadra: ["esportes", "formas"], jogo_e_circuito: ["esportes", "formas"], campo_e_mar: ["esportes", "formas"], cidade: ["cidade"], rua_de_lojinhas: ["cidade"], cidade_do_faz_de_conta: ["cidade"], fliperama_na_lua: ["espaco"], reino_do_castelo: ["natureza", "bichos"], castelo_da_rainha: ["natureza", "doces"], clareira_dos_ursos: ["bichos", "natureza"], porto_do_tesouro: ["mar"] };
+/** Os adesivos de chão que continuam a história de cada família. */
+const NO_CHAO = { cidade: ["largada", "amarelinha", "setacurva"], esportes: ["largada", "alvochao", "setacurva"], formas: ["setacurva", "alvochao", "amarelinha"], mar: ["ondachao", "pedras", "caracol"], espaco: ["alvochao", "pegadas", "amarelinha"], robos: ["setachao", "alvochao", "amarelinha"], monstros: ["pegadas", "amarelinha", "caracol"], bichos: ["pegadas", "pedras", "amarelinha"], selva: ["patas", "pedras", "trilha"], natureza: ["pedras", "trilha", "caracol"], doces: ["amarelinha", "caracol", "pegadas"], circo: ["amarelinha", "caracol", "setacurva"] };
+/** { paredes, chao }: as famílias dos adesivos de parede e as artes de chão que combinam com a ideia. Espaço de bebê fica nos bichos. */
+export function adesivosDaHistoria(tema, formato = "", publico = "") { const f = FAMILIAS_DO_FORMATO[formato] || (publico === "baby" && !["mar", "doces", "praia"].includes(tema) ? ["bichos", "natureza"] : FAMILIAS_DO_TEMA[tema]) || ["formas"]; return { paredes: f, chao: NO_CHAO[f[0]] || NO_CHAO.formas }; }
 /** Os brinquedos grandes: o que ocupa o lugar de "principal" num pedido. */
 export const GRANDES = ["mundo", "blocos", "vila", "linha", "brinquedao", "parque", "campo", "esportivo", "trampolim", "ninja"];
 const conta = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };

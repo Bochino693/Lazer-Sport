@@ -35,8 +35,8 @@ export function folha(ctx, titulo, sub, extra = {}) {
   (extra.direita || []).forEach((t, i) => f.texto(406, 24 + i * 5, t, { tam: i ? 3 : 3.8, fonte: i ? "h" : "b", alinha: "d", cor: i ? C.cinza : C.tinta }));
   f.linha(14, 283.5, 406, 283.5, { cor: C.fio, esp: 0.2 });
   f.texto(14, 288.5, extra.rodape || "PROJETO DE EXECUÇÃO · COTAS EM CENTÍMETROS · CONFERIR AS MEDIDAS NO LOCAL ANTES DE FABRICAR", { tam: 2.3, cor: C.cinza });
-  f.texto(14, 292, `Lazer & Sport · ${p.data || ""}${p.aprovado ? " · aprovado em " + p.aprovado : " · estudo, ainda sem aprovação"}`, { tam: 2.3, cor: C.cinza });
-  if (ctx.logo) f.imagem(371, 281.6, 20, (20 * ctx.logo.h) / ctx.logo.w, ctx.logo.bytes, ctx.logo.w, ctx.logo.h, { alfa: ctx.logo.alfa, png: ctx.logo.png });
+  f.texto(14, 292, `Lazer & Sport · ${p.data || ""}${p.aprovado ? " · aprovado" + (typeof p.aprovado === "string" ? " em " + p.aprovado : "") : " · estudo, ainda sem aprovação"}`, { tam: 2.3, cor: C.cinza });
+  if (ctx.logo) { const lw = Math.min(20, (10.4 * ctx.logo.w) / ctx.logo.h); f.imagem(391 - lw, 284.6, lw, (lw * ctx.logo.h) / ctx.logo.w, ctx.logo.bytes, ctx.logo.w, ctx.logo.h, { alfa: ctx.logo.alfa, png: ctx.logo.png }); }
   return f;
 }
 /** A cadeia de cotas. `v`: os cortes (m) em ordem; `em(m)`: o ponto no papel. `lado`: "x" ou "z". */

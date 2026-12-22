@@ -67,17 +67,19 @@ export function plantar(T, raiz) {
 
 /** Quem faz o palco se mexer: { ligada, passo(dt) -> se mexeu, ligar(sim), tem() }. */
 export function criarVida(T, mundo) {
-  const pose = criarPose(T), guarda = new Map(); let t = INSTANTE, conta = 0, resto = 0, lentos = 0; const calmo = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const V = { ligada: !calmo, cansou: false, get instante() { return t; }, tem() { recolher(); for (const e of guarda.values()) if (e.l.length) return true; return false; }, ligar(sim) { V.ligada = !!sim; V.cansou = false; lentos = 0; }, passo, ir(x) { t = x; recolher(); for (const [g, e] of guarda) if (g.visible) for (const q of e.l) pose(q, t); } };
+  const pose = criarPose(T), guarda = new Map(); let t = INSTANTE, conta = 0, resto = 0, lentos = 0, peso = 0; const calmo = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const V = { ligada: !calmo, cansou: false, get instante() { return t; }, tem() { recolher(); for (const e of guarda.values()) if (e.l.length) return true; return false; }, ligar(sim) { V.ligada = !!sim; V.cansou = false; lentos = peso = 0; }, passo, ir(x) { t = x; recolher(); for (const [g, e] of guarda) if (g.visible) for (const q of e.l) pose(q, t); } };
   /** A lista do que se mexe, por objeto: refeita quando o objeto é redesenhado ou o .glb dele chega. */
   function recolher() { for (const g of guarda.keys()) if (g.parent !== mundo) guarda.delete(g); for (const g of mundo.children) { const e = guarda.get(g), a = g.children[0]; if (e && e.a === a && e.n === g.children.length) continue; const l = []; g.traverse((q) => { if (q.userData.vida && q.userData.vida.base) l.push(q); }); guarda.set(g, { a, n: g.children.length, l }); } }
   /** O céu do teto, visto de cima, fica escondido: não gasta quadro. */
   const aVista = (q) => { for (let p = q; p && p !== mundo; p = p.parent) if (!p.visible) return false; return true; };
-  /** Anda o relógio. 30 quadros por segundo bastam; num computador que não dá conta, ela descansa sozinha. */
+  /** Anda o relógio. 30 quadros por segundo bastam; num computador fraco ela anda com menos quadros, no mesmo passo, e só para se cada um levar quase um segundo. */
   function passo(dt, real = dt) {
-    if (!V.ligada || V.cansou) return false; resto += dt; if (resto < 1 / 31) return false; const d = Math.min(resto, 0.1); resto = 0; if (conta++ % 20 === 0) recolher(); let mexeu = false; t += d;
+    if (!V.ligada || V.cansou) return false; resto += real || dt; if (resto < Math.max(1 / 31, peso * 2.2)) return false; const d = Math.min(resto, 0.5); resto = 0; if (conta++ % 20 === 0) recolher(); let mexeu = false; t += d;
     for (const [g, e] of guarda) if (g.visible) for (const q of e.l) if (aVista(q)) { mexeu = true; pose(q, t); }
-    if (mexeu) { lentos = real > 0.14 ? lentos + 1 : Math.max(0, lentos - 0.5); if (lentos > 8) { V.cansou = true; return false; } } return mexeu;
+    return mexeu;
   }
+  /** O palco conta quanto o quadro custou (segundos): é o que marca o ritmo. */
+  V.custou = (s) => { const c = Math.max(0, s - 1 / 55); peso = peso * 0.7 + Math.min(2, c) * 0.3; lentos = c > 0.7 ? lentos + 1 : 0; if (lentos > 5) V.cansou = true; };
   return V;
 }

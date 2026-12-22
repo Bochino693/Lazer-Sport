@@ -22,8 +22,10 @@ class ImagemInvalida(ValueError):
     pass
 
 
-def preparar_imagem(arquivo, nome):
+def preparar_imagem(arquivo, nome, *, transparencia=False):
     """A imagem que chegou, conferida e regravada: JPEG, até LADO_GUARDADO px, sem os dados do aparelho.
+
+    `transparencia`: o logotipo recortado (com fundo transparente de verdade) sai em PNG, para virar adesivo.
 
     Levanta ImagemInvalida se não for uma imagem (JPEG, PNG ou WEBP) de tamanho razoável.
     """
@@ -42,6 +44,16 @@ def preparar_imagem(arquivo, nome):
             if imagem.width * imagem.height > 40_000_000:
                 raise ImagemInvalida("Uma das fotos é grande demais.")
             imagem = ImageOps.exif_transpose(imagem)
+            if transparencia and (imagem.mode in {"RGBA", "LA", "PA"} or "transparency" in imagem.info):
+                recortada = imagem.convert("RGBA")
+                if recortada.getchannel("A").getextrema()[0] < 250:
+                    recortada.thumbnail((LADO_GUARDADO, LADO_GUARDADO))
+                    saida = io.BytesIO()
+                    # só os pontos da imagem: nenhum texto nem dado que veio no arquivo
+                    limpa = Image.new("RGBA", recortada.size)
+                    limpa.paste(recortada)
+                    limpa.save(saida, "PNG", optimize=True)
+                    return ContentFile(saida.getvalue(), name=nome.rsplit(".", 1)[0] + ".png")
             if imagem.mode != "RGB":
                 fundo = Image.new("RGB", imagem.size, (255, 255, 255))
                 fundo.paste(imagem.convert("RGBA"), mask=imagem.convert("RGBA").split()[-1])

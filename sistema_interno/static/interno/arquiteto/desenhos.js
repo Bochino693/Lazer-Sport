@@ -1,11 +1,11 @@
 /* ======================================================================
    OS DESENHOS do Arquiteto 3D: as peças do jeito da casa (roda, ondas,
    rampa de rolos, sacos...), o faz de conta (mercadinho, oficina,
-   cozinha...), o apoio, a decoração, o piso em ondas e os murais.
+   cozinha...), o apoio e a decoração. As paredes: murais.js; o chão: piso.js.
 
    As peças seguem a convenção do montar3d-pecas.js: base em y = 0, meio em
-   x = z = 0, a frente em +z; devolvem uma lista de malhas. As artes dos
-   murais e das casinhas são desenhos próprios (formas simples), sem
+   x = z = 0, a frente em +z; devolvem uma lista de malhas. As artes das
+   casinhas são desenhos próprios (formas simples), sem
    personagem nem marca de ninguém.
    ====================================================================== */
 
@@ -141,90 +141,11 @@ export function desenhosDaCasa(T, h) {
 
 /* ---------------------------------------------------------------- as artes em canvas */
 function tela(w, h) { const c = document.createElement("canvas"); c.width = Math.max(8, Math.round(w)); c.height = Math.max(8, Math.round(h)); return [c, c.getContext("2d")]; }
-const clarear = (T, c, f) => "#" + new T.Color(c).lerp(new T.Color(f > 0 ? "#ffffff" : "#000000"), Math.abs(f)).getHexString();
 function texturaDe(T, c) { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
 export function letras(g, texto, x, y, larg, alt, cor, fonte = "900") {
   let t = alt;
   do { g.font = `${fonte} ${t}px Nunito, "Trebuchet MS", system-ui, sans-serif`; if (g.measureText(texto).width <= larg) break; t *= 0.92; } while (t > 6);
   g.fillStyle = cor; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(texto, x, y);
-}
-function sorte(semente) { let s = semente >>> 0 || 7; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-
-/** O mural de uma parede (m), com a cor dela de fundo. */
-export function mural(T, tipo, larg, alt, cor, semente = 3) {
-  const esc = Math.min(110, 2000 / Math.max(larg, alt)), [c, g] = tela(larg * esc, alt * esc), W = c.width, H = c.height, r = sorte(semente * 97 + 5);
-  const tom = (f) => clarear(T, cor, f), m = esc; // 1 m em px
-  g.fillStyle = cor; g.fillRect(0, 0, W, H);
-  const bola = (x, y, raio, f, a = 1) => { g.globalAlpha = a; g.fillStyle = f; g.beginPath(); g.arc(x, y, raio, 0, 7); g.fill(); g.globalAlpha = 1; };
-  const onda = (base, amp, passo, f, a = 1, fase = 0) => { g.globalAlpha = a; g.fillStyle = f; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 6) g.lineTo(x, base + Math.sin(x / passo + fase) * amp + Math.sin(x / passo / 2.3 + fase * 2) * amp * 0.6); g.lineTo(W, H); g.fill(); g.globalAlpha = 1; };
-  if (tipo === "mar") {
-    const l = g.createLinearGradient(0, 0, 0, H); l.addColorStop(0, tom(0.28)); l.addColorStop(1, tom(-0.22)); g.fillStyle = l; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < Math.ceil(larg / 1.6); i++) { const x = r() * W, b = m * (0.3 + r() * 0.5); g.globalAlpha = 0.1; g.fillStyle = "#ffffff"; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + b, 0); g.lineTo(x + b * 2.2 - m, H * 0.9); g.lineTo(x - m * 1.1, H * 0.9); g.fill(); g.globalAlpha = 1; }
-    onda(H * 0.62, m * 0.18, m * 0.9, tom(-0.12), 0.55, 1); onda(H * 0.76, m * 0.14, m * 0.7, tom(-0.28), 0.6, 3);
-    for (let i = 0; i < larg * 0.8; i++) { // as algas e os corais
-      const x = r() * W, a = m * (0.4 + r() * 0.8), f = ["#2fae7a", "#ff6fae", "#ff9d5c", "#1f8f8a"][Math.floor(r() * 4)];
-      g.strokeStyle = f; g.lineWidth = m * 0.09; g.lineCap = "round"; g.beginPath(); g.moveTo(x, H); g.bezierCurveTo(x - m * 0.2, H - a * 0.4, x + m * 0.2, H - a * 0.7, x, H - a); g.stroke();
-    }
-    for (let i = 0; i < larg * 0.7; i++) { // os peixes
-      const x = r() * W, y = H * (0.15 + r() * 0.5), t = m * (0.1 + r() * 0.14), f = ["#ffd23f", "#ff8a5c", "#ffffff", "#b79cf0"][Math.floor(r() * 4)], s = r() < 0.5 ? 1 : -1;
-      g.fillStyle = f; g.beginPath(); g.ellipse(x, y, t, t * 0.6, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - s * t * 0.8, y); g.lineTo(x - s * t * 1.6, y - t * 0.5); g.lineTo(x - s * t * 1.6, y + t * 0.5); g.fill(); bola(x + s * t * 0.5, y - t * 0.12, t * 0.12, "#1f2937");
-    }
-    for (let i = 0; i < larg * 4; i++) bola(r() * W, r() * H * 0.8, m * (0.02 + r() * 0.05), "#ffffff", 0.45);
-  } else if (tipo === "selva" || tipo === "colinas") {
-    onda(H * 0.5, m * 0.3, m * 1.7, tom(-0.1), 0.6, 1); onda(H * 0.66, m * 0.25, m * 1.2, tipo === "selva" ? "#6fa85a" : tom(-0.18), 0.7, 2); onda(H * 0.82, m * 0.16, m * 0.8, tipo === "selva" ? "#3f7d45" : tom(-0.3), 0.8, 4);
-    if (tipo === "selva") {
-      for (let i = 0; i < larg * 0.6; i++) { // as folhas grandes
-        const x = r() * W, y = H, a = m * (0.7 + r() * 0.9), f = ["#2f7a3c", "#58a04a", "#1f5f3a"][Math.floor(r() * 3)];
-        for (let k = -3; k <= 3; k++) { g.save(); g.translate(x, y); g.rotate(k * 0.32 + (r() - 0.5) * 0.1); g.fillStyle = f; g.beginPath(); g.ellipse(0, -a / 2, m * 0.09, a / 2, 0, 0, 7); g.fill(); g.restore(); }
-      }
-      for (let i = 0; i < larg * 0.7; i++) { const x = r() * W, a = H * (0.12 + r() * 0.22); g.strokeStyle = "#3f7d45"; g.lineWidth = m * 0.035; g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x + m * 0.15, a * 0.5, x, a); g.stroke(); for (let k = 1; k < 5; k++) { g.fillStyle = "#58a04a"; g.beginPath(); g.ellipse(x + (k % 2 ? 1 : -1) * m * 0.07, (a * k) / 5, m * 0.07, m * 0.035, 0.5, 0, 7); g.fill(); } }
-    } else {
-      bola(W * 0.78, H * 0.24, m * 0.35, "#f1b98a", 0.8);
-      for (let i = 0; i < larg * 0.5; i++) { const x = r() * W, y = H * (0.62 + r() * 0.2), a = m * (0.3 + r() * 0.3); g.fillStyle = "#c79b6d"; g.fillRect(x - m * 0.02, y - a * 0.4, m * 0.04, a * 0.4); bola(x, y - a * 0.7, a * 0.38, ["#8fae8b", "#a9c39d", "#d9a78b"][Math.floor(r() * 3)]); }
-    }
-  } else if (tipo === "espaco") {
-    for (let i = 0; i < larg * 26; i++) bola(r() * W, r() * H, m * (0.006 + r() * 0.016), "#ffffff", 0.35 + r() * 0.6);
-    for (let i = 0; i < Math.max(2, larg * 0.35); i++) { const x = r() * W, y = H * (0.15 + r() * 0.6), t = m * (0.18 + r() * 0.35), f = ["#22d3ee", "#f472b6", "#facc15", "#fb923c"][Math.floor(r() * 4)]; bola(x, y, t, f); bola(x + t * 0.3, y + t * 0.25, t * 0.72, clarear(T, f, -0.25), 0.35); if (r() < 0.6) { g.strokeStyle = clarear(T, f, 0.4); g.lineWidth = m * 0.03; g.beginPath(); g.ellipse(x, y, t * 1.7, t * 0.4, -0.35, 0, 7); g.stroke(); } }
-    onda(H * 0.9, m * 0.1, m * 0.8, tom(0.18), 0.8, 2);
-  } else if (tipo === "neon") {
-    const f = ["#22d3ee", "#d946ef", "#a3e635", "#facc15"];
-    g.lineWidth = m * 0.035; g.shadowBlur = m * 0.16;
-    for (let i = 0; i < larg * 1.3; i++) { const x = r() * W, y = r() * H, t = m * (0.14 + r() * 0.3); g.strokeStyle = g.shadowColor = f[i % 4]; g.beginPath(); if (i % 4 === 0) g.arc(x, y, t, 0, 7); else if (i % 4 === 1) { g.moveTo(x, y - t); g.lineTo(x + t, y + t * 0.8); g.lineTo(x - t, y + t * 0.8); g.closePath(); } else if (i % 4 === 2) g.rect(x - t, y - t, t * 2, t * 2); else { for (let k = 0; k < 5; k++) g.lineTo(x + k * t * 0.6, y + (k % 2 ? t * 0.6 : 0)); } g.stroke(); }
-    g.shadowBlur = 0; g.fillStyle = f[1]; g.globalAlpha = 0.7; g.fillRect(0, H - m * 0.12, W, m * 0.04); g.globalAlpha = 1;
-  } else if (tipo === "doces") {
-    onda(H * 0.72, m * 0.18, m * 0.9, tom(-0.12), 0.6, 1);
-    for (let i = 0; i < larg * 0.9; i++) { const x = r() * W, y = H * (0.25 + r() * 0.5), t = m * (0.13 + r() * 0.2), f = ["#ff6fae", "#7fdcd0", "#ffd166", "#b79cf0"][Math.floor(r() * 4)]; g.fillStyle = "#ffffff"; g.fillRect(x - m * 0.02, y, m * 0.04, t * 3); bola(x, y, t, f); g.strokeStyle = "#ffffff"; g.lineWidth = t * 0.17; g.beginPath(); for (let a = 0; a < 12; a += 0.3) g.lineTo(x + Math.cos(a) * a * t * 0.075, y + Math.sin(a) * a * t * 0.075); g.stroke(); }
-    for (let i = 0; i < larg * 6; i++) { g.save(); g.translate(r() * W, r() * H * 0.95); g.rotate(r() * 3); g.fillStyle = ["#ff6fae", "#7fdcd0", "#ffd166", "#b79cf0"][Math.floor(r() * 4)]; g.fillRect(0, 0, m * 0.09, m * 0.025); g.restore(); }
-    g.fillStyle = "#ffffff"; for (let x = 0; x < W + m * 0.3; x += m * 0.34) { g.beginPath(); g.arc(x, 0, m * 0.18, 0, 7); g.fill(); }
-  } else if (tipo === "cidade") {
-    for (let i = 0; i < larg * 0.35; i++) { const x = r() * W, y = H * (0.1 + r() * 0.2), t = m * (0.14 + r() * 0.14); bola(x, y, t, "#ffffff", 0.9); bola(x + t, y + t * 0.2, t * 0.8, "#ffffff", 0.9); bola(x - t, y + t * 0.25, t * 0.7, "#ffffff", 0.9); }
-    for (const [camada, base] of [[0, 0.62], [1, 0.42]]) for (let x = 0; x < W;) { const l = m * (0.45 + r() * 0.55), a = H * (base * (0.55 + r() * 0.45)); g.fillStyle = camada ? ["#ef6b5b", "#f7b733", "#4aa3df", "#6cbf84", "#9b7fd1"][Math.floor(r() * 5)] : tom(-0.18); g.fillRect(x, H - a, l - m * 0.03, a); if (camada) { g.fillStyle = "rgba(255,255,255,.75)"; for (let yy = H - a + m * 0.12; yy < H - m * 0.2; yy += m * 0.24) for (let xx = x + m * 0.08; xx < x + l - m * 0.15; xx += m * 0.2) g.fillRect(xx, yy, m * 0.1, m * 0.12); } x += l; }
-  }
-  return texturaDe(T, c);
-}
-
-/** O piso: a cor, a segunda cor em ONDAS em volta do que se passa, e a textura do material. */
-export function desenharPiso(T, { contorno, piso, manchas }) {
-  const xs = contorno.map((p) => p[0]), zs = contorno.map((p) => p[1]), x0 = Math.min(...xs), z0 = Math.min(...zs), L = Math.max(...xs) - x0, C = Math.max(...zs) - z0;
-  const esc = Math.min(70, 2048 / Math.max(L, C)), [c, g] = tela(L * esc, C * esc), r = sorte(11), px = (x) => (x - x0) * esc, pz = (z) => (z - z0) * esc;
-  g.fillStyle = piso.cor; g.fillRect(0, 0, c.width, c.height);
-  if (piso.ondas) {
-    g.fillStyle = piso.cor2;
-    for (const m of manchas) {
-      // o contorno arredondado do objeto, com uma onda larga: o desenho de piso da casa
-      const pts = [], f = m.folga, n = 40, fase = (m.x + m.z) * 1.7;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), e = 0.42;
-        const ux = Math.sign(ca) * Math.abs(ca) ** e * (m.w / 2 + f), uz = Math.sign(sa) * Math.abs(sa) ** e * (m.d / 2 + f), o = 1 + 0.06 * Math.sin(a * 3 + fase) + 0.035 * Math.sin(a * 5 + fase * 2);
-        const s = Math.sin((m.r * Math.PI) / 180), k = Math.cos((m.r * Math.PI) / 180), lx = ux * o, lz = uz * o;
-        pts.push([px(m.x + lx * k + lz * s), pz(m.z - lx * s + lz * k)]);
-      }
-      g.beginPath(); pts.forEach((p, i) => { const q = pts[(i + 1) % n], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2; if (i) g.quadraticCurveTo(p[0], p[1], mx, my); else g.moveTo(mx, my); });
-      const p = pts[0], q = pts[1]; g.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); g.fill();
-    }
-  }
-  if (piso.tipo === "porcelanato") { g.strokeStyle = "rgba(0,0,0,.13)"; g.lineWidth = 1; for (let x = 0; x < L; x += 0.8) { g.beginPath(); g.moveTo(x * esc, 0); g.lineTo(x * esc, c.height); g.stroke(); } for (let z = 0; z < C; z += 0.8) { g.beginPath(); g.moveTo(0, z * esc); g.lineTo(c.width, z * esc); g.stroke(); } } else if (piso.tipo === "madeira") { for (let z = 0, i = 0; z < C; z += 0.18, i++) { g.fillStyle = `rgba(60,30,0,${0.03 + r() * 0.1})`; g.fillRect(0, z * esc, c.width, 0.18 * esc); g.fillStyle = "rgba(40,20,0,.22)"; g.fillRect(0, z * esc, c.width, 1); for (let x = (i % 3) * 0.5; x < L; x += 1.5) g.fillRect(x * esc, z * esc, 1, 0.18 * esc); } } else for (let i = 0; i < 5000; i++) { g.fillStyle = r() < 0.5 ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.07)"; g.fillRect(r() * c.width, r() * c.height, 2, 2); }
-  return { textura: texturaDe(T, c), x0, z0, L, C };
 }
 
 /* ---------------------------------------------------------------- o faz de conta, o apoio e a decoração */

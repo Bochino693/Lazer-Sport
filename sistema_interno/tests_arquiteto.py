@@ -6,13 +6,15 @@ sem o nome interno e sem o cliente; a equipe escolhe o que aparece no site, e
 o que está escondido não abre nem com o endereço na mão; e, sem projeto em 3D
 visível, a galeria de fotos de antes continua.
 """
+import copy
 import io
 import json
 import re
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
-from unittest import mock
+from unittest import mock, skipUnless
 
 from django.contrib.auth.models import Group, User
 from django.core.cache import cache
@@ -191,6 +193,39 @@ class OrdensDaArquitetaTests(TestCase):
         ):
             self.assertEqual(self.passa(acao, **mais), [], (acao, mais))
 
+    def test_papel_adesivo_e_textura_da_arquiteta(self):
+        for acao, mais in (
+            ("papel", {"alvo": "paredes", "tipo": "dinos"}), ("papel", {"alvo": "lado2", "tipo": ""}), ("adesivo", {"alvo": "lado12", "tipo": "leao"}), ("adesivo", {"alvo": "piso", "tipo": "amarelinha", "x": 2, "z": 3}),
+            ("adesivo", {"alvo": "o4", "tipo": "estrela"}), ("adesivo", {"alvo": "lado1", "tipo": "texto", "texto": "Bem-vindos"}), ("textura", {"alvo": "o1", "tipo": "listras"}), ("textura", {"alvo": "paredes", "tipo": "tijolinho"}),
+        ):
+            self.assertEqual(len(self.passa(acao, **mais)), 1, (acao, mais))
+        for acao, mais in (
+            ("papel", {"alvo": "piso", "tipo": "dinos"}), ("papel", {"alvo": "paredes", "tipo": "inventado"}), ("adesivo", {"alvo": "lado0", "tipo": "leao"}), ("adesivo", {"alvo": "paredes", "tipo": "leao"}), ("adesivo", {"alvo": "o9", "tipo": "leao"}),
+            ("adesivo", {"alvo": "lado1", "tipo": "inventado"}), ("adesivo", {"alvo": "lado1", "tipo": "texto"}), ("textura", {"alvo": "piso", "tipo": "listras"}), ("textura", {"alvo": "o1", "tipo": "inventada"}), ("remover", {"alvo": "a1"}),
+        ):
+            self.assertEqual(self.passa(acao, **mais), [], (acao, mais))
+        self.assertEqual(len(self.passa("adesivo", alvo="lado1", tipo="texto", texto="x" * 90)[0]["texto"]), 40)
+        # o adesivo só se tira se o navegador disse que ele existe
+        colados = ia.adesivos_da_situacao({"ambiente": {"adesivos": [{"id": "a1", "arte": "leao"}, "lixo", {"arte": "sem id"}]}})
+        self.assertEqual(colados, {"a1"})
+        self.assertEqual(ia.adesivos_da_situacao({"ambiente": "lixo"}), set())
+        boas, fora = ia.limpar_operacoes([{"acao": "remover", "alvo": "a1"}, {"acao": "mover", "alvo": "a1"}], set(), regras.catalogo(), adesivos=colados)
+        self.assertEqual(([o["acao"] for o in boas], fora), (["remover"], 1))
+
+    def test_a_arquiteta_conhece_o_que_veste_a_sala(self):
+        texto = ia._instrucoes_da_conversa(regras.catalogo(), [])[0]["text"]
+        for pedaco in ("dinos", "amarelinha = Amarelinha", "tijolinho = Tijolinho", "- adesivo: alvo", "- papel: alvo", "- textura: alvo"):
+            self.assertIn(pedaco, texto)
+        # as famílias que o sorteio usa por tema existem na biblioteca de adesivos, e as artes de chão também
+        do_sorteio, artes = (ARQUITETO_JS / "repertorio.js").read_text(encoding="utf-8"), (ARQUITETO_JS / "adesivos.js").read_text(encoding="utf-8")
+        familias = set(re.findall(r"(\w+): \[\"", artes.split("export const FAMILIAS = {")[1].split("};")[0]))
+        por_tema = do_sorteio.split("const FAMILIAS_DO_TEMA = {")[1].split("};")[0]
+        self.assertEqual(set(re.findall(r"(\w+): \[", por_tema)), set(regras.TEMAS))
+        por_formato = do_sorteio.split("const FAMILIAS_DO_FORMATO = {")[1].split("};")[0]
+        self.assertEqual(set(re.findall(r"(\w+): \[", por_formato)) - {f["chave"] for f in repertorio.FORMATOS}, set())
+        self.assertEqual({f for t in (por_tema, por_formato) for f in re.findall(r'"(\w+)"', t)} - familias, set())
+        self.assertEqual(set(re.findall(r'"(\w+)"', do_sorteio.split("const NO_CHAO = {")[1].split("};")[0])) - set(regras.ADESIVOS), set())
+
     def test_os_blocos_do_servidor_sao_os_do_desenho(self):
         pasta = Path(__file__).parent / "static" / "interno" / "arquiteto"
         for arquivo, familia in (("blocos.js", regras.BLOCOS), ("parque.js", regras.BLOCOS_DO_PARQUE)):
@@ -249,7 +284,7 @@ class RepertorioTests(TestCase):
         """Nada solto: quem põe robô, nave, cápsula ou sacada põe também por onde descer."""
         for f in repertorio.FORMATOS:
             if set(f["mundo"]) & {"robo", "nave", "capsula", "sacada"}:
-                self.assertTrue(set(f["mundo"]) & {"pistas", "tubo", "tambor"}, f["chave"])
+                self.assertTrue(set(f["mundo"]) & {"pistas", "tubo", "tambor", "castelo"}, f["chave"])
 
     def test_tem_formato_para_cada_linha_em_qualquer_sala(self):
         for m2, lado, pe in ((20, 4, 3), (48, 6, 3), (108, 9, 4), (140, 10, 4), (280, 14, 4), (600, 20, 5)):
@@ -288,6 +323,111 @@ class RepertorioTests(TestCase):
         self.assertLess(f["m2"][0], f["m2"][1])
         for ruim in (None, "texto", {}, {**bom, "linha": "futurista"}, {**bom, "tema": "marca"}, {**bom, "nome": ""}, {**bom, "pesos": {"submarino": 30}, "mundo": ["foguete"], "blocos": []}):
             self.assertIsNone(repertorio.limpar_formato(ruim, "ref9"), ruim)
+
+
+class AdesivosTests(BaseArquiteto):
+    """Os adesivos, as texturas e as imagens coladas na sala: só entra o que o desenho conhece, e a imagem é sempre deste projeto."""
+
+    def limpar(self, **ambiente):
+        return regras.limpar_documento(documento(ambiente=ambiente))["ambiente"]
+
+    def imagem(self, projeto=None, **mais):
+        return ImagemArquiteto.objects.create(projeto=projeto or self.projeto, arquivo=jpg(), largura=1500, altura=1000, **mais)
+
+    def guardar(self, doc):
+        return self.enviar("salvar", {"dados": json.dumps(doc), "edicao": ProjetoArquiteto.objects.get(pk=self.projeto.pk).edicao}, pk=self.projeto.pk)
+
+    def test_o_cadastro_do_servidor_e_o_do_desenho(self):
+        for arquivos, cadastro in ((("adesivos-artes.js", "adesivos-artes2.js", "adesivos-artes3.js"), regras.ADESIVOS), (("texturas.js",), regras.TEXTURAS)):
+            do_desenho = {k: v for a in arquivos for k, v in re.findall(r'^  (\w+): \{ nome: "([^"]+)"', (ARQUITETO_JS / a).read_text(encoding="utf-8"), re.M)}
+            self.assertEqual(cadastro, do_desenho)
+        self.assertGreaterEqual(len(regras.ADESIVOS), 90)
+        self.assertGreaterEqual(len(regras.TEXTURAS), 24)
+        lugar, biblioteca = (ARQUITETO_JS / "adesivos-lugar.js").read_text(encoding="utf-8"), (ARQUITETO_JS / "adesivos.js").read_text(encoding="utf-8")
+        for onde, quantos in regras.MAX_ADESIVOS.items():
+            self.assertRegex(lugar, rf"LIMITES = \{{[^}}]*\b{onde}: {quantos}\b")
+        self.assertEqual(tuple(re.findall(r"(\w+): \"", lugar.split("export const FACES = {")[1].split("}")[0])), regras.FACES_DO_OBJETO)
+        self.assertEqual(tuple(re.findall(r"(\w+): \"", biblioteca.split("export const LETRAS = {")[1].split("}")[0])), regras.LETRAS_DO_ADESIVO)
+
+    def test_o_adesivo_certo_fica_e_o_errado_sai(self):
+        bom = {"id": "a1", "arte": "leao", "x": 2, "y": 1.5, "w": 0.9, "giro": 370, "espelho": True, "livre": True, "contorno": False, "cores": ["#FF0000", "vermelho", "#00ff00"], "script": "x"}
+        parede = self.limpar(paredes=[{"textura": "tijolinho", "foto": 7, "adesivos": [
+            bom, {**bom}, {**bom, "id": "a2", "arte": "personagem_famoso"}, {**bom, "id": "<b>"}, {**bom, "id": "a3", "w": 900, "x": "nan", "y": -5, "livre": "sim", "cores": ["azul"], "contorno": 1},
+            {"id": "t1", "arte": "texto", "texto": "a" * 90, "letra": "arco", "x": 1, "y": 1, "w": 1}, {"id": "t2", "arte": "texto", "texto": "  ", "x": 1, "y": 1, "w": 1}, {"id": "t3", "arte": "texto", "texto": "Oi", "letra": "gotica", "x": 1, "y": 1, "w": 1},
+            {"id": "i1", "arte": "imagem", "imagem": 7, "prop": 0.5, "x": 1, "y": 1, "w": 1}, {"id": "i2", "arte": "imagem", "imagem": "7; drop", "x": 1, "y": 1, "w": 1}, {"id": "i3", "arte": "imagem", "imagem": True, "x": 1, "y": 1, "w": 1}, "lixo", None,
+        ]}])["paredes"][0]
+        self.assertEqual((parede["textura"], parede["foto"]), ("tijolinho", 7))
+        a = {x["id"]: x for x in parede["adesivos"]}
+        self.assertEqual(list(a), ["a1", "a3", "t1", "t3", "i1"])
+        self.assertEqual(a["a1"], {"id": "a1", "arte": "leao", "x": 2, "y": 1.5, "w": 0.9, "giro": 10, "cores": ["#ff0000", "", "#00ff00"], "espelho": True, "livre": True, "contorno": False})
+        self.assertEqual({k: a["a3"].get(k) for k in ("w", "y", "livre", "cores", "contorno")}, {"w": 12, "y": 0, "livre": None, "cores": None, "contorno": None})
+        self.assertEqual((len(a["t1"]["texto"]), a["t1"]["letra"], "letra" in a["t3"]), (40, "arco", False))
+        self.assertEqual((a["i1"]["imagem"], a["i1"]["prop"]), (7, 0.5))
+        errada = self.limpar(paredes=[{"cor": "#112233", "textura": "couro_de_marca", "foto": True, "adesivos": {"0": bom}}])["paredes"][0]
+        self.assertEqual(errada, {"cor": "#112233"})
+        # o limpo passa de novo pela peneira sem mudar nada
+        doc = regras.limpar_documento(documento(ambiente={"paredes": [parede]}))
+        self.assertEqual(regras.limpar_documento(copy.deepcopy(doc)), doc)
+
+    def test_os_limites_de_cada_lugar(self):
+        muitos = [{"id": f"a{i}", "arte": "nuvem", "x": 1, "y": 1, "z": -2, "w": 0.3} for i in range(90)]
+        amb = self.limpar(paredes=[{"adesivos": muitos}], piso={"adesivos": muitos})
+        self.assertEqual(len(amb["paredes"][0]["adesivos"]), 40)
+        self.assertEqual(len(amb["piso"]["adesivos"]), 40)
+        # no piso o lugar é (x, z); o y de quem ainda manda assim vale como z
+        self.assertEqual((amb["piso"]["adesivos"][0]["z"], "y" in amb["piso"]["adesivos"][0]), (-2, False))
+        self.assertEqual(self.limpar(piso={"adesivos": [{"id": "a", "arte": "nuvem", "x": 1, "y": 3, "w": 1}]})["piso"]["adesivos"][0]["z"], 3)
+        o = regras.limpar_documento(documento(objetos=[{**documento()["objetos"][0], "adesivos": [{**a, "face": "dir" if i else "embaixo"} for i, a in enumerate(muitos)], "texturas": {"#AABBCC": "glitter", "vermelho": "glitter", "#000000": "inventada"}}]))["objetos"][0]
+        self.assertEqual((len(o["adesivos"]), o["adesivos"][0]["face"], o["adesivos"][1]["face"], o["texturas"]), (24, "frente", "dir", {"#aabbcc": "glitter"}))
+
+    def test_a_imagem_colada_e_so_deste_projeto(self):
+        outro = ProjetoArquiteto.objects.create(nome="Outro", dados=regras.limpar_documento(documento()))
+        minha, alheia, realista = self.imagem(), self.imagem(outro), self.imagem(no_passeio=False)
+        cola = lambda i, pk: {"id": i, "arte": "imagem", "imagem": pk, "prop": 0.6, "x": 1, "y": 1, "w": 1}  # noqa: E731
+        doc = documento(ambiente={"paredes": [{"foto": alheia.pk, "adesivos": [cola("a", minha.pk), cola("b", alheia.pk), cola("c", 999999)]}]})
+        self.assertEqual(self.guardar(doc).status_code, 200)
+        guardado = ProjetoArquiteto.objects.get(pk=self.projeto.pk).dados
+        self.assertEqual(regras.imagens_usadas(guardado), {minha.pk})
+        self.assertNotIn("foto", guardado["ambiente"]["paredes"][0])
+        # a cópia do projeto leva as imagens coladas, como imagens dela
+        self.assertEqual(self.enviar("duplicar", {"id": self.projeto.pk}, tela="/arquiteto/").status_code, 200)
+        copia = ProjetoArquiteto.objects.order_by("-pk").first()
+        [nova] = regras.imagens_usadas(copia.dados)
+        self.assertNotEqual(nova, minha.pk)
+        self.assertEqual(ImagemArquiteto.objects.get(pk=nova).projeto_id, copia.pk)
+        # o cliente vê a imagem colada mesmo sem "O cliente vê"; as outras do projeto, e as de outro projeto, não
+        ProjetoArquiteto.objects.filter(pk=self.projeto.pk).update(passeio_dados=guardado, passeio_ligado=True)
+        codigo = ProjetoArquiteto.objects.get(pk=self.projeto.pk).codigo
+        pagina = self.no_site(f"/passeio/{codigo}/")
+        self.assertEqual(pagina.context["dados"]["imagens_da_sala"], {minha.pk: f"/passeio/{codigo}/imagem/{minha.pk}/"})
+        self.assertEqual(pagina.context["dados"]["imagens"], [])
+        self.assertEqual(self.no_site(f"/passeio/{codigo}/imagem/{minha.pk}/").status_code, 200)
+        for fora in (alheia.pk, realista.pk, 999999):
+            self.assertEqual(self.no_site(f"/passeio/{codigo}/imagem/{fora}/").status_code, 404)
+        # imagem apagada não quebra a página nem o próximo guardar
+        minha.delete()
+        self.assertEqual(self.no_site(f"/passeio/{codigo}/").context["dados"]["imagens_da_sala"], {})
+        self.assertEqual(self.guardar(guardado).status_code, 200)
+        self.assertEqual(regras.imagens_usadas(ProjetoArquiteto.objects.get(pk=self.projeto.pk).dados), set())
+
+    def test_o_logotipo_recortado_guarda_o_fundo_transparente(self):
+        saida = io.BytesIO()
+        Image.new("RGBA", (300, 200), (255, 0, 0, 0)).save(saida, "PNG")
+        png = lambda: SimpleUploadedFile("logo.png", saida.getvalue(), content_type="image/png")  # noqa: E731
+        r = self.enviar("imagem", {"tipo": "foto", "para": "adesivo", "arquivos": png()}, pk=self.projeto.pk).json()
+        i = ImagemArquiteto.objects.get(pk=r["imagens"][0]["id"])
+        with Image.open(i.arquivo) as aberta:
+            self.assertEqual((aberta.format, aberta.mode, i.leitura), ("PNG", "RGBA", {"adesivo": True}))
+        r = self.enviar("imagem", {"tipo": "foto", "arquivos": png()}, pk=self.projeto.pk).json()
+        with Image.open(ImagemArquiteto.objects.get(pk=r["imagens"][0]["id"]).arquivo) as aberta:
+            self.assertEqual(aberta.format, "JPEG")
+        ruim = SimpleUploadedFile("logo.png", b"<svg onload=alert(1)>", content_type="image/png")
+        self.assertEqual(self.enviar("imagem", {"tipo": "foto", "para": "adesivo", "arquivos": ruim}, pk=self.projeto.pk).status_code, 400)
+
+    @skipUnless(shutil.which("node"), "sem o Node nesta máquina")
+    def test_quinhentos_movimentos_sem_nada_em_cima_de_nada(self):
+        r = subprocess.run(["node", str(Path(__file__).parent / "testes_js" / "adesivos.mjs"), str(ARQUITETO_JS)], capture_output=True, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-3000:])
 
 
 class PensarComIATests(BaseArquiteto):
@@ -371,16 +511,39 @@ class PensarComIATests(BaseArquiteto):
         self.assertNotIn("linha", regras.limpar_licao({**base, "linha": "futurista", "formato": "<b>"}))
         self.assertEqual(regras.limpar_licao({**base, "formato": "<b>"})["formato"], "")
 
+    def test_gostar_so_das_cores_tambem_ensina(self):
+        self.assertEqual(regras.limpar_licao({"areas": {}, "itens": {}, "tema": "galaxia"})["tema"], "galaxia")
+        self.assertIsNone(regras.limpar_licao({"areas": {}, "itens": {}, "tema": "nao_existe"}))
+        self.assertEqual(self.enviar("licao", {"licoes": json.dumps([{"tipo": "mesclada", "area": 80, "tema": "galaxia"}])}).json()["guardadas"], 1)
+        self.assertIsNone(regras.licao_do_documento(regras.limpar_documento(documento(objetos=[]))))
+
+    def test_o_pedido_guarda_as_linhas_e_a_observacao(self):
+        limpo = regras.limpar_documento(documento(gerador={"linhas": ["tematico", "futurista", "moderno"], "obs": " mais espaço para os pais  "}))["gerador"]
+        self.assertEqual((limpo["linhas"], limpo["obs"]), (["moderno", "tematico"], "mais espaço para os pais"))
+        self.assertNotIn("linhas", regras.limpar_documento(documento(gerador={"linhas": []}))["gerador"])
+
     def test_os_murais_os_pisos_e_os_ceus_do_servidor_sao_os_da_tela(self):
         pasta = Path(__file__).parent / "static" / "interno" / "arquiteto"
         for arquivo, nome, aceitos in (("casa.js", "MURAIS", regras.MURAIS), ("piso.js", "DESENHOS_DO_PISO", regras.DESENHOS_DO_PISO), ("teto.js", "CEUS", ("liso", *regras.CEUS))):
             linha = re.search(rf"^export const {nome} = \{{(.*)\}};$", (pasta / arquivo).read_text(encoding="utf-8"), re.M)[1]
             self.assertEqual({a or b for a, b in re.findall(r'(?:"(\w*)"|(\w+)): "', linha)}, set(aceitos), nome)
+        # o nome de cada papel de parede é o mesmo na tela e no que a inteligência lê
+        linha = re.search(r"^export const MURAIS = \{(.*)\};$", (pasta / "casa.js").read_text(encoding="utf-8"), re.M)[1]
+        self.assertEqual({a or b: n for a, b, n in re.findall(r'(?:"(\w*)"|(\w+)): "([^"]*)"', linha)}, regras.MURAIS)
         # cada tema usa um mural, um piso e um céu que existem
         temas = (pasta / "casa.js").read_text(encoding="utf-8")
         self.assertLessEqual(set(re.findall(r' mural: "(\w*)"', temas)), set(regras.MURAIS))
         self.assertLessEqual(set(re.findall(r' desenho: "(\w+)"', temas)), set(regras.DESENHOS_DO_PISO))
         self.assertLessEqual(set(re.findall(r' ceu: "(\w+)"', temas)), set(regras.CEUS))
+        # todo papel de parede tem desenho, e todo tema tem pelo menos três para escolher
+        artes = {}
+        for arquivo in ("murais.js", "papeis.js", "papeis-festa.js", "papeis-formas.js"):
+            for chave, lista in re.findall(r"^  (\w+): \{ modulo: [\d.]+, temas: \[(.*?)\]", (pasta / arquivo).read_text(encoding="utf-8"), re.M):
+                self.assertNotIn(chave, artes)
+                artes[chave] = set(re.findall(r'"(\w+)"', lista))
+        self.assertEqual(set(artes) | {"", "espaco"}, set(regras.MURAIS))
+        for tema in regras.TEMAS:
+            self.assertGreaterEqual(sum(tema in v for v in artes.values()), 3, tema)
 
     def test_o_ambiente_da_sala_e_conferido(self):
         doc = documento()
@@ -389,6 +552,10 @@ class PensarComIATests(BaseArquiteto):
         self.assertEqual(a["paredes"], [{"cor": "#aabbcc", "mural": "arcos"}, {}, {}])
         self.assertEqual(a["piso"], {"cor": "#112233", "desenho": "caminho", "ondas": True, "tipo": "madeira"})
         self.assertEqual((a["ceu"], a["rodape"], a["sanca"]), ("liso", True, False))
+        doc["ambiente"] = {"paredes": [{"mural": "castelo", "escala": 9, "sobe": -0.4, "cores": ["#aabbcc", "red", 3, "#112233"]}, {"escala": "2", "sobe": float("nan"), "cores": "#aabbcc"}, {"escala": True, "cores": ["azul"], "mural": ["mar"]}]}
+        paredes = regras.limpar_documento(doc)["ambiente"]["paredes"]
+        self.assertEqual(paredes[0], {"mural": "castelo", "escala": 2, "sobe": -0.4, "cores": ["#aabbcc", "#112233"]})
+        self.assertEqual((paredes[1].get("sobe", 0), "escala" in paredes[1], "cores" in paredes[1], paredes[2]), (0, False, False, {}))
         doc["ambiente"] = {"piso": {"desenho": ["caminho"]}, "ceu": "chuva", "rodape": "sim"}
         self.assertEqual(regras.limpar_documento(doc)["ambiente"], {"piso": {}})
 

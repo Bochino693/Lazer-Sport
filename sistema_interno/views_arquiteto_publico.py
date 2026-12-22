@@ -1,7 +1,7 @@
 """O PASSEIO DO CLIENTE e os PROJETOS EM 3D DO SITE (LEIA-ME-V10, seção 191).
 
   /passeio/<código>/              o 3D com as medidas, para girar, andar por dentro e fazer o tour;
-  /passeio/<código>/imagem/<id>/  as imagens que a equipe escolheu mostrar;
+  /passeio/<código>/imagem/<id>/  as imagens que a equipe escolheu mostrar e as que estão coladas na sala;
   /projetos/<id>/<título>/        o mesmo 3D, público, dos projetos que a equipe pôs no site;
   /projetos/<id>/capa-<v>.jpg     a imagem de capa deles.
 
@@ -27,7 +27,7 @@ from core.objetos_3d import tabela_pronta
 from .arquiteto import regras
 from . import projetos_no_site
 from .models import ImagemArquiteto, ProjetoArquiteto, ProjetoPublicado
-from .views_arquiteto import _objetos_criados, _refs_criadas, entregar
+from .views_arquiteto import _objetos_criados, _refs_criadas, entregar, imagens_da_sala
 
 
 def _projeto(codigo):
@@ -62,7 +62,8 @@ class PasseioView(View):
             imagens = projeto.imagens.filter(no_passeio=True).order_by("id")
             resposta = render(request, "arquiteto_passeio.html", {
                 "titulo": projeto.nome, "whatsapp": settings.EMPRESA_WHATSAPP,
-                "dados": {**_dados_do_3d(projeto.nome, projeto.passeio_dados), "imagens": [{"id": i.pk, "tipo": i.tipo, "legenda": i.legenda, "url": reverse("passeio_imagem", args=[projeto.codigo, i.pk])} for i in imagens]},
+                "dados": {**_dados_do_3d(projeto.nome, projeto.passeio_dados), "imagens": [{"id": i.pk, "tipo": i.tipo, "legenda": i.legenda, "url": reverse("passeio_imagem", args=[projeto.codigo, i.pk])} for i in imagens],
+                    "imagens_da_sala": imagens_da_sala(projeto.pk, projeto.passeio_dados, lambda i: reverse("passeio_imagem", args=[projeto.codigo, i]))},
             })
         resposta["X-Robots-Tag"] = "noindex, nofollow"
         resposta["Cache-Control"] = "private, no-store"
@@ -73,8 +74,9 @@ class PasseioView(View):
 class PasseioImagemView(View):
     def get(self, request, codigo, pk):
         projeto = _projeto(codigo)
-        imagem = ImagemArquiteto.objects.filter(pk=pk, projeto=projeto, no_passeio=True).first() if projeto else None
-        if imagem is None:
+        imagem = ImagemArquiteto.objects.filter(pk=pk, projeto=projeto).first() if projeto else None
+        # a escolhida para o cliente, ou a que já aparece na parede e nos adesivos do 3D que foi publicado para ele
+        if imagem is None or not (imagem.no_passeio or pk in regras.imagens_usadas(projeto.passeio_dados)):
             raise Http404("Imagem não disponível.")
         return entregar(imagem.arquivo)
 

@@ -64,7 +64,57 @@ ICONES = {"esportivo": "bi-trophy", "brinquedao": "bi-boxes", "baby": "bi-balloo
 TEMAS = {"moderno": "Moderno preto e laranja", "colorido": "Colorido", "preto": "Preto com neon", "circo": "Preto colorido", "branco": "Branco colorido", "uva": "Roxo e verde", "mar": "Fundo do mar", "selva": "Selva", "praia": "Praia", "espaco": "Espaço", "neon": "Neon arcade", "doces": "Mundo dos doces", "cidade": "Cidade", "natural": "Natural",
          "minicidade": "Mini cidade à noite", "galaxia": "Galáxia futurista", "macaron": "Macaron", "turbo": "Turbo azul e laranja", "menta": "Menta e areia", "vulcao": "Ilha do vulcão", "pop": "Pop art",
          "faisca": "Faísca preto e amarelo", "laboratorio": "Laboratório branco"}
-MURAIS = ("", "mar", "ondas", "selva", "vulcao", "espaco", "orbitas", "circuito", "neon", "doces", "arcos", "cidade", "noite", "colinas", "menta", "baloes", "pop", "faixas", "faiscas")
+MURAIS = {
+    "": "Lisa", "mar": "Fundo do mar", "ondas": "Ondas e peixes", "selva": "Selva", "vulcao": "Ilha do vulcão", "espaco": "Espaço",
+    "orbitas": "Planetas e órbitas", "circuito": "Painéis de nave", "neon": "Neon", "doces": "Doces", "arcos": "Arcos e portas", "cidade": "Cidade",
+    "noite": "Cidade à noite", "colinas": "Colinas", "menta": "Colinas e nuvens", "baloes": "Balões e nuvens", "pop": "Pop art",
+    "faixas": "Faixas de velocidade", "faiscas": "Raios e círculos", "praia": "Praia de férias", "farol": "Farol e barquinhos",
+    "recife": "Recife de corais", "montanhas": "Montanhas e pinheiros", "bosque": "Bosque encantado", "folhas": "Folhagem tropical",
+    "cachoeira": "Cachoeira na mata", "dinos": "Vale dos dinossauros", "pipas": "Pipas e cata-ventos", "castelo": "Castelo nas nuvens",
+    "confeitaria": "Serra de sorvete", "vila": "Rua das lojinhas", "rua": "Rua iluminada", "parque": "Parque de diversões", "circo": "Lona do circo",
+    "base": "Base espacial", "tunel": "Túnel de luz", "retro": "Estrada retrô", "estadio": "Estádio lotado", "grafite": "Muro de grafite",
+    "fabrica": "Fábrica de bolinhas", "quadrinhos": "Quadrinhos", "tinta": "Ateliê de tinta", "bolhas": "Chuva de bolinhas",
+    "volumes": "Formas em relevo", "supergrafico": "Faixas gigantes", "cubos": "Cubos em 3D",
+}
+#: Os adesivos (adesivos-artes*.js) e as texturas (texturas.js): a mesma lista do desenho, conferida no teste.
+ADESIVOS = {
+    "leao": "Leão", "elefante": "Elefante", "girafa": "Girafa", "panda": "Panda com bambu", "coelho": "Coelho", "raposa": "Raposa", "gato": "Gatinho dorminhoco",
+    "cachorro": "Cachorrinho", "urso": "Urso com balão", "coruja": "Coruja", "porquinho": "Porquinho", "pinguim": "Pinguim de cachecol", "dino": "Dinossauro bravinho",
+    "dinozao": "Dinossauro pescoçudo", "borboleta": "Borboleta", "joaninha": "Joaninha", "abelha": "Abelhinha", "macaco": "Macaco no cipó", "tucano": "Tucano",
+    "folhagem": "Folhas da selva", "palmeira": "Palmeira", "cobra": "Cobrinha", "sapo": "Sapo na vitória-régia", "tigre": "Tigre", "polvo": "Polvo", "baleia": "Baleia",
+    "peixe": "Peixe listrado", "tubarao": "Tubarão amigo", "tartaruga": "Tartaruga marinha", "cavalomarinho": "Cavalo-marinho", "estreladomar": "Estrela-do-mar",
+    "aguaviva": "Água-viva", "caranguejo": "Caranguejo", "submarino": "Submarino", "coral": "Corais e algas", "bolhas": "Bolhas", "peludo": "Monstrinho peludo",
+    "ciclope": "Monstrinho de um olho", "compridao": "Monstrinho comprido", "fantasminha": "Fantasminha", "gosminha": "Gosminha", "chifrudo": "Monstrinho de asas",
+    "foguete": "Foguete", "planeta": "Planeta de anel", "lua": "Lua sonequinha", "astronauta": "Astronauta", "disco": "Disco voador", "cometa": "Cometa",
+    "satelite": "Satélite", "sistema": "Sistema solar", "robo": "Robô acenando", "robolata": "Robô de lata", "roboave": "Robô voador", "engrenagens": "Engrenagens",
+    "carro": "Carrinho", "corrida": "Carro de corrida", "onibus": "Ônibus escolar", "caminhao": "Caminhão betoneira", "trem": "Trenzinho", "aviao": "Aviãozinho",
+    "helicoptero": "Helicóptero", "balaoar": "Balão de passeio", "predios": "Bairro colorido", "semaforo": "Semáforo", "barco": "Barquinho", "sorvete": "Sorvete de casquinha",
+    "picole": "Picolé", "cupcake": "Cupcake", "rosquinha": "Rosquinha", "pirulito": "Pirulito", "bala": "Bala", "bolo": "Bolo de festa", "algodao": "Algodão-doce",
+    "tenda": "Tenda de circo", "baloes": "Balões de festa", "bandeirinhas": "Bandeirinhas", "pipoca": "Pipoca", "rodagigante": "Roda-gigante",
+    "carrossel": "Cavalinho de carrossel", "cartola": "Cartola mágica", "bolafut": "Bola de futebol", "bolabas": "Bola de basquete", "trofeu": "Troféu", "medalha": "Medalha",
+    "tenis": "Tênis voador", "pulando": "Criança pulando", "skate": "Skate radical", "alvo": "Alvo com flecha", "arcos": "Arcos", "onda": "Onda de cores",
+    "respingo": "Respingo de tinta", "bolhaforma": "Formas soltas", "estouro": "Estouro", "uau": "Estouro UAU!", "confetes": "Chuva de confete", "triangulos": "Triângulos",
+    "coracao": "Coração", "estrela": "Estrela feliz", "velocidade": "Linhas de velocidade", "raio": "Raio", "espiral": "Arco-íris moderno", "nuvem": "Nuvem",
+    "nuvens": "Três nuvens", "chuva": "Nuvem com gotas", "sol": "Sol", "arcoiris": "Arco-íris", "arvore": "Árvore com balanço", "flor": "Flor sorridente",
+    "floresdecampo": "Canteiro", "montanhas": "Montanhas", "cacto": "Cacto com flor", "cogumelo": "Casinha de cogumelo", "galho": "Galho com passarinho",
+    "entrada": "Placa Entrada", "saida": "Placa Saída", "tiresapato": "Tire o sapato", "ate140": "Até 1,40 m", "regua": "Régua de altura", "fraldario": "Fraldário",
+    "banheiro": "Banheiro", "semcomida": "Não coma aqui", "someia": "Só com meia", "caixa": "Placa Caixa", "bebes": "Área do bebê", "bemvindos": "Bem-vindos!",
+    "setaparede": "Seta", "setadupla": "Seta que faz curva", "degrau": "Cuidado, degrau", "escorrega": "Suba por aqui", "amarelinha": "Amarelinha", "pegadas": "Pegadas",
+    "patas": "Pegadas de dinossauro", "trilha": "Trilha de bolinhas", "setachao": "Seta de chão", "setacurva": "Seta curva de chão", "alvochao": "Alvo do pulo",
+    "pista": "Pista reta", "pistacurva": "Pista em curva", "largada": "Largada xadrez", "espera": "Círculo de espera", "pedras": "Pule nas pedras",
+    "caracol": "Caracol de pular", "ondachao": "Poça d'água",
+}
+TEXTURAS = {
+    "listras": "Listras", "listrastres": "Listras coloridas", "pois": "Bolinhas", "xadrez": "Xadrez", "losango": "Losangos de circo", "ziguezague": "Zigue-zague",
+    "ondas": "Ondas", "escama": "Escama de peixe", "colmeia": "Colmeia", "terrazzo": "Granilite", "camuflado": "Camuflado", "madeiraclara": "Madeira clara",
+    "madeiraescura": "Madeira escura", "tijolinho": "Tijolinho", "azulejo": "Azulejo", "pedra": "Pedra", "concreto": "Cimento queimado", "grama": "Grama sintética",
+    "glitter": "Glitter", "holografico": "Holográfico", "nuvem": "Nuvens", "confete": "Confete", "estrelas": "Estrelas", "circuito": "Circuito", "onca": "Onça",
+    "zebra": "Zebra", "girafa": "Girafa", "tecido": "Tecido", "moeda": "Borracha moeda", "carbono": "Fibra de carbono", "lousa": "Tinta lousa",
+}
+LETRAS_DO_ADESIVO = ("cheia", "contorno", "bloco", "arco", "onda", "placa", "fita", "neon", "riscada")
+FACES_DO_OBJETO = ("frente", "tras", "esq", "dir", "topo")
+#: Quantos adesivos cabem em cada lugar (os mesmos de adesivos-lugar.js, `LIMITES`).
+MAX_ADESIVOS = {"parede": 40, "objeto": 24, "piso": 40}
 #: O desenho do chão (`ambiente.piso.desenho`, piso.js).
 DESENHOS_DO_PISO = ("liso", "ondas", "circulos", "curvas", "caminho", "bolas", "terrazzo", "xadrez", "hexagonos")
 ESPORTES = {"futebol": "Campo de futebol", "futsal": "Quadra de futsal", "basquete": "Quadra de basquete", "volei": "Quadra de vôlei", "poli": "Quadra poliesportiva", "areia": "Quadra de areia"}
@@ -84,6 +134,7 @@ APOIO = {
     "hospital": "Hospitalzinho", "sorveteria": "Sorveteria", "estudio": "Estúdio de música", "foguete": "Estação espacial", "mesinha": "Mesinha com banquinhos",
     "painel_sensorial": "Painel sensorial de parede", "pufes": "Cantinho de leitura", "recepcao": "Recepção / caixa", "totem": "Totem de recarga",
     "sapateira": "Guarda-sapatos", "armario": "Guarda-volumes", "banco": "Banco dos pais", "mesa": "Mesa com 4 cadeiras", "sofa": "Sofá dos pais",
+    "jipe": "Simulador de jipe (ilustrativo, medida a confirmar)",
     "vaso": "Vaso com planta", "letreiro": "Letreiro", "balao": "Balão pendurado",
 }
 LOJAS = ("mercadinho", "petshop", "cozinha", "hospital", "oficina", "sorveteria", "salao", "pizzaria", "estudio", "foguete")
@@ -238,6 +289,7 @@ BLOCOS_DO_MUNDO = {
     "giro": ("Túnel em espiral", 2, 2), "petala": ("Camas em pétala", 4, 3), "bolao": ("Bolão", 1, 1), "areia": ("Praia de areia", 3, 3),
     # as formas a mais (formas.js, `FORMAS_A_MAIS`)
     "carrossel": ("Carrossel", 3, 3), "tambor": ("Torre tambor", 4, 4), "tunelar": ("Túnel no ar", 3, 1), "laser": ("Túnel de luz", 2, 2), "casulos": ("Árvore de casulos", 3, 3),
+    "castelo": ("Castelo redondo", 4, 5), "cordas": ("Percurso de cordas", 4, 4), "trem": ("Trenzinho", 4, 1),
 }
 FAMILIAS_DE_BLOCOS = {"blocos": BLOCOS, "parque": BLOCOS_DO_PARQUE, "mundo": BLOCOS_DO_MUNDO}
 OPCOES_DO_BLOCO = {
@@ -246,7 +298,8 @@ OPCOES_DO_BLOCO = {
     "prova": ("argolas", "cordas", "varas", "sacos", "barras", "discos"), "nivel": ("alto", "medio", "baixo"),
     "feitio": ("arcos", "luzes", "urso", "bicho", "relogio", "babado", "cogumelo", "janelas", "xadrez", "coroa", "lava", "faixas", "gomos", "ondas", "reto", "listras", "bolinhas", "liso",
                "palmeiras", "palmeira", "doces", "coracao", "nuvem", "pontas", "orelhas",
-               "lona", "xicaras", "bichinhos", "cores", "listrado", "cristal", "aros", "malha", "vigias", "laser", "arcoiris", "estrelado", "casulo", "gota", "lanterna"),
+               "lona", "xicaras", "bichinhos", "cores", "listrado", "cristal", "aros", "malha", "vigias", "laser", "arcoiris", "estrelado", "casulo", "gota", "lanterna", "flor", "leque", "monstro", "nota",
+               "torreoes", "bolo", "tenda", "balas", "maria", "bonde"),
 }
 #: As fachadas dos brinquedões (peles.js, `PELES`) e o céu do teto (`ambiente.ceu`, cena.js).
 PELES = ("arcos", "engrenagens", "som", "bicho", "castelo", "robo", "circo", "oceano")
@@ -277,6 +330,98 @@ def _blocos(lista, nx, nz, conhecidos=BLOCOS):
         _cores(b, ("cor",), q)
         saida.append(q)
     return saida
+
+
+def _ligado(valor):
+    return isinstance(valor, (int, float)) and not isinstance(valor, bool)
+
+
+def _adesivos(bruto, onde):
+    """Os adesivos de uma parede, do piso ou de um objeto: arte da lista, números no limite, texto curto e imagem pelo número."""
+    limpos, ids = [], set()
+    for a in bruto[: MAX_ADESIVOS[onde] * 2] if isinstance(bruto, list) else ():
+        if len(limpos) >= MAX_ADESIVOS[onde]:
+            break
+        if not isinstance(a, dict) or not _chave(a.get("id")) or a["id"] in ids:
+            continue
+        arte = a.get("arte")
+        s = {"id": a["id"], "arte": arte, "x": numero(a.get("x"), -250, 250)}
+        if arte == "texto":
+            s["texto"] = texto(a.get("texto"), 40)
+            if not s["texto"]:
+                continue
+            if a.get("letra") in LETRAS_DO_ADESIVO:
+                s["letra"] = a["letra"]
+        elif arte == "imagem":
+            if isinstance(a.get("imagem"), bool) or not isinstance(a.get("imagem"), int) or not 0 < a["imagem"] < 2**53:
+                continue
+            s["imagem"] = a["imagem"]
+            s["prop"] = numero(a.get("prop"), 0.05, 20, 1)
+        elif not isinstance(arte, str) or arte not in ADESIVOS:
+            continue
+        # no piso é o z da sala; na parede e no objeto, a altura do meio
+        if onde == "piso":
+            s["z"] = numero(a["z"] if _ligado(a.get("z")) else a.get("y"), -250, 250)
+        else:
+            s["y"] = numero(a.get("y"), 0, 30)
+        s["w"] = numero(a.get("w"), 0.05, 12, 0.5)
+        if _ligado(a.get("giro")):
+            giro = numero(a["giro"], -3600, 3600) % 360
+            s["giro"] = round(giro - 360 if giro > 180 else giro, 2)
+        if onde == "objeto":
+            s["face"] = a["face"] if a.get("face") in FACES_DO_OBJETO else "frente"
+        # uma cor vazia no meio da lista quer dizer "a do tema": a posição não pode andar
+        if isinstance(a.get("cores"), list):
+            cores = [(_cor(c) or "") for c in a["cores"][:5]]
+            if any(cores):
+                s["cores"] = cores
+        for k in ("espelho", "livre"):
+            if a.get(k) is True:
+                s[k] = True
+        if isinstance(a.get("contorno"), bool):
+            s["contorno"] = a["contorno"]
+        ids.add(s["id"])
+        limpos.append(s)
+    return limpos
+
+
+def imagens_usadas(doc):
+    """Os números das imagens que estão na parede ou num adesivo do projeto."""
+    doc = doc if isinstance(doc, dict) else {}
+    amb = doc.get("ambiente") if isinstance(doc.get("ambiente"), dict) else {}
+    paredes = [p for p in amb.get("paredes") or [] if isinstance(p, dict)]
+    piso = amb.get("piso") if isinstance(amb.get("piso"), dict) else {}
+    usadas = {p.get("foto") for p in paredes}
+    for lista in [p.get("adesivos") for p in paredes] + [piso.get("adesivos")] + [o.get("adesivos") for o in doc.get("objetos") or [] if isinstance(o, dict)]:
+        usadas.update(a.get("imagem") for a in lista or [] if isinstance(a, dict))
+    return {i for i in usadas if isinstance(i, int) and not isinstance(i, bool)}
+
+
+def trocar_imagens(doc, por):
+    """Uma cópia do documento com os números das imagens trocados (`por`: {velho: novo}); quem não está nele fica como está."""
+    doc = copy.deepcopy(doc)
+    amb = doc.get("ambiente") or {}
+    for p in [*(amb.get("paredes") or []), amb.get("piso") or {}, *(doc.get("objetos") or [])]:
+        if p.get("foto") in por:
+            p["foto"] = por[p["foto"]]
+        for a in p.get("adesivos") or []:
+            if a.get("imagem") in por:
+                a["imagem"] = por[a["imagem"]]
+    return doc
+
+
+def tirar_imagens_de_fora(doc, permitidas):
+    """Imagem que não é deste projeto (ou já foi apagada) sai da parede e dos adesivos. Mexe no documento."""
+    fora = imagens_usadas(doc) - set(permitidas)
+    if not fora:
+        return doc
+    amb = doc.get("ambiente") or {}
+    for p in [*(amb.get("paredes") or []), amb.get("piso") or {}, *(doc.get("objetos") or [])]:
+        if p.get("foto") in fora:
+            del p["foto"]
+        if p.get("adesivos"):
+            p["adesivos"] = [a for a in p["adesivos"] if a.get("imagem") not in fora]
+    return doc
 
 
 def _objeto(o):
@@ -359,6 +504,13 @@ def _objeto(o):
         pintura = {k.lower(): v.lower() for k, v in list(o["pintura"].items())[:60] if _cor(k) and _cor(v)}
         if pintura:
             s["pintura"] = pintura
+    if isinstance(o.get("texturas"), dict):
+        texturas = {k.lower(): v for k, v in list(o["texturas"].items())[:60] if _cor(k) and isinstance(v, str) and v in TEXTURAS}
+        if texturas:
+            s["texturas"] = texturas
+    adesivos = _adesivos(o.get("adesivos"), "objeto")
+    if adesivos:
+        s["adesivos"] = adesivos
     return s
 
 
@@ -439,12 +591,12 @@ def limpar_licao(bruto):
     s = {
         "areas": {k: round(numero(v, 0, 5000), 1) for k, v in dic(bruto.get("areas"), 20) if k in AREAS_DA_CASA or _chave(k)},
         "itens": {str(k)[:80]: int(numero(v, 0, 60)) for k, v in dic(bruto.get("itens"), 80) if numero(v, 0, 60) >= 1},
-        "apoio": [k for k in (bruto.get("apoio") if isinstance(bruto.get("apoio"), list) else [])[:40] if k in APOIO],
+        "apoio": [k for k in (bruto.get("apoio") if isinstance(bruto.get("apoio"), list) else [])[:40] if isinstance(k, str) and k in APOIO],
         "ocupacao": round(numero(bruto.get("ocupacao"), 0, 100), 1),
         "tema": bruto.get("tema") if bruto.get("tema") in TEMAS else "",
         "conceito": texto(bruto.get("conceito"), 60), "principal": _chave(bruto.get("principal")) or "",
         "formato": _chave(bruto.get("formato")) or "",
-        "motivos": [k for k in (bruto.get("motivos") if isinstance(bruto.get("motivos"), list) else [])[:12] if k in QUEIXAS],
+        "motivos": [k for k in (bruto.get("motivos") if isinstance(bruto.get("motivos"), list) else [])[:12] if isinstance(k, str) and k in QUEIXAS],
     }
     if bruto.get("linha") in LINHAS:
         s["linha"] = bruto["linha"]
@@ -492,8 +644,22 @@ def limpar_documento(bruto):
                 q = {}
                 if isinstance(p, dict):
                     _cores(p, ("cor",), q)
-                    if p.get("mural") in MURAIS:
+                    if isinstance(p.get("mural"), str) and p["mural"] in MURAIS:
                         q["mural"] = p["mural"]
+                    # o tamanho do desenho, quanto ele sobe na parede (m) e as tintas no lugar das do tema
+                    for k, menor, maior in (("escala", 0.5, 2), ("sobe", -2, 2)):
+                        if isinstance(p.get(k), (int, float)) and not isinstance(p[k], bool):
+                            q[k] = numero(p[k], menor, maior, 1 if k == "escala" else 0)
+                    tintas = [_cor(c) for c in p["cores"][:5] if _cor(c)] if isinstance(p.get("cores"), list) else []
+                    if tintas:
+                        q["cores"] = tintas
+                    if isinstance(p.get("textura"), str) and p["textura"] in TEXTURAS:
+                        q["textura"] = p["textura"]
+                    if isinstance(p.get("foto"), int) and not isinstance(p["foto"], bool) and 0 < p["foto"] < 2**53:
+                        q["foto"] = p["foto"]
+                    adesivos = _adesivos(p.get("adesivos"), "parede")
+                    if adesivos:
+                        q["adesivos"] = adesivos
                 a["paredes"].append(q)
         if isinstance(amb.get("piso"), dict):
             q = {}
@@ -504,6 +670,9 @@ def limpar_documento(bruto):
                 q["desenho"] = amb["piso"]["desenho"]
             if amb["piso"].get("tipo") in ("vinilico", "porcelanato", "madeira", "borracha"):
                 q["tipo"] = amb["piso"]["tipo"]
+            adesivos = _adesivos(amb["piso"].get("adesivos"), "piso")
+            if adesivos:
+                q["adesivos"] = adesivos
             a["piso"] = q
         if amb.get("sanca") is False:
             a["sanca"] = False

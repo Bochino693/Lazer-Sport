@@ -37,8 +37,9 @@ export function criarColecao(E) {
   /** O bloco sai do brinquedo e vira coisa própria, no lugar livre mais perto de onde estava. */
   E.recolher = (o, b, { copia = false } = {}) => {
     if (o.travado) { avisar("aviso", "O brinquedo está travado", "Destrave para tirar um elemento dele."); return null; }
-    const e = copia ? L.comoElemento(o, b) : L.soltarBloco(o, b), nome = L.nomeDoBloco(b), vazio = !copia && !o.blocos.length; if (vazio) E.doc.objetos = E.doc.objetos.filter((q) => q.id !== o.id);
-    const p = L.lugarPelaMedida(E.doc, e, [e.x, e.z]) || { x: e.x, z: e.z, r: e.r }, novo = { ...e, ...p }; E.doc.objetos.push(novo); E.mudou({ ids: [o.id, novo.id] }); E.escolher(novo.id); avisar("sucesso", copia ? `${nome}: uma cópia solta` : `${nome} saiu do brinquedo`, `${M.metros(novo.w)} × ${M.metros(novo.d)} m. Arraste para o lugar que quiser.`); return novo;
+    // no mundo, a ponte que ficou no ar se refaz ou sai junto
+    const e = copia ? L.comoElemento(o, b) : L.soltarBloco(o, b), nome = L.nomeDoBloco(b), vazio = !copia && !o.blocos.length, ponte = !copia && !vazio && o.area === "mundo" ? L.religar(o) : []; if (vazio) E.doc.objetos = E.doc.objetos.filter((q) => q.id !== o.id);
+    const p = L.lugarPelaMedida(E.doc, e, [e.x, e.z]) || { x: e.x, z: e.z, r: e.r }, novo = { ...e, ...p }; E.doc.objetos.push(novo); E.mudou({ ids: [o.id, novo.id] }); E.escolher(novo.id); avisar("sucesso", copia ? `${nome}: uma cópia solta` : `${nome} saiu do brinquedo`, `${M.metros(novo.w)} × ${M.metros(novo.d)} m. ${ponte.length ? ponte.join(" ") : "Arraste para o lugar que quiser."}`); return novo;
   };
   E.juntarBrinquedos = (ids) => {
     const l = ids.map(E.objeto).filter(Boolean); if (l.some((o) => o.travado)) { avisar("aviso", "Tem brinquedo travado", "Destrave para juntar."); return null; } const r = L.juntar(l); if (r.motivo) { avisar("aviso", "Não deu para juntar", r.motivo); return null; }

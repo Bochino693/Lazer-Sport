@@ -76,7 +76,7 @@ export function criarMontador(E) {
   }
   function paletaDeBlocos() {
     const l = Object.entries(B.blocosDa(area().area)).filter(([, m]) => (camada === 0 ? m.camada === 0 || m.camada === 2 : m.camada === 1 || (m.camada === 2 && camada === 1)));
-    return el("div", { class: "aq-mt-blocos", role: "group", "aria-label": "Pôr um bloco" }, l.map(([t, m]) => el("button", { type: "button", title: `Pôr ${nomeDoBloco({ t })}${m.sub ? ": " + m.sub : ""}`, on: { click: () => por(t) } }, el("i", { class: "bi " + m.icone, estilo: { "--cor": m.cor } }), el("span", { text: m.nome }), icone("bi-plus-lg"))));
+    return el("div", { class: "aq-mt-blocos", role: "group", "aria-label": "Pôr um bloco" }, l.map(([t, m]) => el("button", { type: "button", title: `Pôr ${nomeDoBloco({ t })}${m.sub ? ": " + m.sub : ""}`, on: { click: () => por(t) } }, el("i", { class: "bi " + m.icone, estilo: { "--cor": m.cor } }), el("span", {}, m.nome, vidaDo({ t }) ? el("small", { text: vidaDo({ t }).nome }) : null), icone("bi-plus-lg"))));
   }
   function planta(o) {
     const folha = el("div", { class: "aq-mt-planta" }), grade = el("div", { class: "aq-mt-grade", estilo: { "--nx": o.nx, "--nz": o.nz, "--prop": larguraDoModulo(o) / fundoDoModulo(o) } }); folha.append(el("small", { class: "aq-mt-fundo", text: "fundo" }), grade, el("small", { class: "aq-mt-frente", text: "frente" }));
@@ -161,4 +161,6 @@ export function fotosDosFeitios(E, b, aoMudar) {
     return el("button", { type: "button", "aria-pressed": String(f === vez), title: NOMES_DOS_FEITIOS[f] || f, on: { click: () => aoMudar(f) } }, q, el("span", { text: NOMES_DOS_FEITIOS[f] || f })); })));
 }
 /** A ficha do brinquedo: o que faz, como a criança brinca e o que a fábrica põe. Sem ficha, não aparece. */
-export function fichaDaVida(b) { const v = vidaDo(b); return v && el("dl", { class: "aq-vida" }, [["bi-stars", "O que faz", v.faz], ["bi-emoji-smile", "Como brinca", v.como], ["bi-tools", "O que a fábrica põe", v.mecanismo]].filter((q) => q[2]).map(([ic, t, x]) => el("div", {}, icone(ic), el("dt", { text: t }), el("dd", { text: x })))); }
+export function fichaDaVida(b) { return fichaDe(vidaDo(b)); }
+/** A mesma ficha, de qualquer { faz, como, mecanismo }: o bloco, a fachada. */
+export function fichaDe(v) { return v && el("dl", { class: "aq-vida" }, [["bi-stars", "O que faz", v.faz], ["bi-emoji-smile", "Como brinca", v.como], ["bi-tools", "O que a fábrica põe", v.mecanismo]].filter((q) => q[2]).map(([ic, t, x]) => el("div", {}, icone(ic), el("dt", { text: t }), el("dd", { text: x })))); }

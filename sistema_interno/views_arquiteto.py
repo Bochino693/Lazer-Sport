@@ -123,6 +123,22 @@ def _imagem_json(i):
     }
 
 
+def imagens_da_sala(projeto_id, doc, rota):
+    """{id: endereço} das imagens que o documento usa na parede ou num adesivo, só as deste projeto. `rota(id)` dá o endereço."""
+    usadas = regras.imagens_usadas(doc)
+    if not usadas or not projeto_id:
+        return {}
+    return {pk: rota(pk) for pk in ImagemArquiteto.objects.filter(projeto_id=projeto_id, pk__in=usadas).exclude(tipo=ImagemArquiteto.Tipo.VIDEO).values_list("pk", flat=True)}
+
+
+def _so_imagens_daqui(doc, projeto_id):
+    """A parede e o adesivo só mostram imagem do próprio projeto: a de outro, ou a que já foi apagada, sai do documento."""
+    usadas = regras.imagens_usadas(doc)
+    if usadas:
+        regras.tirar_imagens_de_fora(doc, ImagemArquiteto.objects.filter(projeto_id=projeto_id, pk__in=usadas).exclude(tipo=ImagemArquiteto.Tipo.VIDEO).values_list("pk", flat=True))
+    return doc
+
+
 def entregar(arquivo, nome="", *, baixar=False, publico=False):
     """Um arquivo do cofre: nunca guardado em cache de terceiros nem aberto como página (`publico`: a capa do que está no site)."""
     if not arquivo:
@@ -226,7 +242,27 @@ class ArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredMixin, V
             nome=f"{p.nome} (cópia)"[:140], cliente=p.cliente, cliente_nome=p.cliente_nome, local=p.local, dados=p.dados, resumo=p.resumo,
             criado_por=request.user, atualizado_por=request.user,
         )
+        self._copiar_imagens(p, novo, request.user)
         return self.sucesso(request, "Cópia criada.", url=reverse("arquiteto_projeto", args=[novo.pk]))
+
+    @staticmethod
+    def _copiar_imagens(de, para, quem):
+        """As imagens que estão nas paredes e nos adesivos vão junto na cópia: cada projeto só mostra as dele."""
+        usadas, novas = regras.imagens_usadas(de.dados), {}
+        if not usadas:
+            return
+        for i in ImagemArquiteto.objects.filter(projeto=de, pk__in=usadas).exclude(tipo=ImagemArquiteto.Tipo.VIDEO):
+            try:
+                with i.arquivo.open("rb") as aberto:
+                    conteudo = ContentFile(aberto.read())
+            except OSError:
+                continue
+            copia = ImagemArquiteto(projeto=para, tipo=i.tipo, legenda=i.legenda, largura=i.largura, altura=i.altura, leitura=i.leitura, enviado_por=quem)
+            copia.arquivo.save("imagem." + i.arquivo.name.rsplit(".", 1)[-1], conteudo, save=False)
+            copia.save()
+            novas[i.pk] = copia.pk
+        para.dados = regras.tirar_imagens_de_fora(regras.trocar_imagens(para.dados, novas), novas.values())
+        para.save(update_fields=["dados"])
 
     def acao_situacao(self, request):
         p = self._projeto(request)
@@ -317,6 +353,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
     # ------------------------------------------------------------ guardar
     def acao_salvar(self, request):
         doc, bruto = _documento(request)
+        _so_imagens_daqui(doc, self.pk)
         edicao = int(regras.numero(request.POST.get("edicao"), 0, 2_000_000_000))
         campos = {"dados": doc, "resumo": regras.resumo_do_documento(doc, _json_do_pedido(request, "resumo")), "edicao": F("edicao") + 1, "atualizado_por": request.user, "atualizado": timezone.now()}
         # só grava em cima da edição que a pessoa abriu: a aba esquecida não apaga o trabalho novo
@@ -498,6 +535,8 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         arquivos = request.FILES.getlist("arquivos")[:12]
         if not arquivos:
             raise ErroDeFormulario("Escolha pelo menos uma imagem.")
+        # a que vai para a parede ou vira adesivo (editor-paredes.js): guarda o fundo transparente e não se mistura com as fotos do lugar
+        para_colar = tipo == ImagemArquiteto.Tipo.FOTO and request.POST.get("para") == "adesivo"
         projeto = get_object_or_404(ProjetoArquiteto.objects.only("pk"), pk=self.pk)
         prontas = []
         for arquivo in arquivos:
@@ -511,7 +550,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
                 pronto = ContentFile(arquivo.read(), name="video" + extensao)
             else:
                 try:
-                    pronto = fotos_do_espaco.preparar_imagem(arquivo, "foto.jpg")
+                    pronto = fotos_do_espaco.preparar_imagem(arquivo, "foto.jpg", transparencia=para_colar)
                 except fotos_do_espaco.ImagemInvalida as erro:
                     raise ErroDeFormulario(str(erro)) from erro
                 from PIL import Image
@@ -519,7 +558,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
                 with Image.open(pronto) as aberta:
                     largura, altura = aberta.size
                 pronto.seek(0)
-            imagem = ImagemArquiteto(projeto=None if geral else projeto, tipo=tipo, legenda=regras.texto(request.POST.get("legenda"), 160), largura=largura, altura=altura, enviado_por=request.user)
+            imagem = ImagemArquiteto(projeto=None if geral else projeto, tipo=tipo, legenda=regras.texto(request.POST.get("legenda"), 160), largura=largura, altura=altura, leitura={"adesivo": True} if para_colar else {}, enviado_por=request.user)
             imagem.arquivo.save(pronto.name, pronto, save=False)
             imagem.save()
             prontas.append(imagem)
@@ -573,7 +612,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         except ia.IAIndisponivel as erro:
             return self._falhou(request, erro, "responder")
         ids, familias, blocos = ia.alvos_da_situacao(situacao)
-        operacoes, fora = ia.limpar_operacoes(resposta.get("operacoes"), ids, catalogo, familias, blocos, [c["id"] for c in colecao])
+        operacoes, fora = ia.limpar_operacoes(resposta.get("operacoes"), ids, catalogo, familias, blocos, [c["id"] for c in colecao], ia.adesivos_da_situacao(situacao))
         if fora:
             log.info("Arquiteto: %s operação(ões) da IA descartadas", fora)
         texto = regras.texto(resposta.get("fala"), 1500)
@@ -801,8 +840,8 @@ class CapaArquitetoView(_EquipeDoProjeto, View):
 PROGRAMA_DO_WINDOWS = Path(__file__).resolve().parent / "arquiteto" / "programa" / "Arquiteto-3D.exe"
 
 
-class ProgramaArquitetoView(_EquipeDoProjeto, View):
-    """O Arquiteto 3D para Windows (ferramentas/arquiteto): a janela própria e a ponte com o Blender do computador."""
+class ProgramaArquitetoView(GestorInternoRequiredMixin, View):
+    """O Arquiteto 3D para Windows (ferramentas/arquiteto): a janela própria e a ponte com o Blender do computador. Baixa quem projeta."""
 
     def get(self, request):
         if not PROGRAMA_DO_WINDOWS.is_file():
@@ -866,6 +905,7 @@ class ProjetoProducaoView(RespostaJSONMixin, _SemTabela, EstoqueInternoRequiredM
                 "nome": r.projeto.nome, "cliente": r.projeto.cliente_texto, "local": r.projeto.local, "revisao": _revisao_json(r), "ultima": r.projeto.revisao, "situacao": r.projeto.situacao,
                 "documento": r.dados, "catalogo": {**catalogo, "repertorio": [], "itens": [i for i in catalogo["itens"] if str(i["id"]) in usados]},
                 "criados": _objetos_criados(_refs_criadas(r.dados)), "feitos": [_feito_json(f) for f in r.processos.select_related("feito_por")],
+                "imagens_da_sala": imagens_da_sala(r.projeto_id, r.dados, lambda i: reverse("arquiteto_arquivo", args=[i])),
             },
         })
 

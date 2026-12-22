@@ -25,6 +25,8 @@ export async function carregarBibliotecas(dados) {
   return { T, efeitos, utilidades, ambiente, cores3d, familias: gerador.familiasDaCor, maquinas: maquinas.criarMaquinas, pasta, carregarGlb: (url) => { if (!guardados.has(url)) guardados.set(url, gltf.loadAsync(url)); return guardados.get(url); } };
 }
 
+/** O fundo de toda foto (capa, ideias, cartaz, link): claro e quente, com o clarão embaixo da sala; `fundo: null` deixa o da tela. */
+export const FUNDO_DA_FOTO = ["#fbe6cf", "#fffaf2"];
 export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", luzDoChao = null, sombras = true, nivel = null } = {}) {
   const { T } = libs;
   const renderer = new T.WebGLRenderer({ canvas: tela, antialias: true, preserveDrawingBuffer: false });
@@ -34,10 +36,11 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
   const cena = new T.Scene(); cena.background = new T.Color(fundo);
   cena.environment = estudio(T, renderer); cena.environmentIntensity = 0.5;
   const ceu = new T.HemisphereLight(...LUZES.ceu), sol = new T.DirectionalLight(LUZES.sol), apoio = new T.DirectionalLight(LUZES.apoio); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.radius = 3.2; sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.025; cena.add(ceu, sol, sol.target, apoio, apoio.target);
-  const mesa = new T.Mesh(new T.CircleGeometry(300, 48), new T.MeshBasicMaterial({ color: fundo, toneMapped: false })); mesa.rotation.x = -Math.PI / 2; mesa.position.y = -0.04; cena.add(mesa);
+  const mesa = new T.Mesh(new T.CircleGeometry(300, 48), new T.MeshBasicMaterial({ color: fundo, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 40 })); mesa.rotation.x = -Math.PI / 2; mesa.position.y = -0.04; cena.add(mesa);
   // o chão de estúdio: um clarão redondo embaixo da sala, que some no fundo
   const roda = document.createElement("canvas"); roda.width = roda.height = 256; const clarao = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: new T.CanvasTexture(roda), transparent: true, depthWrite: false, toneMapped: false })); clarao.material.map.colorSpace = T.SRGBColorSpace; clarao.rotation.x = -Math.PI / 2; clarao.position.y = -0.035; clarao.userData.semToque = true; cena.add(clarao);
-  function pintarFundo(cor, luzDoChao) { cena.background.set(cor); mesa.material.color.set(cor); const q = roda.getContext("2d"), k = new T.Color(luzDoChao || cor), rgba = (a) => `rgba(${Math.round(255 * k.clone().convertLinearToSRGB().r)},${Math.round(255 * k.clone().convertLinearToSRGB().g)},${Math.round(255 * k.clone().convertLinearToSRGB().b)},${a})`, r = q.createRadialGradient(128, 128, 0, 128, 128, 128); for (const [p, a] of [[0, 1], [0.35, 0.86], [0.6, 0.42], [0.82, 0.12], [1, 0]]) r.addColorStop(p, rgba(a)); q.clearRect(0, 0, 256, 256); q.fillStyle = r; q.fillRect(0, 0, 256, 256); clarao.material.map.needsUpdate = true; }
+  let pintado = [fundo, luzDoChao];
+  function pintarFundo(cor, luzDoChao) { pintado = [cor, luzDoChao]; cena.background.set(cor); mesa.material.color.set(cor); const q = roda.getContext("2d"), k = new T.Color(luzDoChao || cor), rgba = (a) => `rgba(${Math.round(255 * k.clone().convertLinearToSRGB().r)},${Math.round(255 * k.clone().convertLinearToSRGB().g)},${Math.round(255 * k.clone().convertLinearToSRGB().b)},${a})`, r = q.createRadialGradient(128, 128, 0, 128, 128, 128); for (const [p, a] of [[0, 1], [0.35, 0.86], [0.6, 0.42], [0.82, 0.12], [1, 0]]) r.addColorStop(p, rgba(a)); q.clearRect(0, 0, 256, 256); q.fillStyle = r; q.fillRect(0, 0, 256, 256); clarao.material.map.needsUpdate = true; }
   pintarFundo(fundo, luzDoChao);
   const mundo = new T.Group(), ajudas = new T.Group(); cena.add(mundo, ajudas);
   // a luz de apresentação (luz.js): o nível cai sozinho se a placa não aguenta, e parado volta ao mais alto
@@ -118,18 +121,21 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
 
   /* ------------------------------------------------ a pé */
   function mudarModo(m) { if (m === modo) return; if (m !== "volta") desfocar(); modo = m; const teto = mundo.getObjectByName("teto"); void teto; ajudas.visible = m !== "pe"; tamanho(); sujo = true; }
-  function entrarAPe({ x, z, giro = 0, eLivre, olho = 1.6 }) { Object.assign(pe, { x, z, giro, inclinacao: -0.05, eLivre, olho, filme: null, manche: [0, 0] }); pe.teclas.clear(); mudarModo("pe"); }
+  function entrarAPe({ x, z, giro = 0, eLivre, olho = 1.6, chaoEm = null, piso = 0 }) { Object.assign(pe, { x, z, giro, inclinacao: -0.05, eLivre, olho: chaoEm ? pe.olho : olho, chaoEm, piso, filme: null, manche: [0, 0] }); pe.teclas.clear(); mudarModo("pe"); }
   function sairDoPe() { pe.filme = null; pe.teclas.clear(); mudarModo("volta"); }
   /** Toca a rota do passeio (passeio.js). `aoAndar(quadro, total)`, `aoFim()`. */
   function tocar(rota, { aoAndar, aoFim, de = 0 } = {}) { pe.filme = { rota, i: de, t: performance.now(), aoAndar, aoFim, parado: false }; if (modo !== "pe") mudarModo("pe"); sujo = true; }
-  function quadroDoFilme(q) { pe.x = q.x; pe.z = q.z; const dx = q.alvo[0] - q.x, dz = q.alvo[2] - q.z, h = Math.hypot(dx, dz) || 1; pe.giro = Math.atan2(dx, dz); pe.inclinacao = limitar(Math.atan2(q.alvo[1] - pe.olho, h), -0.6, 0.5); }
+  function quadroDoFilme(q) { pe.x = q.x; pe.z = q.z; if (q.y !== undefined) { pe.olho = q.y; pe.piso = q.piso || 0; } const dx = q.alvo[0] - q.x, dz = q.alvo[2] - q.z, h = Math.hypot(dx, dz) || 1; pe.giro = Math.atan2(dx, dz); pe.inclinacao = limitar(Math.atan2(q.alvo[1] - pe.olho, h), -0.6, 0.5); }
   function passoAPe(dt) {
     const f = pe.filme;
-    if (f) { if (f.parado) return false; f.i += dt * f.rota.fps; const n = f.rota.quadros.length; if (f.i >= n - 1) { quadroDoFilme(f.rota.quadros[n - 1]); pe.filme = null; if (f.aoFim) f.aoFim(); return true; } const i = Math.floor(f.i), a = f.rota.quadros[i], b = f.rota.quadros[i + 1], t = f.i - i; quadroDoFilme({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, alvo: a.alvo.map((v, k) => v + (b.alvo[k] - v) * t) }); if (f.aoAndar) f.aoAndar(f.i, n, a.parada); return true; }
+    if (f) { if (f.parado) return false; f.i += dt * f.rota.fps; const n = f.rota.quadros.length; if (f.i >= n - 1) { quadroDoFilme(f.rota.quadros[n - 1]); pe.filme = null; if (f.aoFim) f.aoFim(); return true; } const i = Math.floor(f.i), a = f.rota.quadros[i], b = f.rota.quadros[i + 1], t = f.i - i; quadroDoFilme({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, y: a.y === undefined ? undefined : a.y + (b.y - a.y) * t, piso: a.piso, alvo: a.alvo.map((v, k) => v + (b.alvo[k] - v) * t) }); if (f.aoAndar) f.aoAndar(f.i, n, a.parada); return true; }
     const T0 = pe.teclas, frente = (T0.has("w") || T0.has("arrowup") ? 1 : 0) - (T0.has("s") || T0.has("arrowdown") ? 1 : 0) + pe.manche[1], lado = (T0.has("d") ? 1 : 0) - (T0.has("a") ? 1 : 0), vira = (T0.has("arrowleft") || T0.has("q") ? 1 : 0) - (T0.has("arrowright") || T0.has("e") ? 1 : 0) - pe.manche[0] * 0.9;
-    if (!frente && !lado && !vira) return false;
-    pe.giro += vira * dt * 1.7; const v = (T0.has("shift") ? 3.4 : 1.9) * dt, sx = Math.sin(pe.giro), cx = Math.cos(pe.giro), dx = (sx * frente - cx * lado) * v, dz = (cx * frente + sx * lado) * v, ok = pe.eLivre || (() => true), preso = !ok(pe.x, pe.z);
+    // a altura do olho segue o piso (passeio.js): sobe a escada, anda no andar de cima e desce, sem tranco
+    const assenta = () => { if (!pe.chaoEm) return false; const d = pe.piso + (pe.piso > 0.62 ? 1.18 : 1.6) - pe.olho; if (Math.abs(d) < 0.004) return false; pe.olho += d * Math.min(1, dt * 7); return true; };
+    if (!frente && !lado && !vira) return assenta();
+    pe.giro += vira * dt * 1.7; const v = (T0.has("shift") ? 3.4 : 1.9) * dt, sx = Math.sin(pe.giro), cx = Math.cos(pe.giro), dx = (sx * frente - cx * lado) * v, dz = (cx * frente + sx * lado) * v, ok = pe.chaoEm ? (x, z) => pe.chaoEm(x, z, pe.piso) !== null : pe.eLivre || (() => true), preso = !ok(pe.x, pe.z);
     if (preso || ok(pe.x + dx, pe.z + dz)) { pe.x += dx; pe.z += dz; } else if (ok(pe.x + dx, pe.z)) pe.x += dx; else if (ok(pe.x, pe.z + dz)) pe.z += dz;
+    if (pe.chaoEm) { const y = pe.chaoEm(pe.x, pe.z, pe.piso, true); if (y !== null) pe.piso = y; assenta(); }
     return true;
   }
 
@@ -143,7 +149,7 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
     for (const a of raio.intersectObjects(so || (ajudas.visible ? [ajudas, mundo] : [mundo]), true)) {
       let o = a.object, visivel = true; const r = { ponto: a.point, objeto: a.object }; if (a.object.name === "teto" || a.object.name === "luminarias" || a.object.userData.semToque) continue;
       for (let p = o; p; p = p.parent) if (!p.visible) visivel = false; if (!visivel) continue;
-      if (a.object.userData.parede !== undefined) r.parede = a.object.userData.parede; if (a.object.userData.piso) r.piso = true; if (a.object.userData.obstaculo) r.obstaculo = a.object.userData.obstaculo;
+      if (a.object.userData.parede !== undefined) r.parede = a.object.userData.parede; if (a.object.userData.piso) r.piso = true; const ad = a.object.userData.adesivo; if (ad) { r.adesivo = ad; if (ad.onde === "parede") r.parede = ad.i; else if (ad.onde === "piso") r.piso = true; } if (a.object.userData.obstaculo) r.obstaculo = a.object.userData.obstaculo;
       while (o && o !== mundo && o !== ajudas) { if (o.userData.alca) { r.alca = o.userData.alca; return r; } if (o.userData.peca && r.peca === undefined) r.peca = o.userData.peca; if (o.userData.id) { r.id = o.userData.id; r.grupo = o; break; } o = o.parent; }
       return r;
     }
@@ -152,6 +158,8 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
   const chao = new T.Plane(new T.Vector3(0, 1, 0), 0);
   /** Onde o ponteiro toca o plano de altura y: [x, z] ou null. */
   function noChao(e, y = 0) { raio.setFromCamera(new T.Vector2(...noQuadro(e)), ativa()); chao.constant = -y; const p = raio.ray.intersectPlane(chao, v3); return p ? [p.x, p.z] : null; }
+  /** Onde o ponteiro toca a parede `l` (um lado da sala): [x, y, z] ou null. */
+  function noLado(e, l) { const n = new T.Vector3(l.n[0], 0, l.n[1]), plano = new T.Plane().setFromNormalAndCoplanarPoint(n, new T.Vector3(l.a[0], 0, l.a[1])); raio.setFromCamera(new T.Vector2(...noQuadro(e)), ativa()); const q = raio.ray.intersectPlane(plano, v3); return q ? [q.x, q.y, q.z] : null; }
   function deslizar(dx, dy) { if (modo === "planta") { const k = (vista.distancia * 0.36) / livres().h; vista.alvo.x -= dx * k; vista.alvo.z -= dy * k; return; } const k = (vista.distancia * 2 * Math.tan(20 * RAD)) / alt, s = Math.sin(vista.giro), c = Math.cos(vista.giro), f = Math.max(0.35, Math.sin(vista.inclinacao)); vista.alvo.x -= c * dx * k + (s * dy * k) / f; vista.alvo.z -= -s * dx * k + (c * dy * k) / f; }
   tela.addEventListener("pointerdown", (e) => { tela.setPointerCapture(e.pointerId); dedos.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); andou = 0; viagem = null; if (dedos.size > 1) { if (preso && ouvir.fim) ouvir.fim(e, true); preso = false; return; } preso = modo !== "pe" && e.button === 0 && !e.altKey && !!(ouvir.inicio && ouvir.inicio(e)); });
   tela.addEventListener("pointermove", (e) => {
@@ -179,25 +187,32 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
   function porNomes(lista) { if (!camadaNomes) return; camadaNomes.textContent = ""; nomes = lista.map((n) => { const e = document.createElement("span"); e.className = "aq-rotulo" + (n.classe ? " " + n.classe : ""); e.append(n.texto); if (n.sub) { const m = document.createElement("small"); m.textContent = n.sub; e.append(m); } camadaNomes.append(e); return { ...n, e, w: 0, h: 0 }; }); for (const n of nomes) { n.w = n.e.offsetWidth; n.h = n.e.offsetHeight; } sujo = true; }
   function ajeitarNomes() {
     if (!camadaNomes || !nomes.length) return; const c = ativa(), postos = [], ordem = []; for (const n of nomes) { v3.copy(n.p).project(c); ordem.push([n.forte ? -1 : n.p.distanceTo(c.position), v3.x, v3.y, v3.z, n]); } ordem.sort((a, b) => a[0] - b[0]);
-    for (const [, x, y, z, n] of ordem) { const px = ((x + 1) / 2) * larg, py = ((1 - y) / 2) * alt, a = { x0: px - n.w / 2 - 3, x1: px + n.w / 2 + 3, y0: py - n.h - 2, y1: py + 2 }, ok = z < 1 && px > 0 && px < larg && py > 0 && py < alt && !(n.id && escondidos.some((g) => g.userData.id === n.id)) && (n.forte || !postos.some((q) => a.x0 < q.x1 && a.x1 > q.x0 && a.y0 < q.y1 && a.y1 > q.y0)); if (ok) postos.push(a); n.e.style.visibility = ok ? "visible" : "hidden"; if (ok) n.e.style.transform = `translate(${Math.round(px - n.w / 2)}px, ${Math.round(py - n.h)}px)`; }
+    // a etiqueta que cairia debaixo de um painel ou fora da tela encosta na beira livre; a que está longe demais some
+    const na = modo === "pe" ? { esq: 0, dir: 0, topo: 0, baixo: 0 } : margens, dentro = (v, a, b, sobra) => { const q = a < b ? Math.max(a, Math.min(b, v)) : v; return Math.abs(q - v) <= sobra ? q : NaN; };
+    for (const [, x, y, z, n] of ordem) { const px = dentro(((x + 1) / 2) * larg, na.esq + n.w / 2 + 6, larg - na.dir - n.w / 2 - 6, n.w / 2 + 60); let py = dentro(((1 - y) / 2) * alt, na.topo + n.h + 4, alt - na.baixo - 4, n.h + 30); const bate = (a) => postos.some((q) => a.x0 < q.x1 && a.x1 > q.x0 && a.y0 < q.y1 && a.y1 > q.y0);
+      // a etiqueta que não pode sumir (`foge`) sobe ou desce até o lugar livre mais perto
+      if (n.foge) for (const s of [0, -1, 1, -2, 2, -3, 3]) { const t = py + s * (n.h + 5); if (!bate({ x0: px - n.w / 2 - 3, x1: px + n.w / 2 + 3, y0: t - n.h - 2, y1: t + 2 })) { py = t; break; } }
+      const a = { x0: px - n.w / 2 - 3, x1: px + n.w / 2 + 3, y0: py - n.h - 2, y1: py + 2 }, ok = z < 1 && px > 0 && px < larg && py > 0 && py < alt && !(n.id && escondidos.some((g) => g.userData.id === n.id)) && (n.forte || !bate(a)); if (ok) postos.push(a); n.e.style.visibility = ok ? "visible" : "hidden"; if (ok) n.e.style.transform = `translate(${Math.round(px - n.w / 2)}px, ${Math.round(py - n.h)}px)`; }
   }
 
   /* ------------------------------------------------ a luz e o laço */
   function iluminar(sala, { escuro = false } = {}) {
     clarao.position.set((sala.x0 + sala.x1) / 2, -0.035, (sala.z0 + sala.z1) / 2); clarao.scale.setScalar(Math.hypot(sala.x1 - sala.x0, sala.z1 - sala.z0) * 2.7);
-    const w = sala.x1 - sala.x0, d = sala.z1 - sala.z0, r = Math.hypot(w, d) / 2 + 1.5, cx = (sala.x0 + sala.x1) / 2, cz = (sala.z0 + sala.z1) / 2; sol.position.set(cx + r * 0.55, r * 1.5 + 6, cz + r * 0.8); sol.target.position.set(cx, 0, cz); const c = sol.shadow.camera; c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = r * 4 + 20; c.updateProjectionMatrix();
-    apoio.position.set(cx - r, r * 0.9 + 3, cz + r * 1.2); apoio.target.position.set(cx, 0, cz);
+    const w = sala.x1 - sala.x0, d = sala.z1 - sala.z0, r = Math.hypot(w, d) / 2 + 1.5, cx = (sala.x0 + sala.x1) / 2, cz = (sala.z0 + sala.z1) / 2; sol.position.set(cx + r * 0.6, r * 1.2 + 5, cz + r * 0.9); sol.target.position.set(cx, 0, cz); const c = sol.shadow.camera; c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = r * 4 + 20; c.updateProjectionMatrix();
+    apoio.position.set(cx + r * 0.7, r * 0.45 + 3, cz + r * 1.5); apoio.target.position.set(cx, 0, cz);
     const f = LUZES[escuro ? "escura" : "clara"]; ceu.intensity = f.ceu; sol.intensity = f.sol; apoio.intensity = f.apoio; cena.environmentIntensity = f.estudio; if (luz) mundo.traverse((m) => { if (m.userData.piso) luz.reflexo.piso(m); }); raioDaSala = Math.max(w, d); renderer.shadowMap.needsUpdate = true; sujo = true;
   }
-  const vida = criarVida(T, mundo); let nivelVivo = 2, custosos = 0;
+  const vida = criarVida(T, mundo); let nivelVivo = 2, custosos = 0, desenhouVida = false, tampado = false, olhada = 0;
+  /** Com uma janela aberta por cima, a cena espera: o computador fica livre para as fotos e as folhas. */
+  const coberta = () => { if (olhada++ % 12 === 0) tampado = !!document.querySelector(".aq-janela-fundo, .modal.show"); return tampado; };
   const aCadaQuadro = new Set(); let antes = performance.now(), vivo = true, sombraEm = 0;
   function quadro(agora) {
     if (!vivo) return; requestAnimationFrame(quadro); const real = (agora - antes) / 1000, dt = Math.min(0.1, real); antes = agora;
-    if (document.hidden) return; for (const f of aCadaQuadro) if (f(dt, agora)) sujo = true;
+    if (document.hidden) { desenhouVida = false; return; } if (desenhouVida) { desenhouVida = false; vida.custou(real); custosos = real > 0.05 ? custosos + 1 : Math.max(0, custosos - 0.25); if (custosos > 6 && nivelVivo > 0) { nivelVivo--; custosos = 0; } } for (const f of aCadaQuadro) if (f(dt, agora)) sujo = true;
     if (sujo || viagem || modo === "pe") { if (modo !== "planta") vida.passo(dt, 0); }
     if (viagem) { const t = limitar((agora - viagem.t0) / viagem.ms, 0, 1); viagem.passo(t); if (t >= 1) viagem = null; sujo = true; } if (modo === "pe" && passoAPe(dt)) sujo = true; if (sujo) { sujo = false; mexeuEm = agora; bonitoEm = 0; const t0 = performance.now(); pintar(nivelMexendo); custo = custo * 0.8 + (performance.now() - t0) * 0.2; if (!fixo && dt > 0.05 && dt < 0.1) lentos++; else lentos = Math.max(0, lentos - 0.34); if (!fixo && lentos > 9 && nivelMexendo > 0) { nivelMexendo--; lentos = 0; } return; }
     // a câmera parada e as coisas vivas: gira, pisca e chove no capricho que o computador aguentar
-    if (modo !== "planta" && !fixo && vida.passo(dt, real)) { custosos = real > 0.05 ? custosos + 1 : Math.max(0, custosos - 0.25); if (custosos > 6 && nivelVivo > 0) { nivelVivo--; custosos = 0; } bonitoEm = 0; mexeuEm = agora; pintar(nivelVivo); return; }
+    if (modo !== "planta" && !fixo && !coberta() && vida.passo(dt, real)) { desenhouVida = true; bonitoEm = 0; mexeuEm = agora; pintar(nivelVivo); return; }
     // parado há um instante: um quadro só, no capricho
     if (!fixo && luz && !bonitoEm && agora - mexeuEm > 160) { bonitoEm = agora; pintar(2); }
   }
@@ -207,13 +222,14 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
   requestAnimationFrame(quadro);
 
   /** Uma imagem da vista de agora (ou de outra), em w x h: devolve um Blob. */
-  async function foto(w = 1600, h = 1000, { tipo = "image/jpeg", qualidade = 0.9, vista: outra = null, modo: outroModo = null } = {}) {
+  async function foto(w = 1600, h = 1000, { tipo = "image/jpeg", qualidade = 0.9, vista: outra = null, modo: outroModo = null, fundo: papel = FUNDO_DA_FOTO } = {}) {
+    const tela0 = pintado; if (papel) pintarFundo(...papel);
     const g = { alvo: vista.alvo.clone(), giro: vista.giro, inclinacao: vista.inclinacao, distancia: vista.distancia }, m = { ...margens }, mo = modo, aj = ajudas.visible, pr = renderer.getPixelRatio(); margens = { esq: 0, dir: 0, topo: 0, baixo: 0 }; if (outroModo) modo = outroModo; ajudas.visible = false; const L = larg, A = alt; larg = w; alt = h; camera.clearViewOffset(); camera.aspect = w / h; camera.updateProjectionMatrix(); if (outra) { const o = typeof outra === "function" ? outra() : outra; Object.assign(vista, { giro: o.giro ?? vista.giro, inclinacao: o.inclinacao ?? vista.inclinacao, distancia: o.distancia ?? vista.distancia }); if (o.alvo) vista.alvo.copy(o.alvo); }
-    renderer.setPixelRatio(1); renderer.setSize(w, h, false); posicionar(); fachadas(); if (luz) { luz.tamanho(w, h, 1); luz.desenhar(ativa(), 2); } else renderer.render(cena, ativa()); const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(tela, 0, 0);
-    larg = L; alt = A; modo = mo; margens = m; ajudas.visible = aj; Object.assign(vista, { giro: g.giro, inclinacao: g.inclinacao, distancia: g.distancia }); vista.alvo.copy(g.alvo); renderer.setPixelRatio(pr); tamanho(); desenhar(); return new Promise((ok) => c.toBlob(ok, tipo, qualidade));
+    renderer.setPixelRatio(1); renderer.setSize(w, h, false); posicionar(); fachadas(); const vinheta = luz && luz.semVinheta; if (luz) { if (papel && modo === "volta") luz.semVinheta = true; luz.tamanho(w, h, 1); luz.desenhar(ativa(), 2); luz.semVinheta = vinheta; } else renderer.render(cena, ativa()); const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(tela, 0, 0);
+    if (papel) pintarFundo(...tela0); larg = L; alt = A; modo = mo; margens = m; ajudas.visible = aj; Object.assign(vista, { giro: g.giro, inclinacao: g.inclinacao, distancia: g.distancia }); vista.alvo.copy(g.alvo); renderer.setPixelRatio(pr); tamanho(); desenhar(); return new Promise((ok) => c.toBlob(ok, tipo, qualidade));
   }
   tamanho();
-  return { T, luz, renderer, cena, /** Liga ou desliga o movimento das coisas; sem nada, diz se está ligado. */ vida(sim) { if (sim !== undefined) { vida.ligar(sim); sujo = true; } return vida.ligada && !vida.cansou; }, temVida: () => vida.tem(), camera, vista, mundo, ajudas, ouvir, pe, aCadaQuadro, acertar, noChao, focar, desfocar, irPara, mostrarTudo, distanciaPara, mudarModo, entrarAPe, sairDoPe, tocar, porNomes, iluminar, foto, tamanho,
+  return { T, luz, renderer, cena, /** Liga ou desliga o movimento das coisas; sem nada, diz se está ligado. */ vida(sim) { if (sim !== undefined) { vida.ligar(sim); sujo = true; } return vida.ligada && !vida.cansou; }, temVida: () => vida.tem(), /** Põe as coisas no instante `t` (segundos): para gravar quadro a quadro. */ noInstante: (t) => { vida.ir(t); sujo = true; }, camera, vista, mundo, ajudas, ouvir, pe, aCadaQuadro, acertar, noChao, noLado, focar, desfocar, irPara, mostrarTudo, distanciaPara, mudarModo, entrarAPe, sairDoPe, tocar, porNomes, iluminar, foto, tamanho,
     get modo() { return modo; }, get foco() { return foco; }, get cameraAtiva() { return ativa(); }, margens(m) { margens = { ...margens, ...m }; tamanho(); if (foco) focar(foco, true, foco.userData.lado || 0); }, pedir(sombra) { if (sombra) renderer.shadowMap.needsUpdate = true; sujo = true; }, fundo(c, luzChao) { pintarFundo(c, luzChao); sujo = true; },
     destruir() { vivo = false; vigia.disconnect(); window.removeEventListener("keydown", desce); window.removeEventListener("keyup", sobe); if (luz) luz.soltar(); renderer.dispose(); } };
 }

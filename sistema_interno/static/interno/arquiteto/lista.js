@@ -1,10 +1,17 @@
 /* A lista do Arquiteto 3D: o projeto novo (com a sala desenhada enquanto se digita) e as ações de cada um. */
 import { criarPedido, avisar, confirmar } from "./ui.js";
-import { noPrograma } from "./programa.js";
+import { noPrograma, programaAberto, programaVelho, blenderChegando } from "./programa.js";
 
 const numero = (v) => parseFloat(String(v).replace(",", ".")) || 0;
+/** Dentro do programa, o convite vira o aviso do Blender que está chegando (ou da versão nova) e some quando está tudo pronto. */
+async function dentroDoPrograma(oferta) {
+  oferta.hidden = true; const titulo = oferta.querySelector("strong"), texto = oferta.querySelector("p"), link = oferta.querySelector("a");
+  for (;;) { const r = await programaAberto(); if (!oferta.isConnected || !r) return; if (programaVelho(r)) { titulo.textContent = "Tem uma versão nova do Arquiteto 3D"; texto.textContent = "Baixe, feche esta janela e abra a nova: ela já traz o Blender junto."; oferta.hidden = false; return; } if (!blenderChegando(r)) { oferta.hidden = true; return; } titulo.textContent = "Preparando o Blender"; texto.textContent = r.trazendo.texto; link.hidden = true; oferta.hidden = false; await new Promise((q) => setTimeout(q, 1500)); }
+}
 export function iniciar(raiz) {
-  if (raiz.dataset.pronto) return; raiz.dataset.pronto = "1"; const oferta = raiz.querySelector("#aqlPrograma"); if (noPrograma() && oferta) oferta.hidden = true;
+  if (raiz.dataset.pronto) return; raiz.dataset.pronto = "1"; const oferta = raiz.querySelector("#aqlPrograma"); if (noPrograma() && oferta) dentroDoPrograma(oferta);
+  // capa que não abre dá lugar ao desenho de quem ainda não tem capa
+  const semCapa = (img) => { const s = document.createElement("span"); s.className = "aql-sem-capa"; s.innerHTML = '<i class="bi bi-bounding-box-circles" aria-hidden="true"></i>'; img.replaceWith(s); }; for (const img of raiz.querySelectorAll(".aql-capa img")) { if (img.complete && img.currentSrc && !img.naturalWidth) semCapa(img); else img.addEventListener("error", () => semCapa(img), { once: true }); }
   const pedir = criarPedido(raiz.dataset.url, raiz.querySelector("[name=csrfmiddlewaretoken]").value), form = raiz.querySelector("#aqlNovo"), svg = raiz.querySelector("#aqlPrevia"), pedido = new URLSearchParams(location.search).get("pedido");
   function desenhar() {
     // a sala em perspectiva simples: o piso, as duas paredes do fundo e as cotas

@@ -12,12 +12,22 @@ if not exist "projeto.glb" (
   exit /b 1
 )
 set "BL="
-for /d %%D in ("%ProgramFiles%\Blender Foundation\Blender*") do if exist "%%D\blender.exe" set "BL=%%D\blender.exe"
+if exist "%ProgramFiles%\Blender Foundation" (
+  pushd "%ProgramFiles%\Blender Foundation"
+  for /d %%D in (Blender*) do if exist "%%~fD\blender.exe" set "BL=%%~fD\blender.exe"
+  popd
+)
+if exist "%LOCALAPPDATA%\LazerSportArquiteto\blender" (
+  pushd "%LOCALAPPDATA%\LazerSportArquiteto\blender"
+  for /d %%D in (?.*) do if exist "%%~fD\blender.exe" set "BL=%%~fD\blender.exe"
+  popd
+)
 if not defined BL if exist "%ProgramFiles(x86)%\Steam\steamapps\common\Blender\blender.exe" set "BL=%ProgramFiles(x86)%\Steam\steamapps\common\Blender\blender.exe"
 if not defined BL for /f "delims=" %%P in ('where blender 2^>nul') do if not defined BL set "BL=%%P"
 if not defined BL (
   echo.
-  echo  O Blender nao esta instalado neste computador. Ele e gratis:
+  echo  Falta o Blender. O programa Arquiteto 3D para Windows ja vem com ele.
+  echo  Ou instale so o Blender, que e gratis:
   echo  https://www.blender.org/download/
   echo  Instale e abra este arquivo de novo.
   echo.
@@ -31,9 +41,10 @@ echo  1 = Abrir o projeto no Blender
 echo  2 = Tirar as fotos realistas
 echo  3 = Fotos e filme do passeio (demora bastante)
 echo.
-choice /c 123 /n /m " Escolha 1, 2 ou 3: "
-if errorlevel 3 ( "!BL!" -b --python montar_no_blender.py -- --fotos --filme & goto fim )
-if errorlevel 2 ( "!BL!" -b --python montar_no_blender.py -- --fotos & goto fim )
+set "OQUE="
+set /p "OQUE= Digite 1, 2 ou 3 e tecle Enter: "
+if "!OQUE:~0,1!"=="3" ( "!BL!" -b --python montar_no_blender.py -- --fotos --filme & goto fim )
+if "!OQUE:~0,1!"=="2" ( "!BL!" -b --python montar_no_blender.py -- --fotos & goto fim )
 start "" "!BL!" --python montar_no_blender.py
 exit /b 0
 :fim

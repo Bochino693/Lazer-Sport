@@ -10,7 +10,7 @@
        chao   é para o piso;  liso: sem o contorno branco de adesivo
    Uma arte por linha de começo: o cadastro do servidor é conferido por ela.
    ====================================================================== */
-import { E, R, P, S, M, G, C, N, TINTA } from "./adesivos-pena.js";
+import { E, R, P, S, M, G, TINTA } from "./adesivos-pena.js";
 
 const RISO = "#6b3a2e";
 /** O bicho sentado de frente: o corpo, a barriga e os pés. A cabeça vem depois, de cada um. */
@@ -181,7 +181,7 @@ export const VIVOS = {
   ciclope: { nome: "Monstrinho de um olho", fam: "monstros", w: 96, h: 112, m: 0.8, cores: [2, 1, 4, 3], temas: "*", pinta(p, [a, b, c, d]) {
     p.par(() => { p.m("M10 -36C10 -46 16 -50 20 -52", a, 6); p.v(E(21, -52, 5.4), c); p.v(R(8, 38, 14, 16, 6), a); p.f(E(16, 52, 8, 4), d); p.m("M30 4C42 0 46 -8 42 -16", a, 10); }); const corpo = "M0 -42C26 -42 34 -20 34 2C34 26 34 44 0 44C-34 44 -34 26 -34 2C-34 -20 -26 -42 0 -42Z"; p.v(corpo, a); p.c(corpo, () => { for (const [x, y, q] of [[-26, 26, 6], [-16, 37, 4], [26, 30, 7], [28, 14, 3.6], [15, 39, 3], [-29, 12, 3]]) p.f(E(x, y, q), b, 0.9); }); p.O(0, -12, 19, b, [0, 1.6]); p.t("M-16 -32Q0 -40 16 -32", p.tom(a, -0.4), 3.4); p.bo(0, 14, 26, "aberta"); p.f(P([[-3.4, 16], [3.4, 16], [2.6, 22], [-2.6, 22]], 1), "#ffffff"); p.bl(24, 10, 5);
   } },
-  compridao: { nome: "Monstrinho comprido", fam: "monstros", w: 68, h: 130, m: 0.6, cores: [1, 4, 0, 2], temas: "*", pinta(p, [a, b, c, d]) {
+  compridao: { nome: "Monstrinho comprido", fam: "monstros", w: 68, h: 130, m: 0.6, cores: ["#8a63e8", 2, 1, 4], temas: "*", pinta(p, [a, b, c, d]) {
     p.par(() => { p.m("M8 54V60", a, 10); p.v(E(12, 61, 10, 4), b, { s: 0.4 }); }); const corpo = "M-24 -30C-24 -52 -12 -62 0 -62C12 -62 24 -52 24 -30V34C24 50 14 56 0 56C-14 56 -24 50 -24 34Z"; p.v(corpo, a); p.c(corpo, () => { for (const y of [6, 20, 34, 48]) p.f(`M-30 ${y}Q0 ${y + 9} 30 ${y}V${y + 6}Q0 ${y + 15} -30 ${y + 6}Z`, b, 0.95); }); p.v(corpo, "rgba(255,255,255,0)", { esc: 0.18, l: 0.5 }); p.par(() => { p.v("M12 -56C14 -66 24 -66 24 -58C22 -54 20 -52 20 -48Z", c); p.m("M22 6C34 12 34 22 28 28", a, 7); }); for (const [x, y, q] of [[-10, -36, 7.4], [9, -38, 8.6], [0, -51, 5.6]]) p.O(x, y, q, d, [0, 1]); p.bo(0, -22, 26, "riso", TINTA, 2.6); p.f(P([[-7, -18.6], [-2, -16.8], [-5.4, -12.4]], 0.8), "#ffffff"); p.f(P([[3, -16.8], [8, -18.8], [6.6, -12.4]], 0.8), "#ffffff");
   } },
   fantasminha: { nome: "Fantasminha", fam: "monstros", w: 90, h: 104, m: 0.6, cores: ["#ffffff", 0, 1], temas: "*", pinta(p, [a, b, c]) {
@@ -194,4 +194,3 @@ export const VIVOS = {
     p.par(() => { p.v("M24 -4C36 -26 52 -32 60 -28C56 -22 58 -16 60 -10C54 -10 52 -4 52 2C46 0 42 4 40 10C34 6 28 8 24 10Z", b); p.t("M28 0Q42 -16 57 -26M30 4Q44 -4 57 -9", p.tom(b, 0.4), 1.6); p.v("M12 -30C12 -42 20 -46 26 -44C26 -36 24 -30 20 -24Z", c); p.v(E(12, 40, 9, 5), d); }); p.v(M([[-32, -14], [-18, -34], [18, -34], [32, -14], [32, 18], [16, 40], [-16, 40], [-32, 18]]), a); p.f(E(0, 22, 18, 14), p.tom(a, 0.45), 0.8); for (const y of [16, 22, 28]) p.t(`M-9 ${y}Q0 ${y + 3} 9 ${y}`, p.tom(a, 0.05), 1.8); p.O(-11, -14, 10, b, [1, 0.8]); p.O(11, -14, 10, b, [-1, 0.8]); p.bo(0, 1, 18, "aberta"); p.f(P([[-6, 1.6], [-2, 2.2], [-4, 7]], 0.6), "#ffffff"); p.bl(23, -1, 4.6);
   } },
 };
-void C; void N;

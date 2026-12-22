@@ -3,18 +3,18 @@
    de natureza, em papeis.js): camadas com luz e sombra, desenho próprio.
    ====================================================================== */
 import { mistura, claridade, espalhar, claro, escuro } from "./pincel.js";
-import { tinta, doce, verde, nuvem, arvore, flor, varal, poste, pico, estrela, ceu, sol, luaCheia, gramado, predio, toldo, balao, engrenagem, palmeira, folha, cogumelo } from "./papeis.js";
+import { tinta, doce, verde, nuvem, arvore, flor, varal, poste, estrela, ceu, sol, luaCheia, gramado, predio, toldo } from "./papeis.js";
 
 const PI = Math.PI, VOLTA = PI * 2;
-const ceuNoite = (p, r, n = 320, ate = 0.6) => { for (let i = 0; i < n; i++) p.bola(r() * p.L, r() * p.A * ate, 0.004 + r() * r() * 0.014, "#ffffff", 0.3 + r() * 0.65); };
+export const ceuNoite = (p, r, n = 320, ate = 0.6) => { for (let i = 0; i < n; i++) p.bola(r() * p.L, r() * p.A * ate, 0.004 + r() * r() * 0.014, "#ffffff", 0.3 + r() * 0.65); };
 /** Um planeta com faixas, luz e anel. */
-function planeta(p, x, y, R, c, c2, { anel = null, faixas = true } = {}) { const { g } = p, arco = (de, ate) => { g.save(); g.translate(x, y); g.rotate(-0.32); g.scale(1, 0.26); for (const [q, e, k] of [[1.82, 0.2, anel], [1.52, 0.09, claro(anel, 0.4)]]) { g.strokeStyle = k; g.lineWidth = R * e; g.beginPath(); g.arc(0, 0, R * q, de, ate); g.stroke(); } g.restore(); }; p.clarao(x, y, R * 1.9, c, 0.3); if (anel) arco(PI, VOLTA); g.save(); g.beginPath(); g.arc(x, y, R, 0, VOLTA); g.clip(); p.bola(x, y, R, c); if (faixas) for (let k = -4; k < 5; k++) { g.fillStyle = [c2, claro(c, 0.18), escuro(c, 0.1)][(k + 6) % 3]; g.beginPath(); g.ellipse(x, y + k * R * 0.24, R * 1.3, R * (0.06 + 0.05 * ((k + 5) % 2)), -0.2, 0, VOLTA); g.fill(); } else for (const [a, b, q] of [[-0.35, -0.35, 0.22], [0.4, 0.02, 0.17], [-0.12, 0.42, 0.26], [0.15, -0.6, 0.1], [-0.65, 0.12, 0.12], [0.5, 0.5, 0.12]]) { p.bola(x + a * R, y + b * R, q * R, escuro(c, 0.22)); p.bola(x + a * R + q * R * 0.12, y + b * R + q * R * 0.14, q * R * 0.84, claro(c, 0.06)); } p.bola(x, y, R, p.raio(x - R * 0.42, y - R * 0.46, R * 1.75, "rgba(255,255,255,.5)", "rgba(255,255,255,0)", "rgba(6,4,30,.62)", "rgba(6,4,30,.8)")); g.restore(); if (anel) arco(0, PI); }
+export function planeta(p, x, y, R, c, c2, { anel = null, faixas = true } = {}) { const { g } = p, arco = (de, ate) => { g.save(); g.translate(x, y); g.rotate(-0.32); g.scale(1, 0.26); for (const [q, e, k] of [[1.82, 0.2, anel], [1.52, 0.09, claro(anel, 0.4)]]) { g.strokeStyle = k; g.lineWidth = R * e; g.beginPath(); g.arc(0, 0, R * q, de, ate); g.stroke(); } g.restore(); }; p.clarao(x, y, R * 1.9, c, 0.3); if (anel) arco(PI, VOLTA); g.save(); g.beginPath(); g.arc(x, y, R, 0, VOLTA); g.clip(); p.bola(x, y, R, c); if (faixas) for (let k = -4; k < 5; k++) { g.fillStyle = [c2, claro(c, 0.18), escuro(c, 0.1)][(k + 6) % 3]; g.beginPath(); g.ellipse(x, y + k * R * 0.24, R * 1.3, R * (0.06 + 0.05 * ((k + 5) % 2)), -0.2, 0, VOLTA); g.fill(); } else for (const [a, b, q] of [[-0.35, -0.35, 0.22], [0.4, 0.02, 0.17], [-0.12, 0.42, 0.26], [0.15, -0.6, 0.1], [-0.65, 0.12, 0.12], [0.5, 0.5, 0.12]]) { p.bola(x + a * R, y + b * R, q * R, escuro(c, 0.22)); p.bola(x + a * R + q * R * 0.12, y + b * R + q * R * 0.14, q * R * 0.84, claro(c, 0.06)); } p.bola(x, y, R, p.raio(x - R * 0.42, y - R * 0.46, R * 1.75, "rgba(255,255,255,.5)", "rgba(255,255,255,0)", "rgba(6,4,30,.62)", "rgba(6,4,30,.8)")); g.restore(); if (anel) arco(0, PI); }
 /** Tubo de néon aceso num caminho aberto ou fechado. */
-function neon(p, pts, c, e = 0.045, fecha = false) { const { g, k } = p; g.save(); g.shadowColor = c; for (const [b, l, q] of [[0.3, 1.5, tinta(c, 0.55)], [0.12, 1, c], [0, 0.42, "#ffffff"]]) { g.shadowBlur = b * k; p.fio(pts, q, e * l, fecha); } g.restore(); }
-const roda = (n, R, de = 0) => doce(n, (t) => [Math.cos(de + t * VOLTA) * R, Math.sin(de + t * VOLTA) * R]), move = (pts, x, y) => pts.map(([a, b]) => [a + x, b + y]);
-const RAIO = [[0.12, -1], [-0.55, 0.12], [-0.08, 0.12], [-0.22, 1], [0.55, -0.2], [0.06, -0.2], [0.36, -1]];
+export function neon(p, pts, c, e = 0.045, fecha = false) { const { g, k } = p; g.save(); g.shadowColor = c; for (const [b, l, q] of [[0.3, 1.5, tinta(c, 0.55)], [0.12, 1, c], [0, 0.42, "#ffffff"]]) { g.shadowBlur = b * k; p.fio(pts, q, e * l, fecha); } g.restore(); }
+export const roda = (n, R, de = 0) => doce(n, (t) => [Math.cos(de + t * VOLTA) * R, Math.sin(de + t * VOLTA) * R]), move = (pts, x, y) => pts.map(([a, b]) => [a + x, b + y]);
+export const RAIO = [[0.12, -1], [-0.55, 0.12], [-0.08, 0.12], [-0.22, 1], [0.55, -0.2], [0.06, -0.2], [0.36, -1]];
 /** Forma com espessura (letreiro em relevo). */
-function relevo(p, pts, c, fundo, e = 0.08) { for (let i = 6; i > 0; i--) p.forma(pts.map(([x, y]) => [x + (e * i) / 6, y + (e * i) / 6]), escuro(c, 0.42)); const ys = pts.map((q) => q[1]); p.forma(pts, p.dg(Math.min(...ys), Math.max(...ys), claro(c, 0.28), c, escuro(c, 0.12)), fundo, e * 0.32); }
+export function relevo(p, pts, c, fundo, e = 0.08) { for (let i = 6; i > 0; i--) p.forma(pts.map(([x, y]) => [x + (e * i) / 6, y + (e * i) / 6]), escuro(c, 0.42)); const ys = pts.map((q) => q[1]); p.forma(pts, p.dg(Math.min(...ys), Math.max(...ys), claro(c, 0.28), c, escuro(c, 0.12)), fundo, e * 0.32); }
 
 export const PAPEIS_DE_FESTA = {
   castelo: { modulo: 8.4, temas: ["macaron", "doces", "uva", "branco"], pinta(p, { cor, v, claro: cl, r }) {
@@ -94,4 +94,3 @@ export const PAPEIS_DE_FESTA = {
     const c3 = p.curva(A * 0.92, A * 0.012, 3, 1); p.camada(c3, A * 0.89, mato, escuro(mato, 0.26)); gramado(p, c3, mato, r, L * 60, 0.17); for (const x of espalhar(L, 22, r, 0.9)) p.roda(x, 0.2, () => { const y = A * (0.95 + r() * 0.035); p.fio([[0, y], [0, y + 0.14]], escuro(mato, 0.2), 0.014); flor(p, 0, y, A * (0.015 + r() * 0.011), [...v, "#ffffff"][Math.floor(r() * 6)]); });
   } },
 };
-void folha; void cogumelo; void palmeira; void pico; void balao; void engrenagem; void relevo; void planeta;

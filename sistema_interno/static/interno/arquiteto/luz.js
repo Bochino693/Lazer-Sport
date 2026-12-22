@@ -17,8 +17,8 @@ export async function carregarEfeitos(pasta) {
   return Object.fromEntries(n.map((k, i) => [k, m[i][k]]));
 }
 
-/** As luzes da cena: tom quase neutro (a cor é do tema), a sala escura com sol bastante para o brinquedo aparecer. */
-export const LUZES = { ceu: ["#ffffff", "#a79f99"], sol: "#fff3e2", apoio: "#e6ecff", clara: { ceu: 0.78, sol: 1.62, apoio: 0.42, estudio: 0.5 }, escura: { ceu: 0.62, sol: 1.3, apoio: 0.34, estudio: 0.5 } };
+/** As luzes da cena: tom quase neutro (a cor é do tema), o apoio batendo nas paredes para elas não ficarem apagadas perto do piso, a sala escura com sol bastante para o brinquedo aparecer. */
+export const LUZES = { ceu: ["#ffffff", "#a79f99"], sol: "#fff3e2", apoio: "#e6ecff", clara: { ceu: 0.74, sol: 1.46, apoio: 0.86, estudio: 0.5 }, escura: { ceu: 0.6, sol: 1.24, apoio: 0.52, estudio: 0.5 } };
 /** O ambiente que as peças brilhantes refletem: um estúdio com faixas de luz no teto e nas laterais, uma quente e uma fria. */
 export function estudio(T, renderer) {
   const c = new T.Scene(), caixa = new T.BoxGeometry(), pl = (cor, forca, x, y, z, a, b, d) => { const m = new T.Mesh(caixa, new T.MeshBasicMaterial({ color: new T.Color(cor).multiplyScalar(forca) })); m.position.set(x, y, z); m.scale.set(a, b, d); c.add(m); };
@@ -66,8 +66,9 @@ export function criarReflexo(T, renderer, cena) {
 /** O caminho da imagem: { nivel, tamanho(w, h, dpr), desenhar(camera), reflexo }. */
 export function criarLuz(T, E, renderer, cena, { esconder = () => [] } = {}) {
   const alvo = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples: 4 }), comp = new E.EffectComposer(renderer, alvo), reflexo = criarReflexo(T, renderer, cena), cam0 = new T.PerspectiveCamera(), base = new E.RenderPass(cena, cam0), ao = new E.GTAOPass(cena, cam0, 8, 8), bloom = new E.UnrealBloomPass(new T.Vector2(8, 8), 0.42, 0.5, 1.55), saida = new E.OutputPass(), fim = new E.ShaderPass(ACABAMENTO);
-  ao.updateGtaoMaterial({ radius: 0.42, distanceExponent: 1.4, thickness: 0.9, scale: 1.15, samples: 12, distanceFallOff: 0.8, screenSpaceRadius: false }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, radiusExponent: 1.6, rings: 2, samples: 12 }); ao.blendIntensity = 0.92;
+  ao.updateGtaoMaterial({ radius: 0.42, distanceExponent: 1.4, thickness: 0.9, scale: 1.15, samples: 12, distanceFallOff: 0.8, screenSpaceRadius: false }); ao.updatePdMaterial({ lumaPhi: 2.2, depthPhi: 2, normalPhi: 3, radius: 8, radiusExponent: 1.4, rings: 2.5, samples: 16 }); ao.blendIntensity = 0.92;
   // a rede, o vidro, o brilho e o que pende do teto (`semCanto`) somem do mapa de profundidade: senão a sombra sairia num plano cheio na frente de tudo
+  // (o borrão junta amostras de brilho parecido: com `lumaPhi` alto o próprio chuvisco se salvava dele)
   const guardados = []; ao.overrideVisibility = () => { guardados.length = 0; cena.traverse((m) => { const mt = m.material; if (!m.visible || !mt) return; const mats = Array.isArray(mt) ? mt : [mt]; if (m.isPoints || m.isLine || m.userData.semCanto || mats.some((q) => q.transparent || q.alphaTest > 0)) { guardados.push(m); m.visible = false; } }); }; ao.restoreVisibility = () => { guardados.forEach((m) => { m.visible = true; }); };
   for (const p of [base, ao, bloom, saida, fim]) comp.addPass(p);
   let nivel = 2, W = 8, H = 8;

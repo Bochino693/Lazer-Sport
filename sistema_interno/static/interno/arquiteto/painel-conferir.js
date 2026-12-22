@@ -1,6 +1,7 @@
 /* A CONFERÊNCIA: o que está errado (e "Arrumar tudo"), os números, a lista do que tem e os arquivos para baixar. */
 import * as M from "./motor.js";
 import { el, icone, botao, secao, avisar, baixar, nomeDeArquivo } from "./ui.js";
+import { doSolto } from "./montador.js";
 
 export function painelConferir(E, caixa) {
   let arrumando = false, feito = null;
@@ -21,10 +22,12 @@ export function painelConferir(E, caixa) {
   }
   function mostrar() {
     if (E.painel !== "conferir") return; const c = E.conf || E.conferir(), n = c.numeros, erros = c.problemas.filter((p) => p.nivel === "erro"), avisos = c.problemas.filter((p) => p.nivel !== "erro"), num = (v, r) => el("div", { class: "aq-numero" }, el("strong", { text: v }), el("small", { text: r })), grupos = new Map(); for (const i of M.lista(E.doc, E.catalogo)) { if (!grupos.has(i.grupo)) grupos.set(i.grupo, []); grupos.get(i.grupo).push(i); }
+    // nada solto: o bloco alto do mundo que ninguém alcança ou de onde ninguém desce aparece aqui também, com o conserto
+    const soltos = E.doc.objetos.filter((o) => o.area === "mundo" && (o.blocos || []).length > 1).map((o) => ({ o, s: doSolto(E, o, () => { E.mudou({ ids: [o.id] }); E.avisa("escolha"); }) })).filter((q) => q.s), atento = avisos.length + soltos.length;
     const problema = (p) => el("li", {}, el("button", { type: "button", dados: { nivel: p.nivel }, on: { click: () => p.ids && p.ids.length && E.escolher(p.ids[0], { focar: true }) } }, icone(p.nivel === "erro" ? "bi-exclamation-octagon-fill" : "bi-exclamation-triangle"), el("span", { text: p.texto })));
     caixa.replaceChildren(
-      el("div", { class: "aq-nota-grande", dados: { nivel: erros.length ? "erro" : avisos.length ? "aviso" : "ok" } }, el("strong", { text: String(c.nota) }), el("div", {}, el("b", { text: erros.length ? `${erros.length} ${erros.length === 1 ? "erro para corrigir" : "erros para corrigir"}` : avisos.length ? "Pode montar, com atenção" : "Tudo certo" }), el("small", { text: "de 0 a 100: passagem, porta, altura, faixa de segurança e uso do espaço" }))),
-      erros.length || avisos.length ? el("ul", { class: "aq-lista aq-problemas" }, [...erros, ...avisos].map(problema)) : el("p", { class: "aq-nota" }, icone("bi-check2-circle"), el("span", { text: "As passagens, a porta, a altura e as faixas de segurança conferem." })),
+      el("div", { class: "aq-nota-grande", dados: { nivel: erros.length ? "erro" : atento ? "aviso" : "ok" } }, el("strong", { text: String(c.nota) }), el("div", {}, el("b", { text: erros.length ? `${erros.length} ${erros.length === 1 ? "erro para corrigir" : "erros para corrigir"}` : atento ? "Pode montar, com atenção" : "Tudo certo" }), el("small", { text: "de 0 a 100: passagem, porta, altura, faixa de segurança e uso do espaço" }))),
+      erros.length || atento ? el("div", {}, erros.length || avisos.length ? el("ul", { class: "aq-lista aq-problemas" }, [...erros, ...avisos].map(problema)) : null, soltos.map(({ o, s }) => el("div", { class: "aq-solto" }, el("ul", { class: "aq-lista aq-problemas" }, problema({ nivel: "aviso", texto: s.texto, ids: [o.id] })), s.conserto))) : el("p", { class: "aq-nota" }, icone("bi-check2-circle"), el("span", { text: "As passagens, a porta, a altura e as faixas de segurança conferem." })),
       (c.liberados || []).length ? el("ul", { class: "aq-lista aq-problemas" }, c.liberados.map((p) => el("li", {}, el("button", { type: "button", dados: { nivel: "livre" }, title: "Mostrar na sala", on: { click: () => E.escolher(p.ids[0], { focar: true }) } }, icone("bi-layers"), el("span", { text: p.texto }))))) : "",
       arrumado() || "", c.problemas.some((p) => (p.ids || []).some((id) => { const o = E.objeto(id); return o && !o.travado; })) && !feito ? botao({ icone: arrumando ? "bi-arrow-repeat" : "bi-magic", texto: arrumando ? "Arrumando…" : "Arrumar tudo", titulo: "Muda de lugar, o mínimo possível, o que está batendo ou sem passagem", classe: "aq-botao--ok aq-botao--cheio", desligado: arrumando, aoClicar: arrumar }) : "",
       secao("Números", el("div", { class: "aq-numeros" }, num(M.m2(E.sala().area), "m² de sala"), num(`${Math.round(n.ocupacao || 0)}%`, "ocupado"), num(String(n.maquinas || 0), "máquinas"))),

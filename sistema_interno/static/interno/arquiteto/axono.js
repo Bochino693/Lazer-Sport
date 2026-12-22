@@ -9,6 +9,7 @@
    nítida em qualquer ampliação.
    ====================================================================== */
 import { ESPORTES, linhasDoCampo } from "./casa.js";
+import { desenharDaPele } from "./axono-peles.js";
 import { MUNDO } from "./materiais.js";
 import { desenharDoMundo, volumeDoMundo } from "./axono-mundo.js";
 
@@ -180,7 +181,7 @@ export class Projetor {
       case "led": break;
       default: {
         const tinta = (k) => hexa(corDe ? corDe(k) : k), q = { w, cor, cor2, cor3: tinta(pc.cor3 || pc.cor2 || pc.cor), tinta, bloco, cilindro, claro, escuro, misturar };
-        if (!desenharDoMundo(this, pc, q)) { if (MUNDO[pc.tipo] || (pc.ficha && pc.ficha.novo)) volumeDoMundo(this, pc, q); else bloco(-l, l, -p, p, 0, a, cor); }
+        if (!desenharDaPele(this, pc, q) && !desenharDoMundo(this, pc, q)) { if (MUNDO[pc.tipo] || (pc.ficha && pc.ficha.novo)) volumeDoMundo(this, pc, q); else bloco(-l, l, -p, p, 0, a, cor); }
       }
     }
   }

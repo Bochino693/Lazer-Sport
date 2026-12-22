@@ -1,0 +1,9 @@
+ARQUITETO 3D - LAZER & SPORT
+
+1. Tire a pasta toda do .zip (botão direito, "Extrair tudo"). Não apague o arquivo do Blender que está ao lado do programa.
+2. Dois cliques em "Arquiteto-3D". Se o Windows avisar que não conhece o programa: "Mais informações" e "Executar assim mesmo".
+3. Diga "Sim" para ficar com o atalho na área de trabalho. O Blender se prepara sozinho, só na primeira vez. Depois disso esta pasta pode ser apagada.
+
+O Arquiteto 3D usa a internet para abrir os seus projetos. As fotos e o filme são feitos neste computador.
+
+O Blender é um programa livre (licença GNU GPL) da Blender Foundation, e vai aqui sem nenhuma mudança. As licenças estão na pasta "license" dele; o código-fonte está em https://www.blender.org/download/source/

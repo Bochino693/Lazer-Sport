@@ -13,6 +13,8 @@
 
    Peça nova sem cadastro cai no material que o nome dela sugere.
    ====================================================================== */
+import { FABRICA_DAS_PELES } from "./peles.js";
+
 const PI = Math.PI, h2 = Math.hypot;
 export const AVISO_ESCULTURAL = "Estrutura interna e fixação a detalhar e assinar por engenheiro responsável.";
 
@@ -31,6 +33,7 @@ export const MATERIAIS = {
   corda: { nome: "Corda de poliamida com alma", esp: "corda de 12 mm, malha de 10 cm", kg: 1.6, etapa: "rede", como: ["Trançar a rede na bancada, com nó ou presilha em cada cruzamento.", "Fazer a borda em corda de 16 mm com olhais a cada 50 cm."], conferir: ["Cada cruzamento travado.", "Prova de carga antes de embarcar."] },
   tubo: { nome: "Tubo de aço pintado", esp: "38 mm × 2 mm (corrimão) e 12 mm (barras)", kg: 9, etapa: "metal", como: ["Cortar e curvar pela folha.", "Soldar em gabarito, esmerilhar e pintar a pó."], conferir: ["Vão entre barras de até 9 cm.", "Solda cheia, sem respingo nem ponta."] },
   eletrica: { nome: "Gabinete com parte elétrica", esp: "gabinete de 18 mm e frente de policarbonato de 6 mm", kg: 26, etapa: "eletrica", como: ["Montar o gabinete e a parte elétrica na bancada.", "Ligar com fonte em baixa tensão e disjuntor DR.", "Deixar ligado 24 horas na fábrica."], conferir: ["Nenhum fio, fonte ou emenda ao alcance das crianças.", "Tomada e disjuntor fora do mar de bolinhas."] },
+  policarbonato: { nome: "Tubo de policarbonato transparente", esp: "parede de 3 mm", kg: 3.6, etapa: "descidas", como: ["Cortar no comprimento da folha e lixar as pontas até ficarem lisas.", "Colar as luvas de emenda e as abraçadeiras forradas de borracha."], conferir: ["Uma bolinha solta em cima sai embaixo sem parar.", "Nenhuma ponta cortante nem trinca."] },
   bolinhas: { nome: "Bolinhas de polietileno", esp: "7 cm, atóxicas", kg: 22, volume: 1, etapa: "", como: ["Comprar nas cores do projeto, com laudo de atóxica.", "Lavar antes de encher."], conferir: ["Quantidade por cor.", "Nenhuma bolinha rachada."] },
   areia: { nome: "Areia lavada de quartzo", esp: "grão médio, lavada e seca", kg: 1500, volume: 1, etapa: "", como: ["Comprar em sacos, lavada e peneirada, com laudo.", "Forrar o fundo com manta antes de encher."], conferir: ["Peso no piso do imóvel conferido antes de encher.", "Sem pedra nem pó."] },
   cama: { nome: "Quadro de aço, lona de salto e molas", esp: "quadro de tubo e lona de polipropileno", kg: 20, etapa: "metal", como: ["Soldar e pintar o quadro.", "Prender a lona com as molas em cruz e cobrir com a proteção."], conferir: ["Molas cobertas em toda a volta.", "Lona sem rasgo nem costura solta."] },
@@ -94,6 +97,9 @@ export const MUNDO = {
   tunel_aros: ["U", "Túnel no ar", "rede", "casca", (d) => cil(d.diametro, d.comprimento) * 1.4, { esc: 1, prende: "Aros aparafusados nas duas travessas da ponte e nas duas torres.", dentro: "aros de tubo de 32 mm a cada 42 cm e piso de espuma" }],
   tunel_luz: ["X", "Túnel de luz", "eletrica", "eletrica", (d) => 2 * d.profundidade * d.altura + 2 * d.largura * d.altura - 2 * disco(d.diametro), { esc: 1, partes: 4, prende: "Caixa presa ao piso; luz de emergência com bateria.", dentro: "fita de LED de 24 V atrás de acrílico e quadro de tubo" }],
   arvore_casulos: ["W", "Árvore de casulos", "fibra", "soltos", (d) => cil(0.75, 1) + d.casulos * 2.4, { esc: 1, partes: 5, prende: "Base chumbada no piso; cada casulo com dois pontos de fixação e giro travado.", dentro: "tronco e galhos de tubo de aço, um por casulo" }],
+  castelo_redondo: ["G", "Castelo redondo", "fibra", "casca", (d) => cil(d.diametro, d.altura) * 0.85, { esc: 1, partes: 8, prende: "Gomos aparafusados entre si e no quadro de travessas do andar.", dentro: "anel de tubo no piso, no andar e no topo; janelas de policarbonato" }],
+  percurso_cordas: ["R", "Percurso de cordas", "rede", "soltos", (d) => (d.largura + d.profundidade) * 2.2, { esc: 1, partes: 8, prende: "Cada peça pendurada na travessa de cima por abraçadeira e destorcedor.", dentro: "cordas de 16 mm, quatro ilhas de espuma e grampos escondidos" }],
+  trenzinho: ["W", "Trenzinho", "fibra", "soltos", (d) => d.comprimento * (d.largura * 2 + d.altura * 2), { esc: 1, partes: 4, prende: "Base chumbada no piso, com as rodas protegidas.", dentro: "chassi de tubo de aço, piso de espuma e motorredutor das rodas" }],
   camas_petala: ["L", "Camas em pétala", "cama", "soltos", (d) => d.largura * d.profundidade, { esc: 1, prende: "Quadro nivelado no piso, com pés reguláveis.", dentro: "uma cama redonda por pétala e plataforma de espuma" }],
 };
 
@@ -115,7 +121,7 @@ const PISTAS = [ // a palavra no nome do tipo diz o material
 const pequena = ([l, p, a]) => Math.max(l, p, a) < 1.05;
 /** O cadastro de um tipo do mundo, conhecido ou não: { letra, nome, material, processo, medida, op }. */
 export function cadastroDe(tipo, d) {
-  const c = MUNDO[tipo]; if (c) return { letra: c[0], nome: c[1], material: c[2], processo: c[3], medida: c[4](d), op: c[5] || {}, novo: false };
+  const c = MUNDO[tipo] || FABRICA_DAS_PELES[tipo]; if (c) return { letra: c[0], nome: c[1], material: c[2], processo: c[3], medida: c[4](d), op: c[5] || {}, novo: false };
   const q = cx(d), p = PISTAS.find(([r]) => r.test(tipo));
   if (p) return { letra: p[1], nome: nomeDoTipo(tipo), material: p[2], processo: p[3], medida: p[4](q), op: { esc: p[5] || q[2] > 1.2 ? 1 : 0, prende: "Fixação a definir na folha de detalhe." }, novo: true };
   // o resto é forma: grande vai em fibra com estrutura por dentro, pequena é espuma

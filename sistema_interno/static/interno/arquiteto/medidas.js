@@ -44,12 +44,12 @@ export function criarMedidas(T, palco, { cor = "#ffb35c", corSala = "#cfd6e4" } 
     const vistos = new Set();
     nomesDosObjetos = doc.objetos.filter((o) => (o.tipo !== "peca" || !o.grupo || (!vistos.has(o.grupo) && vistos.add(o.grupo))) && !(o.tipo === "apoio" && (APOIO[o.apoio] || {}).grupo === "decoracao")).map((o) => ({ id: o.id, texto: o.tipo === "peca" && o.grupo ? o.nomeGrupo || "Conjunto de peças" : nomeDe(o, catalogo), medida: o.tipo === "peca" && o.grupo ? "" : medidaDe(o), sub: op.ilustrativo && op.ilustrativo(o) ? "ilustrativo" : "", p: V(o.x, (o.y || 0) + (o.h || 1) + 0.12, o.z), classe: "aq-rotulo--" + o.tipo })); mandar();
   }
-  /** As medidas do que está escolhido e, com `vizinhos`, a distância livre para os quatro lados. */
+  /** (`o.tubo`: a altura só da estrutura, quando a fachada passa dela.) As medidas do que está escolhido e, com `vizinhos`, a distância livre para os quatro lados. */
   function escolhido(o, doc, { vizinhos = true } = {}) {
     limpar(doObjeto); nomesDoEscolhido = []; if (!o) { mandar(); return; }
     const y = (o.y || 0) + 0.04, W = o.w / 2, D = o.d / 2, f = 0.22, no = (x, z, a = y) => { const [mx, mz] = noMundo(o, x, z); return V(mx, a, mz); }, ex = no(1, 0).sub(no(0, 0)), ez = no(0, 1).sub(no(0, 0)), p = [];
     const por = (a, b, t, texto) => { p.push(...cota(a, b, t)); nomesDoEscolhido.push({ texto, p: a.clone().add(b).multiplyScalar(0.5), forte: true, classe: "aq-rotulo--escolhido" }); };
-    por(no(-W, D + f), no(W, D + f), ez, metros(o.w)); por(no(W + f, -D), no(W + f, D), ex, metros(o.d)); if (o.h > 0.05) por(no(-W - f, D), no(-W - f, D, (o.y || 0) + o.h), ex, "alt. " + metros(o.h));
+    por(no(-W, D + f), no(W, D + f), ez, metros(o.w)); por(no(W + f, -D), no(W + f, D), ex, metros(o.d)); if (o.h > 0.05) por(no(-W - f, D), no(-W - f, D, (o.y || 0) + o.h), ex, (o.tubo ? "com a fachada " : "alt. ") + metros(o.h)); if (o.tubo) por(no(W + f, D), no(W + f, D, (o.y || 0) + o.tubo), ex.clone().negate(), "estrutura " + metros(o.tubo));
     riscar(doObjeto, p, linhaDoObjeto);
     if (vizinhos) {
       const q = corpoDe(o), s = prepararSala(doc.espaco), outros = doc.objetos.filter((x) => x.id !== o.id && !(o.grupo && x.grupo === o.grupo) && !(x.tipo === "peca" && x.h < 0.1)).map((x) => cantos(corpoDe(x))).concat(s.obstaculos.map((b) => cantos(b.q))), g = [];
