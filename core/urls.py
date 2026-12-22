@@ -24,7 +24,7 @@ from .views_painel import painel_ao_vivo
 from .views_orcamento import orcamento_publico
 from .views_ordem_servico import ordem_servico_publica
 from .views_assinatura import assinar_documento, documento_assinado
-from sistema_interno.views_arquiteto_publico import PasseioImagemView, PasseioView
+from sistema_interno.views_arquiteto_publico import PasseioImagemView, PasseioView, Projeto3DCapaView, Projeto3DView
 from .views_codigo_orcamento import (
     AssinarContratoDoPedidoView,
     AssinarOrdemDeServicoView,
@@ -45,6 +45,7 @@ from .sitemaps import (
     JogosSitemap,
     PecasSitemap,
     TemasSitemap,
+    ProjetosSitemap,
 )
 from . import indexnow
 from . import views_pontos_site
@@ -143,6 +144,7 @@ from .api.views import (
 sitemaps = {
     "estaticas": PaginasEstaticasSitemap,
     "temas": TemasSitemap,
+    "projetos": ProjetosSitemap,
     "pecas": PecasSitemap,
     "brinquedos": BrinquedosSitemap,
     "categorias": CategoriasSitemap,
@@ -345,6 +347,9 @@ urlpatterns = [
 
     path("eventos/", EventosView.as_view(), name="eventos"),
     path("projetos/", ProjetosView.as_view(), name="projetos"),
+    # os projetos do Arquiteto 3D que a equipe pôs no site (LEIA-ME-V10, seção 191)
+    path("projetos/<int:pk>/capa-<int:versao>.jpg", Projeto3DCapaView.as_view(), name="projeto_3d_capa"),
+    path("projetos/<int:pk>/<slug:slug>/", Projeto3DView.as_view(), name="projeto_3d"),
 
     path("adm/brinquedos/", redirecionar_interno("brinquedos_admin"), name="brinquedos_admin"),
     path("categoria/admin/new/", redirecionar_interno("categoria_new"), name="categoria_new"),

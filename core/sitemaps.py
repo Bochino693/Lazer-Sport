@@ -109,6 +109,29 @@ class CategoriasSitemap(SitemapDoSite):
         return obj.atualizado
 
 
+class ProjetosSitemap(SitemapDoSite):
+    """Os projetos em 3D que a equipe pôs no site."""
+
+    priority = 0.7
+    changefreq = "monthly"
+
+    def items(self):
+        from sistema_interno import projetos_no_site
+        from sistema_interno.models import ProjetoPublicado
+
+        from .objetos_3d import tabela_pronta
+
+        return projetos_no_site.visiveis().only("id", "titulo", "atualizado") if tabela_pronta(ProjetoPublicado) else []
+
+    def location(self, obj):
+        from sistema_interno.projetos_no_site import endereco
+
+        return endereco(obj)
+
+    def lastmod(self, obj):
+        return obj.atualizado
+
+
 class PecasSitemap(SitemapDoSite):
     """As peças de reposição que a vitrine mostra (item de manutenção fica de fora)."""
 

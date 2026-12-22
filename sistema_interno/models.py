@@ -5524,6 +5524,6 @@ from .models_arquiteto import (  # noqa: E402,F401
     ImagemArquiteto,
     ObjetoCriado,
     ProcessoFeito,
-    ProjetoArquiteto,
+    ProjetoArquiteto, ProjetoPublicado,
     RevisaoProjeto,
 )

@@ -1110,7 +1110,21 @@
 {% endif %}
 
 <!-- ======= PROJETOS ======= -->
-{% if projetos %}
+{% if projetos_3d %}
+<link rel="stylesheet" href="{% estatico 'site/ls-pagina.css' %}">
+<section id="projetos" class="eventos-section">
+    <div class="projetos-header">
+        <div>
+            <span class="ls-showcase-tag"><i class="fa-solid fa-cube" aria-hidden="true"></i> Projetos em 3D</span>
+            <h2 class="titulo-eventos">Entre nos nossos projetos</h2>
+            <p class="section-subtitle">Gire, veja as medidas e passeie por dentro de cada espaço.</p>
+        </div>
+        <a href="{% url 'projetos' %}" class="ver-todos-eventos">Ver todos os projetos →</a>
+    </div>
+    <div class="ls-grade ls-grade--larga">{% for p in projetos_3d %}{% include "partials/projeto_3d_cartao.html" %}{% endfor %}</div>
+</section>
+<div class="espacador"></div>
+{% elif projetos %}
 <section id="projetos" class="eventos-section">
 
     <div class="projetos-header">

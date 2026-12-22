@@ -462,3 +462,14 @@ a.ls-cartao:focus-visible {
     .ls-pagina-secao { padding: 16px 14px 60px; }
     .ls-grade { grid-template-columns: 1fr; gap: 20px; }
 }
+
+/* ----------------------------------------------------------------------
+   O PROJETO EM 3D (LEIA-ME-V10, seção 191): o cartão inteiro é o link
+   ---------------------------------------------------------------------- */
+/* na Home o cartão vive fora de `.ls-pagina`: as medidas e as cores da casa vêm com ele */
+a.ls-projeto-3d { --ls-azul: #004AAD; --ls-azul-claro: #007BFF; --ls-vermelho: #E63946; --ls-amarelo: #FFD700; --ls-raio: 22px; color: inherit; text-decoration: none; }
+.ls-projeto-3d .ls-cartao-media--alta { height: auto; aspect-ratio: 3 / 2; background: #fff; }
+.ls-projeto-3d .ls-cartao-media-fg--preenche { object-fit: cover; }
+.ls-projeto-3d-selo { position: absolute; z-index: 2; right: 14px; top: 14px; display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 99px; background: #e01b22; color: #fff; font-weight: 800; font-size: .86rem; }
+.ls-projeto-3d-medidas { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 1.02rem; font-weight: 800; }
+.ls-projeto-3d .ls-botao { margin-top: auto; }

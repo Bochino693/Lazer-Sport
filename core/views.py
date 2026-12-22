@@ -24,6 +24,7 @@ from .models import Brinquedos, ImagemBrinquedo, CategoriasBrinquedos, Projetos,
 # migração sistema_interno/0020.
 from sistema_interno.models import Cliente, EnderecoCliente
 from sistema_interno import clientes as clientes_svc
+from sistema_interno import projetos_no_site
 # Apelidado de propósito: este módulo define, mais abaixo, uma classe
 # `ErroDeFormulario` sua. Sem o apelido, a de baixo sobrescreve a
 # importada no escopo do módulo, e o `except` do cadastro de cliente
@@ -417,7 +418,9 @@ class HomeView(View):
             .order_by("-id")
         )
 
-        projetos = list(
+        # Com projeto em 3D escolhido pela equipe, a seção é deles; sem nenhum, a galeria de fotos.
+        projetos_3d = projetos_no_site.cartoes(6)
+        projetos = [] if projetos_3d else list(
             Projetos.objects
             .select_related("brinquedo_projetado")
             .prefetch_related(
@@ -618,6 +621,7 @@ class HomeView(View):
             "pecas_todas": pecas_todas,
             "pecas_count": len(pecas_todas),
             "projetos": projetos,
+            "projetos_3d": projetos_3d,
             "combos": combos,
             "promocoes": promocoes,
             "estabelecimentos": list(Estabelecimentos.objects.all()),
@@ -2493,17 +2497,20 @@ class ProjetosView(View):
 
     def get(self, request):
         # Do cache do catálogo, como os eventos (projeto, fotos e 3D estão nos signals).
-        dados = get_cached_catalog_page("projetos", (), lambda: {
-            "projetos": list(
+        # Com projeto em 3D escolhido pela equipe, a página é deles; sem nenhum, a galeria de fotos.
+        def montar():
+            em_3d = projetos_no_site.cartoes()
+            return {"projetos_3d": em_3d, "projetos": [] if em_3d else list(
                 Projetos.objects.select_related(
                     "brinquedo_projetado",
                 ).prefetch_related(
                     "brinquedo_projetado__imagens_brinquedo_projeto",
                     *prefetch_do_3d_dos_projetos(),
                 )
-            ),
-        })
-        return render(request, "projetos.html", {"projetos": dados["projetos"]})
+            )}
+
+        dados = get_cached_catalog_page("projetos", (), montar)
+        return render(request, "projetos.html", {"projetos": dados["projetos"], "projetos_3d": dados["projetos_3d"]})
 
 
 from django.views.generic import ListView, CreateView, UpdateView, DeleteView

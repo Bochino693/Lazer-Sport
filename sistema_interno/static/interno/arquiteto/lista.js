@@ -20,8 +20,9 @@ export function iniciar(raiz) {
     try { const r = await pedir("criar", { ...Object.fromEntries(new FormData(form)), ...(pedido ? { pedido } : {}) }); location.href = r.url; } catch (x) { avisar("erro", "Não criou o projeto", x.message); b.disabled = false; b.querySelector("span").textContent = "Projetar este espaço"; const c = x.dados && x.dados.campo && form[x.dados.campo]; if (c) c.focus(); }
   });
   raiz.addEventListener("click", async (e) => {
-    const b = e.target.closest("[data-fazer]"); if (!b) return; const id = b.closest("[data-id]").dataset.id, fazer = b.dataset.fazer, dados = { projeto: id };
+    const b = e.target.closest("[data-fazer]"); if (!b) return; const id = b.closest("[data-id]").dataset.id, fazer = b.dataset.fazer, dados = { id };
     if (fazer === "excluir") { if (!(await confirmar({ titulo: `Excluir “${b.dataset.nome}”?`, texto: "O projeto, as fotos, as revisões aprovadas e o link do cliente saem de vez.", confirmar: "Excluir", cancelar: "Deixar", perigo: true }))) return; dados.confirmacao_exclusao = "CONFIRMAR"; } if (fazer === "situacao") dados.situacao = b.dataset.valor;
+    if (fazer === "site") { const mostrar = b.getAttribute("aria-checked") !== "true"; b.disabled = true; try { const r = await pedir("site", { id, mostrar: mostrar ? 1 : 0 }); b.setAttribute("aria-checked", String(r.visivel)); b.querySelector("span").textContent = r.visivel ? "Aparece no site" : "Fora do site"; avisar("sucesso", r.msg); } catch (x) { avisar("erro", "Não deu certo", x.message); } b.disabled = false; return; }
     try { const r = await pedir(fazer, dados); if (r.url) location.href = r.url; else { avisar("sucesso", r.msg); location.reload(); } } catch (x) { avisar("erro", "Não deu certo", x.message); }
   });
 }

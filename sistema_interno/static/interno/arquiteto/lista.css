@@ -17,3 +17,6 @@
 .aql-vazio { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 46px 20px; margin: 0; border: 1.5px dashed var(--line); border-radius: 20px; color: var(--muted); } .aql-vazio i { font-size: 1.9rem; } .aql-antigos { margin: 22px 0 0; font-size: .85rem; }
 @media (max-width: 960px) { .aql-novo { grid-template-columns: 1fr; padding: 22px 18px; border-radius: 22px; } .aql-previa { order: -1; } .aql-previa svg { max-height: 220px; } .aql-quem { grid-template-columns: 1fr; } .aql-criar { justify-self: stretch; justify-content: center; } .aql-busca { flex: 1 1 100%; } }
 @media (max-width: 480px) { .aql-medidas { gap: 7px; } .aql-numero { padding: 7px 10px; } .aql-numero input { font-size: 1.35rem; } }
+
+/* o interruptor "Aparece no site" no cartão */
+.aql-no-site { display: inline-flex; align-items: center; gap: 8px; width: fit-content; min-height: 36px; margin: 6px 0 2px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--muted); font-weight: 650; font-size: .84rem; } .aql-no-site[aria-checked="true"] { border-color: rgba(var(--green-rgb), .5); background: rgba(var(--green-rgb), .14); color: var(--green); } .aql-no-site:disabled { opacity: .6; }

@@ -4,7 +4,7 @@
 
 {% block title %}Projetos sob medida | Lazer &amp; Sport{% endblock %}
 
-{% block meta_description %}Brinquedos planejados, desenhados e fabricados sob medida pela Lazer &amp; Sport. Veja os projetos entregues e as fotos de cada um.{% endblock %}
+{% block meta_description %}Brinquedos planejados, desenhados e fabricados sob medida pela Lazer &amp; Sport. {% if projetos_3d %}Gire cada projeto em 3D, veja as medidas e passeie por dentro.{% else %}Veja os projetos entregues e as fotos de cada um.{% endif %}{% endblock %}
 
 {% block content %}
 
@@ -33,13 +33,14 @@
 
         <p class="ls-pagina-sub">
             Projetos que nasceram de uma conversa: medida do espaço, público, tema e
-            orçamento. Abra um deles para ver as fotos da execução.
+            orçamento. {% if projetos_3d %}Abra um deles para girar em 3D, ver as medidas e passear por dentro.{% else %}Abra um deles para ver as fotos da execução.{% endif %}
         </p>
 
         <div class="ls-pagina-stats">
             <div class="ls-pagina-stat">
-                <i class="fa-solid fa-hammer" aria-hidden="true"></i>
-                <span><b>{{ projetos|length }}</b> projeto{{ projetos|length|pluralize }} entregue{{ projetos|length|pluralize }}</span>
+                {% if projetos_3d %}<i class="fa-solid fa-cube" aria-hidden="true"></i>
+                <span><b>{{ projetos_3d|length }}</b> projeto{{ projetos_3d|length|pluralize }} em 3D</span>{% else %}<i class="fa-solid fa-hammer" aria-hidden="true"></i>
+                <span><b>{{ projetos|length }}</b> projeto{{ projetos|length|pluralize }} entregue{{ projetos|length|pluralize }}</span>{% endif %}
             </div>
             <div class="ls-pagina-stat">
                 <i class="fa-solid fa-ruler-combined" aria-hidden="true"></i>
@@ -60,7 +61,11 @@
 
 <section class="ls-pagina-secao" id="todos-projetos">
 
-{% if projetos %}
+{% if projetos_3d %}
+<div class="ls-grade ls-grade--larga">
+    {% for p in projetos_3d %}{% include "partials/projeto_3d_cartao.html" %}{% endfor %}
+</div>
+{% elif projetos %}
 <div class="ls-grade ls-grade--larga">
     {% for projeto in projetos %}
     <article class="ls-cartao"

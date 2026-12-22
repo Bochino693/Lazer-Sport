@@ -71,6 +71,36 @@ class ProjetoArquiteto(Prime):
         return self.cliente_nome or (self.cliente.nome_cliente if self.cliente_id else "")
 
 
+class ProjetoPublicado(Prime):
+    """O projeto na página Projetos do site: uma cópia escolhida pela equipe, com título e texto próprios.
+
+    O nome do projeto costuma ter o cliente dentro; o do site é outro campo.
+    `dados` é a cópia do documento na hora de publicar (sem notas e sem os
+    dados de fábrica): mexer no projeto depois não muda o site.
+    """
+
+    projeto = models.OneToOneField(ProjetoArquiteto, on_delete=models.CASCADE, related_name="publicado")
+    visivel = models.BooleanField("Aparece no site", default=True, db_index=True)
+    titulo = models.CharField(max_length=90)
+    texto = models.TextField(blank=True)
+    medidas = models.CharField(max_length=80, blank=True)
+    itens = models.JSONField("O que tem", default=list, blank=True)
+    ordem = models.PositiveSmallIntegerField("Posição no site", default=50)
+    dados = models.JSONField(default=dict, blank=True)
+    capa = models.FileField(upload_to=caminho_do_arquivo, storage=cofre, max_length=100, blank=True)
+    publicado_em = models.DateTimeField(null=True, blank=True)
+    publicado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    visitas = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Projeto no site"
+        verbose_name_plural = "Projetos no site"
+        ordering = ("ordem", "-publicado_em", "-id")
+
+    def __str__(self):
+        return self.titulo
+
+
 class RevisaoProjeto(Prime):
     """O projeto aprovado (R01, R02...): uma cópia que não muda, o PDF de execução e o andamento na fábrica."""
 

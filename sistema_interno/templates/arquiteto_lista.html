@@ -37,10 +37,11 @@
 
   <section class="aql-projetos">
     <header>
-      <h2>{% if situacao %}{% for v, r, n in situacoes %}{% if v == situacao %}{{ r }}{% endif %}{% endfor %}{% else %}Projetos{% endif %}</h2>
+      <h2>{% if situacao == "site" %}Projetos do site{% elif situacao %}{% for v, r, n in situacoes %}{% if v == situacao %}{{ r }}{% endif %}{% endfor %}{% else %}Projetos{% endif %}</h2>
       <nav class="aql-filtros" aria-label="Situação">
         <a href="?{% if q %}q={{ q|urlencode }}{% endif %}"{% if not situacao %} aria-current="true"{% endif %}>Todos</a>
         {% for v, r, n in situacoes %}{% if n or v == situacao %}<a href="?situacao={{ v }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if v == situacao %} aria-current="true"{% endif %}>{{ r }} <b>{{ n }}</b></a>{% endif %}{% endfor %}
+        {% if total_no_site %}<a href="?situacao=site{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if situacao == "site" %} aria-current="true"{% endif %}>No site <b>{{ total_no_site }}</b></a>{% endif %}
       </nav>
       <form class="aql-busca" method="get" role="search">{% if situacao %}<input type="hidden" name="situacao" value="{{ situacao }}">{% endif %}<i class="bi bi-search" aria-hidden="true"></i><input type="search" name="q" value="{{ q }}" placeholder="Nome, cliente ou cidade" aria-label="Buscar projeto"></form>
     </header>
@@ -56,6 +57,7 @@
           <h3><a href="{% url 'arquiteto_projeto' p.pk %}" data-no-soft-nav="true">{{ p.nome }}</a></h3>
           <p>{% if p.cliente_texto %}{{ p.cliente_texto }}{% if p.local %} · {% endif %}{% endif %}{{ p.local }}</p>
           <p class="aql-dados">{{ p.resumo.largura|floatformat:"-2" }} × {{ p.resumo.comprimento|floatformat:"-2" }} m · {{ p.resumo.area|floatformat:"-1" }} m²{% if p.resumo.areas %} · {{ p.resumo.areas }} brinquedo{{ p.resumo.areas|pluralize }}{% endif %}{% if p.resumo.maquinas %} · {{ p.resumo.maquinas }} máquina{{ p.resumo.maquinas|pluralize }}{% endif %}</p>
+          {% if p.site %}<button type="button" class="aql-no-site" role="switch" aria-checked="{% if p.site == 'sim' %}true{% else %}false{% endif %}" data-fazer="site"><i class="bi bi-globe2" aria-hidden="true"></i><span>{% if p.site == "sim" %}Aparece no site{% else %}Fora do site{% endif %}</span></button>{% endif %}
           <div class="aql-pe"><small>{{ p.atualizado|date:"d/m/Y H:i" }}</small>
             <div class="dropdown"><button type="button" class="aql-mais" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mais opções de {{ p.nome }}"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
               <ul class="dropdown-menu dropdown-menu-end">

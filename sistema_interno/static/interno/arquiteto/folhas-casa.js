@@ -132,6 +132,11 @@ async function nomesDaSala(f, est, a, E) {
   const n = Math.min(lista.length, 24), passo = Math.min(11, 168 / Math.max(1, n)), tam = Math.min(6.2, passo * 0.62); lista.slice(0, 24).forEach((l, i) => { const y = 52 + i * passo, t = l.q > 1 ? `${l.n} (${l.q})` : l.n; let k = tam; while (k > 3.4 && larguraDo(t, k, "b") > 112) k -= 0.2; f.circ(287, y - tam * 0.34, tam * 0.66, { fundo: l.area ? COR.vermelho : COR.tinta }); f.texto(287, y, String(i + 1), { tam: tam * 0.8, fonte: "b", alinha: "m", cor: COR.branco }); f.texto(294, y, t, { tam: k, fonte: "b", cor: COR.tinta }); });
 }
 
+/** A medida e a lista do que tem, em texto (a ficha do projeto no site). */
+export function resumoDo(E, alvo) {
+  if (alvo === "sala") { const s = prepararSala(E.doc.espaco); return { medidas: `${metros(s.x1 - s.x0)} × ${metros(s.z1 - s.z0)}\u00a0m, pé-direito ${m2(s.pe).replace(" ", "\u00a0")}`, itens: doProjeto(E).slice(0, 30) }; }
+  const o = E.objeto(alvo), e = pecasDaArea({ ...o, x: 0, z: 0, y: 0, r: 0 }, E.doc.espaco, E.doc.tema); return { medidas: `${metros(o.w)} × ${metros(o.d)}\u00a0m, altura ${m2(e.altura).replace(" ", "\u00a0")}`, itens: unidos(e.modulos || []).map((m) => (m.qtd > 1 ? `${m.nome} (${m.qtd})` : m.nome)).slice(0, 30) };
+}
 /** O que dá para mostrar: a sala inteira e cada brinquedo. */
 export function alvosDe(E) { return [...(E.doc.objetos.length ? [{ v: "sala", nome: "O espaço inteiro" }] : []), ...E.doc.objetos.filter((o) => o.tipo === "area").sort((a, b) => b.w * b.d - a.w * a.d).map((o) => ({ v: o.id, nome: nomeDe(o, E.catalogo) }))]; }
 export async function folhasDaCasa(E, { alvo, folhas = Object.keys(FOLHAS), titulo = "", sub = "", medidas = true, aoPronta = () => {}, parou = () => false } = {}) {

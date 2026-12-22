@@ -39,7 +39,8 @@ from core.models import PedidoProjeto3D
 from core.objetos_3d import tabela_pronta
 
 from .arquiteto import ia, regras
-from .models import Cliente, ImagemArquiteto, ObjetoCriado, ProcessoFeito, ProjetoArquiteto, RevisaoProjeto
+from . import projetos_no_site
+from .models import Cliente, ImagemArquiteto, ObjetoCriado, ProcessoFeito, ProjetoArquiteto, ProjetoPublicado, RevisaoProjeto
 from .permissoes import AMBULANTE, GESTAO, PRODUCAO, VENDAS
 from .utils import ErroDeFormulario, exigir_confirmacao_exclusao
 from .views import EstoqueInternoRequiredMixin, GestorInternoRequiredMixin, InternoRequiredMixin, RespostaJSONMixin
@@ -101,8 +102,8 @@ def _imagem_json(i):
     }
 
 
-def entregar(arquivo, nome="", *, baixar=False):
-    """Um arquivo do cofre: nunca guardado em cache de terceiros nem aberto como página."""
+def entregar(arquivo, nome="", *, baixar=False, publico=False):
+    """Um arquivo do cofre: nunca guardado em cache de terceiros nem aberto como página (`publico`: a capa do que está no site)."""
     if not arquivo:
         raise Http404("Sem arquivo.")
     extensao = "." + arquivo.name.rsplit(".", 1)[-1].lower()
@@ -111,9 +112,10 @@ def entregar(arquivo, nome="", *, baixar=False):
     except (FileNotFoundError, OSError) as erro:
         raise Http404("O arquivo não está no armazenamento.") from erro
     resposta = FileResponse(aberto, content_type=MIMES.get(extensao, "application/octet-stream"))
-    resposta["Cache-Control"] = "private, max-age=3600"
+    resposta["Cache-Control"] = "public, max-age=2592000, immutable" if publico else "private, max-age=3600"
     resposta["X-Content-Type-Options"] = "nosniff"
-    resposta["X-Robots-Tag"] = "noindex, nofollow"
+    if not publico:
+        resposta["X-Robots-Tag"] = "noindex, nofollow"
     if nome:
         resposta["Content-Disposition"] = f"{'attachment' if baixar else 'inline'}; filename*=UTF-8''{quote(nome)}"
     return resposta
@@ -141,18 +143,25 @@ class ArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredMixin, V
         if q:
             projetos = projetos.filter(Q(nome__icontains=q) | Q(cliente_nome__icontains=q) | Q(cliente__nome_cliente__icontains=q) | Q(local__icontains=q))
         contagem = dict(ProjetoArquiteto.objects.order_by().values_list("situacao").annotate(n=Count("id")))
-        if situacao in ProjetoArquiteto.Situacao.values:
+        no_site = {}
+        if tabela_pronta(ProjetoPublicado):
+            no_site = dict(ProjetoPublicado.objects.values_list("projeto_id", "visivel"))
+        if situacao == "site":
+            projetos = projetos.filter(pk__in=no_site)
+        elif situacao in ProjetoArquiteto.Situacao.values:
             projetos = projetos.filter(situacao=situacao)
         else:
             situacao = ""
             projetos = projetos.exclude(situacao=ProjetoArquiteto.Situacao.ARQUIVADO)
         pagina = Paginator(projetos.order_by("-atualizado", "-id"), POR_PAGINA).get_page(request.GET.get("page"))
+        for p in pagina.object_list:
+            p.site = {None: "", True: "sim", False: "nao"}[no_site.get(p.pk)]
         parametros = request.GET.copy()
         parametros.pop("page", None)
         return render(request, "arquiteto_lista.html", {
             "page_obj": pagina, "projetos": pagina.object_list, "q": q, "situacao": situacao, "query_sem_pagina": parametros.urlencode(),
             "situacoes": [(v, r, contagem.get(v, 0)) for v, r in ProjetoArquiteto.Situacao.choices],
-            "total": sum(contagem.values()),
+            "total": sum(contagem.values()), "no_site": no_site, "total_no_site": len(no_site),
             "programas": list(regras.PROGRAMAS.items()), "temas": list(regras.TEMAS.items()),
             "clientes": list(Cliente.objects.order_by("nome_cliente").values_list("nome_cliente", flat=True)[:2000]),
             "pedidos_antigos": PedidoProjeto3D.objects.count() if tabela_pronta(PedidoProjeto3D) else 0,
@@ -206,13 +215,25 @@ class ArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredMixin, V
         ProjetoArquiteto.objects.filter(pk=p.pk).update(situacao=nova)
         return self.sucesso(request, f"Situação: {ProjetoArquiteto.Situacao(nova).label}.", situacao=nova)
 
+    def acao_site(self, request):
+        """Mostra ou esconde, no site, um projeto que já foi publicado (o texto e a capa ficam no editor)."""
+        mostrar = request.POST.get("mostrar") == "1"
+        publicado = get_object_or_404(ProjetoPublicado.objects.only("id", "projeto_id"), projeto=self._projeto(request))
+        publicado.visivel = mostrar
+        publicado.save(update_fields=["visivel", "atualizado"])
+        projetos_no_site.avisar_o_site()
+        return self.sucesso(request, "O projeto aparece no site." if mostrar else "O projeto saiu do site.", visivel=mostrar)
+
     def acao_excluir(self, request):
         exigir_confirmacao_exclusao(request)
         p = self._projeto(request)
         if p.revisoes.exists():
             raise ErroDeFormulario("Este projeto já foi aprovado e a fábrica pode estar usando. Arquive em vez de excluir.")
-        arquivos = [i.arquivo for i in p.imagens.all()] + [p.capa]
+        publicado = ProjetoPublicado.objects.filter(projeto=p).first() if tabela_pronta(ProjetoPublicado) else None
+        arquivos = [i.arquivo for i in p.imagens.all()] + [p.capa] + ([publicado.capa] if publicado else [])
         p.delete()
+        if publicado:
+            projetos_no_site.avisar_o_site()
         transaction.on_commit(lambda: [_apagar(a) for a in arquivos])
         return self.sucesso(request, "Projeto excluído.")
 
@@ -260,6 +281,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
                 "situacoes": ProjetoArquiteto.Situacao.choices, "edicao": projeto.edicao, "revisao": projeto.revisao, "mudou": projeto.mudou,
                 "documento": projeto.dados, "conversa": projeto.conversa, "catalogo": regras.catalogo(), "criados": _objetos_criados(_refs_criadas(projeto.dados)),
                 "imagens": [_imagem_json(i) for i in imagens], "tem_ia": ia.chave_configurada(), "passeio": _passeio_json(projeto),
+                "site": _site_json(ProjetoPublicado.objects.filter(projeto=projeto).defer("dados").first() if tabela_pronta(ProjetoPublicado) else None),
                 "revisoes": [_revisao_json(r) for r in projeto.revisoes.defer("dados").select_related("aprovado_por")],
                 "clientes": list(Cliente.objects.order_by("nome_cliente").values_list("nome_cliente", flat=True)[:2000]),
                 "pode_producao": request.user.is_superuser or _tem(request.user, PRODUCAO, GESTAO),
@@ -350,10 +372,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         if fazer == "desligar":
             projeto.passeio_ligado = False
         elif fazer in ("ligar", "atualizar"):
-            doc, _ = _documento(request)
-            doc.pop("criterios", None)
-            for o in doc["objetos"]:
-                o.pop("nota", None)
+            doc = _para_o_publico(_documento(request)[0])
             projeto.passeio_dados, projeto.passeio_em, projeto.passeio_ligado = doc, timezone.now(), True
             if projeto.situacao == "rascunho":
                 projeto.situacao = ProjetoArquiteto.Situacao.CLIENTE
@@ -364,6 +383,58 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         projeto.save(update_fields=["passeio_dados", "passeio_em", "passeio_ligado", "codigo", "visitas", "visto_em", "situacao", "atualizado"])
         recado = {"desligar": "O link do passeio foi desligado.", "trocar": "Link novo criado; o antigo não abre mais."}.get(fazer, "O cliente já pode abrir o passeio pelo link.")
         return self.sucesso(request, recado, passeio=_passeio_json(projeto), situacao=projeto.situacao)
+
+    # ------------------------------------------------------------ a página Projetos do site
+    def acao_site(self, request):
+        """Publica (ou atualiza) a cópia que o site mostra; `mostrar`, `esconder` e `tirar` só mexem no que já foi publicado."""
+        projeto = self._projeto(*PESADAS)
+        fazer = request.POST.get("fazer")
+        publicado = ProjetoPublicado.objects.filter(projeto=projeto).first() if tabela_pronta(ProjetoPublicado) else None
+        if fazer in ("mostrar", "esconder", "tirar"):
+            if publicado is None:
+                raise ErroDeFormulario("Este projeto ainda não foi para o site.")
+            if fazer == "tirar":
+                _apagar(publicado.capa)
+                publicado.delete()
+                publicado = None
+            else:
+                publicado.visivel = fazer == "mostrar"
+                publicado.save(update_fields=["visivel", "atualizado"])
+            projetos_no_site.avisar_o_site()
+            recado = {"mostrar": "O projeto aparece no site.", "esconder": "O projeto saiu do site. A cópia fica guardada.", "tirar": "O projeto foi tirado do site."}[fazer]
+            return self.sucesso(request, recado, site=_site_json(publicado))
+        if fazer != "publicar":
+            raise ErroDeFormulario("Ação inválida.")
+        titulo = regras.texto(request.POST.get("titulo"), 90)
+        if not titulo:
+            raise ErroDeFormulario("Dê um título para o site (sem o nome do cliente).", campo="titulo")
+        doc = _para_o_publico(_documento(request)[0])
+        if not doc["objetos"]:
+            raise ErroDeFormulario("O projeto está vazio: ponha pelo menos um brinquedo antes de publicar.")
+        capa = request.FILES.get("capa")
+        if capa is None and not (publicado and publicado.capa):
+            raise ErroDeFormulario("A imagem de capa não chegou. Tente de novo.")
+        publicado = publicado or ProjetoPublicado(projeto=projeto)
+        antiga = None
+        if capa is not None:
+            try:
+                pronta = fotos_do_espaco.preparar_imagem(capa, "capa.jpg")
+            except fotos_do_espaco.ImagemInvalida as erro:
+                raise ErroDeFormulario("A imagem de capa não abriu. Tente de novo.") from erro
+            antiga = publicado.capa.name or None
+            publicado.capa.save("capa.jpg", pronta, save=False)
+        itens = _json_do_pedido(request, "itens")
+        publicado.titulo, publicado.texto = titulo, regras.texto_longo(request.POST.get("texto"), 900)
+        publicado.medidas = regras.texto(request.POST.get("medidas"), 80)
+        publicado.itens = [t for t in (regras.texto(i, 80) for i in (itens if isinstance(itens, list) else [])[:30]) if t]
+        publicado.ordem = int(regras.numero(request.POST.get("ordem"), 1, 999, 50))
+        publicado.dados, publicado.visivel, publicado.publicado_em, publicado.publicado_por = doc, True, timezone.now(), request.user
+        publicado.save()
+        if antiga:
+            guarda = publicado.capa.storage
+            transaction.on_commit(lambda: guarda.delete(antiga))
+        projetos_no_site.avisar_o_site()
+        return self.sucesso(request, "Publicado: já está na página Projetos do site.", site=_site_json(publicado))
 
     # ------------------------------------------------------------ as imagens
     def acao_imagem(self, request):
@@ -557,10 +628,31 @@ def _tem(user, *funcoes):
     return tem_funcao(user, *funcoes)
 
 
-def _passeio_json(projeto):
+def _para_o_publico(doc):
+    """A cópia que sai da fábrica (o link do cliente e o site): sem as notas e sem os critérios de cálculo."""
+    doc.pop("criterios", None)
+    for o in doc["objetos"]:
+        o.pop("nota", None)
+    return doc
+
+
+def _endereco_do_site():
     from django.conf import settings
 
-    site = str(getattr(settings, "SITE_URL", "") or "https://www.lazersport.com.br").rstrip("/")
+    return str(getattr(settings, "SITE_URL", "") or "https://www.lazersport.com.br").rstrip("/")
+
+
+def _site_json(publicado):
+    if publicado is None:
+        return {"publicado": False}
+    return {
+        "publicado": True, "visivel": publicado.visivel, "titulo": publicado.titulo, "texto": publicado.texto, "ordem": publicado.ordem, "visitas": publicado.visitas,
+        "url": _endereco_do_site() + projetos_no_site.endereco(publicado), "em": timezone.localtime(publicado.publicado_em).strftime("%d/%m/%Y %H:%M") if publicado.publicado_em else "",
+    }
+
+
+def _passeio_json(projeto):
+    site = _endereco_do_site()
     return {
         "ligado": projeto.passeio_ligado, "url": f"{site}/passeio/{projeto.codigo}/", "visitas": projeto.visitas,
         "em": timezone.localtime(projeto.passeio_em).strftime("%d/%m/%Y %H:%M") if projeto.passeio_em else "",

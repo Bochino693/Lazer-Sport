@@ -1,0 +1,14 @@
+{% load fichas %}{# Um projeto em 3D escolhido pela equipe (sistema_interno/projetos_no_site.py). A página dele abre o 3D inteiro. #}
+<a class="ls-cartao ls-projeto-3d" href="{{ p.url }}" data-scroll-reveal>
+    <div class="ls-cartao-media ls-cartao-media--alta">
+        {% if p.capa %}<img src="{{ p.capa }}" class="ls-cartao-media-fg ls-cartao-media-fg--preenche" alt="Projeto em 3D: {{ p.titulo }}" loading="lazy" decoding="async">
+        {% else %}{% include "partials/capa_desenhada.html" with titulo=p.titulo tipo="Projeto em 3D" icone="fa-compass-drafting" %}{% endif %}
+        <span class="ls-projeto-3d-selo"><i class="fa-solid fa-cube" aria-hidden="true"></i> 3D</span>
+    </div>
+    <div class="ls-cartao-corpo">
+        <h2 class="ls-cartao-titulo">{{ p.titulo }}</h2>
+        {% if p.medidas %}<p class="ls-projeto-3d-medidas"><i class="fa-solid fa-ruler-combined" aria-hidden="true"></i> {{ p.medidas }}</p>{% endif %}
+        {% if p.texto %}<p class="ls-cartao-desc">{{ p.texto|resumo_ficha:140 }}</p>{% endif %}
+        <span class="ls-botao">Entrar no projeto <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+    </div>
+</a>

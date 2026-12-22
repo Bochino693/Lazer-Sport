@@ -135,6 +135,12 @@ def texto(valor, limite):
     return re.sub(r"\s+", " ", str(valor or "")).strip()[:limite] if isinstance(valor, (str, int, float)) else ""
 
 
+def texto_longo(valor, limite):
+    """Um texto de várias linhas: guarda os parágrafos e tira o resto do espaço sobrando."""
+    linhas = [re.sub(r"[^\S\n]+", " ", linha).strip() for linha in str(valor or "").replace("\r", "").split("\n")] if isinstance(valor, str) else []
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(linhas)).strip()[:limite]
+
+
 def _cor(valor):
     return valor.lower() if isinstance(valor, str) and COR.match(valor) else ""
 
