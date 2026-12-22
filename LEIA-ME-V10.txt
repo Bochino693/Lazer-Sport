@@ -16366,8 +16366,19 @@ AS CAUSAS, E O QUE MUDOU.
     em TODO jogo do Godot 3.6. Agora o Gerador baixa uma vez um OpenGL
     por software (o Mesa), põe só no Godot dele e monta de novo. O
     Windows não é mexido.
+  * ANTIVÍRUS. O do Windows abre todo arquivo recém-gravado, e às vezes
+    o Godot perdia o APK por isso ("Safe save failed"): a montagem
+    falhava "do nada". Agora o Gerador espera o arquivo soltar e monta
+    de novo sozinho. Se não soltar em quatro tentativas, a tela pede
+    para pôr a pasta do Gerador nas exclusões do antivírus.
   * A TELA CONTA. Mostra a última linha do trabalho, os MB que já
     chegaram e há quanto tempo foi a última novidade.
+
+RÁPIDO DEPOIS DE INSTALADO (pedido do dono: "de forma rápida uma vez que
+tudo instalado"). O que já foi baixado e convertido não se faz de novo:
+motor, ferramentas, imagens, sons e, agora, o código Android das peças e
+do quiosque. A troca da chave no motor também ficou mais leve. Os tempos
+medidos estão em COMO FOI PROVADO.
 
 AS PEÇAS ANDROID (nova descoberta, mais séria que a demora). Os jogos
 que falam com o Arduino pelo USB ou com a câmera trazem código Android

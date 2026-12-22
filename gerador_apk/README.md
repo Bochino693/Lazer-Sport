@@ -73,13 +73,28 @@ o andamento na tela:
    serial da máquina é criado — se você cancelar no meio, nenhum serial é
    gasto.
 
-Da segunda vez em diante a montagem leva poucos minutos.
+Com tudo instalado, a montagem leva **segundos**: na medição da 2.1.9, num
+Windows do GitHub, os EXEs saíram em 8 a 18 s e os APKs em 10 a 40 s, com ou
+sem a trava do serial (na primeira vez de cada PC, de 20 segundos a 2
+minutos; o Strike Kids para TV Box, com 110 imagens grandes para converter,
+uns 7 minutos, uma vez só). O que já foi convertido fica guardado:
+
+- as **imagens e os sons** de cada jogo (código novo no GitHub só converte o
+  que mudou);
+- o **código Android** das peças e do quiosque (`ferramentas\convertidos`),
+  enquanto o jogo, a biblioteca e a ferramenta forem os mesmos.
 
 Enquanto gera, a tela mostra o que está sendo feito naquele instante, os MB
 que já chegaram e há quanto tempo foi a última novidade. **Nada espera para
 sempre**: download que para de receber é refeito, e programa que trava (sem
 escrever nada e sem usar o processador por 6 minutos) é fechado, com o
 motivo na tela.
+
+**O antivírus não estraga a montagem.** O do Windows abre todo arquivo que
+acaba de ser gravado, e às vezes o Godot perdia o APK por isso (“Safe save
+failed… paranoid antivirus”, no log dele). O Gerador espera o arquivo soltar
+e monta de novo sozinho; só se ele não soltar em quatro tentativas a tela
+pede para pôr a pasta do Gerador nas exclusões do antivírus.
 
 > **Até a 2.1.8 o GERAR podia ficar “pensando” sem terminar.** Ele esperava,
 > calado, o download automático de outro jogo; convertia de novo todas as
@@ -283,6 +298,11 @@ O que mais vale saber:
 
 - **Antes de o jogo ser aberto pela primeira vez, nada muda na caixa.** Ele
   só se oferece como tela inicial depois de aberto com o quiosque ligado.
+- **Ao ligar o aparelho.** O Android às vezes fecha a tela do jogo no meio
+  da abertura e abre de novo. Com o motor ainda subindo, a desmontagem do
+  Godot caía — e, quando cai o app que é a tela inicial, o Android esquece a
+  escolha e volta a perguntar qual usar. O complemento encerra o jogo limpo
+  antes disso, e ele abre de novo sozinho.
 - **Saída de emergência.** Se o jogo cair logo ao abrir cinco vezes
   seguidas, o quiosque se desliga sozinho e a caixa volta para a tela de
   fábrica — ela não fica presa. Abrindo o jogo de novo, ele volta a se
@@ -619,6 +639,8 @@ as cenas binárias compactadas do Godot 3 para procurar código embutido — o
   usadas (`d8`), o manifesto e os recursos (`arsc.py`) e põe no motor
   daquela montagem.
 - `importar.py` — a conversão das imagens e sons do jogo (só o que falta).
+- `convertidos.py` — o código Java já convertido, guardado para a próxima
+  montagem.
 - `web/` — a tela (HTML/CSS/JS, com as fontes e imagens junto).
 - `janela.py` — mostra a tela numa janela própria (WebView2; se não houver,
   o Edge em modo aplicativo). A caixa de escolher pasta de reserva é a do
@@ -690,7 +712,17 @@ Use depois de mexer em `compilar.py`, `montar.py`, `verificar.py`,
 todas` (ou os ids das versões) abre o `.exe` recém-montado num Windows limpo
 do GitHub, entra num site de teste e clica em **Gerar** para cada versão do
 catálogo, com o código real de cada jogo (`tests/real/gerar_pela_tela.py`).
-O log conta quanto cada etapa demorou. Use antes de publicar.
+Cada versão é gerada **três vezes seguidas no mesmo PC**: com serial (a
+primeira vez, baixando tudo), **sem a trava** (a opção avançada) e com serial
+de novo, para outra máquina. O log conta quanto demorou cada vez e cada etapa.
+
+O arquivo que sai é **aberto**. O EXE, ali mesmo: com a trava a ativação tem
+que aparecer, o serial é digitado no teclado, o jogo tem que começar e, aberto
+de novo, não pedir mais nada; sem a trava, tem que abrir direto no jogo. O APK
+final (criptografado, com o motor ARM) vai para um Android 14 e passa pelo
+mesmo roteiro (trabalho “Abrir…”). Quem diz se a tela é a da ativação ou a do
+jogo é a foto dela (`tests/real/tela_da_trava.py`); as fotos ficam no log.
+Use antes de publicar.
 
 **Peças Android num Android de verdade.** O alvo `pecas` do
 `validar-real.yml` monta os sete jogos que trazem peças, instala cada um em
@@ -700,7 +732,7 @@ digita o serial como o operador, e exige que o jogo destrave e ande. As fotos
 da tela saem no log (linhas `MINIATURA`). O emulador não tem Arduino nem
 câmera: a conversa com a placa só se prova no aparelho.
 
-**A tela de ativação.** Quatro defeitos vistos no Android, corrigidos na trava
+**A tela de ativação.** Cinco defeitos vistos no Android, corrigidos na trava
 padrão (vale para todos os jogos):
 
 - partes do jogo que "nunca pausam" seguiam vivas atrás da trava e pegavam as
@@ -709,7 +741,10 @@ padrão (vale para todos os jogos):
   serial entrar; depois tudo volta ao que era;
 - no Gol Flash Arena a tela de carregar do jogo ficava na frente da ativação;
 - no jogo que gira a tela para a TV em pé o quadro saía cortado;
-- o teclado do Android cobria o campo.
+- o teclado do Android cobria o campo;
+- em tela inteira o Android 10 ou mais antigo não diz a altura do teclado
+  (devolve um número negativo): o quadro fica então, sempre, na parte da tela
+  que nenhum teclado cobre.
 
 `python3 tests/real/trava_no_godot.py <godot 3> <godot 4>` prova isso num Godot
 de verdade, com um jogo de mentira que atrapalha a trava de propósito.
