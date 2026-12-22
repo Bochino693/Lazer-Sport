@@ -16495,11 +16495,12 @@ COMO FOI PROVADO. Tudo no Actions do Gerador, com o código real dos jogos.
     novo, vão direto ao jogo; sem serial abrem direto.
   * ABRIR NO ANDROID 14 (51125171981). Em andamento.
   * LIGAR O APARELHO (51135978806 e, para o Speed Kids, em que o emulador
-    caiu no meio, 51142249329). Os 13 jogos de Android no 7.1 e no 11: nada perguntado
-    na tela do serial, as perguntas depois dele, o aparelho religado e o
-    jogo aberto sozinho e na frente. O Dragon Bowling e o Strike Kids
-    também com o jogo escolhido como tela inicial e na TV Box sem a tela
-    de fábrica. O quiosque no 7.1, no 7.1 de TV, no 9, no 11 e no 14.
+    caiu no meio, 51142249329). Os 13 jogos de Android no 7.1 e no 11:
+    nada perguntado na tela do serial, as perguntas depois dele, o
+    aparelho religado e o jogo aberto sozinho e na frente. O Dragon
+    Bowling e o Strike Kids também com o jogo escolhido como tela inicial
+    e na TV Box sem a tela de fábrica. O quiosque no 7.1, no 7.1 de TV, no
+    9, no 11 e no 14.
   * OS TEMPOS, em segundos, na máquina do GitHub:
 
                              1a vez     sem     com     sem    MB
