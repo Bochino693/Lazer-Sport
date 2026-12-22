@@ -1,0 +1,827 @@
+/* ======================================================================
+   O MOTOR DO ARQUITETO 3D (Comercial > Arquiteto 3D; o servidor é
+   sistema_interno/views_arquiteto.py e as regras, sistema_interno/arquiteto.py).
+
+   Só cálculo, sem three.js: roda igual no navegador e no node
+   (sistema_interno/tests_js/arquiteto.mjs).
+
+   O DOCUMENTO do projeto (o que se guarda):
+     espaco:  { contorno: [[x, z], ...] (m, o meio da caixa em 0,0),
+                arestas: ["parede" | "vidro" | "aberto", ...] (uma por lado:
+                o lado i vai do ponto i ao i+1), pe_direito,
+                portas: [{ aresta, t (m do começo do lado até o meio do vão), largura, tipo }],
+                obstaculos: [{ id, tipo: "pilar" | "bloqueio", x, z, w, d, r }] }
+     objetos: [{ id, tipo: "area" | "item" | "apoio" | "peca", x, y, z, r, w, d, h, travado, ... }]
+
+   DUAS CONTAS:
+     * `projetar`  põe tudo sozinho (as áreas, as máquinas e o apoio) em
+       salas de qualquer formato, desviando de pilar e de porta, e devolve
+       três ideias com a nota de cada uma;
+     * `conferir`  diz o que está errado em QUALQUER planta, inclusive a
+       mexida à mão: fora da sala, um em cima do outro, na faixa de quem
+       joga, mais alto que o teto, porta tampada, sem o corredor de 1,20 m.
+
+   O giro é o do three.js: a frente da peça (+z dela) aponta para
+   (sen r, cos r). É um RASCUNHO: o projeto final é da engenharia da fábrica
+   (NBR 16071; a rota acessível é a da NBR 9050).
+   ====================================================================== */
+
+export const REGRAS = {
+  corredor: 1.2, // a passagem até cada coisa
+  parede: 0.1, // a folga atrás da máquina
+  lado: 0.08, // meia folga entre duas máquinas
+  folgaTeto: 0.15,
+  hallFundo: 1.8, // o livre atrás da porta
+  hallLado: 0.4, // o livre de cada lado do vão
+  passo: 0.25, // de quanto em quanto a área cresce
+};
+
+/** A mobília: o apoio (recepção, bancos...), o faz de conta (mercadinho, oficina...) e a decoração.
+    `novo`: ideia nova, que ainda não está no catálogo da fábrica (a lista e as pranchas dizem). */
+export const GRUPOS_DO_APOIO = { fazdeconta: "Faz de conta", pequenos: "Para os pequenos", apoio: "Recepção e pais", decoracao: "Decoração" };
+const casa = (nome, extra) => ({ nome, grupo: "fazdeconta", w: 1.2, d: 0.7, h: 1.9, frente: 1.0, parede: true, perto: "baby", ...extra });
+export const APOIO = {
+  mercadinho: casa("Mercadinho"),
+  oficina: casa("Oficina de engenharia"),
+  cozinha: casa("Cozinha infantil"),
+  salao: casa("Salão de beleza", { novo: true }),
+  petshop: casa("Pet shop", { novo: true }),
+  hospital: casa("Hospitalzinho", { novo: true }),
+  sorveteria: casa("Sorveteria", { novo: true }),
+  estudio: casa("Estúdio de música", { novo: true }),
+  foguete: casa("Estação espacial", { novo: true }),
+  mesinha: { nome: "Mesinha com banquinhos", grupo: "pequenos", w: 1.3, d: 1.3, h: 0.55, frente: 0.3, tras: 0.3, lados: 0.3, perto: "baby" },
+  painel_sensorial: { nome: "Painel sensorial de parede", grupo: "pequenos", w: 1.6, d: 0.12, h: 1.4, frente: 0.9, parede: true, perto: "baby", novo: true },
+  pufes: { nome: "Cantinho de leitura", grupo: "pequenos", w: 1.8, d: 1.4, h: 1.1, frente: 0.4, parede: true, perto: "baby", novo: true },
+  recepcao: { nome: "Recepção / caixa", grupo: "apoio", w: 2.0, d: 0.8, h: 1.1, frente: 1.0, tras: 0.7, perto: "porta" },
+  totem: { nome: "Totem de recarga", grupo: "apoio", w: 0.6, d: 0.45, h: 1.7, frente: 0.8, parede: true, perto: "porta" },
+  sapateira: { nome: "Guarda-sapatos", grupo: "apoio", w: 1.2, d: 0.35, h: 1.2, frente: 0.7, parede: true, perto: "porta" },
+  armario: { nome: "Guarda-volumes", grupo: "apoio", w: 1.2, d: 0.45, h: 1.8, frente: 0.7, parede: true, perto: "porta" },
+  banco: { nome: "Banco dos pais", grupo: "apoio", w: 1.5, d: 0.5, h: 0.45, frente: 0.5, parede: true, perto: "baby" },
+  mesa: { nome: "Mesa com 4 cadeiras", grupo: "apoio", w: 1.6, d: 1.6, h: 0.75, frente: 0.3, tras: 0.3, lados: 0.3, perto: "baby" },
+  sofa: { nome: "Sofá dos pais", grupo: "apoio", w: 1.8, d: 0.8, h: 0.8, frente: 0.6, parede: true, perto: "baby" },
+  vaso: { nome: "Vaso com planta", grupo: "decoracao", w: 0.5, d: 0.5, h: 1.5, perto: "porta" },
+  letreiro: { nome: "Letreiro", grupo: "decoracao", w: 3.0, d: 0.12, h: 0.6, y: 2.2, alto: true },
+  balao: { nome: "Balão pendurado", grupo: "decoracao", w: 0.7, d: 0.7, h: 0.7, y: 2.6, alto: true },
+};
+
+/** Os tipos de projeto: as áreas com o peso de cada uma no espaço útil. "eletronicos" são as máquinas. */
+export const PROGRAMAS = {
+  completo: { nome: "Tudo junto", sub: "brinquedão, kids, baby, faz de conta e eletrônicos", pesos: { linha: 28, kids: 14, baby: 12, eletronicos: 28 }, faz: ["mercadinho", "oficina", "cozinha"], apoio: ["recepcao", "sapateira"] },
+  brinquedos: { nome: "Kids + baby", sub: "sem máquinas", pesos: { linha: 40, kids: 22, baby: 20 }, faz: ["mercadinho", "oficina", "cozinha", "mesinha"], apoio: ["recepcao", "sapateira", "banco"] },
+  torres: { nome: "Brinquedão grande", sub: "em torres, com eletrônicos", pesos: { brinquedao: 50, eletronicos: 26 }, faz: [], apoio: ["recepcao", "sapateira"] },
+  eletronicos: { nome: "Só eletrônicos", sub: "máquinas nas paredes e em ilhas", pesos: { eletronicos: 85 }, faz: [], apoio: ["recepcao", "totem"] },
+  baby: { nome: "Baby", sub: "0 a 3 anos, tudo baixo", pesos: { baby: 70 }, faz: ["mesinha", "cozinha", "painel_sensorial"], apoio: ["recepcao", "sapateira", "banco"] },
+  radical: { nome: "Radical", sub: "trampolim, ninja e eletrônicos", pesos: { trampolim: 45, ninja: 20, eletronicos: 22 }, faz: [], apoio: ["recepcao", "sapateira", "armario"] },
+  esportivo: { nome: "Esportivo", sub: "quadra, brinquedão e eletrônicos", pesos: { esportivo: 48, linha: 18, eletronicos: 20 }, faz: [], apoio: ["recepcao", "sapateira"] },
+};
+
+const EPS = 0.012;
+const arred = (v) => Math.round(v * 1000) / 1000;
+const RAD = Math.PI / 180;
+export const metros = (v) => (Math.round(v * 100) / 100).toFixed(2).replace(".", ",");
+const limitar = (v, a, b) => Math.min(b, Math.max(a, v));
+
+export function sorteio(semente) {
+  let a = ((Number(semente) || 1) * 2654435761) >>> 0 || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ---------------------------------------------------------------- retângulos com giro */
+/** O retângulo local (x0..x1, z0..z1) de uma peça posta em (x, z) com giro r. */
+export function retangulo(x, z, r, x0, z0, x1, z1) {
+  const c = Math.cos((r || 0) * RAD), s = Math.sin((r || 0) * RAD);
+  const lx = (x0 + x1) / 2, lz = (z0 + z1) / 2;
+  const q = { cx: x + lx * c + lz * s, cz: z - lx * s + lz * c, hw: (x1 - x0) / 2, hd: (z1 - z0) / 2, c, s };
+  const ex = Math.abs(q.hw * c) + Math.abs(q.hd * s), ez = Math.abs(q.hw * s) + Math.abs(q.hd * c);
+  q.reto = Math.abs(c * s) < 1e-9;
+  q.x0 = q.cx - ex; q.x1 = q.cx + ex; q.z0 = q.cz - ez; q.z1 = q.cz + ez;
+  return q;
+}
+export const cantos = (q, folga = 0) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
+  const lx = a * Math.max(0.001, q.hw - folga), lz = b * Math.max(0.001, q.hd - folga);
+  return [q.cx + lx * q.c + lz * q.s, q.cz - lx * q.s + lz * q.c];
+});
+function distancia(q, x, z) {
+  if (q.reto) {
+    const ax = x < q.x0 ? q.x0 - x : x > q.x1 ? x - q.x1 : 0, az = z < q.z0 ? q.z0 - z : z > q.z1 ? z - q.z1 : 0;
+    return ax === 0 ? az : az === 0 ? ax : Math.sqrt(ax * ax + az * az);
+  }
+  const dx = x - q.cx, dz = z - q.cz;
+  const lx = Math.abs(dx * q.c - dz * q.s) - q.hw, lz = Math.abs(dx * q.s + dz * q.c) - q.hd;
+  return Math.hypot(Math.max(lx, 0), Math.max(lz, 0));
+}
+export function sobrepoe(a, b, folga = EPS) {
+  if (a.x1 <= b.x0 + folga || b.x1 <= a.x0 + folga || a.z1 <= b.z0 + folga || b.z1 <= a.z0 + folga) return false;
+  const dx = b.cx - a.cx, dz = b.cz - a.cz;
+  for (const [ex, ez] of [[a.c, -a.s], [a.s, a.c], [b.c, -b.s], [b.s, b.c]]) {
+    const pa = a.hw * Math.abs(ex * a.c - ez * a.s) + a.hd * Math.abs(ex * a.s + ez * a.c);
+    const pb = b.hw * Math.abs(ex * b.c - ez * b.s) + b.hd * Math.abs(ex * b.s + ez * b.c);
+    if (Math.abs(dx * ex + dz * ez) >= pa + pb - folga) return false;
+  }
+  return true;
+}
+
+/* ---------------------------------------------------------------- a sala */
+const distSegmento = (x, z, a, b) => {
+  const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1e-9;
+  const t = limitar(((x - a[0]) * dx + (z - a[1]) * dz) / L2, 0, 1);
+  return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz);
+};
+export function dentroDoContorno(x, z, contorno) {
+  let dentro = false;
+  for (let i = 0, j = contorno.length - 1; i < contorno.length; j = i++) {
+    const [xi, zi] = contorno[i], [xj, zj] = contorno[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) dentro = !dentro;
+  }
+  return dentro;
+}
+export function areaDoContorno(p) {
+  let s = 0;
+  for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; }
+  return Math.abs(s) / 2;
+}
+const cruzam = (a, b, c, d) => {
+  const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  return o(a, b, c) * o(a, b, d) < -1e-9 && o(c, d, a) * o(c, d, b) < -1e-9;
+};
+/** O contorno se cruza (uma parede passa por cima da outra)? */
+export function contornoTorto(p) {
+  if (p.length < 3 || areaDoContorno(p) < 1) return true;
+  for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) if (cruzam(p[i], p[(i + 1) % p.length], p[j], p[(j + 1) % p.length])) return true;
+  return false;
+}
+
+/** A sala pronta para as contas: os lados com a normal para dentro, as portas, o hall e os pilares. */
+export function prepararSala(espaco) {
+  const contorno = espaco.contorno;
+  const xs = contorno.map((p) => p[0]), zs = contorno.map((p) => p[1]);
+  const lados = contorno.map((a, i) => {
+    const b = contorno[(i + 1) % contorno.length];
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6;
+    const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+    let n = [-uz, ux];
+    const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+    if (!dentroDoContorno(mx + n[0] * 0.02, mz + n[1] * 0.02, contorno)) n = [uz, -ux];
+    return { i, a, b, L, u: [ux, uz], n, tipo: (espaco.arestas || [])[i] || "parede", r: Math.atan2(n[0], n[1]) / RAD };
+  });
+  const portas = (espaco.portas || []).filter((p) => lados[p.aresta]).map((p) => {
+    const l = lados[p.aresta];
+    const largura = Math.min(p.largura || 1.6, l.L);
+    const t = limitar(p.t ?? l.L / 2, largura / 2, l.L - largura / 2);
+    const em = (k) => [l.a[0] + l.u[0] * k, l.a[1] + l.u[1] * k];
+    const meio = em(t);
+    return { ...p, t, largura, lado: l, meio, de: em(t - largura / 2), ate: em(t + largura / 2) };
+  });
+  const maior = Math.max(...xs) - Math.min(...xs), menor = Math.max(...zs) - Math.min(...zs);
+  const fundoHall = Math.min(REGRAS.hallFundo, Math.min(maior, menor) * 0.35);
+  const halls = portas.map((p) => retangulo(p.meio[0], p.meio[1], p.lado.r, -p.largura / 2 - REGRAS.hallLado, 0, p.largura / 2 + REGRAS.hallLado, fundoHall));
+  // os trechos de parede de verdade (sem os vãos), para a passagem
+  const muros = [];
+  for (const l of lados) {
+    if (l.tipo === "aberto") continue;
+    let k = 0;
+    const vaos = portas.filter((p) => p.lado === l).map((p) => [p.t - p.largura / 2, p.t + p.largura / 2]).sort((x, y) => x[0] - y[0]);
+    const em = (t) => [l.a[0] + l.u[0] * t, l.a[1] + l.u[1] * t];
+    for (const [de, ate] of vaos) { if (de - k > 0.01) muros.push([em(k), em(de)]); k = Math.max(k, ate); }
+    if (l.L - k > 0.01) muros.push([em(k), l.b]);
+  }
+  return {
+    contorno, lados, portas, halls, muros, pe: Number(espaco.pe_direito) || 4, area: areaDoContorno(contorno),
+    x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs),
+    obstaculos: (espaco.obstaculos || []).map((o) => ({ o, q: retangulo(o.x, o.z, o.r || 0, -o.w / 2, -o.d / 2, o.w / 2, o.d / 2) })),
+  };
+}
+export function cabeNaSala(q, sala) {
+  const c = cantos(q, EPS);
+  if (!c.every(([x, z]) => dentroDoContorno(x, z, sala.contorno))) return false;
+  for (let i = 0; i < 4; i++) for (const l of sala.lados) if (cruzam(c[i], c[(i + 1) % 4], l.a, l.b)) return false;
+  return true;
+}
+
+/* ---------------------------------------------------------------- o lugar de cada coisa */
+/** A faixa de uso de um objeto: { frente, tras, lados }. */
+export function usoDe(o, catalogo) {
+  if (o.tipo === "area") {
+    const a = (catalogo.areas || {})[o.area] || {}, s = a.seguranca || 0;
+    return a.uso ? { frente: a.uso.frente || 0, tras: a.uso.tras || 0, lados: a.uso.lados || 0 } : { frente: s, tras: s, lados: s };
+  }
+  if (o.tipo === "apoio") {
+    const a = APOIO[o.apoio] || {};
+    return { frente: a.frente || 0, tras: a.tras || 0, lados: a.lados || 0 };
+  }
+  if (o.tipo === "item") {
+    const i = itemDe(o.ref, catalogo) || {};
+    const u = i.uso || {}, todos = Number(u.todos) || 0;
+    return { frente: Math.max(todos, Number(u.frente) || 0), tras: Math.max(todos, Number(u.tras) || 0),
+      lados: Math.max(todos, Number(u.lados) || 0, i.parede ? REGRAS.lado : 0) };
+  }
+  return { frente: 0, tras: 0, lados: 0 };
+}
+export function itemDe(ref, catalogo) {
+  if (!catalogo._porId) Object.defineProperty(catalogo, "_porId", { value: new Map((catalogo.itens || []).map((i) => [String(i.id), i])), enumerable: false });
+  return catalogo._porId.get(String(ref));
+}
+export const corpoDe = (o) => retangulo(o.x, o.z, o.r, -o.w / 2, -o.d / 2, o.w / 2, o.d / 2);
+export function zonaDe(o, catalogo) {
+  const u = usoDe(o, catalogo);
+  return retangulo(o.x, o.z, o.r, -o.w / 2 - u.lados, -o.d / 2 - u.tras, o.w / 2 + u.lados, o.d / 2 + u.frente);
+}
+/** Ocupa o chão (o piso, a fita de LED e o que está no alto não fecham a passagem)? */
+const noChao = (o) => ((o.tipo !== "peca" && o.tipo !== "apoio") || (o.y || 0) < 2) && (o.tipo !== "peca" || (o.h || 0) > 0.12);
+/** As peças soltas de um mesmo conjunto contam como um corpo só. */
+function corpos(objetos, catalogo) {
+  const lista = [], grupos = new Map();
+  for (const o of objetos) {
+    if (!noChao(o)) continue;
+    if (o.tipo === "peca" && o.grupo) {
+      const q = corpoDe(o), g = grupos.get(o.grupo);
+      if (g) { g.x0 = Math.min(g.x0, q.x0); g.x1 = Math.max(g.x1, q.x1); g.z0 = Math.min(g.z0, q.z0); g.z1 = Math.max(g.z1, q.z1); g.ids.push(o.id); } else grupos.set(o.grupo, { x0: q.x0, x1: q.x1, z0: q.z0, z1: q.z1, ids: [o.id], o });
+    } else lista.push({ o, ids: [o.id], corpo: corpoDe(o), zona: zonaDe(o, catalogo) });
+  }
+  for (const g of grupos.values()) {
+    const q = retangulo((g.x0 + g.x1) / 2, (g.z0 + g.z1) / 2, 0, (g.x0 - g.x1) / 2, (g.z0 - g.z1) / 2, (g.x1 - g.x0) / 2, (g.z1 - g.z0) / 2);
+    lista.push({ o: g.o, ids: g.ids, corpo: q, zona: q });
+  }
+  return lista;
+}
+
+/* ---------------------------------------------------------------- a passagem */
+/** Uma grade com o centro de quem anda: a meio corredor de toda parede, pilar e zona. */
+export class Passagem {
+  constructor(sala) {
+    const W = sala.x1 - sala.x0, D = sala.z1 - sala.z0, maior = Math.max(W, D);
+    this.g = maior <= 25 ? 0.1 : maior <= 40 ? 0.2 : 0.3;
+    this.sala = sala;
+    this.meio = REGRAS.corredor / 2 - this.g / 2;
+    this.nx = Math.max(1, Math.round(W / this.g));
+    this.nz = Math.max(1, Math.round(D / this.g));
+    this.base = new Uint8Array(this.nx * this.nz);
+    this.inicio = [];
+    for (let k = 0; k < this.nz; k++) for (let i = 0; i < this.nx; i++) if (dentroDoContorno(this.x(i), this.z(k), sala.contorno)) this.base[k * this.nx + i] = 1;
+    for (const [a, b] of sala.muros) {
+      this._marcar(this.base, Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), (x, z) => distSegmento(x, z, a, b) < this.meio);
+    }
+    for (const { q } of sala.obstaculos) this._tampar(this.base, q);
+    const abertos = sala.lados.filter((l) => l.tipo === "aberto").map((l) => [l.a, l.b]);
+    for (const [a, b] of sala.portas.map((p) => [p.de, p.ate]).concat(abertos)) {
+      this._marcar(null, Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), (x, z, c) => {
+        if (this.base[c] && distSegmento(x, z, a, b) < this.meio + this.g) this.inicio.push(c);
+        return false;
+      });
+    }
+  }
+  x(i) { return this.sala.x0 + (i + 0.5) * this.g; }
+  z(k) { return this.sala.z0 + (k + 0.5) * this.g; }
+  _marcar(mapa, x0, z0, x1, z1, teste, folga = this.meio + 2 * this.g) {
+    const g = this.g, s = this.sala;
+    const i0 = Math.max(0, Math.floor((x0 - folga - s.x0) / g)), i1 = Math.min(this.nx - 1, Math.ceil((x1 + folga - s.x0) / g));
+    const k0 = Math.max(0, Math.floor((z0 - folga - s.z0) / g)), k1 = Math.min(this.nz - 1, Math.ceil((z1 + folga - s.z0) / g));
+    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
+      const c = k * this.nx + i;
+      if (teste(this.x(i), this.z(k), c)) { if (!mapa) return true; mapa[c] = 0; }
+    }
+    return false;
+  }
+  _tampar(mapa, q) {
+    if (q.reto) {
+      // o miolo de uma vez; só as quinas precisam da distância
+      const g = this.g, s = this.sala, m = this.meio;
+      const i0 = Math.max(0, Math.floor((q.x0 - m - s.x0) / g)), i1 = Math.min(this.nx - 1, Math.ceil((q.x1 + m - s.x0) / g));
+      const k0 = Math.max(0, Math.floor((q.z0 - m - s.z0) / g)), k1 = Math.min(this.nz - 1, Math.ceil((q.z1 + m - s.z0) / g));
+      for (let k = k0; k <= k1; k++) {
+        const z = this.z(k), az = z < q.z0 ? q.z0 - z : z > q.z1 ? z - q.z1 : 0;
+        if (az >= m) continue;
+        const alcance = az > 0 ? Math.sqrt(m * m - az * az) : m;
+        for (let i = i0; i <= i1; i++) { const x = this.x(i); if (x > q.x0 - alcance && x < q.x1 + alcance) mapa[k * this.nx + i] = 0; }
+      }
+      return;
+    }
+    this._marcar(mapa, q.x0, q.z0, q.x1, q.z1, (x, z) => distancia(q, x, z) < this.meio); }
+  /** Os centros alcançados a partir das entradas. */
+  alcance(zonas, partida) {
+    const livre = (partida || this.base).slice();
+    for (const q of zonas) this._tampar(livre, q);
+    const visto = new Uint8Array(livre.length), fila = new Int32Array(livre.length), nx = this.nx;
+    let ini = 0, fim = 0;
+    const por = (c) => { if (livre[c] && !visto[c]) { visto[c] = 1; fila[fim++] = c; } };
+    this.inicio.forEach(por);
+    while (ini < fim) {
+      const c = fila[ini++], i = c % nx;
+      if (i > 0) por(c - 1);
+      if (i < nx - 1) por(c + 1);
+      if (c >= nx) por(c - nx);
+      if (c + nx < livre.length) por(c + nx);
+    }
+    return visto;
+  }
+  chega(visto, q) {
+    const perto = this.meio + this.g * 1.6;
+    return this._marcar(null, q.x0, q.z0, q.x1, q.z1, (x, z, c) => visto[c] === 1 && distancia(q, x, z) <= perto);
+  }
+}
+
+/* ---------------------------------------------------------------- conferir (qualquer planta) */
+/**
+ * O que está errado: { problemas: [{ codigo, nivel: "erro" | "aviso", texto, ids }], numeros, nota, itens }.
+ * `erro` é o que impede (em cima do outro, fora da sala, sem passagem); `aviso`, o que se conversa.
+ */
+export function conferir(doc, catalogo) {
+  const sala = prepararSala(doc.espaco);
+  const lista = corpos(doc.objetos, catalogo);
+  const problemas = [];
+  const nome = (c) => nomeDe(c.o, catalogo);
+  const por = (codigo, nivel, texto, ids = []) => problemas.push({ codigo, nivel, texto, ids });
+  if (contornoTorto(doc.espaco.contorno)) por("sala", "erro", "As paredes se cruzam: arrume os cantos da sala.");
+  const temEntrada = sala.portas.length > 0 || sala.lados.some((l) => l.tipo === "aberto");
+  if (!temEntrada) por("entrada", "erro", "A sala não tem entrada: ponha uma porta ou abra um dos lados.");
+  for (const c of lista) {
+    if (!cabeNaSala(c.corpo, sala)) por("fora", "erro", `${nome(c)} passa da parede da sala.`, c.ids);
+    else if (!cabeNaSala(c.zona, sala)) por("uso-parede", "aviso", `${nome(c)}: a faixa de uso encosta na parede; afaste um pouco.`, c.ids);
+    const alto = (c.o.y || 0) + (c.o.h || 0);
+    const area = c.o.tipo === "area" ? (catalogo.areas || {})[c.o.area] : null;
+    if (area && sala.pe < area.pe_direito_minimo) por("altura", "erro", `${nome(c)} pede pé-direito de ${metros(area.pe_direito_minimo)} m; a sala tem ${metros(sala.pe)} m.`, c.ids);
+    else if (!area && alto + (c.o.tipo === "item" ? REGRAS.folgaTeto : 0) > sala.pe + 0.001) por("altura", "erro", `${nome(c)} tem ${metros(alto)} m de altura; o pé-direito é ${metros(sala.pe)} m.`, c.ids);
+    if (area && (Math.max(c.o.w, c.o.d) < Math.max(...area.min) - 0.01 || Math.min(c.o.w, c.o.d) < Math.min(...area.min) - 0.01)) {
+      por("pequena", "aviso", `${nome(c)} está menor que o mínimo (${metros(area.min[0])} × ${metros(area.min[1])} m).`, c.ids);
+    }
+    for (const { o, q } of sala.obstaculos) if (sobrepoe(c.corpo, q)) por("pilar", "erro", `${nome(c)} está em cima ${o.tipo === "pilar" ? "de um pilar" : "de uma parte bloqueada"}.`, c.ids);
+    sala.halls.forEach((h, i) => { if (sobrepoe(c.corpo, h, 0.03)) por("porta", "erro", `${nome(c)} tampa a ${sala.portas[i].tipo === "saida" ? "saída" : "entrada"}.`, c.ids); });
+  }
+  for (let i = 0; i < lista.length; i++) for (let j = i + 1; j < lista.length; j++) {
+    const a = lista[i], b = lista[j];
+    // peça solta dentro de uma área ou de outra peça é montagem, não batida
+    if (a.o.tipo === "peca" || b.o.tipo === "peca") continue;
+    if (sobrepoe(a.corpo, b.corpo)) por("batida", "erro", `${nome(a)} e ${nome(b)} estão um em cima do outro.`, a.ids.concat(b.ids));
+    else if (sobrepoe(a.corpo, b.zona, 0.03) || sobrepoe(a.zona, b.corpo, 0.03)) por("uso", "aviso", `${nome(a)} e ${nome(b)}: um está na faixa de uso do outro.`, a.ids.concat(b.ids));
+  }
+  const passagem = new Passagem(sala);
+  const visto = passagem.alcance(lista.map((c) => c.zona));
+  if (temEntrada) {
+    for (const c of lista) if (c.o.tipo !== "peca" && !passagem.chega(visto, c.zona)) por("passagem", "erro", `Não há corredor de 1,20 m até ${nome(c)}.`, c.ids);
+    sala.portas.forEach((p, i) => {
+      if (sala.portas.length > 1 && !passagem.chega(visto, sala.halls[i])) por("porta", "erro", `Não se chega à ${p.tipo === "saida" ? "saída" : "porta"} ${i + 1}.`);
+    });
+  }
+  const soma = (q) => 4 * q.hw * q.hd;
+  const ocupada = lista.reduce((s, c) => s + soma(c.corpo), 0), uso = lista.reduce((s, c) => s + soma(c.zona), 0);
+  const maquinas = doc.objetos.filter((o) => o.tipo === "item" && (itemDe(o.ref, catalogo) || {}).tipo !== "grande");
+  const numeros = {
+    area: arred(sala.area), ocupada: arred(ocupada), livre: arred(Math.max(0, sala.area - uso)),
+    ocupacao: Math.round((uso / sala.area) * 100), areas: doc.objetos.filter((o) => o.tipo === "area").length,
+    maquinas: maquinas.length, modelos: new Set(maquinas.map((o) => o.ref)).size, objetos: lista.length,
+  };
+  return { problemas, numeros, nota: notaDe(problemas, numeros), passagem: { g: passagem.g, nx: passagem.nx, nz: passagem.nz, meio: passagem.meio, visto, x0: sala.x0, z0: sala.z0 }, sala };
+}
+function notaDe(problemas, n) {
+  if (!n.objetos) return 0;
+  let s = 100;
+  const erros = problemas.filter((p) => p.nivel === "erro").length, avisos = problemas.length - erros;
+  s -= Math.min(60, erros * 14) + Math.min(16, avisos * 3);
+  // o uso bom do espaço: de 50 a 78% com as faixas (menos sobra chão; mais aperta)
+  if (n.ocupacao < 50) s -= Math.min(24, (50 - n.ocupacao) * 0.6);
+  if (n.ocupacao > 78) s -= Math.min(16, (n.ocupacao - 78) * 0.8);
+  if (n.maquinas > 3) s -= Math.max(0, 0.6 - n.modelos / n.maquinas) * 14;
+  return Math.max(0, Math.round(s));
+}
+export function nomeDe(o, catalogo) {
+  if (!o) return "";
+  if (o.nome) return o.nome;
+  if (o.tipo === "area") return ((catalogo.areas || {})[o.area] || {}).nome || "Área";
+  if (o.tipo === "item") return (itemDe(o.ref, catalogo) || {}).nome || "Máquina";
+  if (o.tipo === "apoio") return (APOIO[o.apoio] || {}).nome || "Apoio";
+  return o.grupo ? "Conjunto de peças" : "Peça";
+}
+
+/* ---------------------------------------------------------------- pôr uma coisa no melhor lugar */
+class Planta {
+  constructor(espaco, catalogo, fixos = []) {
+    this.sala = prepararSala(espaco);
+    this.catalogo = catalogo;
+    this.passagem = new Passagem(this.sala);
+    this._chave = null;
+    this.postos = corpos(fixos, catalogo).map((c) => ({ o: c.o, zona: c.zona, fixo: true }));
+    this.diagonal = Math.hypot(this.sala.x1 - this.sala.x0, this.sala.z1 - this.sala.z0);
+    const aberto = this.sala.lados.find((l) => l.tipo === "aberto");
+    this.porta = this.sala.portas.length ? this.sala.portas[0].meio
+      : aberto ? [(aberto.a[0] + aberto.b[0]) / 2, (aberto.a[1] + aberto.b[1]) / 2] : [0, this.sala.z1];
+  }
+  livre(q, menos) {
+    if (this.sala.halls.some((h) => sobrepoe(q, h)) || this.sala.obstaculos.some((b) => sobrepoe(q, b.q))) return false;
+    if (this.postos.some((p) => p !== menos && sobrepoe(q, p.zona))) return false;
+    return cabeNaSala(q, this.sala);
+  }
+  acessivel(q, menos) {
+    const outras = menos ? this.postos.filter((p) => p !== menos) : this.postos;
+    // o mapa com o que já está posto fica guardado: cada tentativa só acrescenta a dela
+    const chave = menos ? menos.o.id + "-" + outras.length : "p" + outras.length;
+    if (this._chave !== chave) {
+      this._chave = chave;
+      this._livre = this.passagem.base.slice();
+      for (const p of outras) this.passagem._tampar(this._livre, p.zona);
+    }
+    const visto = this.passagem.alcance([q], this._livre);
+    return this.passagem.chega(visto, q) && outras.every((p) => p.o.tipo === "peca" || this.passagem.chega(visto, p.zona))
+      && this.sala.halls.every((h) => this.passagem.chega(visto, h));
+  }
+  /** Quanto da beira encosta em parede ou no vizinho (0 a 1). */
+  toque(q) {
+    const c = cantos(q);
+    let n = 0, t = 0;
+    const perto = this.postos.filter((p) => p.zona.x0 < q.x1 + 0.1 && p.zona.x1 > q.x0 - 0.1 && p.zona.z0 < q.z1 + 0.1 && p.zona.z1 > q.z0 - 0.1);
+    for (let i = 0; i < 4; i++) for (const f of [0.15, 0.5, 0.85]) {
+      const a = c[i], b = c[(i + 1) % 4], x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f;
+      t++;
+      if (this.sala.muros.some(([m, k]) => distSegmento(x, z, m, k) < 0.2) || perto.some((p) => distancia(p.zona, x, z) < 0.06)) n++;
+    }
+    return n / t;
+  }
+  lugares(o, naParede) {
+    const u = usoDe(o, this.catalogo), saida = [], s = this.sala;
+    const zona = (x, z, r) => retangulo(x, z, r, -o.w / 2 - u.lados, -o.d / 2 - u.tras, o.w / 2 + u.lados, o.d / 2 + u.frente);
+    const obst = this.postos.map((p) => p.zona).concat(s.halls, s.obstaculos.map((b) => b.q));
+    const unicos = (v) => [...new Set(v.map((n) => Math.round(n * 200) / 200))];
+    if (naParede) {
+      for (const l of s.lados) {
+        if (l.tipo === "aberto") continue;
+        const meia = o.w / 2 + u.lados;
+        if (l.L < 2 * meia) continue;
+        const atras = Math.max(REGRAS.parede, u.tras) + o.d / 2;
+        let ts = [meia, l.L - meia, l.L / 2];
+        for (const q of obst) {
+          if (distancia(q, l.a[0], l.a[1]) > l.L + 3) continue;
+          const pr = cantos(q).map(([x, z]) => (x - l.a[0]) * l.u[0] + (z - l.a[1]) * l.u[1]);
+          ts.push(Math.min(...pr) - meia, Math.max(...pr) + meia);
+        }
+        ts = unicos(ts).filter((t) => t >= meia - EPS && t <= l.L - meia + EPS);
+        for (const t of ts) {
+          const x = l.a[0] + l.u[0] * t + l.n[0] * atras, z = l.a[1] + l.u[1] * t + l.n[1] * atras;
+          const r = ((Math.round(l.r * 100) / 100) % 360 + 360) % 360;
+          const q = zona(x, z, r);
+          if (this.livre(q)) saida.push({ x, z, r, zona: q, lado: l });
+        }
+      }
+      return saida;
+    }
+    for (const r of [0, 90, 180, 270]) {
+      const q0 = zona(0, 0, r);
+      const cand = (eixo) => {
+        const a = eixo + "0", b = eixo + "1", v = [s[a] - q0[a], s[b] - q0[b], (s[a] + s[b]) / 2 - (q0[a] + q0[b]) / 2];
+        for (const p of s.contorno) { const n = p[eixo === "x" ? 0 : 1]; v.push(n - q0[a], n - q0[b]); }
+        for (const q of obst) v.push(q[b] - q0[a], q[a] - q0[b]);
+        return unicos(v).filter((n) => n + q0[a] >= s[a] - EPS && n + q0[b] <= s[b] + EPS);
+      };
+      const varrer = (xs, zs) => { for (const x of xs) for (const z of zs) { const q = zona(x, z, r); if (this.livre(q)) saida.push({ x, z, r, zona: q }); } };
+      const antes = saida.length;
+      if (obst.length > 24) {
+        // salão grande: em vez de cruzar tudo com tudo, só os lugares encostados em cada vizinho e nos cantos
+        const testar = (x, z) => { if (x + q0.x0 < s.x0 - EPS || x + q0.x1 > s.x1 + EPS || z + q0.z0 < s.z0 - EPS || z + q0.z1 > s.z1 + EPS) return; const q = zona(x, z, r); if (this.livre(q)) saida.push({ x, z, r, zona: q }); };
+        for (const q of obst) {
+          for (const x of [q.x1 - q0.x0, q.x0 - q0.x1]) for (const z of [q.z0 - q0.z0, q.z1 - q0.z1]) { testar(x, z); testar(x + Math.sign(x - q.cx) * REGRAS.corredor, z); }
+          for (const z of [q.z1 - q0.z0, q.z0 - q0.z1]) for (const x of [q.x0 - q0.x0, q.x1 - q0.x1]) { testar(x, z); testar(x, z + Math.sign(z - q.cz) * REGRAS.corredor); }
+        }
+        varrer([s.x0 - q0.x0, s.x1 - q0.x1, -(q0.x0 + q0.x1) / 2], [s.z0 - q0.z0, s.z1 - q0.z1, -(q0.z0 + q0.z1) / 2]);
+      } else varrer(cand("x"), cand("z"));
+      if (saida.length === antes) {
+        // parede inclinada ou canto difícil: varre a sala em passos
+        const passo = Math.max(0.4, this.diagonal / 50), xs = [], zs = [];
+        for (let x = s.x0 - q0.x0; x <= s.x1 - q0.x1 + EPS; x += passo) xs.push(x);
+        for (let z = s.z0 - q0.z0; z <= s.z1 - q0.z1 + EPS; z += passo) zs.push(z);
+        varrer(xs, zs);
+      }
+    }
+    return saida;
+  }
+  nota(o, c, jeito, rnd) {
+    const [px, pz] = this.porta, D = this.diagonal, q = c.zona;
+    const dPorta = Math.hypot(q.cx - px, q.cz - pz) / D;
+    const olha = ((px - q.cx) * Math.sin(c.r * RAD) + (pz - q.cz) * Math.cos(c.r * RAD)) / (Math.hypot(px - q.cx, pz - q.cz) || 1);
+    const pertoDe = (teste) => { const d = this.postos.filter((p) => teste(p.o)).map((p) => Math.hypot(p.zona.cx - q.cx, p.zona.cz - q.cz) / D); return d.length ? Math.min(...d) : null; };
+    let s = 0;
+    if (o.tipo === "area") {
+      s += this.toque(q) * 1.4 + olha * 0.35;
+      const lateral = (q.cx - (this.sala.x0 + this.sala.x1) / 2) / D;
+      if (o.area === "baby" || o.area === "kids") {
+        // os pequenos: perto da entrada e uns dos outros, fora do caminho
+        s -= Math.abs(dPorta - (o.area === "baby" ? 0.3 : 0.4)) * 1.5;
+        const irmao = pertoDe((x) => x.area === "baby" || x.area === "kids");
+        if (irmao !== null) s -= irmao * 1.1;
+      } else s += dPorta * 1.5;
+      s += lateral * jeito.lado * 1.1;
+    } else if (o.tipo === "apoio" && (APOIO[o.apoio] || {}).perto === "porta") {
+      s += 1 - dPorta * 3 + this.toque(q) * 0.3 + olha * 0.3;
+    } else if (o.tipo === "apoio") {
+      const b = pertoDe((x) => x.area === "baby" || x.area === "kids");
+      s += (b === null ? -dPorta : -b * 2) + this.toque(q) * 0.4;
+    } else {
+      s += this.toque(q) * 0.5 + (c.lado ? 0.4 + (c.lado.tipo === "vidro" ? -0.3 : 0) : 0);
+      const igual = this.postos.some((p) => p.o.ref === o.ref && Math.abs(((p.o.r - c.r) % 360)) < 1 && Math.hypot(p.o.x - c.x, p.o.z - c.z) < o.w + 0.35);
+      if (igual) s += 0.8;
+      const outra = pertoDe((x) => x.tipo === "item");
+      if (outra !== null) s -= outra * 0.7;
+      const baby = pertoDe((x) => x.area === "baby");
+      if (baby !== null) s += Math.min(baby, 0.4) * 0.5;
+      s += dPorta * 0.2;
+    }
+    return s + rnd() * 0.12;
+  }
+  /** Põe `o` no melhor lugar com passagem; devolve { ok } ou { motivo }. */
+  por(o, jeito, rnd) {
+    const item = o.tipo === "item" ? itemDe(o.ref, this.catalogo) : null;
+    const area = o.tipo === "area" ? this.catalogo.areas[o.area] : null;
+    if (area && this.sala.pe < area.pe_direito_minimo) return { motivo: `pede pé-direito de ${metros(area.pe_direito_minimo)} m; a sala tem ${metros(this.sala.pe)} m`, codigo: "altura" };
+    if (item && o.h + REGRAS.folgaTeto > this.sala.pe) return { motivo: `tem ${metros(o.h)} m de altura; o pé-direito é ${metros(this.sala.pe)} m`, codigo: "altura" };
+    const parede = item ? item.parede : area ? area.parede : (APOIO[o.apoio] || {}).parede;
+    let achou = false;
+    // as de parede vão para a parede; sem parede livre, viram ilha no meio
+    for (const modo of parede ? (area ? [true] : [true, false]) : [false]) {
+      const lugares = this.lugares(o, modo);
+      achou = achou || lugares.length > 0;
+      lugares.forEach((c) => { c.nota = this.nota(o, c, jeito, rnd); });
+      lugares.sort((a, b) => b.nota - a.nota);
+      for (const c of lugares.slice(0, this.sala.area > 500 ? 6 : modo ? 14 : 10)) {
+        if (!this.acessivel(c.zona)) continue;
+        Object.assign(o, { x: arred(c.x), z: arred(c.z), r: c.r, y: o.y || 0 });
+        this.postos.push({ o, zona: c.zona });
+        return { ok: true };
+      }
+    }
+    return achou ? { motivo: "não sobrou passagem de 1,20 m até ele", codigo: "passagem" }
+      : { motivo: `não há ${metros(o.w)} × ${metros(o.d)} m livres com a faixa de uso`, codigo: "lugar" };
+  }
+  /** A área sob medida cresce no que sobrou, sem fechar passagem. */
+  crescer(posto, maxW, maxD, maxArea) {
+    const o = posto.o, u = usoDe(o, this.catalogo), p = this.sala.area > 500 ? REGRAS.passo * 2 : REGRAS.passo;
+    const ativos = new Set([[1, 0], [-1, 0], [0, 1], [0, -1]]);
+    const mudar = (b, [lx, lz]) => {
+      const w = b.w + (lx ? p : 0), d = b.d + (lz ? p : 0);
+      if (Math.max(w, d) > Math.max(maxW, maxD) + EPS || Math.min(w, d) > Math.min(maxW, maxD) + EPS || w * d > maxArea) return null;
+      const c = Math.cos(b.r * RAD), s = Math.sin(b.r * RAD);
+      const n = { r: b.r, w, d, x: b.x + (lx * c + lz * s) * p / 2, z: b.z + (-lx * s + lz * c) * p / 2 };
+      n.zona = retangulo(n.x, n.z, n.r, -w / 2 - u.lados, -d / 2 - u.tras, w / 2 + u.lados, d / 2 + u.frente);
+      return this.livre(n.zona, posto) ? n : null;
+    };
+    let b = { x: o.x, z: o.z, r: o.r, w: o.w, d: o.d, zona: posto.zona };
+    for (let volta = 0; volta < 200 && ativos.size; volta++) {
+      let rodada = b;
+      const mexidos = [];
+      for (const lado of [...ativos]) { const n = mudar(rodada, lado); if (n) { rodada = n; mexidos.push(lado); } else ativos.delete(lado); }
+      if (!mexidos.length) break;
+      if (this.acessivel(rodada.zona, posto)) { b = rodada; continue; }
+      for (const lado of mexidos) { const n = mudar(b, lado); if (n && this.acessivel(n.zona, posto)) b = n; else ativos.delete(lado); }
+    }
+    posto.zona = b.zona;
+    this._chave = null;
+    Object.assign(o, { x: arred(b.x), z: arred(b.z), w: arred(b.w), d: arred(b.d) });
+  }
+}
+
+/* ---------------------------------------------------------------- projetar sozinho */
+let contador = 0;
+export const novoId = () => "o" + Date.now().toString(36) + (contador++).toString(36) + Math.floor(Math.random() * 1296).toString(36);
+
+export function novoItem(ref, catalogo, extra) {
+  const i = itemDe(ref, catalogo);
+  if (!i) return null;
+  const [h, w, d] = i.medidas.map(Number);
+  return { id: novoId(), tipo: "item", ref: String(i.id), x: 0, y: 0, z: 0, r: 0, w: w || 1, d: d || 1, h: h || 1.8, ...extra };
+}
+export function novoApoio(apoio, extra) {
+  const a = APOIO[apoio];
+  return a ? { id: novoId(), tipo: "apoio", apoio, x: 0, y: 0, z: 0, r: 0, w: a.w, d: a.d, h: a.h, ...(a.y ? { y: a.y } : {}), ...extra } : null;
+}
+export function novaArea(area, w, d, extra) {
+  return { id: novoId(), tipo: "area", area, x: 0, y: 0, z: 0, r: 0, w: arred(w), d: arred(d), h: 0, semente: 1, ...extra };
+}
+
+/** O tamanho da área para `alvo` m²: perto da proporção ideal dela, dentro do mínimo e do máximo. */
+function tamanhoDaArea(a, alvo, sala) {
+  const max = a.max_principal || a.max, prop = Math.max(...a.ideal) / Math.min(...a.ideal);
+  let menor = limitar(Math.sqrt(alvo / prop), Math.min(...a.min), Math.min(...max));
+  const maior = limitar(alvo / menor, Math.max(...a.min), Math.max(...max));
+  menor = limitar(alvo / maior, Math.min(...a.min), Math.min(...max));
+  const W = sala.x1 - sala.x0, D = sala.z1 - sala.z0, s2 = 2 * (a.seguranca || 0);
+  return [Math.max(Math.max(...a.min), Math.min(maior, Math.max(W, D) - s2)), Math.max(Math.min(...a.min), Math.min(menor, Math.min(W, D) - s2))]
+    .map((v, i) => Math.max(i ? Math.min(...a.min) : Math.max(...a.min), Math.round(v * 4) / 4));
+}
+
+/** As máquinas do sortimento: um modelo de cada tipo antes de repetir, as com objeto 3D na frente. */
+function sortimento(catalogo, sala, rnd, evitar) {
+  const grupos = new Map();
+  for (const i of catalogo.itens || []) {
+    if (i.tipo === "grande" || Number(i.medidas[0]) + REGRAS.folgaTeto > sala.pe || evitar.has(String(i.id))) continue;
+    if (!grupos.has(i.desenho)) grupos.set(i.desenho, []);
+    grupos.get(i.desenho).push(i);
+  }
+  const listas = [...grupos.values()].map((l) => l.map((i) => ({ i, n: (i.modelo ? 0.5 : 0) + rnd() })).sort((a, b) => b.n - a.n).map((x) => x.i));
+  listas.sort(() => rnd() - 0.5);
+  const fila = [];
+  for (let k = 0; listas.some((l) => l[k]); k++) for (const l of listas) if (l[k]) fila.push(l[k]);
+  return fila;
+}
+
+const JEITOS = [{ nome: "Equilibrado", lado: 0 }, { nome: "Brinquedos à esquerda", lado: -1 }, { nome: "Brinquedos à direita", lado: 1 }];
+
+/**
+ * Monta uma planta. `programa`: { pesos: { area: peso, eletronicos: peso }, itens: [{ id, qtd }], apoio: [], opcoes: { area: { porte, sem } } }.
+ * `fixos`: os objetos travados (ficam onde estão). Volta { objetos, fora: [{ nome, motivo }] }.
+ */
+function montar(espaco, programa, catalogo, fixos, jeito, semente, f) {
+  const rnd = sorteio(semente);
+  const planta = new Planta(espaco, catalogo, fixos);
+  const sala = planta.sala;
+  const pesos = Object.entries(programa.pesos || {}).filter(([k, v]) => v > 0 && (k === "eletronicos" || (catalogo.areas || {})[k]));
+  const somaPesos = pesos.reduce((s, [, v]) => s + v, 0) || 1;
+  const util = sala.area * 0.66 - planta.postos.reduce((s, p) => s + 4 * p.zona.hw * p.zona.hd, 0);
+  const fora = [], novos = [];
+  const recusar = (o, r, exigido) => fora.push({ nome: nomeDe(o, catalogo), motivo: r.motivo, codigo: r.codigo, exigido });
+  // num salão grande, a área que já está no máximo se repete (até 3) em vez de sobrar chão
+  const vezes = pesos.filter(([k]) => k !== "eletronicos" && !fixos.some((o) => o.tipo === "area" && o.area === k)).flatMap(([k, v]) => {
+    const a = catalogo.areas[k], alvo = Math.max(0, util) * (v / Math.max(somaPesos, 60)), max = a.max_principal || a.max;
+    const n = limitar(Math.round(alvo / (max[0] * max[1] * 1.3)), 1, k === "baby" ? 1 : 3);
+    return Array.from({ length: n }, () => [k, alvo / n]);
+  });
+  const areas = vezes.map(([k, alvo]) => {
+    const a = catalogo.areas[k];
+    const [w, d] = tamanhoDaArea(a, alvo, sala);
+    const [wm, dm] = [Math.max(...a.min), Math.min(...a.min)];
+    const q = (v2, minimo) => Math.max(minimo, Math.round(v2 * 4) / 4); // de 25 em 25 cm, nunca abaixo do mínimo
+    const op = (programa.opcoes || {})[k] || {};
+    return { a, alvo, o: novaArea(k, q(wm + (w - wm) * f, wm), q(dm + (d - dm) * f, dm), { semente: 1 + Math.floor(rnd() * 9999), ...(op.porte ? { porte: op.porte } : {}), ...(op.sem && op.sem.length ? { sem: op.sem } : {}) }) };
+  }).sort((x, y) => y.o.w * y.o.d - x.o.w * x.o.d);
+  // a recepção antes de tudo (é a única que tem de ficar na porta), depois as áreas, o que foi pedido, o sortimento e o resto do apoio
+  const apoio = (programa.apoio || []).filter((k) => APOIO[k]);
+  const porApoio = (lista) => lista.forEach((k) => { const o = novoApoio(k); const r = planta.por(o, jeito, rnd); if (r.ok) novos.push(o); else recusar(o, r, false); });
+  porApoio(apoio.filter((k) => k === "recepcao"));
+  for (const { o } of areas) { const r = planta.por(o, jeito, rnd); if (r.ok) novos.push(o); else recusar(o, r, true); }
+  porApoio((programa.faz || []).filter((k) => APOIO[k]).slice(0, sala.area < 50 ? 1 : sala.area < 90 ? 2 : 12));
+  const pedidos = [];
+  for (const { id, qtd } of programa.itens || []) for (let k = 0; k < limitar(Math.round(Number(qtd) || 0), 0, 30); k++) { const o = novoItem(id, catalogo); if (o) pedidos.push(o); }
+  pedidos.sort((x, y) => y.w * y.d - x.w * x.d || (x.ref < y.ref ? -1 : 1));
+  for (const o of pedidos) { const r = planta.por(o, jeito, rnd); if (r.ok) novos.push(o); else recusar(o, r, true); }
+  let meta = 0, postas = 0;
+  const pesoE = (programa.pesos || {}).eletronicos || 0;
+  if (pesoE > 0) {
+    meta = Math.max(4, util * (pesoE / Math.max(somaPesos, 60)));
+    const jaTem = planta.postos.filter((p) => p.o.tipo === "item");
+    postas = jaTem.reduce((s, p) => s + 4 * p.zona.hw * p.zona.hd, 0);
+    const fila = sortimento(catalogo, sala, rnd, new Set());
+    let falhas = 0;
+    for (let volta = 0; volta < 3 + Math.floor(sala.area / 300) && postas < meta && falhas < 6; volta++) {
+      for (const i of fila) {
+        if (postas >= meta || falhas >= 6) break;
+        const o = novoItem(i.id, catalogo);
+        if (planta.por(o, jeito, rnd).ok) { novos.push(o); const z = zonaDe(o, catalogo); postas += 4 * z.hw * z.hd; falhas = 0; } else falhas++;
+      }
+    }
+  }
+  porApoio(apoio.filter((k) => k !== "recepcao" && !APOIO[k].alto));
+  for (const { a, o, alvo } of areas) {
+    const posto = planta.postos.find((p) => p.o === o);
+    const max = a.max_principal || a.max;
+    if (posto) planta.crescer(posto, max[0], max[1], Math.max(alvo * 1.5, a.min[0] * a.min[1] * 1.2));
+  }
+  return { objetos: fixos.concat(novos), fora, cumpriu: meta ? Math.min(1, postas / meta) : 1, grande: sala.area > 500 };
+}
+
+function melhorDe(espaco, programa, catalogo, fixos, jeito, semente) {
+  let melhor = null;
+  for (const f of [1, 0.7, 0.4, 0]) {
+    const r = montar(espaco, programa, catalogo, fixos, jeito, semente, f);
+    const faltou = r.fora.filter((x) => x.exigido && x.codigo !== "altura").length;
+    const custo = faltou * 100 + (1 - r.cumpriu) * 40 + (1 - f) * 12;
+    if (!melhor || custo < melhor.custo) melhor = { ...r, custo };
+    if (!faltou && (r.cumpriu >= 0.75 || r.grande)) break;
+  }
+  return melhor;
+}
+
+/** Três ideias para o mesmo espaço, da melhor nota para a pior: [{ nome, objetos, fora, nota, numeros, problemas }]. */
+export function projetar(espaco, programa, catalogo, { fixos = [], semente = 1, ideias = 3, aoAndar = null } = {}) {
+  if (contornoTorto(espaco.contorno)) return [];
+  const saida = [], vistas = new Set();
+  for (let i = 0; i < ideias; i++) {
+    const jeito = JEITOS[i % JEITOS.length];
+    // numa sala apertada, dois jeitos podem cair na mesma planta: tenta outra semente antes de repetir
+    let r = null, marca = "";
+    for (let t = 0; t < (espaco.contorno.length && saida.length ? 3 : 1); t++) {
+      r = melhorDe(espaco, programa, catalogo, fixos.map((o) => ({ ...o })), jeito, semente * 31 + i * 7 + t * 101);
+      marca = r.objetos.map((o) => `${o.area || o.ref || o.apoio}|${o.x}|${o.z}`).sort().join(";");
+      if (!vistas.has(marca)) break;
+    }
+    if (vistas.has(marca)) continue;
+    vistas.add(marca);
+    if (aoAndar) aoAndar((i + 1) / ideias);
+    const c = conferir({ espaco, objetos: r.objetos }, catalogo);
+    const faltou = r.fora.filter((x) => x.exigido).length;
+    saida.push({ nome: jeito.nome, objetos: r.objetos, fora: r.fora, numeros: c.numeros, problemas: c.problemas, nota: Math.max(0, c.nota - faltou * 12) });
+  }
+  return saida.sort((a, b) => b.nota - a.nota);
+}
+
+/** Põe UMA coisa a mais no melhor lugar da planta que já existe (os outros não se mexem). */
+export function encaixar(doc, objeto, catalogo, semente = 1) {
+  const planta = new Planta(doc.espaco, catalogo, doc.objetos.filter((o) => o.id !== objeto.id));
+  const o = { ...objeto };
+  const tentativas = o.tipo === "area" ? [1, 0.85, 0.7, 0.5, 0.3, 0] : [1];
+  const a = o.tipo === "area" ? catalogo.areas[o.area] : null;
+  let r = null;
+  for (const f of tentativas) {
+    if (a) {
+      const [wm, dm] = [Math.max(...a.min), Math.min(...a.min)], maior = Math.max(objeto.w, objeto.d), menor = Math.min(objeto.w, objeto.d);
+      o.w = arred(Math.max(Math.min(wm, maior), wm + (maior - wm) * f));
+      o.d = arred(Math.max(Math.min(dm, menor), dm + (menor - dm) * f));
+    }
+    r = planta.por(o, JEITOS[0], sorteio(semente));
+    if (r.ok) return { objeto: o };
+    if (r.codigo === "altura") break;
+  }
+  return { motivo: r.motivo };
+}
+
+/* ---------------------------------------------------------------- a sala: formatos e ajustes */
+export function salaRetangular(largura, comprimento, pe = 4, abertos = []) {
+  const w = largura / 2, d = comprimento / 2;
+  // fundo, direita, frente, esquerda
+  const arestas = ["fundo", "direita", "frente", "esquerda"].map((k) => (abertos.includes(k) ? "aberto" : "parede"));
+  const portas = abertos.length ? [] : [{ aresta: 2, t: arred(largura / 2), largura: Math.min(1.8, largura * 0.5), tipo: "entrada" }];
+  return { contorno: [[-w, -d], [w, -d], [w, d], [-w, d]], arestas, portas, obstaculos: [], pe_direito: pe };
+}
+export function salaEmL(largura, comprimento, corteL, corteC, pe = 4) {
+  const w = largura / 2, d = comprimento / 2;
+  return {
+    contorno: [[-w, -d], [w - corteL, -d], [w - corteL, -d + corteC], [w, -d + corteC], [w, d], [-w, d]],
+    arestas: Array(6).fill("parede"), portas: [{ aresta: 4, t: arred(largura / 2), largura: 1.8, tipo: "entrada" }], obstaculos: [], pe_direito: pe,
+  };
+}
+/** Traz o meio da caixa da sala para (0, 0), com tudo o que está nela. Devolve quanto andou. */
+export function centrar(doc) {
+  const xs = doc.espaco.contorno.map((p) => p[0]), zs = doc.espaco.contorno.map((p) => p[1]);
+  const dx = (Math.min(...xs) + Math.max(...xs)) / 2, dz = (Math.min(...zs) + Math.max(...zs)) / 2;
+  if (Math.abs(dx) < 1e-6 && Math.abs(dz) < 1e-6) return [0, 0];
+  doc.espaco.contorno = doc.espaco.contorno.map(([x, z]) => [arred(x - dx), arred(z - dz)]);
+  for (const o of doc.espaco.obstaculos.concat(doc.objetos)) { o.x = arred(o.x - dx); o.z = arred(o.z - dz); }
+  if (doc.espaco.fundo) { doc.espaco.fundo.x -= dx; doc.espaco.fundo.z -= dz; }
+  return [dx, dz];
+}
+export function caixaDaSala(espaco) {
+  const xs = espaco.contorno.map((p) => p[0]), zs = espaco.contorno.map((p) => p[1]);
+  return { largura: arred(Math.max(...xs) - Math.min(...xs)), comprimento: arred(Math.max(...zs) - Math.min(...zs)) };
+}
+
+/* ---------------------------------------------------------------- a lista e o arquivo do AutoCAD */
+/** O quantitativo: [{ grupo, nome, qtd, medida }]. */
+export function lista(doc, catalogo) {
+  const mapa = new Map();
+  for (const o of doc.objetos) {
+    const grupo = { area: "Áreas sob medida", apoio: o.tipo === "apoio" ? { fazdeconta: "Faz de conta", pequenos: "Faz de conta", decoracao: "Decoração" }[(APOIO[o.apoio] || {}).grupo] || "Apoio (sugestão)" : "", peca: "Peças soltas" }[o.tipo] || ((itemDe(o.ref, catalogo) || {}).tipo === "grande" ? "Brinquedos grandes" : "Máquinas");
+    const nome = o.tipo === "peca" ? (o.nome || o.rotulo || o.peca.tipo) : nomeDe(o, catalogo);
+    const medida = `${metros(o.w)} × ${metros(o.d)} m${o.h ? ` · ${metros(o.h)} m de altura` : ""}`;
+    const k = [grupo, nome, medida].join("|");
+    if (!mapa.has(k)) mapa.set(k, { grupo, nome, medida, qtd: 0, novo: !!(o.tipo === "apoio" && (APOIO[o.apoio] || {}).novo) });
+    mapa.get(k).qtd++;
+  }
+  const ordem = ["Áreas sob medida", "Brinquedos grandes", "Máquinas", "Faz de conta", "Peças soltas", "Decoração", "Apoio (sugestão)"];
+  return [...mapa.values()].sort((a, b) => ordem.indexOf(a.grupo) - ordem.indexOf(b.grupo) || a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+/** A planta em DXF (R12, em metros, uma camada por assunto): abre no AutoCAD, no SketchUp e nos leitores de graça. */
+export function dxf(doc, catalogo) {
+  const sala = prepararSala(doc.espaco);
+  const l = [];
+  const par = (c, v) => l.push(String(c), String(v));
+  const n = (v) => (Math.round(v * 10000) / 10000).toString();
+  // o R12 não tem acento garantido: o texto vai sem
+  const limpo = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/×/g, "x").replace(/[^\x20-\x7e]/g, " ").trim();
+  const linha = (camada, a, b) => { par(0, "LINE"); par(8, camada); par(10, n(a[0])); par(20, n(-a[1])); par(30, 0); par(11, n(b[0])); par(21, n(-b[1])); par(31, 0); };
+  const poligono = (camada, pts) => pts.forEach((p, i) => linha(camada, p, pts[(i + 1) % pts.length]));
+  const texto = (camada, x, z, alt, s) => { par(0, "TEXT"); par(8, camada); par(10, n(x)); par(20, n(-z)); par(30, 0); par(40, n(alt)); par(1, limpo(s)); };
+  const CAMADAS = [["PAREDES", 7], ["VIDRO", 4], ["PORTAS", 3], ["PILARES", 8], ["AREAS", 5], ["MAQUINAS", 1], ["APOIO", 6], ["PECAS", 2], ["USO", 9], ["TEXTOS", 7], ["COTAS", 3]];
+  par(0, "SECTION"); par(2, "HEADER"); par(9, "$ACADVER"); par(1, "AC1009"); par(9, "$INSUNITS"); par(70, 6); par(0, "ENDSEC");
+  par(0, "SECTION"); par(2, "TABLES"); par(0, "TABLE"); par(2, "LAYER"); par(70, CAMADAS.length);
+  for (const [nome, cor] of CAMADAS) { par(0, "LAYER"); par(2, nome); par(70, 0); par(62, cor); par(6, "CONTINUOUS"); }
+  par(0, "ENDTAB"); par(0, "ENDSEC"); par(0, "SECTION"); par(2, "ENTITIES");
+  for (const m of sala.muros) linha("PAREDES", m[0], m[1]);
+  for (const s of sala.lados) {
+    if (s.tipo === "vidro") linha("VIDRO", s.a, s.b);
+    texto("COTAS", (s.a[0] + s.b[0]) / 2 - s.n[0] * 0.5, (s.a[1] + s.b[1]) / 2 - s.n[1] * 0.5, 0.25, `${metros(s.L)} m`);
+  }
+  for (const p of sala.portas) { linha("PORTAS", p.de, p.ate); texto("TEXTOS", p.meio[0], p.meio[1], 0.2, p.tipo === "saida" ? "SAIDA" : "ENTRADA"); }
+  for (const { q } of sala.obstaculos) poligono("PILARES", cantos(q));
+  for (const o of doc.objetos) {
+    const camada = { area: "AREAS", item: "MAQUINAS", apoio: "APOIO", peca: "PECAS" }[o.tipo];
+    const q = corpoDe(o);
+    poligono(camada, cantos(q));
+    if (o.tipo === "peca") continue;
+    poligono("USO", cantos(zonaDe(o, catalogo)));
+    texto("TEXTOS", q.cx - q.hw * 0.8, q.cz, o.tipo === "area" ? 0.3 : 0.12, `${nomeDe(o, catalogo)} ${metros(o.w)}x${metros(o.d)}`);
+  }
+  par(0, "ENDSEC"); par(0, "EOF");
+  return l.join("\r\n") + "\r\n";
+}

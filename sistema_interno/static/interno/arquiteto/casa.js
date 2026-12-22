@@ -1,0 +1,418 @@
+/* ======================================================================
+   O JEITO DA CASA no Arquiteto 3D: os brinquedos sob medida como a fábrica
+   faz, e os temas (cores, piso e mural).
+
+   Só cálculo, sem three.js (os desenhos: arquiteto/desenhos.js).
+
+   AS MEDIDAS vêm do projeto de 10 x 2 m que o dono mandou em .3ds:
+   módulo de 1,077 m de eixo a eixo, coluna de 12 cm e travessa de 10 cm (já
+   com a espuma), fileira de 1,07 m de fundo, andares a 0,12, 1,11 e 2,10 m
+   e o topo a 3,19 m; e, para a torre, do .3ds de 4,70 x 2,20 m com 4 m de
+   altura: módulo de 1,065 m, fileira de 1,10 m, travessas a 0,35, 1,32,
+   2,28, 3,24 e 4,20 m (passo de 0,963), coluna de 1,30 m embaixo e de
+   0,97 m por andar, emendada no eixo da travessa. Dos outros projetos saiu O QUE a
+   casa põe: o brinquedão em linha encostado na parede (piscina com o
+   tobogã, torre, sacos, rampa de rolos, roda, ondas, cama elástica na
+   ponta), a ilha de camas e piscina de cubos, o faz de conta (mercadinho,
+   oficina, cozinha), o piso em ondas e o mural. Nenhum personagem de
+   terceiros é desenhado aqui: arte licenciada é do cliente.
+
+   Devolve as peças no formato do "Montar em 3D" ({ tipo, p, r, d, cor,
+   cor2 }) e os `modulos` (o nome e o retângulo de cada um), que as pranchas
+   do projeto de execução cotam.
+   ====================================================================== */
+import { sorteio } from "./motor.js";
+
+export const PADRAO = { coluna: 0.12, travessa: 0.1, modulo: 1.077, fileira: 1.07, andares: [0.12, 1.11, 2.1], guarda: 1.09, degrau: 0.45 };
+const a3 = (v) => Math.round(v * 1000) / 1000;
+const cm = (v) => (Math.round(v * 100) / 100).toFixed(2).replace(".", ",");
+
+/* ---------------------------------------------------------------- os temas */
+export const TEMAS = {
+  mar: { nome: "Fundo do mar", mural: "mar", cor: "#0ea5e9", paredes: ["#12b5c4", "#12b5c4", "#e8dcc0", "#e8dcc0"], piso: { cor: "#1b6fb5", cor2: "#cdb98f" },
+    casa: { coluna: "#f4f7fb", travessa: "#f4f7fb", pisos: ["#1d8fe0", "#e9e21b", "#f0862a"], espuma: ["#e9e21b", "#6f7fe8", "#ff2fa3", "#f0862a"], toboga: "#f4f7fb", saia: ["#ff2fd0", "#f97316"], roda: "#e9e21b" } },
+  selva: { nome: "Selva", mural: "selva", cor: "#22c55e", estilo: "selva", paredes: ["#c9dc9a", "#c9dc9a", "#e7efcf", "#e7efcf"], piso: { cor: "#cfc8ba", cor2: "#2f5a34" },
+    casa: { coluna: "#1e90ff", travessa: "#ffa500", pisos: ["#0f7a2f", "#facc15", "#0f7a2f"], espuma: ["#ff7a1a", "#facc15", "#1e90ff", "#22a045"], toboga: "#ff7a1a", saia: ["#7a1f27", "#7a1f27"], roda: "#ffa500" } },
+  praia: { nome: "Praia", mural: "mar", cor: "#00b0c9", paredes: ["#5fc6d0", "#5fc6d0", "#f5ecd2", "#f5ecd2"], piso: { cor: "#12a3b0", cor2: "#e5d3b0" },
+    casa: { coluna: "#8ee000", travessa: "#1e8fff", pisos: ["#1e8fff", "#f59e0b", "#1e8fff"], espuma: ["#fde047", "#f59e0b", "#1e8fff", "#8ee000"], toboga: "#1e9be8", saia: ["#f59e0b", "#1e8fff"], roda: "#f59e0b" } },
+  espaco: { nome: "Espaço", mural: "espaco", cor: "#7c3aed", paredes: ["#1c1650", "#1c1650", "#2a2270", "#2a2270"], piso: { cor: "#2b2f55", cor2: "#5b4bd6" },
+    casa: { coluna: "#e5e7ff", travessa: "#8b5cf6", pisos: ["#22d3ee", "#8b5cf6", "#f472b6"], espuma: ["#22d3ee", "#f472b6", "#facc15", "#a78bfa"], toboga: "#22d3ee", saia: ["#4c1d95", "#1e3a8a"], roda: "#f472b6" } },
+  neon: { nome: "Neon arcade", mural: "neon", cor: "#d946ef", estilo: "neon", paredes: ["#14122b", "#14122b", "#1b1838", "#1b1838"], piso: { cor: "#1a1c33", cor2: "#2d1f5c" },
+    casa: { coluna: "#3b4260", travessa: "#22d3ee", pisos: ["#d946ef", "#22d3ee", "#a3e635"], espuma: ["#d946ef", "#22d3ee", "#a3e635", "#facc15"], toboga: "#d946ef", saia: ["#312e81", "#1f2937"], roda: "#22d3ee" } },
+  doces: { nome: "Mundo dos doces", mural: "doces", cor: "#ec4899", paredes: ["#ffd3e6", "#ffd3e6", "#fff0c9", "#fff0c9"], piso: { cor: "#f9c4dc", cor2: "#bfeee4" },
+    casa: { coluna: "#ffffff", travessa: "#ff8cc0", pisos: ["#7fdcd0", "#ffd166", "#ff8cc0"], espuma: ["#ff8cc0", "#7fdcd0", "#ffd166", "#b79cf0"], toboga: "#ff6fae", saia: ["#ff8cc0", "#7fdcd0"], roda: "#ffd166" } },
+  cidade: { nome: "Cidade", mural: "cidade", cor: "#f97316", paredes: ["#bfe0f5", "#bfe0f5", "#f3f0e8", "#f3f0e8"], piso: { cor: "#8f979f", cor2: "#74b06a" },
+    casa: { coluna: "#ef4444", travessa: "#facc15", pisos: ["#2563eb", "#facc15", "#ef4444"], espuma: ["#ef4444", "#facc15", "#2563eb", "#22c55e"], toboga: "#ef4444", saia: ["#2563eb", "#ef4444"], roda: "#facc15" } },
+  natural: { nome: "Natural", mural: "colinas", cor: "#8aa68a", paredes: ["#e4e8db", "#e4e8db", "#f4efe6", "#f4efe6"], piso: { cor: "#dcc7a5", cor2: "#b9c9ac" },
+    casa: { coluna: "#f1ece2", travessa: "#c79b6d", pisos: ["#9db39a", "#e3b98a", "#d98f73"], espuma: ["#d98f73", "#e8c78f", "#9db39a", "#8fb0c0"], toboga: "#9db39a", saia: ["#c9b18f", "#9db39a"], roda: "#e3b98a" } },
+};
+export const MURAIS = { "": "Lisa", mar: "Fundo do mar", selva: "Selva", espaco: "Espaço", neon: "Neon", doces: "Doces", cidade: "Cidade", colinas: "Colinas" };
+
+/** As cores do sob medida: as do tema ou, com uma cor raiz escolhida à mão, uma paleta feita dela. */
+export function coresDaCasa(tema, cor, paletaDaCor) {
+  const t = TEMAS[tema];
+  if (t && (!cor || cor === t.cor || !paletaDaCor)) return t.casa;
+  if (!paletaDaCor) return TEMAS.selva.casa;
+  const p = paletaDaCor(cor || "#2563eb", (t || {}).estilo || "colorido");
+  return { coluna: p.estrutura, travessa: p.acento, pisos: [p.piso, p.destaque, p.varias[0]], espuma: [p.varias[0], p.acento, p.destaque, p.varias[3]], toboga: p.destaque, saia: [p.estrutura, p.varias[3]], roda: p.acento };
+}
+
+/* ---------------------------------------------------------------- o brinquedão em linha */
+const NOMES_DO_MEIO = { sacos: "Sacos de empurrar", rolos: "Rolos", tunel: "Túnel de rede", janela: "Mirante", rampa: "Rampa de rolos", roda: "Roda", ondas: "Ondas de rede" };
+
+/** As brincadeiras do meio para `vagas` módulos: as largas primeiro, sem repetir enquanto der. */
+function escolherMeio(vagas, N, sem, rnd) {
+  const duplas = ["roda", "ondas"].filter((k) => !sem.has(k)).sort(() => rnd() - 0.5);
+  if (N >= 2 && !sem.has("rampa")) duplas.unshift("rampa");
+  const simples = ["sacos", "rolos", "tunel", "janela"].filter((k) => !sem.has(k)).sort(() => rnd() - 0.5);
+  if (!simples.length) simples.push("janela");
+  const saida = [];
+  let falta = vagas;
+  if (falta % 2 || !duplas.length || falta >= 6) { saida.push(simples.shift()); falta--; }
+  while (falta >= 2 && duplas.length) { saida.push(duplas.shift()); falta -= 2; }
+  const reserva = ["sacos", "janela", "rolos", "tunel"].filter((k) => !sem.has(k));
+  for (let i = 0; falta > 0; i++, falta--) saida.push(simples.shift() || reserva[i % Math.max(1, reserva.length)] || "janela");
+  // no andar de cima: os simples; depois a rampa desce; a roda e as ondas ficam na ponta
+  const ordem = { sacos: 0, rolos: 0, tunel: 0, janela: 0, rampa: 1, ondas: 2, roda: 3 };
+  return saida.sort((a, b) => ordem[a] - ordem[b]);
+}
+
+/**
+ * O brinquedão em linha (costas na parede, -z): { pecas, modulos, regras, niveis, perfil }.
+ * `op`: { cores, sem: [brincadeiras tiradas], escorregador }.
+ */
+export function linha(W, D, H, semente, op = {}) {
+  const rnd = sorteio(semente);
+  const C = op.cores || TEMAS.selva.casa;
+  const sem = new Set(op.sem || []);
+  const pc = PADRAO.coluna, pt = PADRAO.travessa;
+  const N = H >= PADRAO.andares[2] + PADRAO.guarda + 0.1 ? 2 : 1;
+  const nivel = PADRAO.andares;
+  const n = Math.max(5, Math.round((W - pc) / PADRAO.modulo));
+  const m = (W - pc) / n;
+  const fileira = Math.min(PADRAO.fileira, D - pc);
+  const z0 = -D / 2 + pc / 2, z1 = z0 + fileira;
+  const zf = Math.max(z1, D / 2 - PADRAO.degrau - pc / 2);
+  const fundo = zf - z1 > 0.5; // as baias da piscina e da cama vão até a frente
+  const espelho = rnd() < 0.5 ? -1 : 1;
+  const X = (k) => a3(espelho * (-W / 2 + pc / 2 + k * m)); // k em módulos, a partir da piscina
+  const pecas = [], modulos = [], regras = [];
+  const por = (tipo, p, d, r, cor, extra) => pecas.push({ tipo, p: p.map(a3), r: ((r || 0) % 360 + 360) % 360, d, cor, ...(extra || {}) });
+
+  const comCama = n >= 7 && !sem.has("cama");
+  const vagas = n - 4 - (comCama ? 2 : 0);
+  const meio = escolherMeio(vagas, N, sem, rnd);
+  // o que vai em cada módulo: { k0, k1, tipo, lv (andar de cima), baia }
+  const lista = [{ tipo: "piscina", k0: 0, k1: 2, lv: 0, baia: true, nome: "Piscina de bolinhas" }, { tipo: "torre", k0: 2, k1: 3, lv: N, nome: "Torre do tobogã" }, { tipo: "subida", k0: 3, k1: 4, lv: N, nome: "Subida" }];
+  let k = 4, lv = N;
+  for (const tipo of meio) {
+    const larg = tipo === "rampa" || tipo === "roda" || tipo === "ondas" ? 2 : 1;
+    lista.push({ tipo, k0: k, k1: k + larg, lv, nome: NOMES_DO_MEIO[tipo] });
+    k += larg;
+    if (tipo === "rampa") lv = N - 1;
+    else if (tipo === "ondas") lv = Math.max(1, lv);
+  }
+  if (comCama) lista.push({ tipo: "cama", k0: k, k1: k + 2, lv: 0, baia: true, nome: "Cama elástica" });
+
+  const topoDe = (u) => (u.lv ? nivel[u.lv] : nivel[1]) + PADRAO.guarda;
+  const TOPO = Math.max(...lista.map(topoDe));
+
+  // as colunas: em cada nó da fileira de trás e da frente; nas baias, também na frente de tudo
+  const nos = new Map();
+  const no = (kk, z, alt) => { const c = kk.toFixed(1) + "|" + z.toFixed(3); nos.set(c, { kk, z, alt: Math.max(alt, (nos.get(c) || {}).alt || 0) }); };
+  for (const u of lista) {
+    const alt = topoDe(u);
+    const dentro = u.tipo === "rampa" || u.tipo === "roda" || u.tipo === "ondas" ? [u.k0, u.k1] : u.k1 - u.k0 > 1 ? [u.k0, u.k0 + 1, u.k1] : [u.k0, u.k1];
+    const zs = u.baia && fundo ? [z0, zf] : [z0, z1];
+    for (const kk of dentro) for (const z of zs) {
+      if (u.baia && kk === u.k0 + 1 && z === zf) continue; // o vão da frente da baia fica livre
+      no(kk, z, alt);
+    }
+    if (u.baia && fundo) { for (const kk of [u.k0, u.k1]) no(kk, z1, alt); }
+  }
+  // o apoio do meio dos vãos de 2 módulos que levam piso (com um vão só, a travessa de 2,15 m não
+  // passa na conta de flexão: arquiteto/execucao.js, memorial)
+  for (const u of lista) {
+    if (!["rampa", "roda", "ondas"].includes(u.tipo)) continue;
+    const alto = u.tipo === "rampa" ? (nivel[u.lv] + nivel[u.lv - 1]) / 2 : u.tipo === "roda" ? nivel[u.lv - 1] : nivel[0];
+    for (const z of [z0, z1]) no(u.k0 + 1, z, a3(alto + (alto > nivel[0] ? 0 : pt / 2)));
+  }
+  for (const { kk, z, alt } of nos.values()) por("coluna", [X(kk), 0, z], { altura: a3(alt), diametro: pc }, 0, C.coluna);
+
+  // as travessas, de eixo a eixo
+  const feitas = new Set();
+  const barraX = (ka, kb, y, z) => {
+    const c = `x${ka}|${kb}|${y}|${z.toFixed(3)}`;
+    if (feitas.has(c)) return; feitas.add(c);
+    por("barra", [(X(ka) + X(kb)) / 2, y, z], { comprimento: a3((kb - ka) * m), diametro: pt }, 0, C.travessa);
+  };
+  const barraZ = (kk, y, za, zb) => {
+    const c = `z${kk}|${y}|${za.toFixed(3)}|${zb.toFixed(3)}`;
+    if (feitas.has(c)) return; feitas.add(c);
+    por("barra", [X(kk), y, (za + zb) / 2], { comprimento: a3(zb - za), diametro: pt }, 90, C.travessa);
+  };
+  const quadro = (u, y, za = z0, zb = z1) => {
+    const inteiro = ["rampa", "roda", "ondas"].includes(u.tipo) && y > (u.tipo === "roda" ? nivel[u.lv - 1] : nivel[0]) + 0.01;
+    const partes = u.k1 - u.k0 > 1 && !inteiro ? [[u.k0, u.k0 + 1], [u.k0 + 1, u.k1]] : [[u.k0, u.k1]];
+    for (const [ka, kb] of partes) { barraX(ka, kb, y, za); if (!(u.baia && zb === zf)) barraX(ka, kb, y, zb); }
+    if (u.baia && zb === zf) barraX(u.k0, u.k1, y, zb);
+    for (const kk of [u.k0, u.k1]) {
+      if (u.baia && fundo) { barraZ(kk, y, z0, z1); barraZ(kk, y, z1, zf); } else barraZ(kk, y, za, zb);
+    }
+  };
+  const vao = (kk) => (X(kk[0]) + X(kk[1])) / 2;
+  const LV = a3(m - pc), FV = a3(fileira - pc), zm = (z0 + z1) / 2;
+  const piso = (u, y, cor, cor2) => por("plataforma", [vao([u.k0, u.k1]), y + 0.04, zm], { largura: a3((u.k1 - u.k0) * m - 0.02), profundidade: a3(fileira - 0.02), espessura: 0.05 }, 0, cor, cor2 ? { cor2 } : null);
+  const redeX = (u, y, z, alt) => por("rede", [vao([u.k0, u.k1]), y + pt, z], { largura: a3((u.k1 - u.k0) * m - pc), altura: a3(alt || PADRAO.guarda - 2 * pt + 0.09) }, 0, "#1f2937", { cor2: C.travessa });
+  const redeZ = (kk, y, alt) => por("rede", [X(kk), y + pt, zm], { largura: FV, altura: a3(alt || PADRAO.guarda - 2 * pt + 0.09) }, 90, "#1f2937", { cor2: C.travessa });
+
+  let corSeq = 0;
+  const espuma = () => C.espuma[corSeq++ % C.espuma.length];
+  for (const u of lista) {
+    const topo = topoDe(u), xc = vao([u.k0, u.k1]), larg = (u.k1 - u.k0) * m;
+    const zb = u.baia && fundo ? zf : z1, zc = (z0 + zb) / 2, prof = zb - z0;
+    quadro(u, nivel[0], z0, zb);
+    quadro(u, a3(topo - pt), z0, zb);
+    if (u.tipo === "piscina") {
+      por("piscina", [xc, 0, zc], { largura: a3(larg - 0.04), profundidade: a3(prof - 0.04), altura: 0.45 }, 0, C.saia[0]);
+      por("degraus_espuma", [X(u.k0 + 0.55), 0, a3(zb + pc / 2 + 0.2)], { largura: 0.7, altura: 0.4, degraus: 1 }, 90, C.espuma[0]);
+      redeX(u, a3(nivel[0] + 0.33), z0, a3(topo - nivel[0] - 0.5));
+      // o tobogã: sai do andar mais alto da torre ao lado e desce em curva dentro da piscina
+      if (fundo && !sem.has("toboga")) {
+        const R = Math.max(0.6, Math.min(0.68, prof / 2 - 0.4)), alto = nivel[N] + 0.08;
+        const px = a3(X(u.k1) - espelho * (R + 0.41));
+        por("toboga", [px, 0.06, a3(zm + R)], { altura: a3(alto), raio: a3(R), voltas: N === 2 ? 1 : 0.5, fechado: 1, espelhado: espelho > 0 ? 0 : 1 }, espelho > 0 ? 180 : 0, C.toboga);
+        regras.push(`Tobogã de tubo fechado: sai a ${cm(alto)} m e desce dentro da piscina de bolinhas.`);
+      }
+    } else if (u.tipo === "cama") {
+      por("cama", [xc, 0, zc], { largura: a3(larg - 0.04), profundidade: a3(prof - 0.04), altura: 0.6 }, 0, C.pisos[1]);
+      const faixas = [[larg - pc, xc, zb, 0], [prof - pc, X(u.k1), zc, 90]];
+      for (const [l, x, z, r] of faixas) por("painel", [x, 0.02, z], { largura: a3(l), altura: 0.48, espessura: 0.03 }, r, C.saia[1]);
+      por("degraus_espuma", [xc, 0, a3(zb + pc / 2 + 0.2)], { largura: 0.8, altura: 0.5, degraus: 1 }, 90, C.espuma[1]);
+      redeX(u, 0.55, z0, a3(topo - 0.7));
+      por("rede", [X(u.k1), 0.62, zc], { largura: a3(prof - pc), altura: a3(topo - 0.8) }, 90, "#1f2937", { cor2: C.travessa });
+      por("rede", [X(u.k0), 0.62, zc], { largura: a3(prof - pc), altura: a3(topo - 0.8) }, 90, "#1f2937", { cor2: C.travessa });
+    } else if (u.tipo === "rampa") {
+      // a base e, por cima, a descida de um andar para o outro com os rolos atravessados
+      piso(u, nivel[0], C.pisos[1]);
+      por("triangulo", [X(u.k0 + 0.6), nivel[0] + 0.09, zm], { largura: 0.5, altura: 0.32, profundidade: FV }, 0, espuma());
+      por("triangulo", [X(u.k0 + 1.4), nivel[0] + 0.09, zm], { largura: 0.5, altura: 0.32, profundidade: FV }, 0, espuma());
+      por("rampa_rolos", [xc, nivel[u.lv - 1], zm], { comprimento: a3(larg), altura: a3(nivel[u.lv] - nivel[u.lv - 1]), largura: a3(fileira), rolos: 4 }, espelho > 0 ? 0 : 180, C.travessa, { cor2: C.pisos[0] });
+      redeX(u, nivel[u.lv - 1], z0, a3(topo - nivel[u.lv - 1] - 2 * pt));
+      redeX(u, nivel[u.lv - 1], z1, a3(topo - nivel[u.lv - 1] - 2 * pt));
+      regras.push("Rampa de rolos de espuma ligando os dois andares.");
+    } else if (u.tipo === "roda") {
+      const baixo = u.lv - 1, R = Math.min(larg / 2 - 0.12, (topo - nivel[baixo]) / 2 - 0.05);
+      piso(u, nivel[0], C.pisos[1]);
+      if (baixo > 0) { quadro(u, nivel[baixo]); redeX(u, nivel[0], z0, a3(nivel[1] - nivel[0] - pt)); }
+      por("roda", [xc, a3(nivel[baixo] + pt - 0.02), zm], { diametro: a3(R * 2), profundidade: a3(fileira) }, 0, C.coluna, { cor2: C.roda });
+      por("sacos", [xc, a3(nivel[baixo] + 0.4), zm], { largura: 0.4, altura: a3(topo - nivel[baixo] - 0.5), quantidade: 1 }, 0, espuma());
+      redeX(u, nivel[baixo], z0, a3(topo - nivel[baixo] - 2 * pt));
+      regras.push(`Roda de ${cm(R * 2)} m com o piso de ripas em curva.`);
+    } else if (u.tipo === "ondas") {
+      piso(u, nivel[0], C.pisos[1]);
+      por("ondas", [xc, a3(nivel[0] + 0.2), zm], { largura: a3(larg - pc), altura: a3(topo - nivel[0] - 0.3), profundidade: a3(FV), quantidade: u.lv > 1 ? 5 : 3 }, 0, C.espuma[0], { cor2: C.espuma[1] });
+      redeX(u, nivel[0], z0, a3(topo - nivel[0] - 2 * pt));
+      redeX(u, nivel[0], z1, a3(topo - nivel[0] - 2 * pt));
+      regras.push("Ondas de rede empilhadas: sobe-se rastejando de uma para a outra.");
+    } else {
+      piso(u, nivel[0], C.pisos[1]);
+      for (let a = 1; a <= u.lv; a++) {
+        quadro(u, nivel[a]);
+        if (u.tipo === "subida") {
+          // de andar em andar por meio piso, um para cada lado (sobe-se no vão)
+          por("meio_piso", [xc, a3((nivel[a - 1] + nivel[a]) / 2 + 0.04), zm], { largura: LV, profundidade: FV, espessura: 0.05 }, a % 2 ? 0 : 180, C.pisos[1]);
+          por("meio_piso", [xc, a3(nivel[a] + 0.04), zm], { largura: a3(m - 0.02), profundidade: a3(fileira - 0.02), espessura: 0.05 }, a % 2 ? 180 : 0, C.pisos[a % C.pisos.length]);
+        } else piso(u, nivel[a], C.pisos[(a + u.k0) % C.pisos.length], (a + u.k0) % 2 ? C.pisos[(a + u.k0 + 1) % C.pisos.length] : null);
+        redeX(u, nivel[a], z0);
+        const escorrega = u.tipo === "torre" && a === 1 && zf - z1 >= 0.95 && !sem.has("escorregador");
+        if (escorrega) {
+          const comp = a3(D / 2 - 0.02 - z1);
+          por("escorregador", [xc, 0, a3(z1 + comp / 2)], { comprimento: comp, altura: a3(nivel[1] + 0.06), largura: a3(Math.min(0.9, LV)), fechado: 0 }, 270, C.pisos[0] === C.travessa ? C.toboga : C.pisos[0]);
+          regras.push(`Escorregador para a frente, saindo do andar de ${cm(nivel[1])} m.`);
+        } else if (a === u.lv && u.tipo !== "torre" && u.tipo !== "tunel") por("janela_x", [xc, a3(nivel[a] + pt), z1], { largura: LV, altura: a3(PADRAO.guarda - pt - 0.12) }, 0, C.espuma[2], { cor2: C.espuma[0] });
+        else redeX(u, nivel[a], z1);
+      }
+      const base = nivel[0] + 0.09, teto = a3(topo - pt);
+      if (u.tipo === "sacos") por("sacos", [xc, a3(nivel[u.lv] + 0.25), zm], { largura: a3(LV * 0.8), altura: a3(teto - nivel[u.lv] - 0.25), quantidade: 2, profundidade: a3(FV * 0.7) }, 0, C.espuma[0]);
+      if (u.tipo === "rolos") for (const [i, y] of [0.35, 0.72].entries()) por("rolo", [xc, a3(nivel[u.lv] + y), zm], { comprimento: FV, diametro: 0.2 }, 90, C.espuma[i]);
+      if (u.tipo === "tunel") por("tunel_rede", [xc, a3(nivel[u.lv] + 0.1), zm], { comprimento: a3(m * 0.95), diametro: 0.72 }, 0, C.espuma[3]);
+      if (u.tipo !== "torre" && u.tipo !== "subida") por("triangulo", [xc, base, zm], { largura: 0.55, altura: 0.34, profundidade: FV }, 0, espuma());
+      if (u.tipo === "torre" && nivel[1]) por("pendulos", [xc, base, zm], { largura: a3(LV * 0.8), altura: 0.85, quantidade: 3 }, 0, espuma());
+    }
+    modulos.push({ nome: u.nome, tipo: u.tipo, x0: a3(Math.min(X(u.k0), X(u.k1))), x1: a3(Math.max(X(u.k0), X(u.k1))), z0: a3(z0), z1: a3(zb), lv: u.lv, topo: a3(topo) });
+  }
+  // os lados de fora de cada andar alto (onde não há vizinho no mesmo andar)
+  for (const [i, u] of lista.entries()) {
+    if (!u.lv) continue;
+    for (const [viz, kk] of [[lista[i - 1], u.k0], [lista[i + 1], u.k1]]) {
+      for (let a = 1; a <= u.lv; a++) {
+        if (viz && viz.lv >= a) continue;
+        if (viz && viz.tipo === "piscina" && a === N && u.tipo === "torre" && fundo && !sem.has("toboga")) continue; // a boca do tobogã
+        redeZ(kk, nivel[a]);
+      }
+    }
+  }
+  regras.unshift(`${n} módulos de ${cm(m)} m de eixo a eixo, fileira de ${cm(fileira)} m de fundo, ${N} ${N > 1 ? "andares" : "andar"} (${nivel.slice(1, N + 1).map((v) => cm(v) + " m").join(" e ")}), topo a ${cm(TOPO)} m.`);
+  regras.push("Rede de proteção em todo lado aberto dos andares altos.");
+  return { pecas, modulos: modulos.sort((a, b) => a.x0 - b.x0), regras, niveis: nivel.slice(0, N + 1), topo: TOPO, perfil: pc, altura: TOPO, titulo: "Brinquedão em linha" };
+}
+
+/* ---------------------------------------------------------------- a torre da casa */
+export const TORRE = { modulo: 1.065, fileira: 1.1, base: 0.353, passo: 0.963, travessa: 0.094, coluna: 0.122, degrau: 0.6 };
+
+/**
+ * O brinquedão em torre: a piscina embaixo com o tobogã de tubo dentro, o escorregador aberto, os
+ * andares em cima e a subida em triângulos na ponta. `D` conta os degraus da frente.
+ */
+export function torre(W, D, H, semente, op = {}) {
+  const rnd = sorteio(semente), C = op.cores || TEMAS.selva.casa, sem = new Set(op.sem || []);
+  const pc = TORRE.coluna, pt = TORRE.travessa;
+  const pecas = [], modulos = [], regras = [];
+  const por = (tipo, p, d, r, cor, extra) => pecas.push({ tipo, p: p.map(a3), r: ((r || 0) % 360 + 360) % 360, d, cor, ...(extra || {}) });
+  const n = Math.max(4, Math.round((W - pc) / TORRE.modulo)), m = (W - pc) / n;
+  const nz = Math.max(2, Math.floor((D - TORRE.degrau - pc) / 1.02)), mz = Math.min(1.15, (D - TORRE.degrau - pc) / nz);
+  const alto = (i) => a3(TORRE.base + i * TORRE.passo); // o eixo da travessa do andar i
+  const F = Math.max(1, Math.min(3, Math.floor((H - 0.1 - TORRE.base) / TORRE.passo) - 1)); // andares de brincar acima da piscina
+  const TOPO = F + 1, voo = F >= 2 ? 2 : 1; // o andar de onde sai o tobogã
+  const espelho = rnd() < 0.5 ? -1 : 1;
+  const X = (k) => a3(espelho * (-W / 2 + pc / 2 + k * m)), z0 = -D / 2 + pc / 2, Z = (k) => a3(z0 + k * mz);
+  const meioX = (k) => (X(k) + X(k + 1)) / 2, meioZ = (k) => (Z(k) + Z(k + 1)) / 2;
+  const p = n - 1 <= 6 ? n - 1 : Math.max(4, Math.round(n * 0.55)); // até onde vai a piscina
+  const LV = a3(m - pc), PV = a3(mz - pc), sub = n - 1;
+
+  // o que cada célula tem em cada andar: "piso", "vazio" (aberto para a piscina) ou "" (não existe)
+  const cel = (i, k, a) => {
+    if (i < 0 || i >= n || k < 0 || k >= nz) return "";
+    if (i === sub) return k === 0 ? "subida" : "";
+    if (a === 0) return i < p ? "piscina" : "piso";
+    if (i >= p) return a <= F ? "piso" : "";
+    if (a < voo) return "vazio";
+    if (a === voo && voo < F) return i >= 2 && k === 0 ? "piso" : "vazio"; // embaixo do último andar, o tobogã
+    if (a === F) return voo === F ? (i >= 2 && k === 0 ? "piso" : "vazio") : k === 0 || i < 2 || (k === 1 && rnd2(i, k) < 0.35) ? "piso" : "vazio";
+    return "";
+  };
+  const semear = Math.floor(rnd() * 97) + 3, rnd2 = (i, k) => (((i * 31 + k * 17 + semear) * 7919) % 101) / 101;
+  // até que andar a célula sobe (a coluna e o quadro de cima)
+  const topoDa = (i, k) => { if (!cel(i, k, 0)) return -1; if (i === sub) return TOPO; for (let a = F; a >= 1; a--) if (cel(i, k, a) === "piso") return a + 1; return Math.max(voo, 1); };
+
+  const nos = new Map(), barras = new Set();
+  const coluna = (i, k, a) => { const c = i + "|" + k; nos.set(c, Math.max(a, nos.get(c) || 0)); };
+  const barra = (i, k, eixo, y) => {
+    const c = `${i}|${k}|${eixo}|${a3(y)}`;
+    if (barras.has(c)) return; barras.add(c);
+    if (eixo === "x") por("barra", [meioX(i), y - pt / 2, Z(k)], { comprimento: a3(m), diametro: pt }, 0, C.travessa);
+    else por("barra", [X(i), y - pt / 2, meioZ(k)], { comprimento: a3(mz), diametro: pt }, 90, C.travessa);
+  };
+  const quadro = (i, k, y) => { barra(i, k, "x", y); barra(i, k + 1, "x", y); barra(i, k, "z", y); barra(i + 1, k, "z", y); };
+  for (let i = 0; i < n; i++) for (let k = 0; k < nz; k++) {
+    const t = topoDa(i, k);
+    if (t < 0) continue;
+    for (const [q, w] of [[i, k], [i + 1, k], [i, k + 1], [i + 1, k + 1]]) coluna(q, w, t);
+    if (i < p && i !== sub) {
+      // a piscina só leva travessa na beira; no meio dela, os pés ficam no fundo
+      if (k === 0) barra(i, 0, "x", alto(0)); if (k === nz - 1) barra(i, nz, "x", alto(0));
+      if (i === 0) barra(0, k, "z", alto(0)); if (i === p - 1) barra(p, k, "z", alto(0));
+    } else quadro(i, k, alto(0));
+    for (let a = 1; a <= t; a++) if (a === t || cel(i, k, a) === "piso" || i === sub) quadro(i, k, alto(a));
+  }
+  for (const [c, a] of nos) { const [i, k] = c.split("|").map(Number); por("coluna", [X(i), 0, Z(k)], { altura: a3(alto(a) + pt / 2), diametro: pc }, 0, C.coluna); }
+
+  /* os pisos, a rede em todo lado aberto e a brincadeira de cada célula */
+  const jogos = ["sacos", "triangulo", "rolos", "torre_espuma", "tunel", "pendulos"].filter((x) => !sem.has(x)); let seq = Math.floor(rnd() * 6), corSeq = 0;
+  const espuma = () => C.espuma[corSeq++ % C.espuma.length];
+    for (let i = 0; i < n; i++) for (let k = 0; k < nz; k++) for (let a = 0; a <= F; a++) {
+    if (cel(i, k, a) !== "piso" && !(i === sub && k === 0)) continue;
+    const y = alto(a), chao = a3(y + pt / 2 - 0.05), x = meioX(i), z = meioZ(k);
+    if (i !== sub || a === 0 || a === F) por(i === sub && a === F ? "meio_piso" : "plataforma", [x, chao, z], { largura: a3(m - 0.02), profundidade: a3(mz - 0.02), espessura: 0.05 }, i === sub && a === F ? 180 : 0, C.pisos[a % C.pisos.length]);
+    else por("meio_piso", [x, chao, z], { largura: a3(m - 0.02), profundidade: a3(mz - 0.02), espessura: 0.05 }, 180, C.pisos[a % C.pisos.length]);
+    if (i === sub && a < F) por("meio_piso", [x, a3(y + TORRE.passo / 2), z], { largura: LV, profundidade: PV, espessura: 0.05 }, 0, C.pisos[1]);
+    // os lados: rede, janela ou passagem
+    const lados = [[i - 1, k, X(i), z, 90, PV], [i + 1, k, X(i + 1), z, 90, PV], [i, k - 1, x, Z(k), 0, LV], [i, k + 1, x, Z(k + 1), 0, LV]];
+    for (const [vi, vk, px, pz, r, larg] of lados) {
+      const v = cel(vi, vk, a);
+      if (v === "piso" || v === "subida" || (a === 0 && (v === "piscina" || !v) && i !== sub)) continue;
+      if (a === 0 && i === sub && k === 0 && pz === Z(1) && r === 0) continue; // a entrada da subida
+      if (a === voo && i === 2 && k === 0 && r === 90 && vi === i - 1 && !sem.has("toboga")) continue; // a boca do tobogã
+      if (a === 1 && i === p && k === 0 && vi === p - 1 && !sem.has("escorregador")) continue; // a saída do escorregador
+      if (i === sub && p === sub && a === 1 && vi === sub - 1 && !sem.has("escorregador")) continue;
+      const canto = a === F && r === 0 && pz === Z(k + 1) && (i === sub || rnd2(i + 5, k) < 0.4);
+      if (canto) por("janela_x", [px, a3(y + pt / 2), pz], { largura: larg, altura: a3(TORRE.passo - pt) }, r, C.espuma[0], { cor2: C.coluna });
+      else por("rede", [px, a3(y + pt / 2), pz], { largura: larg, altura: a3(TORRE.passo - pt) }, r, "#1f2937", { cor2: C.travessa });
+    }
+    if (i === sub) continue;
+    const boca = a === voo && i === 2 && k === 0;
+    const jogo = boca ? "" : jogos[seq++ % Math.max(1, jogos.length)], livre = a3(TORRE.passo - pt);
+    if (jogo === "sacos") por("sacos", [x, a3(chao + 0.1), z], { largura: 0.4, altura: a3(livre - 0.06), quantidade: 1 }, 0, espuma());
+    else if (jogo === "triangulo") por("triangulo", [x, a3(chao + 0.05), z], { largura: 0.6, altura: 0.36, profundidade: PV }, 0, espuma());
+    else if (jogo === "rolos") for (const h of [0.34, 0.66]) por("rolo", [x, a3(chao + h), z], { comprimento: PV, diametro: 0.2 }, 90, espuma());
+    else if (jogo === "torre_espuma") por("sacos", [x, a3(chao + 0.1), z], { largura: a3(LV * 0.75), altura: a3(livre - 0.06), quantidade: 2 }, 90, espuma());
+    else if (jogo === "tunel") por("tunel_rede", [x, a3(chao + 0.06), z], { comprimento: a3(m * 0.94), diametro: 0.72 }, 0, espuma());
+    else if (jogo === "pendulos") por("pendulos", [x, chao, z], { largura: a3(LV * 0.8), altura: livre, quantidade: 3 }, 0, espuma());
+  }
+
+  /* a piscina, as saias, o degrau e as descidas */
+  const xp = (X(0) + X(p)) / 2, zp = (Z(0) + Z(nz)) / 2, lp = a3(p * m), dp = a3(nz * mz);
+  por("piscina", [xp, 0, zp], { largura: a3(lp - 0.06), profundidade: a3(dp - 0.06), altura: 0.42 }, 0, C.saia[0]);
+  for (let i = 0; i < p; i++) por("painel", [meioX(i), 0.02, Z(nz)], { largura: LV, altura: a3(TORRE.base - pt / 2 - 0.03), espessura: 0.03 }, 0, C.saia[1]);
+  for (let k = 0; k < nz; k++) por("painel", [X(0), 0.02, meioZ(k)], { largura: PV, altura: a3(TORRE.base - pt / 2 - 0.03), espessura: 0.03 }, 90, C.saia[1]);
+  por("degraus_espuma", [meioX(p - 1), 0, a3(Z(nz) + pc / 2 + 0.28)], { largura: 0.6, altura: 0.4, degraus: 2 }, 90, C.travessa);
+  if (!sem.has("toboga")) {
+    const R = Math.max(0.6, Math.min(0.68, mz - 0.42)), h = a3(alto(voo) + pt / 2);
+    por("toboga", [X(2) - espelho * (R + 0.41), 0.1, a3(meioZ(0) + R)], { altura: a3(h - 0.1), raio: a3(R), voltas: voo === 2 ? 1 : 0.5, fechado: 1, espelhado: espelho > 0 ? 0 : 1 }, espelho > 0 ? 180 : 0, C.toboga, { cor2: C.espuma[1] });
+    regras.push(`Tobogã de tubo fechado em duas cores: sai a ${cm(h)} m e desce dentro da piscina de bolinhas.`);
+  }
+  if (!sem.has("escorregador") && F >= 1) {
+    const comp = a3(Math.min(1.9, (p - 2) * m + 0.35)), h = a3(alto(1) + pt / 2 - 0.36);
+    por("escorregador", [a3(X(p) - espelho * comp / 2), 0.36, meioZ(0)], { comprimento: comp, altura: h, largura: a3(Math.min(0.8, PV)), fechado: 0 }, espelho > 0 ? 180 : 0, C.pisos[0] === C.travessa ? C.toboga : "#1d8fe0");
+    regras.push(`Escorregador aberto da subida para a piscina, a ${cm(alto(1))} m.`);
+  }
+  const bloco = (nome, tipo, i0, i1, k0, k1, lv) => modulos.push({ nome, tipo, x0: a3(Math.min(X(i0), X(i1))), x1: a3(Math.max(X(i0), X(i1))), z0: Z(k0), z1: Z(k1), lv, topo: a3(alto(Math.min(TOPO, lv + 1)) + pt / 2) });
+  bloco("Tobogã na piscina", "piscina", 0, 2, 0, nz, F); if (p > 2) bloco("Piscina de bolinhas", "piscina", 2, p, 0, nz, F); if (p < sub) bloco("Torre de brincar", "torre", p, sub, 0, nz, F); bloco("Subida", "subida", sub, n, 0, 1, F);
+  const pisosEm = []; for (let a = voo; a <= F; a++) pisosEm.push(cm(alto(a)) + " m");
+  regras.unshift(`${n} × ${nz} módulos de ${cm(m)} × ${cm(mz)} m de eixo a eixo, andares a ${pisosEm.join(" e ")}, topo a ${cm(alto(TOPO) + pt / 2)} m.`);
+  regras.push("Subida em triângulos a cada meio andar; rede de proteção em todo lado aberto dos andares.");
+  return { pecas, modulos: modulos.sort((a, b) => a.x0 - b.x0), regras, niveis: Array.from({ length: TOPO }, (_, a) => alto(a)), topo: a3(alto(TOPO) + pt / 2), perfil: pc, altura: a3(alto(TOPO) + pt / 2), titulo: "Brinquedão em torre" };
+}
+
+/* ---------------------------------------------------------------- a ilha kids: camas e piscina de cubos */
+export function ilha(W, D, H, semente, op = {}) {
+  const rnd = sorteio(semente), C = op.cores || TEMAS.mar.casa, pc = 0.08, pt = 0.08;
+  const pecas = [], modulos = [];
+  const por = (tipo, p, d, r, cor, extra) => pecas.push({ tipo, p: p.map(a3), r: ((r || 0) % 360 + 360) % 360, d, cor, ...(extra || {}) });
+  const ATE = PADRAO.degrau, topo = Math.min(op.soCama ? 2.32 : 2.1, H - 0.1), base = 0.55;
+  const util = D - pc;
+  const nz = util - 2 * ATE >= 3 && !op.soCama ? 2 : 1;
+  const zi = -D / 2 + pc / 2 + (nz === 2 ? ATE : 0), zfim = D / 2 - pc / 2 - ATE;
+  const nx = op.soCama ? 1 : Math.max(1, Math.round((W - pc) / 1.88)), mx = (W - pc) / nx, mz = (zfim - zi) / nz;
+  const X = (i) => a3(-W / 2 + pc / 2 + i * mx), Z = (k) => a3(zi + k * mz);
+  for (let i = 0; i <= nx; i++) for (let k = 0; k <= nz; k++) por("coluna", [X(i), 0, Z(k)], { altura: a3(topo), diametro: pc }, 0, C.coluna);
+  for (const y of [base - pt, topo - pt]) {
+    for (let k = 0; k <= nz; k++) for (let i = 0; i < nx; i++) por("barra", [(X(i) + X(i + 1)) / 2, a3(y), Z(k)], { comprimento: a3(mx), diametro: pt }, 0, C.travessa);
+    for (let i = 0; i <= nx; i++) for (let k = 0; k < nz; k++) por("barra", [X(i), a3(y), (Z(k) + Z(k + 1)) / 2], { comprimento: a3(mz), diametro: pt }, 90, C.travessa);
+  }
+  const troca = rnd() < 0.5 ? 1 : 0;
+  let camas = 0, cubos = 0;
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
+    const cama = op.soCama || (i + troca) % 2 === 0, x = (X(i) + X(i + 1)) / 2, z = (Z(k) + Z(k + 1)) / 2, cor = C.saia[(i + k) % C.saia.length];
+    if (cama) { por("cama", [x, 0, z], { largura: a3(mx - pc), profundidade: a3(mz - pc), altura: base }, 0, cor); camas++; } else { por("espuma", [x, 0, z], { largura: a3(mx - pc), profundidade: a3(mz - pc), altura: base }, 0, cor); cubos++; }
+    const lados = [];
+    if (k === nz - 1) lados.push([x, Z(nz), mx, 0]);
+    if (k === 0) lados.push([x, Z(0), mx, 0]);
+    if (i === 0) lados.push([X(0), z, mz, 90]);
+    if (i === nx - 1) lados.push([X(nx), z, mz, 90]);
+    for (const [px, pz, l, r] of lados) por("painel", [px, 0.02, pz], { largura: a3(l - pc), altura: a3(base - pt - 0.04), espessura: 0.03 }, r, cor);
+    const frente = k === nz - 1;
+    por("degraus_espuma", [x, 0, a3(frente ? Z(nz) + pc / 2 + 0.3 * 0.7 : Z(0) - pc / 2 - 0.21)], { largura: 0.55, altura: 0.44, degraus: 1 }, frente ? 90 : 270, C.saia[(i + k) % C.saia.length]);
+    modulos.push({ nome: cama ? "Cama elástica" : "Piscina de cubos", tipo: cama ? "cama" : "espuma", x0: X(i), x1: X(i + 1), z0: Z(k), z1: Z(k + 1), lv: 0, topo });
+  }
+  // a tela em volta e a testeira
+  for (let i = 0; i < nx; i++) por("friso", [(X(i) + X(i + 1)) / 2, a3(topo - pt - 0.34), a3(Z(nz))], { largura: a3(mx - pc), altura: 0.34 }, 0, C.pisos[0]);
+  for (const x of [X(0), X(nx)]) for (let k = 0; k < nz; k++) por("rede", [x, base, (Z(k) + Z(k + 1)) / 2], { largura: a3(mz - pc), altura: a3(topo - base - pt) }, 90, "#1f2937", { cor2: C.travessa });
+  return { pecas, modulos, regras: [`${nx * nz} módulos de ${cm(mx)} × ${cm(mz)} m: ${camas} de cama elástica e ${cubos} de piscina de cubos, altura ${cm(topo)} m.`, "Degrau de espuma em cada módulo e saia estofada em volta."],
+    niveis: [0, base], topo, perfil: pc, altura: topo, titulo: "Ilha kids" };
+}
+/** A cama elástica avulsa, com a armação em volta (1,89 x 1,45 m de eixo a eixo no .3ds da casa). */
+export const camaKids = (W, D, H, semente, op = {}) => ({ ...ilha(W, D, Math.min(H, 2.45), semente, { ...op, soCama: true }), titulo: "Cama elástica kids" });
+export const DA_CASA = { linha, brinquedao: torre, kids: ilha, camakids: camaKids };
+export const OPCOES_DA_LINHA = { toboga: "Tobogã", escorregador: "Escorregador", cama: "Cama elástica", rampa: "Rampa de rolos", roda: "Roda", ondas: "Ondas de rede", sacos: "Sacos", rolos: "Rolos", tunel: "Túnel", janela: "Mirante" };
