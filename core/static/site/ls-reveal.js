@@ -332,7 +332,7 @@
             try {
                 alvo = document.querySelector(window.location.hash);
             } catch (erro) {
-                /* hash que não é seletor (o "#p=..." do Monte seu projeto, "#!"): não é âncora */
+                /* hash que não é seletor ("#!", "#a=1"): não é âncora */
             }
             if (alvo) {
                 var bloco = alvo.closest("[data-ls-reveal]") || alvo;

@@ -1318,7 +1318,7 @@ function fotosDe(dados) {
 
 /* A ÁREA BABY da roda: enquanto o cadastro não tem uma de verdade (um
    objeto 3D com "baby" no nome ou na categoria, que toma a vaga sozinho), a
-   arena monta uma com o projetista do "Monte seu espaço" -- o porte grande
+   arena monta uma com o projetista do painel -- o porte grande
    de 9 x 6 m, colorido (em 7 x 5 m o projetista só põe a piscina): a
    piscina rasa com plataforma e escorregador, a torrinha, a rampa, o túnel,
    as bolas penduradas, os painéis ábaco na cerca de 0,60 m e o portal. */
@@ -1880,7 +1880,7 @@ class Arena {
     this.cena.add(this.decoracao);
 
     // só quem tem o objeto 3D (o servidor já manda só esses) e a área baby,
-    // que a arena monta com o projetista do "Monte seu espaço" enquanto não
+    // que a arena monta com o projetista do painel enquanto não
     // há uma área baby de verdade no cadastro
     const comObjeto = (dados.maquinas || []).filter((d) => d.modelo);
     const projetista = document.querySelector("[data-gerador][data-pecas]");
@@ -1973,7 +1973,7 @@ class Arena {
   }
 
   /**
-   * A ÁREA GERADA (a baby): o projetista do "Monte seu espaço" (o mesmo
+   * A ÁREA GERADA (a baby): o projetista do painel (o mesmo
    * código do painel: montar3d-gerador.js e montar3d-pecas.js) monta as
    * peças, e elas viram poucas malhas -- uma por material, com a rede de
    * cada peça na mesma textura (a repetição vai para o uv) --, como um .glb.

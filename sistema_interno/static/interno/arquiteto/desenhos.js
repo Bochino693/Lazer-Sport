@@ -9,6 +9,7 @@
    personagem nem marca de ninguém.
    ====================================================================== */
 
+import { criarLojas, LOJAS } from "./lojas.js";
 import { ESPORTES, linhasDoCampo } from "./casa.js";
 
 /* ---------------------------------------------------------------- as peças novas dos brinquedos */
@@ -227,59 +228,6 @@ export function desenharPiso(T, { contorno, piso, manchas }) {
 }
 
 /* ---------------------------------------------------------------- o faz de conta, o apoio e a decoração */
-const CASINHAS = {
-  mercadinho: { titulo: "MERCADINHO", corpo: "#e79bc4", topo: "#facc15", toldo: "#ef4444", placa: "#ef4444", letra: "#ffffff", fundo: "#f6c77e" },
-  oficina: { titulo: "OFICINA", corpo: "#e79bc4", topo: "#1e8fd0", toldo: "#facc15", placa: "#ffffff", letra: "#1e3a6e", fundo: "#1d4f8f" },
-  cozinha: { titulo: "COZINHA", corpo: "#e79bc4", topo: "#f5b942", toldo: "#ef4444", placa: "#ffffff", letra: "#1e3a6e", fundo: "#fbe3b8" },
-  salao: { titulo: "SALÃO", corpo: "#b79cf0", topo: "#ff8cc0", toldo: "#ff5fa2", placa: "#ffffff", letra: "#c0256f", fundo: "#ffe3f0" },
-  petshop: { titulo: "PET SHOP", corpo: "#7fdcd0", topo: "#22a08f", toldo: "#f59e0b", placa: "#22a08f", letra: "#ffffff", fundo: "#e3f7f2" },
-  hospital: { titulo: "HOSPITALZINHO", corpo: "#9cd3f0", topo: "#3b9fd8", toldo: "#ef4444", placa: "#ffffff", letra: "#d02c3c", fundo: "#eef8fd" },
-  sorveteria: { titulo: "SORVETERIA", corpo: "#ffb3d1", topo: "#7fdcd0", toldo: "#ff6fae", placa: "#ff6fae", letra: "#ffffff", fundo: "#fff3dc" },
-  estudio: { titulo: "ESTÚDIO", corpo: "#6d5bd0", topo: "#3b2f8f", toldo: "#22d3ee", placa: "#facc15", letra: "#2a1f6e", fundo: "#2a2270" },
-  foguete: { titulo: "ESTAÇÃO ESPACIAL", corpo: "#5661a8", topo: "#8b5cf6", toldo: "#f59e0b", placa: "#22d3ee", letra: "#12224f", fundo: "#171b45" },
-};
-/** O miolo de cada casinha (prateleiras, ferramentas...), num canvas. */
-function vitrine(T, tipo, k, larg, alt) {
-  const e = 420, [c, g] = tela(larg * e, alt * e), W = c.width, H = c.height, r = sorte(tipo.length * 31 + 3);
-  g.fillStyle = k.fundo; g.fillRect(0, 0, W, H);
-  const cx = (x, y, w, h, f, raio = 0) => { g.fillStyle = f; g.beginPath(); g.roundRect(x * W, y * H, w * W, h * H, raio * W); g.fill(); };
-  const bola = (x, y, t, f) => { g.fillStyle = f; g.beginPath(); g.arc(x * W, y * H, t * W, 0, 7); g.fill(); };
-  const V = ["#ef4444", "#22a045", "#facc15", "#f97316", "#2563eb", "#b46fd8"];
-  const prateleira = (y, f = "#c98a45") => { cx(0.04, y, 0.92, 0.022, f); };
-  const gavetas = (y, cores) => { for (let i = 0; i < 6; i++) { const x = 0.05 + (i % 3) * 0.305, yy = y + Math.floor(i / 3) * 0.13; cx(x, yy, 0.285, 0.115, cores[i % cores.length], 0.012); cx(x + 0.09, yy + 0.045, 0.1, 0.018, "#5b6470", 0.008); } };
-  if (tipo === "mercadinho") {
-    for (let n = 0; n < 3; n++) { const y = 0.2 + n * 0.17; for (let i = 0; i < 9; i++) { cx(0.07 + i * 0.098, y - 0.1, 0.07, 0.1, V[(i + n * 2) % 6], 0.012); cx(0.08 + i * 0.098, y - 0.07, 0.05, 0.03, "#ffffff", 0.006); } prateleira(y); }
-    for (let n = 0; n < 2; n++) for (let i = 0; i < 2; i++) { cx(0.05 + i * 0.31, 0.64 + n * 0.17, 0.29, 0.13, "#d9812a", 0.01); for (let q = 0; q < 6; q++) bola(0.09 + i * 0.31 + q * 0.043, 0.635 + n * 0.17, 0.026, V[(i + n * 2) % 4]); }
-    g.strokeStyle = "#e5e7eb"; g.lineWidth = W * 0.012; g.strokeRect(W * 0.7, H * 0.68, W * 0.22, H * 0.15); g.beginPath(); for (let i = 1; i < 4; i++) { g.moveTo(W * (0.7 + i * 0.055), H * 0.68); g.lineTo(W * (0.7 + i * 0.055), H * 0.83); } g.moveTo(W * 0.92, H * 0.68); g.lineTo(W * 0.96, H * 0.63); g.stroke(); bola(0.74, 0.9, 0.025, "#374151"); bola(0.89, 0.9, 0.025, "#374151");
-  } else if (tipo === "oficina") {
-    for (let i = 0; i < 7; i++) { const x = 0.24 + i * 0.075; cx(x, 0.08, 0.022, 0.16, i % 2 ? "#cbd5e1" : "#facc15", 0.01); cx(x - 0.012, 0.07, 0.046, 0.03, "#94a3b8", 0.01); cx(x, 0.31, 0.022, 0.13, i % 2 ? "#facc15" : "#f97316", 0.01); cx(x + 0.004, 0.42, 0.013, 0.09, "#cbd5e1"); }
-    bola(0.13, 0.15, 0.085, "#facc15"); cx(0.03, 0.17, 0.2, 0.025, "#eab308", 0.01); bola(0.87, 0.16, 0.08, "#cbd5e1"); bola(0.87, 0.16, 0.03, k.fundo); bola(0.87, 0.4, 0.07, "#facc15"); bola(0.87, 0.4, 0.025, k.fundo);
-    cx(0.7, 0.55, 0.24, 0.09, "#ef4444", 0.015); cx(0.77, 0.52, 0.1, 0.03, "#7f1d1d", 0.01); cx(0, 0.64, 1, 0.03, "#eef2f7"); gavetas(0.69, ["#1e7fd0", "#f97316", "#1e7fd0", "#f97316", "#cbd5e1", "#f97316"]);
-  } else if (tipo === "cozinha") {
-    prateleira(0.3); cx(0.07, 0.13, 0.36, 0.16, "#e5e7eb", 0.02); cx(0.1, 0.155, 0.22, 0.11, "#1f2937", 0.01); for (let i = 0; i < 5; i++) cx(0.5 + i * 0.09, 0.17, 0.06, 0.13, V[i], 0.02);
-    for (let i = 0; i < 5; i++) { cx(0.5 + i * 0.08, 0.36, 0.012, 0.13, "#8b5e34"); bola(0.506 + i * 0.08, 0.5, 0.02, "#8b5e34"); } bola(0.2, 0.47, 0.07, "#58a04a"); cx(0.15, 0.5, 0.1, 0.07, "#ef4444", 0.01);
-    cx(0, 0.58, 1, 0.03, "#ffffff"); for (let i = 0; i < 4; i++) bola(0.12 + (i % 2) * 0.16, 0.565 + 0, 0.05, "#374151"); cx(0.05, 0.64, 0.42, 0.3, "#f3f4f6", 0.02); cx(0.09, 0.7, 0.34, 0.17, "#1f2937", 0.02); for (let i = 0; i < 4; i++) bola(0.11 + i * 0.1, 0.67, 0.016, "#ef4444"); cx(0.52, 0.64, 0.43, 0.14, "#7fdcd0", 0.02); cx(0.52, 0.8, 0.43, 0.14, "#ffd166", 0.02);
-  } else if (tipo === "salao") {
-    for (const x of [0.27, 0.73]) { bola(x, 0.27, 0.2, "#ff8cc0"); bola(x, 0.27, 0.17, "#dff3fb"); for (let i = 0; i < 10; i++) bola(x + Math.cos(i * 0.63) * 0.185, 0.27 + Math.sin(i * 0.63) * 0.185 * (W / H), 0.014, "#fff6c9"); }
-    cx(0, 0.56, 1, 0.03, "#ffffff"); for (let i = 0; i < 9; i++) cx(0.08 + i * 0.1, 0.47, 0.045, 0.09, V[i % 6], 0.015); gavetas(0.64, ["#ffb3d1", "#ffffff", "#b79cf0"]);
-  } else if (tipo === "petshop") {
-    prateleira(0.3, "#22a08f"); prateleira(0.55, "#22a08f"); for (let i = 0; i < 5; i++) { const x = 0.14 + i * 0.18, f = ["#c98a45", "#8b6f5c", "#e5c49a", "#6b7280", "#d9812a"][i]; bola(x, 0.235, 0.06, f); bola(x - 0.045, 0.19, 0.026, f); bola(x + 0.045, 0.19, 0.026, f); bola(x - 0.02, 0.23, 0.009, "#111827"); bola(x + 0.02, 0.23, 0.009, "#111827"); bola(x, 0.25, 0.012, "#111827"); cx(0.08 + i * 0.18, 0.42, 0.12, 0.13, V[i], 0.02); }
-    cx(0.06, 0.64, 0.88, 0.3, "#ffffff", 0.02); for (let i = 0; i < 3; i++) { bola(0.2 + i * 0.3, 0.82, 0.05, "#f59e0b"); for (let q = -1; q <= 1; q++) bola(0.2 + i * 0.3 + q * 0.05, 0.75 - (q ? 0 : 0.015), 0.022, "#f59e0b"); }
-  } else if (tipo === "hospital") {
-    cx(0.42, 0.06, 0.16, 0.3, "#ef4444", 0.01); cx(0.3, 0.16, 0.4, 0.1, "#ef4444", 0.01); prateleira(0.46, "#3b9fd8"); for (let i = 0; i < 8; i++) { cx(0.08 + i * 0.11, 0.37, 0.06, 0.09, ["#ffffff", "#7fdcd0", "#ffd166"][i % 3], 0.02); }
-    cx(0.08, 0.6, 0.84, 0.13, "#7fdcd0", 0.03); cx(0.08, 0.57, 0.2, 0.06, "#ffffff", 0.03); gavetas(0.75, ["#ffffff", "#9cd3f0"]);
-  } else if (tipo === "sorveteria") {
-    for (let i = 0; i < 5; i++) { const x = 0.13 + i * 0.185; g.fillStyle = "#d99a55"; g.beginPath(); g.moveTo((x - 0.05) * W, 0.24 * H); g.lineTo((x + 0.05) * W, 0.24 * H); g.lineTo(x * W, 0.44 * H); g.fill(); bola(x, 0.2, 0.065, ["#ff8cc0", "#8a5a3c", "#7fdcd0", "#fff6d6", "#b79cf0"][i]); bola(x, 0.12, 0.018, "#ef4444"); }
-    cx(0, 0.54, 1, 0.03, "#ffffff"); cx(0.05, 0.6, 0.9, 0.18, "#dff3fb", 0.02); for (let i = 0; i < 6; i++) cx(0.08 + i * 0.145, 0.64, 0.12, 0.12, ["#ff8cc0", "#8a5a3c", "#7fdcd0", "#fff6d6", "#b79cf0", "#ffd166"][i], 0.02); for (let i = 0; i < 8; i++) cx(0.05 + i * 0.1125, 0.82, 0.1125, 0.13, i % 2 ? "#ffffff" : "#ff8cc0");
-  } else if (tipo === "estudio") {
-    for (const x of [0.2, 0.8]) { bola(x, 0.2, 0.13, "#111827"); bola(x, 0.2, 0.08, "#22d3ee"); bola(x, 0.2, 0.03, "#111827"); } for (let i = 0; i < 9; i++) cx(0.36 + i * 0.033, 0.3 - 0.05 - (i % 4) * 0.045, 0.022, 0.05 + (i % 4) * 0.045, V[i % 6]);
-    cx(0.06, 0.48, 0.88, 0.17, "#ffffff", 0.01); for (let i = 1; i < 14; i++) { cx(0.06 + i * 0.0629, 0.48, 0.004, 0.17, "#6b7280"); if (![2, 6, 9, 13].includes(i)) cx(0.045 + i * 0.0629, 0.48, 0.03, 0.1, "#111827"); } for (let i = 0; i < 8; i++) bola(0.13 + (i % 4) * 0.25, 0.76 + Math.floor(i / 4) * 0.12, 0.045, V[i % 6]);
-  } else {
-    for (let i = 0; i < 60; i++) bola(r(), r() * 0.5, 0.004 + r() * 0.006, "#ffffff"); bola(0.75, 0.16, 0.1, "#f472b6"); bola(0.24, 0.24, 0.13, "#22d3ee"); cx(0, 0.52, 1, 0.42, "#8b93c9"); for (let i = 0; i < 18; i++) bola(0.12 + (i % 6) * 0.152, 0.6 + Math.floor(i / 6) * 0.08, 0.026, V[(i * 5) % 6]); cx(0.1, 0.83, 0.8, 0.08, "#111827", 0.01); for (let x = 0.12; x < 0.86; x += 0.02) cx(x, 0.87 - Math.abs(Math.sin(x * 21)) * 0.03, 0.012, 0.012, "#a3e635");
-  }
-  return texturaDe(T, c);
-}
-
 export function criarApoio(T, h) {
   const { material, malha, caixa, tubo } = h;
   const cache = new Map();
@@ -288,21 +236,7 @@ export function criarApoio(T, h) {
   function placa(texto, larg, alt, fundo, letra, borda = "#ffffff") {
     return guardar(`placa|${texto}|${larg.toFixed(2)}|${alt.toFixed(2)}|${fundo}|${letra}`, () => { const [c, g] = tela(larg * 420, alt * 420), W = c.width, H = c.height; g.fillStyle = borda; g.beginPath(); g.roundRect(0, 0, W, H, H * 0.45); g.fill(); g.fillStyle = fundo; g.beginPath(); g.roundRect(H * 0.07, H * 0.07, W - H * 0.14, H * 0.86, H * 0.4); g.fill(); letras(g, texto, W / 2, H * 0.54, W * 0.86, H * 0.52, letra); return new T.MeshStandardMaterial({ map: texturaDe(T, c), roughness: 0.6, transparent: true, alphaTest: 0.4, name: "placa" }); });
   }
-  function casinha(tipo, w, a, d, o) {
-    const k = { ...CASINHAS[tipo], ...(o.cor ? { corpo: o.cor } : {}) }, g = [], e = 0.05, at = a * 0.16, corpo = a - at;
-    for (const x of [-w / 2 + e / 2, w / 2 - e / 2]) bloco(g, e, corpo, d, k.corpo, x);
-    bloco(g, w, corpo, e, k.corpo, 0, 0, -d / 2 + e / 2); bloco(g, w - 2 * e, 0.05, d - e, k.topo, 0, 0, 0);
-    const vit = guardar(`vit|${tipo}|${w}|${a}`, () => new T.MeshStandardMaterial({ map: vitrine(T, tipo, k, w - 2 * e, corpo - 0.2), roughness: 0.7, name: "vitrine" }));
-    const f = malha(new T.PlaneGeometry(w - 2 * e, corpo - 0.2), vit); f.position.set(0, 0.05 + (corpo - 0.2) / 2, d / 2 - 0.16); g.push(f);
-    bloco(g, w - 2 * e, 0.04, 0.16, k.topo, 0, (corpo - 0.2) * 0.38, d / 2 - 0.09);
-    // o topo arredondado
-    const s = new T.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, at * 0.35); s.bezierCurveTo(w / 2, at, w * 0.36, at, w * 0.28, at); s.lineTo(-w * 0.28, at); s.bezierCurveTo(-w * 0.36, at, -w / 2, at, -w / 2, at * 0.35); s.closePath();
-    const t = new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 14 }); t.translate(0, corpo, -d / 2); g.push(malha(t, material(k.topo)));
-    // o toldo listrado e a placa
-    const n = 8, l = w / n; for (let i = 0; i < n; i++) { const p = bloco(g, l, 0.015, 0.24, i % 2 ? "#ffffff" : k.toldo, -w / 2 + l * (i + 0.5), corpo - 0.1, d / 2 + 0.06); p.rotation.x = 0.7; }
-    const pl = malha(new T.PlaneGeometry(w * 0.84, at * 0.86), placa(o.texto || k.titulo, w * 0.84, at * 0.86, k.placa, k.letra)); pl.position.set(0, corpo + at * 0.42, d / 2 + 0.03); pl.castShadow = false; g.push(pl);
-    return g;
-  }
+  const lojas = criarLojas(T, h), casinha = (tipo, w, a, d, o) => lojas.loja(tipo, w, a, d, { texto: o.texto, cor: o.cor });
   const madeira = "#c99a66", D = {
     recepcao(w, a, d, o) { const g = [], c = o.cor || "#1e6fb5"; bloco(g, w, a - 0.05, d * 0.35, c, 0, 0, d * 0.32); bloco(g, w * 1.03, 0.05, d * 0.5, "#f1ece2", 0, a - 0.05, d * 0.3); for (const x of [-1, 1]) bloco(g, 0.08, a * 0.8, d * 0.9, c, x * (w / 2 - 0.04)); bloco(g, w - 0.16, 0.04, d * 0.55, "#f1ece2", 0, a * 0.65, -d * 0.12); bloco(g, 0.4, 0.28, 0.03, "#111827", -w * 0.2, a * 0.7, -d * 0.1); const p = malha(new T.PlaneGeometry(w * 0.7, a * 0.3), placa(o.texto || "RECEPÇÃO", w * 0.7, a * 0.3, c, "#ffffff")); p.position.set(0, a * 0.55, d * 0.5 + 0.005); g.push(p); return g; },
     totem(w, a, d, o) { const g = [], c = o.cor || "#7c3aed"; bloco(g, w, 0.06, d, "#1f2937"); bloco(g, w * 0.85, a - 0.06, d * 0.55, c, 0, 0.06); bloco(g, w * 0.68, a * 0.34, 0.02, material("#9fe8ff", { emissive: "#3fd0ff", emissiveIntensity: 0.5 }), 0, a * 0.52, d * 0.285); bloco(g, w * 0.3, 0.08, 0.04, "#facc15", 0, a * 0.4, d * 0.29); return g; },
@@ -318,5 +252,5 @@ export function criarApoio(T, h) {
     letreiro(w, a, d, o) { const g = [], c = o.cor || "#1e6fb5", p = malha(new T.PlaneGeometry(w, a), placa(o.texto || "ESPAÇO KIDS", w, a, c, "#ffffff")); p.position.set(0, a / 2, d / 2 + 0.005); g.push(p); bloco(g, w * 0.96, a * 0.9, d, c, 0, a * 0.05); return g; },
     balao(w, a, d, o) { const g = [], r = w / 2; const m = material(o.cor || "#1e9be8", { side: T.DoubleSide, roughness: 0.6 }); for (let i = 0; i < 6; i++) { const f = malha(new T.CircleGeometry(r, 26), m); f.rotation.y = (i * Math.PI) / 6; f.position.y = r; g.push(f); } g.push(tubo(0.006, 1, [0, a, 0], [0, a + 1, 0], material("#e5e7eb"))); return g; },
   };
-  return (tipo, w, a, d, o = {}) => (CASINHAS[tipo] ? casinha(tipo, w, a, d, o) : D[tipo] ? D[tipo](w, a, d, o) : [bloco([], w, a, d, o.cor || "#9ca3af")]);
+  return (tipo, w, a, d, o = {}) => (LOJAS[tipo] ? casinha(tipo, w, a, d, o) : D[tipo] ? D[tipo](w, a, d, o) : [bloco([], w, a, d, o.cor || "#9ca3af")]);
 }

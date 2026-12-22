@@ -14,11 +14,10 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.urls import reverse
 from django.views.generic import View
 
-from . import arena, projeto3d, variantes
+from . import arena, variantes
 from .home_cache import get_cached_catalog_page
 from .models import Brinquedos, ImagemBrinquedo
 from .objetos_3d import prefetch_do_objeto
-from .views_projeto3d import contexto_do_projeto
 
 WHATSAPP = "5511960563135"
 
@@ -27,8 +26,8 @@ def brinquedos_da_arena():
     """Os brinquedos ativos com tudo o que a arena desenha, em cinco consultas.
 
     O kit eletrônico (LEIA-ME 107) é um produto, mas não é uma máquina: a
-    parte elétrica não entra na roda 3D nem no "Monte seu espaço" (pelo nome,
-    "Kit Strike Kids" pegaria o 3D do Strike Kids).
+    parte elétrica não entra na roda 3D nem no catálogo do Arquiteto 3D (pelo
+    nome, "Kit Strike Kids" pegaria o 3D do Strike Kids).
     """
     return (
         Brinquedos.objects
@@ -56,13 +55,9 @@ def dados_publicos_da_arena():
     """Tudo o que a Arena mostra igual para todo visitante (vai para o cache do catálogo).
 
     POR QUE EM CACHE. A Arena não tinha cache nenhum: cada visita lia os
-    brinquedos com categorias, tags, fotos e objeto 3D DUAS vezes (uma para
-    a roda e a galeria, outra para o "Monte seu espaço") e passava cada um
-    pelas regras de desenho -- dez consultas e ~110 ms de CPU por visita,
-    ~2,7 s no ar com o banco pela rede (LEIA-ME-V10, seção 63). Agora os
-    brinquedos são lidos uma vez, servem às duas partes, e o resultado vale
-    até alguém mexer no catálogo (a versão muda nos signals). Fica de fora
-    só o contato de quem está logado, que o formulário do pedido preenche.
+    brinquedos com categorias, tags, fotos e objeto 3D e passava cada um pelas
+    regras de desenho a cada visita (LEIA-ME-V10, seção 63). Agora o resultado
+    vale até alguém mexer no catálogo (a versão muda nos signals).
     """
     dados = [
         arena.dados_do_brinquedo(
@@ -83,8 +78,6 @@ def dados_publicos_da_arena():
     grupos = arena.grupos_da_arena(na_roda)
 
     return {
-        # o catálogo do "Monte seu espaço" (core/projeto3d.py), dos mesmos brinquedos
-        "projeto_dados": projeto3d.catalogo(na_arena),
         "grupos_arena": grupos,
         # "Todas as máquinas da fábrica": o catálogo e os objetos 3D que
         # ainda não estão nele (o Strike Kids antes do cadastro), por nome
@@ -102,20 +95,13 @@ def dados_publicos_da_arena():
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 class ArenaView(View):
-    """A Arena 3D: os objetos 3D da fábrica num parque e o "Monte seu espaço".
+    """A Arena 3D: os objetos 3D da fábrica num parque e as fotos de todas as máquinas.
 
-    Os jogos foram para o portal Lazer & Sport Games (/jogos/): aqui fica só
-    o 3D -- ver os brinquedos e montar o espaço do cliente pela medida dele,
-    com o pedido do projeto.
+    Os jogos foram para o portal Lazer & Sport Games (/jogos/).
     """
 
     def get(self, request):
-        publicos = dict(get_cached_catalog_page("arena", (), dados_publicos_da_arena))
-        projeto_dados = publicos.pop("projeto_dados")
-
         return render(request, "arena.html", {
-            # o "Monte seu espaço" (core/projeto3d.py): o catálogo, as áreas e o contato
-            **contexto_do_projeto(request, projeto_dados),
-            **publicos,
+            **get_cached_catalog_page("arena", (), dados_publicos_da_arena),
             "whatsapp": WHATSAPP,
         })

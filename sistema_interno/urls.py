@@ -117,6 +117,10 @@ from .views_licencas import GeradorBaixarInnerView, LicencaFichaInnerView, Licen
 from .views_recompensas_jogos import RecompensasJogosView
 from .views_objetos_3d import Objetos3DInnerView
 from .views_montar_3d import MontarTresDView
+from .views_arquiteto import (
+    ArquitetoView, ArquivoArquitetoView, CapaArquitetoView, PdfArquitetoView, ProjetoArquitetoView,
+    ProjetoProducaoView, ProjetosProducaoView, manifesto_arquiteto,
+)
 from .views_pedidos_projeto3d import PedidoProjeto3DView, PedidosProjeto3DView
 from .views_restaurar_fotos import RestaurarFotosView
 from .views_site import LinkSitePublicoView
@@ -232,7 +236,14 @@ urlpatterns = [
     path('site/jogos/<int:pk>/exe/', JogoGerarExeView.as_view(), name='jogo_gerar_exe'),
     path('site/objetos-3d/', Objetos3DInnerView.as_view(), name='objetos_3d_inner'),
     path('site/objetos-3d/montar/', MontarTresDView.as_view(), name='montar_3d_inner'),
-    # os pedidos do "Monte seu projeto" do site (core/projeto3d.py)
+    # O ARQUITETO 3D: os espaços que a fábrica projeta (LEIA-ME-V10, seção 191)
+    path('arquiteto/', ArquitetoView.as_view(), name='arquiteto'),
+    path('arquiteto/app.webmanifest', manifesto_arquiteto, name='arquiteto_manifesto'),
+    path('arquiteto/<int:pk>/', ProjetoArquitetoView.as_view(), name='arquiteto_projeto'),
+    path('arquiteto/<int:pk>/capa/', CapaArquitetoView.as_view(), name='arquiteto_capa'),
+    path('arquiteto/arquivo/<int:pk>/', ArquivoArquitetoView.as_view(), name='arquiteto_arquivo'),
+    path('arquiteto/revisoes/<int:pk>/pdf/', PdfArquitetoView.as_view(), name='arquiteto_pdf'),
+    # os pedidos do "Monte seu espaço", que saiu do site (LEIA-ME 191)
     path('site/projetos-3d/', PedidosProjeto3DView.as_view(), name='pedidos_projeto_3d'),
     path('site/projetos-3d/<int:pk>/', PedidoProjeto3DView.as_view(), name='pedido_projeto_3d'),
     # As análises gráficas e as fichas das telas de gestão (LEIA-ME-V10,
@@ -485,6 +496,9 @@ urlpatterns = [
     # A lista de montagem: as máquinas dos pedidos pagos e dos orçamentos
     # aprovados, a fila, as 7 etapas e as regras (LEIA-ME-V10, seção 112).
     path('producao/montagem/', ListaMontagemView.as_view(), name='lista_montagem'),
+    # os projetos aprovados no Arquiteto 3D: o 3D, os processos e as pranchas (seção 191)
+    path('producao/projetos/', ProjetosProducaoView.as_view(), name='projetos_producao'),
+    path('producao/projetos/<int:pk>/', ProjetoProducaoView.as_view(), name='projeto_producao'),
     path('producao/guias/', GuiasProducaoView.as_view(), name='guias_producao'),
     path('producao/produtos/', ProdutosProducaoView.as_view(), name='produtos_producao'),
     path('producao/ordens/', OrdensProducaoView.as_view(), name='ordens_producao'),

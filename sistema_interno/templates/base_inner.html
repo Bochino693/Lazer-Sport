@@ -29,7 +29,7 @@
     O service worker precisa vir da raiz do subdomínio para valer para o
     painel inteiro; por isso é uma view, e não um arquivo estático.
   {% endcomment %}
-  <link rel="manifest" href="/manifest.webmanifest">
+  {% block manifesto %}<link rel="manifest" href="/manifest.webmanifest">{% endblock %}
   {# A barra do aparelho acompanha o tema; o script abaixo a reescreve. #}
   <meta name="theme-color" content="#110C1A" id="lsTemaCorBarra">
   <meta name="mobile-web-app-capable" content="yes">

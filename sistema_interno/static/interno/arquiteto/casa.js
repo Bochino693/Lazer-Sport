@@ -29,6 +29,8 @@ const cm = (v) => (Math.round(v * 100) / 100).toFixed(2).replace(".", ",");
 
 /* ---------------------------------------------------------------- os temas */
 export const TEMAS = {
+  moderno: { nome: "Moderno preto e laranja", mural: "", cor: "#f28c1e", paredes: ["#d9c3a8", "#d9c3a8", "#e6d6c0", "#e6d6c0"], piso: { cor: "#8b8a8c", cor2: "#a49f9b", ondas: false },
+    casa: { coluna: "#17191e", travessa: "#17191e", pisos: ["#f28c1e", "#ffb13d", "#f28c1e"], espuma: ["#f28c1e", "#f4f1ea", "#ffb13d", "#8f8bd6"], toboga: "#f1dcc3", saia: ["#17191e", "#f28c1e"], roda: "#f28c1e" } },
   mar: { nome: "Fundo do mar", mural: "mar", cor: "#0ea5e9", paredes: ["#12b5c4", "#12b5c4", "#e8dcc0", "#e8dcc0"], piso: { cor: "#1b6fb5", cor2: "#cdb98f" },
     casa: { coluna: "#f4f7fb", travessa: "#f4f7fb", pisos: ["#1d8fe0", "#e9e21b", "#f0862a"], espuma: ["#e9e21b", "#6f7fe8", "#ff2fa3", "#f0862a"], toboga: "#f4f7fb", saia: ["#ff2fd0", "#f97316"], roda: "#e9e21b" } },
   selva: { nome: "Selva", mural: "selva", cor: "#22c55e", estilo: "selva", paredes: ["#c9dc9a", "#c9dc9a", "#e7efcf", "#e7efcf"], piso: { cor: "#cfc8ba", cor2: "#2f5a34" },
@@ -415,6 +417,83 @@ export function ilha(W, D, H, semente, op = {}) {
 /** A cama elástica avulsa, com a armação em volta (1,89 x 1,45 m de eixo a eixo no .3ds da casa). */
 export const camaKids = (W, D, H, semente, op = {}) => ({ ...ilha(W, D, Math.min(H, 2.45), semente, { ...op, soCama: true }), titulo: "Cama elástica kids" });
 
+/* ---------------------------------------------------------------- o brinquedão com lojinhas (Kid Play) */
+/** As lojinhas na ordem dos números da peça `loja` (o desenho de cada uma: arquiteto/lojas.js). */
+export const LOJAS_DA_VILA = ["mercadinho", "petshop", "cozinha", "hospital", "oficina", "sorveteria", "salao", "pizzaria", "estudio", "foguete"];
+export const NOMES_DAS_LOJAS = { mercadinho: "Mercadinho", petshop: "Pet Shop", cozinha: "Cozinha", hospital: "Médico", oficina: "Oficina", sorveteria: "Sorveteria", salao: "Salão", pizzaria: "Pizzaria", estudio: "Estúdio", foguete: "Espacial" };
+/** Os painéis da frente do andar de cima, na ordem dos números da peça `painel_arte`. */
+export const ARTES = ["liso", "discos", "planeta", "furado", "marca", "boca", "estrelas", "arcoiris"];
+export const VILA = { coluna: 0.1, travessa: 0.09, base: 0.09, piso: 2.1, guarda: 1.09, loja: 1.8, descida: 1.3 };
+/**
+ * O brinquedão com lojinhas no térreo: a torre de ondas (a subida), a fila de lojas de faz de conta com
+ * o andar de brincar por cima e a torre do tobogã na outra ponta. Com fundo de sobra (3,4 m), as ondas
+ * viram a esquina e o brinquedo fica em L. `op`: { cores, sem, lojas: [chaves], texto (a placa do meio) }.
+ */
+export function vila(W, D, H, semente, op = {}) {
+  const rnd = sorteio(semente), C = op.cores || TEMAS.moderno.casa, sem = new Set(op.sem || []), V = VILA, pc = V.coluna, pt = V.travessa;
+  const pecas = [], modulos = [], por = (tipo, p, d, r, cor, extra) => pecas.push({ tipo, p: p.map(a3), r: ((r || 0) % 360 + 360) % 360, d, cor, ...(extra || {}) });
+  const yp = a3(Math.min(V.piso, H - 0.95)), topo = a3(Math.min(H, yp + V.guarda)), alLoja = a3(Math.min(V.loja, yp - 0.24)), PRETO = "#17191e", REDE = "#0d0f13", ferro = op.ferro || PRETO;
+  const emL = D >= 3.4 && !sem.has("ondas"), fil = a3(Math.min(1.35, Math.max(0.95, emL ? 1.2 : D - V.descida))), z0 = a3(-D / 2 + pc / 2), z1 = a3(z0 + fil), zf = a3(D / 2 - pc / 2), lado = op.lado || (rnd() < 0.5 ? -1 : 1);
+  const temTubo = !sem.has("toboga"), temOndas = !sem.has("ondas"), util = W - pc, lt = temTubo ? a3(Math.min(1.35, Math.max(1.1, util * 0.17))) : 0, lo = temOndas ? (emL ? a3(Math.min(1.7, Math.max(1.2, util * 0.2))) : a3(Math.min(2.1, Math.max(1.25, util * 0.24)))) : 0;
+  const n = Math.max(1, Math.round((util - lt - lo) / 1.2)), ml = (util - lt - lo) / n;
+  // x em metros a partir da ponta das ondas; `lado` espelha
+  const X = (u) => a3(lado * (-W / 2 + pc / 2 + u)), feitos = new Set(), nos = new Map(), no = (x, z, a) => { const k = x + "|" + z; nos.set(k, { x, z, a: Math.max(a, (nos.get(k) || {}).a || 0) }); };
+  const bx = (ua, ub, y, z) => { const k = `x${a3(ua)}|${a3(ub)}|${y}|${z}`; if (feitos.has(k)) return; feitos.add(k); por("barra", [(X(ua) + X(ub)) / 2, a3(y - pt / 2), z], { comprimento: a3(Math.abs(ub - ua)), diametro: pt }, 0, ferro); };
+  const bz = (u, y, za, zb) => { const k = `z${a3(u)}|${y}|${za}|${zb}`; if (feitos.has(k)) return; feitos.add(k); por("barra", [X(u), a3(y - pt / 2), (za + zb) / 2], { comprimento: a3(Math.abs(zb - za)), diametro: pt }, 90, ferro); };
+  const redeX = (ua, ub, ya, yb, z) => por("rede", [(X(ua) + X(ub)) / 2, a3(ya), z], { largura: a3(ub - ua - pc), altura: a3(yb - ya) }, 0, REDE, { cor2: ferro }), redeZ = (u, za, zb, ya, yb) => por("rede", [X(u), a3(ya), (za + zb) / 2], { largura: a3(zb - za - pc), altura: a3(yb - ya) }, 90, REDE, { cor2: ferro });
+  const luz = (x, y, z, comp, r) => { if (!sem.has("luz")) por("fita_led", [x, y, z], { comprimento: a3(comp) }, r, "#ffb35c"); };
+  const zm = (z0 + z1) / 2, niveis = [0, V.base, yp], us = [lo]; for (let i = 1; i <= n; i++) us.push(a3(lo + i * ml)); if (temTubo) us.push(a3(util));
+  const quadro = (ua, ub, za, zb, y) => { bx(ua, ub, y, za); bx(ua, ub, y, zb); bz(ua, y, za, zb); bz(ub, y, za, zb); };
+
+  /* a fila de lojas e o andar de cima */
+  const pedidas = (op.lojas || []).filter((k) => LOJAS_DA_VILA.includes(k)), outras = LOJAS_DA_VILA.filter((k) => !pedidas.includes(k)), fila = []; for (let i = 0; i < n; i++) fila.push(pedidas[i % Math.max(1, pedidas.length)] || outras[i % outras.length]);
+  if (lado < 0) fila.reverse();
+  const meio = Math.floor((n - 1) / 2) + (n > 3 && lado > 0 ? 1 : 0), roda = ["planeta", "furado", "discos", "liso", "furado", "estrelas", "discos"]; let qual = 0;
+  for (let i = 0; i < n; i++) {
+    const ua = us[i], ub = us[i + 1], uc = (ua + ub) / 2, x = X(uc), arte = i === meio && !sem.has("placa") ? "marca" : roda[qual++ % roda.length];
+    for (const u of [ua, ub]) for (const z of [z0, z1]) no(X(u), z, topo);
+    quadro(ua, ub, z0, z1, V.base); quadro(ua, ub, z0, z1, yp); quadro(ua, ub, z0, z1, topo); bx(ua, ub, a3(alLoja + 0.12), z1);
+    const dl = a3(Math.min(0.92, fil - 0.1)); por("loja", [x, 0.095, a3(z1 - dl / 2 + 0.02)], { largura: a3(ml - pc - 0.01), altura: a3(alLoja - 0.06), profundidade: dl, loja: LOJAS_DA_VILA.indexOf(fila[i]) }, 0, C.pisos[0]);
+    por("plataforma", [x, a3(yp + 0.03), zm], { largura: a3(ml - 0.02), profundidade: a3(fil - 0.02), espessura: 0.05 }, 0, C.pisos[i % 2 ? 1 : 0]);
+    por("painel_arte", [x, a3(yp + 0.06), a3(z1 + 0.01)], { largura: a3(ml - pc), altura: a3(topo - yp - pt - 0.08), arte: ARTES.indexOf(arte) }, 0, arte === "marca" ? PRETO : C.pisos[0], { cor2: arte === "furado" ? C.pisos[1] : arte === "liso" ? C.pisos[0] : C.espuma[1], ...(arte === "marca" ? { texto: op.texto || "KID PLAY" } : {}) });
+    redeX(ua, ub, a3(yp + 0.05), a3(topo - pt), z0); redeX(ua, ub, a3(alLoja + 0.14), a3(yp - pt), z1); por("teto_rede", [x, a3(topo - 0.05), zm], { largura: a3(ml - pc), profundidade: a3(fil - pc) }, 0, REDE);
+    luz(x, a3(yp - pt - 0.015), a3(z1 + 0.035), ml - 0.04, 0);
+    // o que se brinca lá em cima
+    const jogo = ["triangulo", "sacos", "rolo", "nada"][(i + Math.floor(semente)) % 4]; if (jogo === "sacos" && !sem.has("sacos")) por("sacos", [x, a3(yp + 0.18), zm], { largura: a3(ml * 0.5), altura: a3(topo - yp - 0.36), quantidade: 2 }, 90, C.espuma[2]); else if (jogo === "triangulo") por("triangulo", [x, a3(yp + 0.055), zm], { largura: 0.5, altura: 0.3, profundidade: a3(fil - 0.2) }, 0, C.espuma[2]); else if (jogo === "rolo") por("rolo", [x, a3(yp + 0.3), zm], { comprimento: a3(fil - pc), diametro: 0.2 }, 90, C.espuma[3]);
+    modulos.push({ nome: NOMES_DAS_LOJAS[fila[i]], tipo: "loja", x0: Math.min(X(ua), X(ub)), x1: Math.max(X(ua), X(ub)), z0, z1, lv: 1, topo });
+  }
+
+  /* a torre do tobogã */
+  if (temTubo) {
+    const ua = us[n], ub = us[n + 1], uc = (ua + ub) / 2, x = X(uc), av = a3(D / 2 - z1 - 0.02), am = a3(topo - yp - pt - 0.08);
+    for (const u of [ua, ub]) for (const z of [z0, z1]) no(X(u), z, topo); quadro(ua, ub, z0, z1, V.base); quadro(ua, ub, z0, z1, yp); quadro(ua, ub, z0, z1, topo);
+    for (const y of [V.base, yp]) por("plataforma", [x, a3(y + 0.03), zm], { largura: a3(lt - 0.02), profundidade: a3(fil - 0.02), espessura: 0.05 }, 0, C.pisos[0]);
+    por("painel_arte", [x, a3(yp + 0.06), a3(z1 + 0.01)], { largura: a3(lt - pc), altura: am, arte: ARTES.indexOf("boca") }, 0, C.pisos[0], { cor2: PRETO });
+    por("tubo_s", [x, 0, z1], { altura: a3(yp + 0.06), avanco: av, desvio: a3(Math.min(0.42, lt * 0.3)), diametro: a3(Math.min(0.72, am - 0.1)), espelhado: lado > 0 ? 0 : 1 }, 0, C.toboga, { cor2: C.pisos[0] });
+    por("painel_arte", [X(ub), a3(yp + 0.06), zm], { largura: a3(fil - pc), altura: am, arte: ARTES.indexOf("discos") }, 90, C.pisos[0], { cor2: C.espuma[1] });
+    redeZ(ub, z0, z1, 0.12, a3(yp - pt)); redeX(ua, ub, 0.12, a3(yp - pt), z0); redeX(ua, ub, a3(yp + 0.05), a3(topo - pt), z0); por("teto_rede", [x, a3(topo - 0.05), zm], { largura: a3(lt - pc), profundidade: a3(fil - pc) }, 0, REDE); luz(x, a3(yp - pt - 0.015), a3(z1 + 0.035), lt - 0.04, 0);
+    modulos.push({ nome: "Torre do tobogã", tipo: "torre", x0: Math.min(X(ua), X(ub)), x1: Math.max(X(ua), X(ub)), z0, z1: a3(D / 2), lv: 1, topo });
+  }
+
+  /* a torre das ondas: a subida, de onda em onda; em L, ela vem pela lateral até a frente */
+  if (temOndas) {
+    const ua = 0, ub = lo, uc = lo / 2, x = X(uc), partes = emL ? Math.max(2, Math.round((zf - z0) / 1.25)) : 1, zs = emL ? [z0, ...Array.from({ length: partes }, (_, i) => (i === 0 ? z1 : a3(z1 + ((zf - z1) * i) / (partes - 1))))] : [z0, z1];
+    for (let k = 0; k < zs.length - 1; k++) {
+      const za = zs[k], zb = zs[k + 1], zc = (za + zb) / 2, prof = zb - za; for (const u of [ua, ub]) for (const z of [za, zb]) no(X(u), z, topo); quadro(ua, ub, za, zb, V.base); quadro(ua, ub, za, zb, topo); bz(ua, yp, za, zb); if (k) bz(ub, yp, za, zb); else bz(ub, yp, za, zb); bx(ua, ub, yp, za); if (k === zs.length - 2) bx(ua, ub, yp, zb);
+      por("plataforma", [x, 0.12, zc], { largura: a3(lo - 0.02), profundidade: a3(prof - 0.02), espessura: 0.05 }, 0, C.pisos[0]);
+      // as ondas: metade da largura cada uma, trocando de lado
+      const eixoX = !emL, comp = eixoX ? lo : prof, larg = eixoX ? prof : lo, q = Math.max(3, Math.round((yp - 0.3) / 0.36)), v = emL ? 0.7 : 0.62; for (let i = 0; i < q; i++) { const y = a3(0.36 + ((yp - 0.42) * i) / (q - 1) + (k % 2) * 0.1), s = (i + k) % 2 ? 1 : -1, c = a3((comp - pc) * v), desl = (s * (comp - pc - c)) / 2; por("onda", eixoX ? [x + lado * desl, y, zc] : [x, y, zc + desl], { comprimento: c, largura: a3(larg - pc), amplitude: 0.09 }, eixoX ? 0 : 90, C.espuma[i % C.espuma.length], { cor2: ferro }); }
+      redeZ(ua, za, zb, 0.12, a3(yp - pt)); redeZ(ua, za, zb, a3(yp + 0.02), a3(topo - pt)); if (k) { redeZ(ub, za, zb, 0.12, a3(yp - pt)); redeZ(ub, za, zb, a3(yp + 0.02), a3(topo - pt)); } if (!k) { redeX(ua, ub, 0.12, a3(yp - pt), z0); redeX(ua, ub, a3(yp + 0.02), a3(topo - pt), z0); } por("teto_rede", [x, a3(topo - 0.05), zc], { largura: a3(lo - pc), profundidade: a3(prof - pc) }, 0, REDE);
+      if (k === zs.length - 2) { redeX(ua, ub, a3(yp * 0.5), a3(yp - pt), zb); redeX(ua, ub, a3(yp + 0.02), a3(topo - pt), zb); luz(x, 0.03, a3(zb + 0.06), lo - 0.1, 0); por("degraus_espuma", [x, 0, a3(Math.min(D / 2 - 0.16, zb + pc / 2 + 0.2))], { largura: 0.8, altura: 0.3, degraus: 1 }, 90, C.pisos[1]); }
+    }
+    modulos.push({ nome: "Subida das ondas", tipo: "ondas", x0: Math.min(X(ua), X(ub)), x1: Math.max(X(ua), X(ub)), z0, z1: zs[zs.length - 1], lv: 1, topo });
+  }
+  for (const { x, z, a } of nos.values()) por("coluna", [x, 0, z], { altura: a3(a), diametro: pc }, 0, ferro);
+  const nomes = [...new Set(fila)].map((k) => NOMES_DAS_LOJAS[k]);
+  return { pecas, modulos: modulos.sort((a, b) => a.x0 - b.x0), niveis, topo, perfil: pc, altura: topo, lado, titulo: "Brinquedão com lojinhas",
+    regras: [`${n} ${n > 1 ? "lojinhas" : "lojinha"} no térreo (${nomes.join(", ")}), de ${cm(ml)} m cada, com o andar de brincar a ${cm(yp)} m e o topo a ${cm(topo)} m.`, temOndas ? `Subida por ondas furadas, trocando de lado${emL ? ", em L pela lateral" : ""}.` : "", temTubo ? `Tobogã de tubo saindo a ${cm(yp)} m, com a chegada na frente.` : "", "Rede em todo lado aberto do andar de cima e no teto.", "Luz de LED por baixo do andar de cima e dentro de cada lojinha."].filter(Boolean) };
+}
+
 /* ---------------------------------------------------------------- os campos e as quadras */
 /** Cada esporte: o piso (cor e a segunda cor), as linhas, o que vai nas pontas e no meio. */
 export const ESPORTES = {
@@ -472,5 +551,5 @@ export function campo(W, D, H, semente, op = {}) {
   return { pecas, modulos, niveis, topo: tela ? at : ag, perfil: pc, altura: Math.max(tela ? at : 0, e.cesta && !sem.includes("cesta") ? alto + 0.75 : ag), titulo: `${e.nome} ${cm(W)} × ${cm(D)} m`,
     regras: [`${e.nome} de ${cm(cx)} × ${cm(cz)} m, em ${e.texto}.`, e.gol && !sem.includes("gol") ? `Dois gols de ${cm(lg)} × ${cm(ag)} m, com rede.` : "", e.cesta && !sem.includes("cesta") ? `Duas tabelas, aro a ${cm(alto)} m.` : "", e.rede && !sem.includes("rede") ? "Rede no meio, com postes estofados." : "", tela ? `Tela de ${cm(at)} m em volta, com a entrada na frente.` : "Sem tela em volta."].filter(Boolean) };
 }
-export const DA_CASA = { linha, brinquedao: torre, kids: ilha, camakids: camaKids, campo };
+export const DA_CASA = { vila, linha, brinquedao: torre, kids: ilha, camakids: camaKids, campo };
 export const OPCOES_DA_LINHA = { toboga: "Tobogã", escorregador: "Escorregador", cama: "Cama elástica", rampa: "Rampa de rolos", roda: "Roda", ondas: "Ondas de rede", sacos: "Sacos", rolos: "Rolos", tunel: "Túnel", janela: "Mirante" };

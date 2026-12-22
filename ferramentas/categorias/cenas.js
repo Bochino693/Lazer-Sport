@@ -277,7 +277,7 @@ placaDoLogo.colorSpace = T.SRGBColorSpace;
 placaDoLogo.anisotropy = 16;
 const LUGARES = criarLugares(T, P, { maquina: maquinaPronta, crianca, peca: pecaPronta, placa: placaDoLogo });
 
-/** Uma área do projetista do painel (o mesmo do "Monte seu espaço"), pela medida e pela cor. */
+/** Uma área do projetista do painel, pela medida e pela cor. */
 function area(tipo, medidas, cor, semente, opcoes = {}) {
   const ideia = gerador.gerar(tipo, medidas, cor, semente, opcoes);
   const g = new T.Group();

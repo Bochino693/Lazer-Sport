@@ -74,14 +74,14 @@ class ArenaPaginaTests(TestCase):
         _brinquedo("Dragon Bowling Rosa")
         _brinquedo("Air Game Hockey")
 
-    def test_abre_com_as_tres_secoes(self):
+    def test_abre_com_as_duas_secoes(self):
         resposta = self.client.get(reverse("arena"))
         self.assertEqual(resposta.status_code, 200)
         html = resposta.content.decode()
         self.assertEqual(html.count("<h1"), 1)
-        for ancora in ('id="arena-3d"', 'id="arena-dados"', "arena3d.js", 'id="monte-seu-espaco"', 'id="p3dDados"', "projeto3d.js"):
+        for ancora in ('id="arena-3d"', 'id="arena-dados"', "arena3d.js", 'id="maquinas"'):
             self.assertIn(ancora, html)
-        # os jogos foram para o portal (/jogos/): a arena é só o 3D e o "Monte seu espaço"
+        # os jogos foram para o portal (/jogos/): a arena é só o 3D
         self.assertNotIn('id="jogos"', html)
         self.assertNotIn("jogo-cartao", html)
 
@@ -98,8 +98,8 @@ class ArenaPaginaTests(TestCase):
         galeria = {b["nome"]: b for b in resposta.context["brinquedos_arena"]}
         self.assertEqual((galeria["Dragon Bowling Rosa"]["modelo"], galeria["Dragon Bowling Rosa"]["jogo"]), ("", "dragon-bowling"))
         self.assertIn("Air Game Hockey", html.split('id="titulo-maquinas"')[1])
-        # a roda 3D (até o "Monte seu espaço", que lista o catálogo inteiro para montar) não leva quem não tem .glb
-        roda = html.split('id="arena-3d"')[1].split('id="monte-seu-espaco"')[0]
+        # a roda 3D (até a galeria, que lista todas) não leva quem não tem .glb
+        roda = html.split('id="arena-3d"')[1].split('id="maquinas"')[0]
         # (o nome inteiro: o "Air Game Kids Alienígenas" tem o objeto dele e está na roda)
         self.assertNotIn('"nome": "Air Game Hockey"', roda)
         self.assertNotIn(">Air Game Hockey<", roda)

@@ -1,0 +1,86 @@
+{% extends "base_inner.html" %}
+{% load static interno_extras %}
+
+{% block title %}Arquiteto 3D | Lazer & Sport{% endblock %}
+{% block top_title %}Arquiteto 3D{% endblock %}
+{% block manifesto %}<link rel="manifest" href="{% url 'arquiteto_manifesto' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" data-ls-tela="1" href="{% estatico 'interno/arquiteto/lista.css' %}">{% endblock %}
+
+{% block content %}
+{% if tabela_ausente %}
+<section class="ls-card p-4">
+  <h2 class="h5 mb-2"><i class="bi bi-hourglass-split me-1"></i> O banco ainda não tem as tabelas do Arquiteto 3D</h2>
+  <p class="mb-0 text-muted">A migração roda sozinha na próxima subida (ou com <code>python manage.py migrate</code>).</p>
+</section>
+{% else %}
+<div class="aql" id="arquitetoLista" data-motor="{% estatico 'interno/arquiteto/lista.js' %}" data-url="{% url 'arquiteto' %}">
+  {% csrf_token %}
+  <section class="aql-novo">
+    <form class="aql-form" id="aqlNovo" novalidate autocomplete="off">
+      <div class="aql-form-cabeca"><h1>Novo projeto</h1><p>Diga a medida: o Arquiteto monta três ideias com as máquinas do site.</p></div>
+      <div class="aql-medidas">
+        <label class="aql-medida"><span>Largura</span><span class="aql-numero"><input name="largura" inputmode="decimal" value="12" required><small>m</small></span></label>
+        <label class="aql-medida"><span>Comprimento</span><span class="aql-numero"><input name="comprimento" inputmode="decimal" value="10" required><small>m</small></span></label>
+        <label class="aql-medida"><span>Pé-direito</span><span class="aql-numero"><input name="pe_direito" inputmode="decimal" value="4" required><small>m</small></span></label>
+      </div>
+      <div class="aql-quem">
+        <label><span>Nome do projeto</span><input name="nome" maxlength="140" placeholder="Ex.: Shopping, piso 2" required></label>
+        <label><span>Cliente (se já tiver)</span><input name="cliente" maxlength="140" list="aqlClientes"></label>
+        <label><span>Cidade</span><input name="local" maxlength="200"></label>
+      </div>
+      <datalist id="aqlClientes">{% for c in clientes %}<option value="{{ c }}"></option>{% endfor %}</datalist>
+      <input type="hidden" name="programa" value=""><input type="hidden" name="tema" value="moderno">
+      <button class="aql-criar" type="submit"><i class="bi bi-stars" aria-hidden="true"></i><span>Projetar este espaço</span></button>
+    </form>
+    <div class="aql-previa" aria-hidden="true"><svg id="aqlPrevia" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid meet"></svg></div>
+  </section>
+
+  <section class="aql-projetos">
+    <header>
+      <h2>{% if situacao %}{% for v, r, n in situacoes %}{% if v == situacao %}{{ r }}{% endif %}{% endfor %}{% else %}Projetos{% endif %}</h2>
+      <nav class="aql-filtros" aria-label="Situação">
+        <a href="?{% if q %}q={{ q|urlencode }}{% endif %}"{% if not situacao %} aria-current="true"{% endif %}>Todos</a>
+        {% for v, r, n in situacoes %}{% if n or v == situacao %}<a href="?situacao={{ v }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if v == situacao %} aria-current="true"{% endif %}>{{ r }} <b>{{ n }}</b></a>{% endif %}{% endfor %}
+      </nav>
+      <form class="aql-busca" method="get" role="search">{% if situacao %}<input type="hidden" name="situacao" value="{{ situacao }}">{% endif %}<i class="bi bi-search" aria-hidden="true"></i><input type="search" name="q" value="{{ q }}" placeholder="Nome, cliente ou cidade" aria-label="Buscar projeto"></form>
+    </header>
+    <div class="aql-grade">
+      {% for p in projetos %}
+      <article class="aql-projeto" data-id="{{ p.pk }}">
+        <a class="aql-capa" href="{% url 'arquiteto_projeto' p.pk %}" data-no-soft-nav="true">
+          {% if p.capa %}<img src="{% url 'arquiteto_capa' p.pk %}?v={{ p.edicao }}" alt="Imagem do projeto {{ p.nome }}" loading="lazy">{% else %}<span class="aql-sem-capa"><i class="bi bi-bounding-box-circles" aria-hidden="true"></i></span>{% endif %}
+          <span class="aql-situacao" data-situacao="{{ p.situacao }}">{{ p.get_situacao_display }}</span>
+          {% if p.revisao %}<span class="aql-revisao" title="{% if p.mudou %}Mudou depois do último OK{% else %}Última revisão aprovada{% endif %}">R{{ p.revisao|stringformat:"02d" }}{% if p.mudou %} · mudou{% endif %}</span>{% endif %}
+        </a>
+        <div class="aql-texto">
+          <h3><a href="{% url 'arquiteto_projeto' p.pk %}" data-no-soft-nav="true">{{ p.nome }}</a></h3>
+          <p>{% if p.cliente_texto %}{{ p.cliente_texto }}{% if p.local %} · {% endif %}{% endif %}{{ p.local }}</p>
+          <p class="aql-dados">{{ p.resumo.largura|floatformat:"-2" }} × {{ p.resumo.comprimento|floatformat:"-2" }} m · {{ p.resumo.area|floatformat:"-1" }} m²{% if p.resumo.areas %} · {{ p.resumo.areas }} brinquedo{{ p.resumo.areas|pluralize }}{% endif %}{% if p.resumo.maquinas %} · {{ p.resumo.maquinas }} máquina{{ p.resumo.maquinas|pluralize }}{% endif %}</p>
+          <div class="aql-pe"><small>{{ p.atualizado|date:"d/m/Y H:i" }}</small>
+            <div class="dropdown"><button type="button" class="aql-mais" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mais opções de {{ p.nome }}"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+              <ul class="dropdown-menu dropdown-menu-end">
+                <li><button type="button" class="dropdown-item" data-fazer="duplicar"><i class="bi bi-copy me-2"></i>Fazer uma cópia</button></li>
+                {% if p.situacao == "arquivado" %}<li><button type="button" class="dropdown-item" data-fazer="situacao" data-valor="rascunho"><i class="bi bi-archive me-2"></i>Tirar do arquivo</button></li>{% else %}<li><button type="button" class="dropdown-item" data-fazer="situacao" data-valor="arquivado"><i class="bi bi-archive me-2"></i>Arquivar</button></li>{% endif %}
+                <li><button type="button" class="dropdown-item text-danger" data-fazer="excluir" data-nome="{{ p.nome }}"><i class="bi bi-trash3 me-2"></i>Excluir</button></li>
+              </ul></div></div>
+        </div>
+      </article>
+      {% empty %}
+      <p class="aql-vazio"><i class="bi bi-bounding-box-circles" aria-hidden="true"></i><span>{% if q or situacao %}Nenhum projeto assim. <a href="?">Ver todos</a>{% else %}O primeiro projeto aparece aqui: diga a medida ali em cima e toque em Projetar.{% endif %}</span></p>
+      {% endfor %}
+    </div>
+    {% include "includes/paginacao.html" with pagina=page_obj %}
+    {% if pedidos_antigos %}<p class="aql-antigos"><a href="{% url 'pedidos_projeto_3d' %}">Ver os {{ pedidos_antigos }} pedidos antigos que vieram do site</a></p>{% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+LSTela.pronto(function () {
+  var raiz = document.getElementById("arquitetoLista");
+  if (raiz) import(raiz.dataset.motor).then(function (m) { m.iniciar(raiz); });
+});
+</script>
+{% endblock %}

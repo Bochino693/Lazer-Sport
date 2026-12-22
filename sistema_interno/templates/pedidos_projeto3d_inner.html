@@ -1,13 +1,13 @@
 {% extends "base_inner.html" %}
-{% block title %}Projetos 3D do site | Lazer & Sport{% endblock %}
-{% block top_title %}Projetos 3D do site{% endblock %}
+{% block title %}Pedidos antigos do site | Lazer & Sport{% endblock %}
+{% block top_title %}Pedidos antigos do site{% endblock %}
 
 {% block content %}
 <section class="ls-page-hero">
   <div class="ls-page-hero-copy">
-    <span class="ls-page-kicker">Monte seu projeto</span>
-    <h1>Projetos 3D do site</h1>
-    <p>O que os clientes montaram em /monte-seu-projeto/: o tamanho do lugar, o modelo do espaço, as máquinas, o que coube e o que ficou de fora. Abra para ver o mesmo 3D que o cliente viu e chamar no WhatsApp.</p>
+    <span class="ls-page-kicker"><a href="{% url 'arquiteto' %}">Arquiteto 3D</a></span>
+    <h1>Pedidos antigos do site</h1>
+    <p>O que os clientes montaram quando o site tinha essa área (ela saiu do ar: agora só a fábrica projeta). Abra para ver o mesmo 3D que o cliente viu, chamar no WhatsApp ou levar para o Arquiteto 3D.</p>
   </div>
 </section>
 
@@ -29,7 +29,6 @@
 <section class="ls-data-panel">
   <div class="ls-data-header">
     <div><h2>Pedidos{% if status_atual %} · {% for chave, nome, n in situacoes %}{% if chave == status_atual %}{{ nome }}{% endif %}{% endfor %}{% endif %}</h2><p>{{ total }} no total.{% if status_atual %} <a href="?">Ver todos</a>{% endif %}</p></div>
-    <a class="btn btn-sm btn-outline-primary" href="/monte-seu-projeto/" target="_blank" rel="noopener" data-no-soft-nav="true"><i class="bi bi-box-arrow-up-right me-1"></i>Abrir no site</a>
   </div>
   <div class="ls-data-body">
     <div class="table-responsive ls-commercial-table-wrap">

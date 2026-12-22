@@ -214,7 +214,7 @@ class ObjetoNaArenaTests(TestCase):
         self.assertIn("brinquedao-modelo-5.glb", mesmos[0]["modelo"])
         self.assertEqual(mesmos[0]["medidas_modelo"], MEDIDAS)
 
-    def test_e_modelo_pronto_de_brinquedao_no_monte_seu_projeto(self):
+    def test_e_modelo_pronto_de_brinquedao_no_catalogo_3d(self):
         itens = {i["id"]: i for i in projeto3d.catalogo()["itens"]}
         item = itens["modelo-brinquedao-modelo-5"]
         self.assertEqual((item["tipo"], item["area"], item["desenho"]), ("grande", "brinquedao", "playground"))

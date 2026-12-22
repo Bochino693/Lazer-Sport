@@ -48,7 +48,7 @@ COMO FICOU, EM QUATRO PEÇAS:
      hash conferido naquele instante. Assinado, não se assina de novo.
 
   4. O FREIO (`tentativas_estouradas`). Um teto curto de envios por IP no
-     cache, como o do "Monte seu projeto": quem erra o CPF três vezes não
+     cache, sem gravar o IP: quem erra o CPF três vezes não
      é barrado, quem martela o formulário é.
 """
 
@@ -1367,7 +1367,7 @@ def assinatura_data_url(documento) -> str:
 def tentativas_estouradas(ip) -> bool:
     """Conta um envio deste IP e diz se passou do teto da janela.
 
-    No cache, e só o resumo do IP, como o freio do "Monte seu projeto": o
+    No cache, e só o resumo do IP, nunca o IP inteiro: o
     número some sozinho quando a janela passa. Sem cache que funcione, não
     freia -- o freio é conforto, a validação de verdade é a do link.
     """

@@ -1,0 +1,48 @@
+{% extends "base_inner.html" %}
+{% load static interno_extras %}
+
+{% block title %}Projetos 3D na produção | Lazer & Sport{% endblock %}
+{% block top_title %}Projetos 3D{% endblock %}
+{% block extra_css %}<link rel="stylesheet" data-ls-tela="1" href="{% estatico 'interno/arquiteto/lista.css' %}">{% endblock %}
+
+{% block content %}
+{% if tabela_ausente %}
+<section class="ls-card p-4">
+  <h2 class="h5 mb-2"><i class="bi bi-hourglass-split me-1"></i> O banco ainda não tem as tabelas do Arquiteto 3D</h2>
+  <p class="mb-0 text-muted">A migração roda sozinha na próxima subida (ou com <code>python manage.py migrate</code>).</p>
+</section>
+{% else %}
+<div class="aql">
+  <section class="aql-projetos">
+    <header>
+      <h2>Projetos aprovados</h2>
+      <nav class="aql-filtros" aria-label="Situação">
+        <a href="?"{% if not situacao %} aria-current="true"{% endif %}>Todos</a>
+        {% for v, r, n in situacoes %}{% if n or v == situacao %}<a href="?situacao={{ v }}"{% if v == situacao %} aria-current="true"{% endif %}>{{ r }} <b>{{ n }}</b></a>{% endif %}{% endfor %}
+      </nav>
+    </header>
+    <div class="aql-grade">
+      {% for r in revisoes %}
+      <article class="aql-projeto">
+        <a class="aql-capa" href="{% url 'projeto_producao' r.pk %}" data-no-soft-nav="true">
+          {% if r.projeto.capa %}<img src="{% url 'arquiteto_capa' r.projeto.pk %}?v={{ r.projeto.edicao }}" alt="Imagem do projeto {{ r.projeto.nome }}" loading="lazy">{% else %}<span class="aql-sem-capa"><i class="bi bi-rulers" aria-hidden="true"></i></span>{% endif %}
+          <span class="aql-situacao" data-situacao="{{ r.projeto.situacao }}">{{ r.projeto.get_situacao_display }}</span>
+          <span class="aql-revisao">{{ r.codigo }}</span>
+        </a>
+        <div class="aql-texto">
+          <h3><a href="{% url 'projeto_producao' r.pk %}" data-no-soft-nav="true">{{ r.projeto.nome }}</a></h3>
+          <p>{% if r.projeto.cliente_texto %}{{ r.projeto.cliente_texto }}{% if r.projeto.local %} · {% endif %}{% endif %}{{ r.projeto.local }}</p>
+          <p class="aql-dados">{{ r.resumo.largura|floatformat:"-2" }} × {{ r.resumo.comprimento|floatformat:"-2" }} m{% if r.resumo.areas %} · {{ r.resumo.areas }} brinquedo{{ r.resumo.areas|pluralize }}{% endif %}{% if r.resumo.maquinas %} · {{ r.resumo.maquinas }} máquina{{ r.resumo.maquinas|pluralize }}{% endif %}{% if r.feitos %} · {{ r.feitos }} processo{{ r.feitos|pluralize }} feito{{ r.feitos|pluralize }}{% endif %}</p>
+          {% if r.nota %}<p>{{ r.nota|truncatechars:120 }}</p>{% endif %}
+          <div class="aql-pe"><small>OK em {{ r.criacao|date:"d/m/Y" }}{% if r.aprovado_por %} por {{ r.aprovado_por.get_full_name|default:r.aprovado_por.username }}{% endif %}</small>{% if r.pdf %}<a class="aql-mais" href="{% url 'arquiteto_pdf' r.pk %}" target="_blank" rel="noopener" title="Abrir o PDF do projeto de execução" aria-label="PDF de {{ r.projeto.nome }}"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></a>{% endif %}</div>
+        </div>
+      </article>
+      {% empty %}
+      <p class="aql-vazio"><i class="bi bi-rulers" aria-hidden="true"></i><span>{% if situacao %}Nenhum projeto assim. <a href="?">Ver todos</a>{% else %}Quando um projeto do Arquiteto 3D recebe o OK, ele aparece aqui com a montagem passo a passo.{% endif %}</span></p>
+      {% endfor %}
+    </div>
+    {% include "includes/paginacao.html" with pagina=page_obj %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}

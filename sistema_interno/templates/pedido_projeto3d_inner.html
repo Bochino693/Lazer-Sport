@@ -11,7 +11,7 @@
 {% block content %}
 <section class="ls-page-hero">
   <div class="ls-page-hero-copy">
-    <span class="ls-page-kicker"><a href="{% url 'pedidos_projeto_3d' %}">Projetos 3D do site</a> · chegou em {{ pedido.criacao|date:"d/m/Y H:i" }}</span>
+    <span class="ls-page-kicker"><a href="{% url 'pedidos_projeto_3d' %}">Pedidos antigos do site</a> · chegou em {{ pedido.criacao|date:"d/m/Y H:i" }}</span>
     <h1>{{ pedido.nome }} — {{ pedido.medidas_texto }}</h1>
     <p>{{ pedido.principal|default:"Só máquinas" }}{% if pedido.cidade %} · {{ pedido.cidade }}{% endif %}. O 3D abaixo é refeito da escolha do cliente: é o mesmo que ele viu. Dá para mexer aqui para conversar (não grava por cima do pedido).</p>
   </div>

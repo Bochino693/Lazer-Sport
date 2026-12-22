@@ -18,13 +18,13 @@ from .views_recompensas_jogos import (AbrirPresenteView, FichaDoJogoView, Clique
                                      TerminarAnuncioView, ads_txt)
 from sistema_interno.views_avisos_app import InscricaoDoAplicativoView
 from .views_arena import ArenaView
-from .views_projeto3d import PedirProjeto3DView, monte_seu_projeto
 from .views_jogos import (AbriuJogoView, AnuncioJogosView, ArquivoDoEmuladorView, JogoEmuladorView, PartidaJogoView,
                           PortalJogosView, PresencaJogosView, RankingJogosView, SimuladorView)
 from .views_painel import painel_ao_vivo
 from .views_orcamento import orcamento_publico
 from .views_ordem_servico import ordem_servico_publica
 from .views_assinatura import assinar_documento, documento_assinado
+from sistema_interno.views_arquiteto_publico import PasseioImagemView, PasseioView
 from .views_codigo_orcamento import (
     AssinarContratoDoPedidoView,
     AssinarOrdemDeServicoView,
@@ -301,11 +301,9 @@ urlpatterns = [
     # Parceiros" no menu. A página de parceiros continua em
     # /estabelecimentos/, com link a partir da arena e da busca.
     path("arena/", ArenaView.as_view(), name="arena"),
-    # Monte seu espaço: mora na Arena 3D (o cliente informa o tamanho do lugar,
-    # escolhe o modelo e as máquinas e vê tudo arrumado em 3D, core/projeto3d.py);
-    # o endereço antigo leva para lá, e o pedido chega aqui
-    path("monte-seu-projeto/", monte_seu_projeto, name="monte_seu_projeto"),
-    path("monte-seu-projeto/pedir/", PedirProjeto3DView.as_view(), name="monte_seu_projeto_pedir"),
+    # O "Monte seu espaço" do cliente saiu do site (LEIA-ME 191): projetar é só da
+    # fábrica, no Arquiteto 3D do painel. O endereço antigo leva para a home.
+    path("monte-seu-projeto/", RedirectView.as_view(url="/", permanent=True), name="monte_seu_projeto"),
     path("api/painel-ao-vivo/", painel_ao_vivo, name="painel_ao_vivo"),
     # O simulador: a área dedicada às prévias dos jogos, um endereço por jogo.
     path("jogos/", PortalJogosView.as_view(), name="jogos"),
@@ -544,6 +542,10 @@ urlpatterns = [
         documento_assinado,
         name="documento_assinado_publico",
     ),
+
+    # O passeio do cliente pelo projeto da fábrica, em 3D (LEIA-ME-V10, seção 191)
+    path("passeio/<uuid:codigo>/", PasseioView.as_view(), name="passeio_publico"),
+    path("passeio/<uuid:codigo>/imagem/<int:pk>/", PasseioImagemView.as_view(), name="passeio_imagem"),
 
     # O ÍCONE DA ABA, ANTES DO CURINGA.
     #

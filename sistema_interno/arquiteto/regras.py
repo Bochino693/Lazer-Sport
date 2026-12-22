@@ -1,0 +1,379 @@
+"""As regras do Arquiteto 3D no servidor: as áreas sob medida, o catálogo e a limpeza do documento.
+
+O documento do projeto chega do navegador: nada dele é gravado sem passar por
+`limpar_documento` (só os campos conhecidos, números finitos dentro do
+limite, cores #rrggbb, texto curto). O formato está no topo de
+sistema_interno/static/interno/arquiteto/motor.js.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import math
+import re
+
+from core import projeto3d
+from core.home_cache import get_cached_catalog_page
+
+#: As áreas do jeito da casa, somadas às do core/projeto3d.py. `uso`: a faixa livre por lado.
+AREAS_DA_CASA = {
+    "vila": {
+        "nome": "Kid Play com lojinhas", "sub": "Lojas de faz de conta no térreo, andar de brincar em cima, subida de ondas e tobogã de tubo.",
+        "icone": "bi-shop-window", "min": (4.8, 2.3), "ideal": (8.4, 2.6), "max": (13.0, 4.4),
+        "seguranca": 0.0, "uso": {"frente": 1.0, "tras": 0.05, "lados": 0.1}, "parede": True, "pe_direito_minimo": 2.9,
+    },
+    "linha": {
+        "nome": "Brinquedão em linha", "sub": "Encostado na parede: piscina com tobogã, torre, rolos, roda, ondas e cama elástica na ponta.",
+        "icone": "bi-align-bottom", "min": (5.4, 2.2), "ideal": (8.6, 2.7), "max": (14.0, 3.2),
+        "seguranca": 0.0, "uso": {"frente": 1.0, "tras": 0.05, "lados": 0.15}, "parede": True, "pe_direito_minimo": 2.5,
+    },
+    "kids": {
+        "nome": "Ilha kids", "sub": "Módulos de cama elástica e piscina de cubos, com degrau de espuma em cada um.",
+        "icone": "bi-grid-3x2-gap", "min": (3.8, 1.9), "ideal": (3.8, 3.8), "max": (7.6, 3.8),
+        "seguranca": 0.8, "pe_direito_minimo": 2.4,
+    },
+    "camakids": {
+        "nome": "Cama elástica kids", "sub": "A cama avulsa, com a armação e a tela em volta.",
+        "icone": "bi-square", "min": (1.9, 1.9), "ideal": (2.1, 2.1), "max": (2.6, 2.6),
+        "seguranca": 0.8, "pe_direito_minimo": 2.4,
+    },
+    "campo": {
+        "nome": "Campo ou quadra", "sub": "Futebol, futsal, basquete, vôlei, poliesportiva ou areia, com gols, cestas, rede e tela.",
+        "icone": "bi-dribbble", "min": (5.0, 3.0), "ideal": (12.0, 7.0), "max": (42.0, 25.0),
+        "seguranca": 0.0, "uso": {"frente": 1.0, "tras": 0.05, "lados": 0.05}, "pe_direito_minimo": 3.0,
+    },
+}
+ICONES = {"esportivo": "bi-trophy", "brinquedao": "bi-boxes", "baby": "bi-balloon-heart", "trampolim": "bi-arrow-up-circle", "ninja": "bi-lightning-charge"}
+
+TEMAS = {"moderno": "Moderno preto e laranja", "mar": "Fundo do mar", "selva": "Selva", "praia": "Praia", "espaco": "Espaço", "neon": "Neon arcade", "doces": "Mundo dos doces", "cidade": "Cidade", "natural": "Natural"}
+MURAIS = ("", "mar", "selva", "espaco", "neon", "doces", "cidade", "colinas")
+ESPORTES = {"futebol": "Campo de futebol", "futsal": "Quadra de futsal", "basquete": "Quadra de basquete", "volei": "Quadra de vôlei", "poli": "Quadra poliesportiva", "areia": "Quadra de areia"}
+PROGRAMAS = {
+    "kidplay": "Kid Play: lojinhas embaixo, brincadeira em cima e tobogã, com algumas máquinas", "compacto": "Compacto: um brinquedo e poucas máquinas, para loja pequena",
+    "buffet": "Buffet infantil: brinquedo, baby, máquinas e mesas para os pais",
+    "completo": "Tudo junto: brinquedão, kids, baby, faz de conta e eletrônicos", "brinquedos": "Kids e baby, sem máquinas",
+    "torres": "Brinquedão grande em torres, com eletrônicos", "eletronicos": "Só eletrônicos", "baby": "Baby, de 0 a 3 anos",
+    "radical": "Radical: trampolim, ninja e eletrônicos", "esportivo": "Esportivo: campo com gols, brinquedão e eletrônicos",
+}
+APOIO = {
+    "mercadinho": "Mercadinho", "oficina": "Oficina de engenharia", "cozinha": "Cozinha infantil", "salao": "Salão de beleza", "petshop": "Pet shop",
+    "hospital": "Hospitalzinho", "sorveteria": "Sorveteria", "estudio": "Estúdio de música", "foguete": "Estação espacial", "mesinha": "Mesinha com banquinhos",
+    "painel_sensorial": "Painel sensorial de parede", "pufes": "Cantinho de leitura", "recepcao": "Recepção / caixa", "totem": "Totem de recarga",
+    "sapateira": "Guarda-sapatos", "armario": "Guarda-volumes", "banco": "Banco dos pais", "mesa": "Mesa com 4 cadeiras", "sofa": "Sofá dos pais",
+    "vaso": "Vaso com planta", "letreiro": "Letreiro", "balao": "Balão pendurado",
+}
+LOJAS = ("mercadinho", "petshop", "cozinha", "hospital", "oficina", "sorveteria", "salao", "pizzaria", "estudio", "foguete")
+CRITERIOS = {"diametro": (20, 120), "parede": (1, 8), "fy": (150, 500), "barra": (3, 12), "serra": (0, 10), "desconto": (0, 120), "carga": (0.5, 10), "peso": (0, 5), "ponto": (0, 10), "piso": (6, 40)}
+
+MAX_OBJETOS = 900
+MAX_JSON = 1_800_000
+CORES = projeto3d.CORES
+
+
+def _areas():
+    """As áreas do Arquiteto na ordem em que a tela mostra: as do jeito da casa primeiro."""
+    todas = {}
+    base = {k: copy.deepcopy(v) for k, v in projeto3d.AREAS.items()}
+    for chave in ("vila", "linha", "brinquedao", "kids", "camakids", "baby", "campo", "esportivo", "trampolim", "ninja"):
+        area = copy.deepcopy(AREAS_DA_CASA.get(chave) or base.get(chave))
+        if not area:
+            continue
+        area["icone"] = ICONES.get(chave, area.get("icone") or "bi-bounding-box")
+        if chave == "brinquedao":
+            area["nome"] = "Brinquedão em torres"
+        for campo in ("min", "ideal", "max", "max_principal"):
+            if campo in area:
+                area[campo] = [float(v) for v in area[campo]]
+        todas[chave] = area
+    return todas
+
+
+def _montar_catalogo():
+    dados = projeto3d.catalogo()
+    portes = {k: v.get("portes") or [] for k, v in dados["areas"].items()}
+    areas = _areas()
+    for chave, area in areas.items():
+        area["portes"] = portes.get(chave, [])
+    return {"areas": areas, "componentes": dados.get("componentes") or {}, "fixos": dados.get("fixos") or [], "itens": dados["itens"]}
+
+
+def catalogo():
+    """O catálogo do Arquiteto: as áreas e os produtos do site com a medida (guardado até alguém mexer no catálogo)."""
+    return get_cached_catalog_page("arquiteto", (), _montar_catalogo)
+
+
+# ======================================================================
+# A LIMPEZA DO DOCUMENTO
+# ======================================================================
+class DocumentoInvalido(ValueError):
+    """O documento não serve; a mensagem vai para a tela."""
+
+
+COR = re.compile(r"^#[0-9a-fA-F]{6}$")
+CHAVE = re.compile(r"^[A-Za-z0-9_\-]{1,60}$")
+
+
+def numero(valor, minimo, maximo, padrao=0.0):
+    try:
+        n = float(valor)
+    except (TypeError, ValueError):
+        return padrao
+    if not math.isfinite(n):
+        return padrao
+    return round(min(maximo, max(minimo, n)), 4)
+
+
+def texto(valor, limite):
+    return re.sub(r"\s+", " ", str(valor or "")).strip()[:limite] if isinstance(valor, (str, int, float)) else ""
+
+
+def _cor(valor):
+    return valor.lower() if isinstance(valor, str) and COR.match(valor) else ""
+
+
+def _chave(valor):
+    return valor if isinstance(valor, str) and CHAVE.match(valor) else ""
+
+
+def _cores(d, campos, saida):
+    for c in campos:
+        if _cor(d.get(c)):
+            saida[c] = _cor(d[c])
+
+
+def _dimensoes(d):
+    saida = {}
+    for k, v in list((d or {}).items())[:24] if isinstance(d, dict) else ():
+        if _chave(k) and isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
+            saida[k] = round(min(400.0, max(-60.0, float(v))), 4)
+    return saida
+
+
+def _espaco(bruto):
+    if not isinstance(bruto, dict):
+        raise DocumentoInvalido("O projeto veio sem a sala.")
+    pontos = []
+    for p in (bruto.get("contorno") or [])[:60]:
+        if isinstance(p, (list, tuple)) and len(p) == 2:
+            pontos.append([numero(p[0], -200, 200), numero(p[1], -200, 200)])
+    if len(pontos) < 3:
+        raise DocumentoInvalido("A sala precisa de pelo menos três cantos.")
+    lados = [a if a in ("parede", "vidro", "aberto") else "parede" for a in (bruto.get("arestas") or [])[: len(pontos)] if isinstance(a, str)]
+    lados += ["parede"] * (len(pontos) - len(lados))
+    portas, obstaculos = [], []
+    for p in (bruto.get("portas") or [])[:30]:
+        if isinstance(p, dict):
+            porta = {"aresta": int(numero(p.get("aresta"), 0, len(pontos) - 1)), "t": numero(p.get("t"), 0, 400), "largura": numero(p.get("largura"), 0.5, 40, 2), "tipo": "saida" if p.get("tipo") == "saida" else "entrada"}
+            if p.get("altura"):
+                porta["altura"] = numero(p["altura"], 1.5, 12, 2.4)
+            portas.append(porta)
+    for o in (bruto.get("obstaculos") or [])[:80]:
+        if isinstance(o, dict):
+            linha = {"id": _chave(o.get("id")) or f"b{len(obstaculos)}", "tipo": "pilar" if o.get("tipo") == "pilar" else "bloqueio", "x": numero(o.get("x"), -200, 200), "z": numero(o.get("z"), -200, 200),
+                     "w": numero(o.get("w"), 0.05, 60, 0.4), "d": numero(o.get("d"), 0.05, 60, 0.4), "r": numero(o.get("r"), -720, 720)}
+            if o.get("h"):
+                linha["h"] = numero(o["h"], 0.05, 30, 1)
+            _cores(o, ("cor",), linha)
+            obstaculos.append(linha)
+    return {"contorno": pontos, "arestas": lados, "pe_direito": numero(bruto.get("pe_direito"), 2, 30, 4), "portas": portas, "obstaculos": obstaculos}
+
+
+def _objeto(o):
+    if not isinstance(o, dict) or o.get("tipo") not in ("area", "item", "apoio", "peca", "criado"):
+        return None
+    s = {"id": _chave(o.get("id")), "tipo": o["tipo"], "x": numero(o.get("x"), -250, 250), "y": numero(o.get("y"), 0, 30), "z": numero(o.get("z"), -250, 250), "r": numero(o.get("r"), -3600, 3600) % 360,
+         "w": numero(o.get("w"), 0.02, 80, 1), "d": numero(o.get("d"), 0.02, 80, 1), "h": numero(o.get("h"), 0, 30)}
+    if not s["id"]:
+        return None
+    if o["tipo"] == "area":
+        s["area"] = _chave(o.get("area"))
+        s["semente"] = int(numero(o.get("semente"), 1, 2_000_000_000, 1))
+        for c in ("porte", "tema", "estilo", "esporte"):
+            if _chave(o.get(c)):
+                s[c] = o[c]
+        if isinstance(o.get("sem"), list):
+            s["sem"] = [c for c in o["sem"][:30] if _chave(c)]
+        if isinstance(o.get("tela"), (bool, int, float)):
+            s["tela"] = o["tela"] if isinstance(o["tela"], bool) else numero(o["tela"], 0, 20)
+        if isinstance(o.get("lojas"), list):
+            s["lojas"] = [c for c in o["lojas"][:12] if c in LOJAS]
+        if texto(o.get("texto"), 24):
+            s["texto"] = texto(o["texto"], 24)
+        if o.get("lado") in (1, -1):
+            s["lado"] = o["lado"]
+        _cores(o, ("piso", "piso2"), s)
+        if not s["area"]:
+            return None
+    elif o["tipo"] == "item":
+        s["ref"] = str(o.get("ref") or "")[:80]
+        if not s["ref"]:
+            return None
+        _cores(o, ("corTema",), s)
+        if _chave(o.get("adesivo")):
+            s["adesivo"] = o["adesivo"]
+    elif o["tipo"] == "apoio":
+        s["apoio"] = _chave(o.get("apoio"))
+        if not s["apoio"]:
+            return None
+        if texto(o.get("texto"), 40):
+            s["texto"] = texto(o["texto"], 40)
+    elif o["tipo"] == "criado":
+        s["receita"] = _chave(o.get("receita"))
+        if not s["receita"]:
+            return None
+        s["frente"] = numero(o.get("frente"), 0, 6, 1)
+    else:
+        p = o.get("peca") or {}
+        if not _chave(p.get("tipo")):
+            return None
+        s["peca"] = {"tipo": p["tipo"], "d": _dimensoes(p.get("d"))}
+        _cores(p, ("cor", "cor2"), s["peca"])
+        if texto(p.get("texto"), 24):
+            s["peca"]["texto"] = texto(p["texto"], 24)
+        for c in ("grupo", "rotulo", "nomeGrupo"):
+            if texto(o.get(c), 60):
+                s[c] = texto(o[c], 60)
+    _cores(o, ("cor",), s)
+    if o.get("travado") is True:
+        s["travado"] = True
+    if texto(o.get("nome"), 80):
+        s["nome"] = texto(o["nome"], 80)
+    if texto(o.get("nota"), 300):
+        s["nota"] = texto(o["nota"], 300)
+    if isinstance(o.get("pintura"), dict):
+        pintura = {k.lower(): v.lower() for k, v in list(o["pintura"].items())[:60] if _cor(k) and _cor(v)}
+        if pintura:
+            s["pintura"] = pintura
+    return s
+
+
+def limpar_gerador(g):
+    """As escolhas do gerador, para a próxima vez abrir igual: o modelo, os pesos, as máquinas que podem entrar e as quantidades pedidas."""
+    ids = lambda v, n: [str(c)[:80] for c in v[:n] if isinstance(c, (str, int))] if isinstance(v, list) else []  # noqa: E731
+    s = {"modelo": g.get("modelo") if g.get("modelo") in PROGRAMAS else "completo", "fora": ids(g.get("fora"), 400), "tema": g.get("tema") if g.get("tema") in TEMAS else ""}
+    if isinstance(g.get("pesos"), dict):
+        s["pesos"] = {k: numero(v, 0, 100) for k, v in list(g["pesos"].items())[:20] if _chave(k)}
+    if isinstance(g.get("qtd"), dict):
+        s["qtd"] = {str(k)[:80]: int(numero(v, 0, 30)) for k, v in list(g["qtd"].items())[:200] if numero(v, 0, 30) >= 1}
+    for c in ("faz", "apoio"):
+        if isinstance(g.get(c), list):
+            s[c] = [k for k in g[c][:20] if k in APOIO]
+    if isinstance(g.get("lojas"), list):
+        s["lojas"] = [k for k in g["lojas"][:12] if k in LOJAS]
+    if texto(g.get("texto"), 24):
+        s["texto"] = texto(g["texto"], 24)
+    return s
+
+
+def limpar_documento(bruto):
+    """O documento só com o que se conhece, dentro dos limites. Levanta DocumentoInvalido."""
+    if not isinstance(bruto, dict):
+        raise DocumentoInvalido("O projeto veio em formato inválido.")
+    objetos, ids = [], set()
+    for o in (bruto.get("objetos") or [])[:MAX_OBJETOS] if isinstance(bruto.get("objetos"), list) else ():
+        limpo = _objeto(o)
+        if limpo and limpo["id"] not in ids:
+            ids.add(limpo["id"])
+            objetos.append(limpo)
+    doc = {"espaco": _espaco(bruto.get("espaco")), "objetos": objetos, "tema": bruto.get("tema") if bruto.get("tema") in TEMAS else "selva"}
+    if bruto.get("programa") in PROGRAMAS:
+        doc["programa"] = bruto["programa"]
+    amb = bruto.get("ambiente")
+    if isinstance(amb, dict):
+        a = {}
+        if isinstance(amb.get("paredes"), list):
+            a["paredes"] = []
+            for p in amb["paredes"][:60]:
+                q = {}
+                if isinstance(p, dict):
+                    _cores(p, ("cor",), q)
+                    if p.get("mural") in MURAIS:
+                        q["mural"] = p["mural"]
+                a["paredes"].append(q)
+        if isinstance(amb.get("piso"), dict):
+            q = {}
+            _cores(amb["piso"], ("cor", "cor2"), q)
+            if isinstance(amb["piso"].get("ondas"), bool):
+                q["ondas"] = amb["piso"]["ondas"]
+            if amb["piso"].get("tipo") in ("vinilico", "porcelanato", "madeira", "borracha"):
+                q["tipo"] = amb["piso"]["tipo"]
+            a["piso"] = q
+        if amb.get("sanca") is False:
+            a["sanca"] = False
+        _cores(amb, ("teto",), a)
+        doc["ambiente"] = a
+    ger = bruto.get("gerador")
+    if isinstance(ger, dict):
+        doc["gerador"] = limpar_gerador(ger)
+    crit = bruto.get("criterios")
+    if isinstance(crit, dict):
+        doc["criterios"] = {k: numero(crit[k], *CRITERIOS[k], CRITERIOS[k][0]) for k in CRITERIOS if isinstance(crit.get(k), (int, float))}
+    if len(json.dumps(doc)) > MAX_JSON:
+        raise DocumentoInvalido("O projeto ficou grande demais para guardar. Junte peças soltas ou divida em dois projetos.")
+    return doc
+
+
+def resumo_do_documento(doc, bruto=None):
+    """O que a lista mostra sem abrir o documento: a medida, a área, as quantidades e a nota da conferência."""
+    contorno = doc["espaco"]["contorno"]
+    xs, zs = [p[0] for p in contorno], [p[1] for p in contorno]
+    area = abs(sum(contorno[i][0] * contorno[(i + 1) % len(contorno)][1] - contorno[(i + 1) % len(contorno)][0] * contorno[i][1] for i in range(len(contorno)))) / 2
+    tipos = [o["tipo"] for o in doc["objetos"]]
+    bruto = bruto if isinstance(bruto, dict) else {}
+    return {
+        "largura": round(max(xs) - min(xs), 2), "comprimento": round(max(zs) - min(zs), 2), "area": round(area, 1), "pe": doc["espaco"]["pe_direito"],
+        "areas": tipos.count("area"), "maquinas": tipos.count("item") + tipos.count("criado"), "apoio": tipos.count("apoio"), "tema": TEMAS[doc["tema"]],
+        "nota": int(numero(bruto.get("nota"), 0, 100)), "graves": int(numero(bruto.get("graves"), 0, 999)), "avisos": int(numero(bruto.get("avisos"), 0, 999)),
+    }
+
+
+# ======================================================================
+# A RECEITA DE UM OBJETO NOVO (o formato: receitas.js)
+# ======================================================================
+FORMAS = ("caixa", "cilindro", "esfera", "cone", "anel", "capsula", "cunha", "tubo", "letreiro", "disco", "tela")
+ACABAMENTOS = ("fosco", "brilho", "metal", "luz", "vidro", "espuma")
+MAX_PARTES = 160
+
+
+def _tres(v, a, b):
+    v = v if isinstance(v, (list, tuple)) else ()
+    return [numero(v[i] if i < len(v) else 0, a, b) for i in range(3)]
+
+
+def limpar_receita(bruto):
+    """A receita só com as formas conhecidas (a mesma conta do conferirReceita, no navegador). None se não sobrar nada."""
+    if not isinstance(bruto, dict) or not isinstance(bruto.get("partes"), list):
+        return None
+    partes = []
+    for q in bruto["partes"][:MAX_PARTES]:
+        if not isinstance(q, dict) or q.get("f") not in FORMAS:
+            continue
+        p = {"f": q["f"], "p": _tres(q.get("p"), -15, 15), "t": [numero(v, 0, 360, 0.1) for v in (q.get("t") or [])[:4]] if isinstance(q.get("t"), (list, tuple)) else [], "cor": _cor(q.get("cor")) or "#94a3b8"}
+        r = _tres(q.get("r"), -360, 360)
+        if any(r):
+            p["r"] = r
+        if q.get("acab") in ACABAMENTOS:
+            p["acab"] = q["acab"]
+        if texto(q.get("nome"), 60):
+            p["nome"] = texto(q["nome"], 60)
+        if q["f"] == "letreiro":
+            p["texto"] = texto(q.get("texto"), 24)
+        if q["f"] == "tubo":
+            p["pontos"] = [_tres(v, -15, 15) for v in (q.get("pontos") or [])[:24] if isinstance(v, (list, tuple))]
+            if len(p["pontos"]) < 2:
+                continue
+        rep = q.get("rep")
+        if isinstance(rep, dict) and numero(rep.get("n"), 0, 24) > 1:
+            n = int(numero(rep["n"], 2, 24, 2))
+            if rep.get("giro") in ("x", "y", "z"):
+                p["rep"] = {"n": n, "giro": rep["giro"]}
+                if isinstance(rep.get("em"), (list, tuple)):
+                    p["rep"]["em"] = _tres(rep["em"], -15, 15)
+            elif isinstance(rep.get("passo"), (list, tuple)):
+                p["rep"] = {"n": n, "passo": _tres(rep["passo"], -5, 5)}
+        partes.append(p)
+    if not partes:
+        return None
+    return {"nome": texto(bruto.get("nome"), 80) or "Objeto", "w": numero(bruto.get("w"), 0.1, 15, 1), "h": numero(bruto.get("h"), 0.05, 12, 1), "d": numero(bruto.get("d"), 0.1, 15, 1),
+            "frente": numero(bruto.get("frente"), 0, 6, 1), "partes": partes}

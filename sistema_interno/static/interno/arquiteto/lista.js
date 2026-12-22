@@ -1,0 +1,27 @@
+/* A lista do Arquiteto 3D: o projeto novo (com a sala desenhada enquanto se digita) e as ações de cada um. */
+import { criarPedido, avisar, confirmar } from "./ui.js";
+
+const numero = (v) => parseFloat(String(v).replace(",", ".")) || 0;
+export function iniciar(raiz) {
+  if (raiz.dataset.pronto) return; raiz.dataset.pronto = "1";
+  const pedir = criarPedido(raiz.dataset.url, raiz.querySelector("[name=csrfmiddlewaretoken]").value), form = raiz.querySelector("#aqlNovo"), svg = raiz.querySelector("#aqlPrevia"), pedido = new URLSearchParams(location.search).get("pedido");
+  function desenhar() {
+    // a sala em perspectiva simples: o piso, as duas paredes do fundo e as cotas
+    const w = Math.min(100, Math.max(2, numero(form.largura.value))), c = Math.min(100, Math.max(2, numero(form.comprimento.value))), h = Math.min(30, Math.max(2, numero(form.pe_direito.value))), cs = Math.cos(Math.PI / 6), P = (x, y, z) => [(x - z) * cs, (x + z) * 0.5 - y];
+    const pts = [[0, 0, 0], [w, 0, 0], [w, 0, c], [0, 0, c], [0, h, 0], [w, h, 0], [0, h, c]].map((p) => P(...p)), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), k = Math.min(470 / (Math.max(...xs) - Math.min(...xs)), 300 / (Math.max(...ys) - Math.min(...ys))), ox = 300 - ((Math.max(...xs) + Math.min(...xs)) / 2) * k, oy = 205 - ((Math.max(...ys) + Math.min(...ys)) / 2) * k, Q = (x, y, z) => { const p = P(x, y, z); return [ox + p[0] * k, oy + p[1] * k]; }, d = (...l) => l.map((p) => Q(...p).map((v) => v.toFixed(1)).join(",")).join(" ");
+    let s = `<polygon class="p1" points="${d([0, 0, 0], [w, 0, 0], [w, h, 0], [0, h, 0])}"/><polygon class="p2" points="${d([0, 0, 0], [0, 0, c], [0, h, c], [0, h, 0])}"/><polygon class="piso" points="${d([0, 0, 0], [w, 0, 0], [w, 0, c], [0, 0, c])}"/>`;
+    const passo = Math.max(w, c) > 40 ? 5 : Math.max(w, c) > 18 ? 2 : 1; for (let i = passo; i < w; i += passo) s += `<polyline class="g" points="${d([i, 0, 0], [i, 0, c])}"/>`; for (let i = passo; i < c; i += passo) s += `<polyline class="g" points="${d([0, 0, i], [w, 0, i])}"/>`;
+    const lv = Math.min(3, Math.max(1, w * 0.3)); s += `<polyline class="porta" points="${d([w / 2 - lv / 2, 0, c], [w / 2 + lv / 2, 0, c])}"/>`; const t = (p, txt, dx, dy) => { const [x, y] = Q(...p); s += `<text x="${(x + dx).toFixed(1)}" y="${(y + dy).toFixed(1)}">${txt}</text>`; }, br = (v) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+    t([w / 2, 0, c], br(w) + " m", -34, 30); t([w, 0, c / 2], br(c) + " m", 40, 22); t([0, h / 2, c], br(h) + " m", -42, 0); const [mx, my] = Q(w / 2, 0, c / 2); s += `<text class="area" x="${mx.toFixed(1)}" y="${(my + 8).toFixed(1)}">${(w * c).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} m²</text>`; svg.innerHTML = s;
+  }
+  form.addEventListener("input", desenhar); desenhar();
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault(); const b = form.querySelector(".aql-criar"); if (!form.nome.value.trim()) { form.nome.focus(); avisar("aviso", "Falta o nome", "Dê um nome ao projeto para achar depois."); return; } b.disabled = true; b.querySelector("span").textContent = "Abrindo a sala…";
+    try { const r = await pedir("criar", { ...Object.fromEntries(new FormData(form)), ...(pedido ? { pedido } : {}) }); location.href = r.url; } catch (x) { avisar("erro", "Não criou o projeto", x.message); b.disabled = false; b.querySelector("span").textContent = "Projetar este espaço"; const c = x.dados && x.dados.campo && form[x.dados.campo]; if (c) c.focus(); }
+  });
+  raiz.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-fazer]"); if (!b) return; const id = b.closest("[data-id]").dataset.id, fazer = b.dataset.fazer, dados = { projeto: id };
+    if (fazer === "excluir") { if (!(await confirmar({ titulo: `Excluir “${b.dataset.nome}”?`, texto: "O projeto, as fotos, as revisões aprovadas e o link do cliente saem de vez.", confirmar: "Excluir", cancelar: "Deixar", perigo: true }))) return; dados.confirmacao_exclusao = "CONFIRMAR"; } if (fazer === "situacao") dados.situacao = b.dataset.valor;
+    try { const r = await pedir(fazer, dados); if (r.url) location.href = r.url; else { avisar("sucesso", r.msg); location.reload(); } } catch (x) { avisar("erro", "Não deu certo", x.message); }
+  });
+}

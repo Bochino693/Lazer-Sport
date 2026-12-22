@@ -1,32 +1,20 @@
-"""Monte seu projeto (/monte-seu-projeto/): o cliente monta o espaço dele em 3D.
-
-O cliente diz SÓ o tamanho do lugar (largura × comprimento e, se quiser, o
-pé-direito) e escolhe o modelo do espaço (o principal: um espaço esportivo
-kids, um brinquedão, uma área baby... sob medida ou um dos prontos da
-fábrica), as outras áreas e as máquinas do catálogo. O arrumador
-(core/static/site/projeto3d/arrumador.js) põe tudo na planta, com o
-corredor de 1,20 m até cada coisa, e diz o que não coube e por quê; a
-página desenha o 3D (as áreas sob medida pelo mesmo projetista do painel,
-as máquinas pelo .glb delas ou, sem ele, por um mini 3D na medida, com a
-foto). "Pedir este projeto" grava um PedidoProjeto3D, que a equipe abre no
-painel (Comercial > Projetos 3D do site) no mesmo 3D.
+"""As regras das áreas sob medida e o catálogo com as medidas, para quem projeta em 3D.
 
 AS REGRAS MORAM AQUI, e não no JavaScript: o tamanho mínimo, ideal e
 máximo de cada área sob medida, a faixa de segurança em volta, o
 pé-direito que cada uma pede e o lugar de quem joga na frente de cada
-máquina. A página recebe tudo em JSON; o painel, o mesmo; os testes leem
-daqui. São números do ramo (os catálogos de playground indoor, a NBR 16071
-dos playgrounds, a NBR 9050 das rotas acessíveis) para um RASCUNHO: o
-projeto final é da engenharia da fábrica.
+máquina. A página recebe tudo em JSON; os testes leem daqui. São números do
+ramo (os catálogos de playground indoor, a NBR 16071 dos playgrounds, a
+NBR 9050 das rotas acessíveis) para um RASCUNHO: o projeto final é da
+engenharia da fábrica.
+
+Quem usa: o ARQUITETO 3D do painel (sistema_interno/arquiteto.py soma as
+áreas novas a estas) e a ficha dos pedidos antigos do "Monte seu espaço"
+(Comercial > Pedidos antigos do site). O "Monte seu espaço" do cliente saiu
+do site a pedido do dono (LEIA-ME 191): projetar é só da fábrica.
 """
 
 from __future__ import annotations
-
-import re
-from decimal import Decimal, InvalidOperation
-
-from django.core.validators import validate_email
-from django.core.exceptions import ValidationError
 
 from . import arena
 
@@ -195,13 +183,6 @@ USO_POR_DESENHO = {
 #: Os desenhos que são BRINQUEDO GRANDE (a lista dos grandes, à parte das máquinas).
 DESENHOS_GRANDES = {"playground", "cama_elastica"}
 
-#: Os limites do que se aceita no pedido (o resto é erro de digitação ou abuso).
-LIMITES = {
-    "largura": (3, 150), "comprimento": (3, 150), "pe_direito": (2, 20),
-    "itens": 60, "qtd": 30, "areas": 5,
-}
-
-
 def _uso(desenho):
     """O lugar de quem joga desta máquina, como o arrumador lê."""
     regra = dict(USO_POR_DESENHO.get(desenho) or USO_POR_DESENHO[arena.PADRAO])
@@ -287,143 +268,4 @@ def catalogo(dados=None):
         "itens": itens,
         "estilos": list(ESTILOS),
         "cores": list(CORES),
-    }
-
-
-# ======================================================================
-# O PEDIDO
-# ======================================================================
-
-class PedidoInvalido(ValueError):
-    """O pedido não pode ser gravado; a mensagem diz o que corrigir (vai para o cliente)."""
-
-
-def _numero(valor, campo, minimo, maximo, obrigatorio=True):
-    if valor in (None, "") and not obrigatorio:
-        return None
-    try:
-        numero = Decimal(str(valor).replace(",", "."))
-    except (InvalidOperation, ValueError):
-        raise PedidoInvalido(f"Informe {campo} em metros.")
-    if not numero.is_finite() or numero < minimo or numero > maximo:
-        raise PedidoInvalido(f"{campo.capitalize()} tem de ficar entre {minimo} e {maximo} m.")
-    return numero.quantize(Decimal("0.01"))
-
-
-def _texto(valor, limite):
-    return re.sub(r"\s+", " ", str(valor or "")).strip()[:limite]
-
-
-def _resumo(bruto):
-    """O que coube e o que ficou de fora, como a página contou (só textos e números curtos)."""
-    if not isinstance(bruto, dict):
-        return {}
-
-    def lista(chave, campos):
-        saida = []
-        for linha in (bruto.get(chave) or [])[:120]:
-            if isinstance(linha, dict):
-                saida.append({c: _texto(linha.get(c), 200) for c in campos if linha.get(c) not in (None, "")})
-        return saida
-
-    numeros = {}
-    for chave, valor in (bruto.get("numeros") or {}).items():
-        if chave in ("area", "ocupada", "uso", "livre", "ocupacao") and isinstance(valor, (int, float)):
-            numeros[chave] = round(float(valor), 2)
-    sugestao = bruto.get("espaco_para_tudo")
-    return {
-        "coube": lista("coube", ("nome", "qtd")),
-        "ficou_de_fora": lista("ficou_de_fora", ("nome", "motivo")),
-        "numeros": numeros,
-        "espaco_para_tudo": (
-            {k: round(float(sugestao[k]), 2) for k in ("largura", "comprimento") if isinstance(sugestao.get(k), (int, float))}
-            if isinstance(sugestao, dict) else {}
-        ),
-    }
-
-
-def validar_pedido(dados, catalogo_atual):
-    """Confere o pedido que a página mandou e devolve os campos do PedidoProjeto3D.
-
-    Levanta PedidoInvalido com o que o cliente tem de corrigir. A escolha é
-    guardada como chegou depois de conferida (só o que o catálogo tem), para
-    o painel refazer o mesmo 3D.
-    """
-    if not isinstance(dados, dict):
-        raise PedidoInvalido("Pedido em formato inválido.")
-    contato = dados.get("contato") or {}
-    nome = _texto(contato.get("nome"), 120)
-    if len(nome) < 2:
-        raise PedidoInvalido("Diga o seu nome.")
-    whatsapp = re.sub(r"\D", "", str(contato.get("whatsapp") or ""))
-    if not 10 <= len(whatsapp) <= 13:
-        raise PedidoInvalido("Informe o WhatsApp com DDD (só números).")
-    email = _texto(contato.get("email"), 254)
-    if email:
-        try:
-            validate_email(email)
-        except ValidationError:
-            raise PedidoInvalido("O e-mail não parece certo.")
-
-    espaco = dados.get("espaco") or {}
-    largura = _numero(espaco.get("largura"), "a largura", *LIMITES["largura"])
-    comprimento = _numero(espaco.get("comprimento"), "o comprimento", *LIMITES["comprimento"])
-    pe_direito = _numero(espaco.get("pe_direito"), "o pé-direito", *LIMITES["pe_direito"], obrigatorio=False)
-
-    escolha = dados.get("escolha") or {}
-    ids = {i["id"]: i for i in catalogo_atual["itens"]}
-    principal = escolha.get("principal") or {}
-    if principal.get("tipo") == "area" and principal.get("area") in AREAS:
-        principal = {"tipo": "area", "area": principal["area"]}
-        principal_nome = AREAS[principal["area"]]["nome"] + " (sob medida)"
-    elif principal.get("tipo") == "item" and str(principal.get("id")) in ids:
-        principal = {"tipo": "item", "id": str(principal["id"])}
-        principal_nome = ids[principal["id"]]["nome"]
-    else:
-        principal, principal_nome = None, "Só máquinas"
-    areas = [a for a in dict.fromkeys(escolha.get("areas") or []) if a in AREAS][: LIMITES["areas"]]
-    itens = []
-    for linha in (escolha.get("itens") or [])[: LIMITES["itens"]]:
-        if not isinstance(linha, dict) or str(linha.get("id")) not in ids:
-            continue
-        try:
-            qtd = int(linha.get("qtd") or 0)
-        except (TypeError, ValueError):
-            continue
-        if qtd > 0:
-            itens.append({"id": str(linha["id"]), "qtd": min(qtd, LIMITES["qtd"])})
-    if not principal and not areas and not itens:
-        raise PedidoInvalido("Escolha o modelo do espaço ou ao menos uma máquina.")
-    opcoes = {}
-    for chave, opcao in (escolha.get("opcoes") or {}).items() if isinstance(escolha.get("opcoes"), dict) else ():
-        if chave not in PORTES or not isinstance(opcao, dict):
-            continue
-        portes = {p["chave"]: p for p in PORTES[chave]}
-        porte = opcao.get("porte") if opcao.get("porte") in portes else "auto"
-        todos = {c for p in PORTES[chave] for c in p["componentes"]} - COMPONENTES_FIXOS
-        sem = sorted({c for c in (opcao.get("sem") or []) if c in todos})
-        opcoes[chave] = {"porte": porte, "sem": sem}
-    estilo = escolha.get("estilo") if escolha.get("estilo") in ESTILOS else "colorido"
-    cor = escolha.get("cor") if re.fullmatch(r"#[0-9a-fA-F]{6}", str(escolha.get("cor") or "")) else CORES[0]
-    try:
-        semente = max(1, min(2_000_000_000, int(escolha.get("semente") or 1)))
-    except (TypeError, ValueError):
-        semente = 1
-
-    return {
-        "nome": nome,
-        "whatsapp": whatsapp,
-        "email": email,
-        "cidade": _texto(contato.get("cidade"), 80),
-        "mensagem": str(contato.get("mensagem") or "").strip()[:1500],
-        "largura": largura,
-        "comprimento": comprimento,
-        "pe_direito": pe_direito,
-        "principal": principal_nome[:150],
-        "estilo": estilo,
-        "cor": cor.lower(),
-        "semente": semente,
-        "escolhas": {"principal": principal, "areas": areas, "itens": itens, "estilo": estilo, "cor": cor.lower(),
-                     "semente": semente, "opcoes": opcoes},
-        "resumo": _resumo(dados.get("resumo")),
     }

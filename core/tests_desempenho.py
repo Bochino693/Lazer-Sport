@@ -394,9 +394,6 @@ class CachePublicoAcompanhaOPainelTests(CatalogoDeTeste, TestCase):
         objeto.exibir_na_arena = False
         objeto.save()
         self.assertNotIn("Fliperama Turbo", maquinas())
-        # o "Monte seu espaço" vem do mesmo cache e acompanha junto
-        itens = {i["nome"] for i in self.client.get(reverse("arena")).context["projeto_dados"]["itens"]}
-        self.assertIn("Fliperama Turbo", itens)
 
     def test_eventos_e_projetos_acompanham_o_cadastro(self):
         self.assertContains(self.client.get(reverse("eventos")), "Festa 0")

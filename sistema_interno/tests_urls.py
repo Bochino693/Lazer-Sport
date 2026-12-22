@@ -80,7 +80,13 @@ SO_DE_UM_REGISTRO = {
     "campanha_detalhe": "token inventado",
     "jogo_gerar_apk": "gera o APK de um jogo cadastrado (core/tests_jogos_apk_gerar.py testa com um de verdade)",
     "jogo_gerar_exe": "gera o .exe de um jogo cadastrado (core/tests_jogos_exe_gerar.py testa com um de verdade)",
-    "pedido_projeto_3d": "a ficha de um pedido do Monte seu projeto (core/tests_projeto3d.py abre um de verdade)",
+    "pedido_projeto_3d": "a ficha de um pedido antigo do site (core/tests_projeto3d.py abre um de verdade)",
+    # o Arquiteto 3D: o projeto, a imagem e a revisão precisam existir (tests_arquiteto.py abre de verdade)
+    "arquiteto_projeto": "um projeto do Arquiteto 3D",
+    "arquiteto_capa": "a capa de um projeto",
+    "arquiteto_arquivo": "uma imagem de um projeto",
+    "arquiteto_pdf": "o PDF de uma revisão aprovada",
+    "projeto_producao": "uma revisão aprovada",
     # as fichas e as análises sob demanda: o tipo e o id precisam existir
     # (core/tests_analises.py abre cada tipo de verdade)
     "analises_json": "o tipo de objeto precisa existir",

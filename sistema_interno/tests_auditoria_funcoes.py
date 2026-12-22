@@ -38,6 +38,9 @@ MATRIZ = {
     "clientes_inner": COMERCIAL,
     "orcamentos_inner": COMERCIAL | FINANCEIRO,
     "pedidos_projeto_3d": COMERCIAL,
+    # o Arquiteto 3D (seção 191): o comercial projeta, a produção vê o que foi aprovado
+    "arquiteto": COMERCIAL,
+    "projetos_producao": PRODUCAO,
     "dados_contrato_inner": {"gestao"},
     # as assinaturas num lugar só (seção 137): quem gera o documento do
     # orçamento (Comercial) e quem vê a O.S. (Produção, Financeiro, Gestão)

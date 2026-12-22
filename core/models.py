@@ -4332,7 +4332,7 @@ class PedidoProjeto3D(Prime):
     O cliente informa o tamanho do lugar, escolhe o modelo do espaço, as
     áreas e as máquinas; o arrumador (core/static/site/projeto3d/) põe tudo
     na planta e diz o que coube. `escolhas` guarda a escolha conferida
-    (core/projeto3d.validar_pedido) com a semente: o painel refaz o MESMO 3D
+    com a semente: o painel refaz o MESMO 3D
     a partir dela. `resumo` guarda o que coube e o que ficou de fora, como
     o cliente viu, para a lista e para a conversa. Não guarda IP nem
     localização: só o contato que o próprio cliente digitou.

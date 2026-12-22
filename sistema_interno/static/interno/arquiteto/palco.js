@@ -10,6 +10,8 @@
 
    Só redesenha quando algo muda (`pedir`): parado, não gasta bateria.
    ====================================================================== */
+import { carregarEfeitos, criarLuz, estudio } from "./luz.js";
+
 const RAD = Math.PI / 180;
 const limitar = (v, a, b) => Math.min(b, Math.max(a, v));
 const suave = (t) => t * t * (3 - 2 * t);
@@ -17,22 +19,28 @@ const suave = (t) => t * t * (3 - 2 * t);
 /** Os módulos de fora, pelos endereços do data-* da página. */
 export async function carregarBibliotecas(dados) {
   const pasta = dados.three.slice(0, dados.three.lastIndexOf("/") + 1);
-  const [T, leitor, utilidades, ambiente, maquinas, cores3d, gerador] = await Promise.all([import(dados.three), import(pasta + "GLTFLoader.js"), import(pasta + "BufferGeometryUtils.js"), import(pasta + "RoomEnvironment.js"), import(dados.maquinas), import(dados.cores), import(dados.gerador)]);
+  const [T, leitor, utilidades, ambiente, maquinas, cores3d, gerador] = await Promise.all([import(dados.three), import(pasta + "GLTFLoader.js"), import(pasta + "BufferGeometryUtils.js"), import(pasta + "RoomEnvironment.js"), import(dados.maquinas), import(dados.cores), import(dados.gerador)]), efeitos = await carregarEfeitos(pasta).catch(() => null);
   const gltf = new leitor.GLTFLoader(), guardados = new Map();
-  return { T, utilidades, ambiente, cores3d, familias: gerador.familiasDaCor, maquinas: maquinas.criarMaquinas, pasta, carregarGlb: (url) => { if (!guardados.has(url)) guardados.set(url, gltf.loadAsync(url)); return guardados.get(url); } };
+  return { T, efeitos, utilidades, ambiente, cores3d, familias: gerador.familiasDaCor, maquinas: maquinas.criarMaquinas, pasta, carregarGlb: (url) => { if (!guardados.has(url)) guardados.set(url, gltf.loadAsync(url)); return guardados.get(url); } };
 }
 
-export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#1b2942", sombras = true } = {}) {
+export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", luzDoChao = null, sombras = true, nivel = null } = {}) {
   const { T } = libs;
   const renderer = new T.WebGLRenderer({ canvas: tela, antialias: true, preserveDrawingBuffer: false });
   const proporcao = () => Math.min(window.devicePixelRatio || 1, matchMedia("(max-width: 800px)").matches ? 1.6 : 2);
-  renderer.setPixelRatio(proporcao()); renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
+  renderer.setPixelRatio(proporcao()); renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1.14;
   renderer.shadowMap.enabled = sombras; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   const cena = new T.Scene(); cena.background = new T.Color(fundo);
-  const pm = new T.PMREMGenerator(renderer); cena.environment = pm.fromScene(new libs.ambiente.RoomEnvironment(), 0.04).texture; cena.environmentIntensity = 0.42;
-  const ceu = new T.HemisphereLight("#ffffff", "#b8a58c", 1.15), sol = new T.DirectionalLight("#fff6e5", 2.0); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.025; cena.add(ceu, sol, sol.target);
-  const mesa = new T.Mesh(new T.CircleGeometry(300, 48), new T.MeshBasicMaterial({ color: fundo, toneMapped: false })); mesa.rotation.x = -Math.PI / 2; mesa.position.y = -0.03; cena.add(mesa);
+  cena.environment = estudio(T, renderer); cena.environmentIntensity = 0.5;
+  const ceu = new T.HemisphereLight("#fff3e2", "#8c7762", 0.7), sol = new T.DirectionalLight("#ffeacb", 1.7), apoio = new T.DirectionalLight("#dfe7ff", 0.45); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.025; cena.add(ceu, sol, sol.target, apoio, apoio.target);
+  const mesa = new T.Mesh(new T.CircleGeometry(300, 48), new T.MeshBasicMaterial({ color: fundo, toneMapped: false })); mesa.rotation.x = -Math.PI / 2; mesa.position.y = -0.04; cena.add(mesa);
+  // o chão de estúdio: um clarão redondo embaixo da sala, que some no fundo
+  const roda = document.createElement("canvas"); roda.width = roda.height = 256; const clarao = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: new T.CanvasTexture(roda), transparent: true, depthWrite: false, toneMapped: false })); clarao.material.map.colorSpace = T.SRGBColorSpace; clarao.rotation.x = -Math.PI / 2; clarao.position.y = -0.035; clarao.userData.semToque = true; cena.add(clarao);
+  function pintarFundo(cor, luzDoChao) { cena.background.set(cor); mesa.material.color.set(cor); const q = roda.getContext("2d"), k = new T.Color(luzDoChao || cor), rgba = (a) => `rgba(${Math.round(255 * k.clone().convertLinearToSRGB().r)},${Math.round(255 * k.clone().convertLinearToSRGB().g)},${Math.round(255 * k.clone().convertLinearToSRGB().b)},${a})`, r = q.createRadialGradient(128, 128, 0, 128, 128, 128); for (const [p, a] of [[0, 1], [0.35, 0.86], [0.6, 0.42], [0.82, 0.12], [1, 0]]) r.addColorStop(p, rgba(a)); q.clearRect(0, 0, 256, 256); q.fillStyle = r; q.fillRect(0, 0, 256, 256); clarao.material.map.needsUpdate = true; }
+  pintarFundo(fundo, luzDoChao);
   const mundo = new T.Group(), ajudas = new T.Group(); cena.add(mundo, ajudas);
+  // a luz de apresentação (luz.js): o nível cai sozinho se a placa não aguenta, e parado volta ao mais alto
+  const luz = libs.efeitos ? criarLuz(T, libs.efeitos, renderer, cena, { esconder: () => [mesa, clarao, ajudas] }) : null, fixo = nivel !== null; let nivelMexendo = fixo ? nivel : 1, custo = 0, bonitoEm = 0, mexeuEm = 0, lentos = 0;
 
   /* ------------------------------------------------ a câmera */
   const camera = new T.PerspectiveCamera(40, 1, 0.06, 600), topo = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
@@ -40,6 +48,8 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#1b2942", 
   let modo = "volta", sujo = true, viagem = null, foco = null, margens = { esq: 0, dir: 0, topo: 0, baixo: 0 }, larg = 800, alt = 500, raioDaSala = 12, escondidos = [];
   const pe = { x: 0, z: 0, olho: 1.6, giro: 0, inclinacao: 0, eLivre: null, teclas: new Set(), manche: [0, 0], filme: null };
   const livres = () => ({ w: Math.max(80, larg - margens.esq - margens.dir), h: Math.max(80, alt - margens.topo - margens.baixo) });
+  /** De fora, os batentes da parede que está entre a câmera e a sala somem. */
+  function fachadas() { const dentroOuPlanta = modo !== "volta"; mundo.traverse((m) => { const f = m.userData.fachada; if (f) m.visible = (dentroOuPlanta || (camera.position.x - f.a[0]) * f.n[0] + (camera.position.z - f.a[1]) * f.n[1] > 0) === !f.fora; }); }
   function posicionar() {
     if (modo === "pe") { camera.position.set(pe.x, pe.olho, pe.z); const c = Math.cos(pe.inclinacao); camera.lookAt(pe.x + Math.sin(pe.giro) * c, pe.olho + Math.sin(pe.inclinacao), pe.z + Math.cos(pe.giro) * c); return; }
     vista.inclinacao = limitar(vista.inclinacao, 0.02, 1.54); vista.distancia = limitar(vista.distancia, 0.5, 260);
@@ -48,7 +58,7 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#1b2942", 
   }
   const ativa = () => (modo === "planta" ? topo : camera);
   function tamanho() {
-    larg = tela.clientWidth || 800; alt = tela.clientHeight || 500; renderer.setPixelRatio(proporcao()); renderer.setSize(larg, alt, false); camera.aspect = larg / alt; camera.fov = modo === "pe" ? (camera.aspect < 0.8 ? 78 : 62) : 40;
+    larg = tela.clientWidth || 800; alt = tela.clientHeight || 500; renderer.setPixelRatio(proporcao()); renderer.setSize(larg, alt, false); if (luz) luz.tamanho(larg, alt, renderer.getPixelRatio()); camera.aspect = larg / alt; camera.fov = modo === "pe" ? (camera.aspect < 0.8 ? 78 : 62) : 40;
     // o meio do desenho fica no meio da parte livre da tela
     if (modo !== "pe" && (margens.esq || margens.dir || margens.topo || margens.baixo)) camera.setViewOffset(larg, alt, (margens.dir - margens.esq) / 2, (margens.baixo - margens.topo) / 2, larg, alt); else camera.clearViewOffset();
     camera.updateProjectionMatrix(); sujo = true;
@@ -84,7 +94,7 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#1b2942", 
     // a medida no referencial do objeto (girado, a caixa do mundo seria maior)
     const inv = new T.Matrix4().copy(g.matrixWorld).invert(), b = new T.Box3(), tmp = new T.Box3(); g.traverse((m) => { if (!m.isMesh || !m.geometry) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); tmp.copy(m.geometry.boundingBox).applyMatrix4(new T.Matrix4().multiplyMatrices(inv, m.matrixWorld)); b.union(tmp); });
     if (b.isEmpty()) b.setFromCenterAndSize(new T.Vector3(0, 0.5, 0), new T.Vector3(1, 1, 1)); const s = b.getSize(new T.Vector3()), m = b.getCenter(new T.Vector3()).applyMatrix4(g.matrixWorld), a = lado * RAD, w = Math.abs(Math.cos(a)) * s.x + Math.abs(Math.sin(a)) * s.z, d = Math.abs(Math.sin(a)) * s.x + Math.abs(Math.cos(a)) * s.z, raso = s.y < Math.max(w, d) * 0.22, inclinacao = raso ? 0.62 : Math.min(0.34, 0.1 + d * 0.035), giro = g.rotation.y + a, pontos = [];
-    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) { v3.set(x, y, z).applyMatrix4(g.matrixWorld); pontos.push([v3.x, v3.y, v3.z]); } const dist = distanciaPara(pontos, m, giro, inclinacao, 1.14);
+    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) { v3.set(x, y, z).applyMatrix4(g.matrixWorld); pontos.push([v3.x, v3.y, v3.z]); } const dist = distanciaPara(pontos, m, giro, inclinacao, 1.14 + Math.max(0, 0.34 - Math.max(s.x, s.y, s.z) * 0.05)); if (ouvir.foco) ouvir.foco(g);
     irPara({ alvo: m, giro, inclinacao, distancia: dist }, rapido ? 0 : 620); esconderNaFrente(g, m, s, giro, inclinacao, dist);
   }
   function esconderNaFrente(g, m, s, giro, inclinacao, dist) {
@@ -101,7 +111,7 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#1b2942", 
     }
     renderer.shadowMap.needsUpdate = true;
   }
-  function desfocar() { if (!foco) return; foco = null; soltarEscondidos(); renderer.shadowMap.needsUpdate = true; sujo = true; }
+  function desfocar() { if (!foco) return; foco = null; if (ouvir.foco) ouvir.foco(null); soltarEscondidos(); renderer.shadowMap.needsUpdate = true; sujo = true; }
   /** O ponto de vista de quem gira em volta do foco continua valendo; ao afastar muito, o foco acaba. */
   function talvezDesfocar() { if (foco && vista.distancia > raioDaSala * 0.9 + 4) desfocar(); }
 
@@ -123,7 +133,7 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#1b2942", 
   }
 
   /* ------------------------------------------------ os dedos e o mouse */
-  const ouvir = { inicio: null, mover: null, fim: null, clique: null, duplo: null, sobre: null, camera: null };
+  const ouvir = { inicio: null, mover: null, fim: null, clique: null, duplo: null, sobre: null, camera: null, foco: null };
   const dedos = new Map(); let preso = false, andou = 0, ultimo = { t: 0, x: 0, y: 0 };
   const noQuadro = (e) => { const r = tela.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1]; };
   /** O que está debaixo do ponteiro: { id, grupo, ponto, parede, obstaculo, piso, extra }. */
@@ -164,8 +174,8 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#1b2942", 
 
   /* ------------------------------------------------ os nomes na tela */
   let nomes = [];
-  /** [{ id, texto, p: Vector3, forte, classe }]: os que se encostam somem (o mais perto da câmera fica). */
-  function porNomes(lista) { if (!camadaNomes) return; camadaNomes.textContent = ""; nomes = lista.map((n) => { const e = document.createElement("span"); e.className = "aq-rotulo" + (n.classe ? " " + n.classe : ""); e.textContent = n.texto; camadaNomes.append(e); return { ...n, e, w: 0, h: 0 }; }); for (const n of nomes) { n.w = n.e.offsetWidth; n.h = n.e.offsetHeight; } sujo = true; }
+  /** [{ id, texto, sub (a medida, na linha de baixo), p: Vector3, forte, classe }]: os que se encostam somem (o mais perto da câmera fica). */
+  function porNomes(lista) { if (!camadaNomes) return; camadaNomes.textContent = ""; nomes = lista.map((n) => { const e = document.createElement("span"); e.className = "aq-rotulo" + (n.classe ? " " + n.classe : ""); e.append(n.texto); if (n.sub) { const m = document.createElement("small"); m.textContent = n.sub; e.append(m); } camadaNomes.append(e); return { ...n, e, w: 0, h: 0 }; }); for (const n of nomes) { n.w = n.e.offsetWidth; n.h = n.e.offsetHeight; } sujo = true; }
   function ajeitarNomes() {
     if (!camadaNomes || !nomes.length) return; const c = ativa(), postos = [], ordem = []; for (const n of nomes) { v3.copy(n.p).project(c); ordem.push([n.forte ? -1 : n.p.distanceTo(c.position), v3.x, v3.y, v3.z, n]); } ordem.sort((a, b) => a[0] - b[0]);
     for (const [, x, y, z, n] of ordem) { const px = ((x + 1) / 2) * larg, py = ((1 - y) / 2) * alt, a = { x0: px - n.w / 2 - 3, x1: px + n.w / 2 + 3, y0: py - n.h - 2, y1: py + 2 }, ok = z < 1 && px > 0 && px < larg && py > 0 && py < alt && !(n.id && escondidos.some((g) => g.userData.id === n.id)) && (n.forte || !postos.some((q) => a.x0 < q.x1 && a.x1 > q.x0 && a.y0 < q.y1 && a.y1 > q.y0)); if (ok) postos.push(a); n.e.style.visibility = ok ? "visible" : "hidden"; if (ok) n.e.style.transform = `translate(${Math.round(px - n.w / 2)}px, ${Math.round(py - n.h)}px)`; }
@@ -173,27 +183,32 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#1b2942", 
 
   /* ------------------------------------------------ a luz e o laço */
   function iluminar(sala, { escuro = false } = {}) {
+    clarao.position.set((sala.x0 + sala.x1) / 2, -0.035, (sala.z0 + sala.z1) / 2); clarao.scale.setScalar(Math.hypot(sala.x1 - sala.x0, sala.z1 - sala.z0) * 2.7);
     const w = sala.x1 - sala.x0, d = sala.z1 - sala.z0, r = Math.hypot(w, d) / 2 + 1.5, cx = (sala.x0 + sala.x1) / 2, cz = (sala.z0 + sala.z1) / 2; sol.position.set(cx + r * 0.55, r * 1.5 + 6, cz + r * 0.8); sol.target.position.set(cx, 0, cz); const c = sol.shadow.camera; c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = r * 4 + 20; c.updateProjectionMatrix();
-    ceu.intensity = escuro ? 0.75 : 1.15; sol.intensity = escuro ? 1.3 : 2.0; cena.environmentIntensity = escuro ? 0.3 : 0.42; raioDaSala = Math.max(w, d); renderer.shadowMap.needsUpdate = true; sujo = true;
+    apoio.position.set(cx - r, r * 0.9 + 3, cz + r * 1.2); apoio.target.position.set(cx, 0, cz);
+    ceu.intensity = escuro ? 0.42 : 0.7; sol.intensity = escuro ? 0.85 : 1.7; apoio.intensity = escuro ? 0.25 : 0.45; cena.environmentIntensity = escuro ? 0.34 : 0.5; if (luz) mundo.traverse((m) => { if (m.userData.piso) luz.reflexo.piso(m); }); raioDaSala = Math.max(w, d); renderer.shadowMap.needsUpdate = true; sujo = true;
   }
   const aCadaQuadro = new Set(); let antes = performance.now(), vivo = true, sombraEm = 0;
   function quadro(agora) {
     if (!vivo) return; requestAnimationFrame(quadro); const dt = Math.min(0.1, (agora - antes) / 1000); antes = agora;
     if (document.hidden) return; for (const f of aCadaQuadro) if (f(dt, agora)) sujo = true;
-    if (viagem) { const t = limitar((agora - viagem.t0) / viagem.ms, 0, 1); viagem.passo(t); if (t >= 1) viagem = null; sujo = true; } if (modo === "pe" && passoAPe(dt)) sujo = true; if (!sujo) return; sujo = false; desenhar(); void sombraEm;
+    if (viagem) { const t = limitar((agora - viagem.t0) / viagem.ms, 0, 1); viagem.passo(t); if (t >= 1) viagem = null; sujo = true; } if (modo === "pe" && passoAPe(dt)) sujo = true; if (sujo) { sujo = false; mexeuEm = agora; bonitoEm = 0; const t0 = performance.now(); pintar(nivelMexendo); custo = custo * 0.8 + (performance.now() - t0) * 0.2; if (!fixo && dt > 0.05 && dt < 0.1) lentos++; else lentos = Math.max(0, lentos - 0.34); if (!fixo && lentos > 9 && nivelMexendo > 0) { nivelMexendo--; lentos = 0; } return; }
+    // parado há um instante: um quadro só, no capricho
+    if (!fixo && luz && !bonitoEm && agora - mexeuEm > 160) { bonitoEm = agora; pintar(2); }
   }
+  const pintar = (n) => { posicionar(); fachadas(); if (luz) luz.desenhar(ativa(), n); else renderer.render(cena, ativa()); ajeitarNomes(); if (ouvir.desenhou) ouvir.desenhou(); };
   // os tetos e luminárias só aparecem por dentro
-  function desenhar() { posicionar(); renderer.render(cena, ativa()); ajeitarNomes(); if (ouvir.desenhou) ouvir.desenhou(); }
+  function desenhar() { pintar(fixo ? nivel : 2); }
   requestAnimationFrame(quadro);
 
   /** Uma imagem da vista de agora (ou de outra), em w x h: devolve um Blob. */
   async function foto(w = 1600, h = 1000, { tipo = "image/jpeg", qualidade = 0.9, vista: outra = null, modo: outroModo = null } = {}) {
     const g = { alvo: vista.alvo.clone(), giro: vista.giro, inclinacao: vista.inclinacao, distancia: vista.distancia }, m = { ...margens }, mo = modo, aj = ajudas.visible, pr = renderer.getPixelRatio(); margens = { esq: 0, dir: 0, topo: 0, baixo: 0 }; if (outroModo) modo = outroModo; ajudas.visible = false; const L = larg, A = alt; larg = w; alt = h; camera.clearViewOffset(); camera.aspect = w / h; camera.updateProjectionMatrix(); if (outra) { const o = typeof outra === "function" ? outra() : outra; Object.assign(vista, { giro: o.giro ?? vista.giro, inclinacao: o.inclinacao ?? vista.inclinacao, distancia: o.distancia ?? vista.distancia }); if (o.alvo) vista.alvo.copy(o.alvo); }
-    renderer.setPixelRatio(1); renderer.setSize(w, h, false); posicionar(); renderer.render(cena, ativa()); const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(tela, 0, 0);
+    renderer.setPixelRatio(1); renderer.setSize(w, h, false); posicionar(); fachadas(); if (luz) { luz.tamanho(w, h, 1); luz.desenhar(ativa(), 2); } else renderer.render(cena, ativa()); const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(tela, 0, 0);
     larg = L; alt = A; modo = mo; margens = m; ajudas.visible = aj; Object.assign(vista, { giro: g.giro, inclinacao: g.inclinacao, distancia: g.distancia }); vista.alvo.copy(g.alvo); renderer.setPixelRatio(pr); tamanho(); desenhar(); return new Promise((ok) => c.toBlob(ok, tipo, qualidade));
   }
   tamanho();
-  return { T, renderer, cena, camera, vista, mundo, ajudas, ouvir, pe, aCadaQuadro, acertar, noChao, focar, desfocar, irPara, mostrarTudo, distanciaPara, mudarModo, entrarAPe, sairDoPe, tocar, porNomes, iluminar, foto, tamanho,
-    get modo() { return modo; }, get foco() { return foco; }, get cameraAtiva() { return ativa(); }, margens(m) { margens = { ...margens, ...m }; tamanho(); if (foco) focar(foco, true, foco.userData.lado || 0); }, pedir(sombra) { if (sombra) renderer.shadowMap.needsUpdate = true; sujo = true; }, fundo(c) { cena.background = new T.Color(c); mesa.material.color.set(c); sujo = true; },
-    destruir() { vivo = false; vigia.disconnect(); window.removeEventListener("keydown", desce); window.removeEventListener("keyup", sobe); renderer.dispose(); } };
+  return { T, luz, renderer, cena, camera, vista, mundo, ajudas, ouvir, pe, aCadaQuadro, acertar, noChao, focar, desfocar, irPara, mostrarTudo, distanciaPara, mudarModo, entrarAPe, sairDoPe, tocar, porNomes, iluminar, foto, tamanho,
+    get modo() { return modo; }, get foco() { return foco; }, get cameraAtiva() { return ativa(); }, margens(m) { margens = { ...margens, ...m }; tamanho(); if (foco) focar(foco, true, foco.userData.lado || 0); }, pedir(sombra) { if (sombra) renderer.shadowMap.needsUpdate = true; sujo = true; }, fundo(c, luzChao) { pintarFundo(c, luzChao); sujo = true; },
+    destruir() { vivo = false; vigia.disconnect(); window.removeEventListener("keydown", desce); window.removeEventListener("keyup", sobe); if (luz) luz.soltar(); renderer.dispose(); } };
 }

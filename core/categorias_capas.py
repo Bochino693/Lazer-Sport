@@ -8,7 +8,7 @@ maiúscula e minúscula, boliche virtual tem tudo maiúsculo."
 TRÊS COISAS, NUMA MIGRAÇÃO SÓ (`0147_categorias_capas_e_nomes`) E NUM
 COMANDO PARA REFAZER (`python manage.py atualizar_capas_categorias`):
 
-1. AS ÁREAS DA FÁBRICA. O "Monte seu espaço" oferece cinco áreas
+1. AS ÁREAS DA FÁBRICA. O projetista do painel oferece cinco áreas
    (core/projeto3d.py, AREAS): espaço esportivo kids, brinquedão, área baby,
    trampolim park e área ninja. A vitrine tinha categoria para três. As que
    faltam nascem aqui -- mas SÓ quando já há um produto ATIVO com o nome

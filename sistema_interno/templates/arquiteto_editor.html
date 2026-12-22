@@ -1,0 +1,52 @@
+{% extends "base_inner.html" %}
+{% load static interno_extras %}
+
+{% block title %}{{ projeto.nome }} | Arquiteto 3D{% endblock %}
+{% block top_title %}Arquiteto 3D{% endblock %}
+{% block manifesto %}<link rel="manifest" href="{% url 'arquiteto_manifesto' %}">{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" data-ls-tela="1" href="{% estatico 'vendor/fontes.css' %}">
+  <link rel="stylesheet" data-ls-tela="1" href="{% estatico 'interno/arquiteto/arquiteto.css' %}">
+{% endblock %}
+
+{% block content %}
+{# O editor é um APP: a janela inteira é do 3D e os painéis flutuam por cima (arquiteto.js). #}
+<div class="aq-app" id="arquiteto3d"
+     data-three="{% static 'vendor/three/three.module.min.js' %}"
+     data-maquinas="{% estatico 'site/projeto3d/maquinas3d.js' %}"
+     data-cores="{% estatico 'site/arena/cores3d.js' %}"
+     data-gerador="{% estatico 'interno/montar3d-gerador.js' %}"
+     data-motor="{% estatico 'interno/arquiteto/arquiteto.js' %}"
+     data-logo="{% static 'images/logoofi-512.webp' %}">
+  {% csrf_token %}
+  <canvas class="aq-tela" tabindex="0" aria-label="O projeto em 3D"></canvas>
+  <div class="aq-nomes" aria-hidden="true"></div>
+
+  <header class="aq-topo">
+    <div class="aq-topo-meio"><a class="aq-sair" href="{% url 'arquiteto' %}" data-no-soft-nav="true" aria-label="Voltar aos projetos" title="Voltar aos projetos"><i class="bi bi-arrow-left" aria-hidden="true"></i></a></div>
+    <div class="aq-topo-fim"></div>
+  </header>
+  <nav class="aq-trilho" aria-label="Ferramentas"></nav>
+  <aside class="aq-painel" aria-label="Painel" hidden></aside>
+  <aside class="aq-inspetor" aria-label="O que está escolhido" hidden></aside>
+  <div class="aq-barra" role="toolbar" aria-label="Ver de perto"></div>
+
+  <div class="aq-abrindo"><img src="{% static 'images/logoofi-512.webp' %}" alt="Lazer &amp; Sport" width="118" height="78"><p>Abrindo o projeto…</p></div>
+</div>
+{{ dados|json_script:"aqDados" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+LSTela.pronto(function () {
+  var raiz = document.getElementById("arquiteto3d");
+  if (!raiz || raiz.dataset.pronto) return;
+  import(raiz.dataset.motor).then(function (m) { return m.iniciar(raiz); }).catch(function (erro) {
+    console.error(erro);
+    var aviso = raiz.querySelector(".aq-abrindo p");
+    if (aviso) aviso.textContent = "O 3D não abriu. Recarregue a página; se continuar, atualize o navegador.";
+  });
+});
+</script>
+{% endblock %}

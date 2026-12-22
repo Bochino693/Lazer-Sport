@@ -65,21 +65,42 @@ export const APOIO = {
   balao: { nome: "Balão pendurado", grupo: "decoracao", w: 0.7, d: 0.7, h: 0.7, y: 2.6, alto: true },
 };
 
-/** Os tipos de projeto: as áreas com o peso de cada uma no espaço útil. "eletronicos" são as máquinas. */
+/**
+ * OS MODELOS PRONTOS do gerador: as áreas com o peso de cada uma no espaço útil ("eletronicos" são as
+ * máquinas do site) e o que mais vai junto. `principal`: o brinquedo grande de cada ideia, na ordem --
+ * a primeira ideia sai com o primeiro que couber, a segunda com o seguinte. `bom`: de quantos a quantos
+ * m² o modelo rende. `temas`: a cor de cada ideia, quando a pessoa deixa o programa escolher.
+ */
 export const PROGRAMAS = {
-  completo: { nome: "Tudo junto", sub: "brinquedão, kids, baby, faz de conta e eletrônicos", pesos: { linha: 28, kids: 14, baby: 12, eletronicos: 28 }, faz: ["mercadinho", "oficina", "cozinha"], apoio: ["recepcao", "sapateira"] },
-  brinquedos: { nome: "Kids + baby", sub: "sem máquinas", pesos: { linha: 40, kids: 22, baby: 20 }, faz: ["mercadinho", "oficina", "cozinha", "mesinha"], apoio: ["recepcao", "sapateira", "banco"] },
-  torres: { nome: "Brinquedão grande", sub: "em torres, com eletrônicos", pesos: { brinquedao: 50, eletronicos: 26 }, faz: [], apoio: ["recepcao", "sapateira"] },
-  eletronicos: { nome: "Só eletrônicos", sub: "máquinas nas paredes e em ilhas", pesos: { eletronicos: 85 }, faz: [], apoio: ["recepcao", "totem"] },
-  baby: { nome: "Baby", sub: "0 a 3 anos, tudo baixo", pesos: { baby: 70 }, faz: ["mesinha", "cozinha", "painel_sensorial"], apoio: ["recepcao", "sapateira", "banco"] },
-  radical: { nome: "Radical", sub: "trampolim, ninja e eletrônicos", pesos: { trampolim: 45, ninja: 20, eletronicos: 22 }, faz: [], apoio: ["recepcao", "sapateira", "armario"] },
-  esportivo: { nome: "Esportivo", sub: "campo com gols, brinquedão e eletrônicos", pesos: { campo: 44, esportivo: 18, linha: 14, eletronicos: 18 }, faz: [], apoio: ["recepcao", "sapateira"] },
+  kidplay: { nome: "Kid Play com lojinhas", sub: "lojas de faz de conta embaixo, brincadeira em cima e tobogã", icone: "bi-shop-window", bom: [28, 140], pesos: { principal: 52, eletronicos: 22 }, principal: ["vila"], faz: [], apoio: ["recepcao", "sapateira", "banco"], temas: ["moderno", "cidade", "mar"] },
+  completo: { nome: "Shopping completo", sub: "brinquedão, kids, baby, faz de conta e eletrônicos", icone: "bi-stars", bom: [80, 900], pesos: { principal: 28, kids: 14, baby: 12, eletronicos: 28 }, principal: ["vila", "linha", "brinquedao"], faz: ["mercadinho", "oficina", "cozinha"], apoio: ["recepcao", "sapateira"], temas: ["moderno", "selva", "mar"] },
+  compacto: { nome: "Compacto", sub: "loja pequena ou canto de praça: um brinquedo e poucas máquinas", icone: "bi-aspect-ratio", bom: [16, 55], pesos: { principal: 46, eletronicos: 28 }, principal: ["vila", "linha", "kids"], faz: [], apoio: ["recepcao"], temas: ["moderno", "praia", "doces"] },
+  brinquedos: { nome: "Kids + baby", sub: "só brinquedo, sem máquina", icone: "bi-emoji-smile", bom: [45, 400], pesos: { principal: 40, kids: 22, baby: 20 }, principal: ["vila", "linha", "brinquedao"], faz: ["mercadinho", "oficina", "cozinha", "mesinha"], apoio: ["recepcao", "sapateira", "banco"], temas: ["selva", "mar", "doces"] },
+  buffet: { nome: "Buffet infantil", sub: "brinquedo, baby, máquinas e lugar para os pais", icone: "bi-balloon", bom: [70, 500], pesos: { principal: 32, baby: 14, kids: 10, eletronicos: 18 }, principal: ["vila", "brinquedao", "linha"], faz: ["cozinha", "sorveteria", "mesinha"], apoio: ["recepcao", "sapateira", "mesa", "mesa", "sofa"], temas: ["doces", "moderno", "cidade"] },
+  torres: { nome: "Brinquedão grande", sub: "em torres altas, com eletrônicos", icone: "bi-buildings", bom: [60, 600], pesos: { brinquedao: 50, eletronicos: 26 }, faz: [], apoio: ["recepcao", "sapateira"], temas: ["selva", "cidade", "espaco"] },
+  eletronicos: { nome: "Arcade", sub: "só eletrônicos, nas paredes e em ilhas", icone: "bi-joystick", bom: [20, 900], pesos: { eletronicos: 85 }, faz: [], apoio: ["recepcao", "totem"], temas: ["neon", "espaco", "moderno"] },
+  baby: { nome: "Baby", sub: "de 0 a 3 anos, tudo baixo e macio", icone: "bi-balloon-heart", bom: [14, 120], pesos: { baby: 70 }, faz: ["mesinha", "cozinha", "painel_sensorial"], apoio: ["recepcao", "sapateira", "banco"], temas: ["natural", "doces", "mar"] },
+  radical: { nome: "Radical", sub: "trampolim, ninja e eletrônicos", icone: "bi-lightning-charge", bom: [90, 900], pesos: { trampolim: 45, ninja: 20, eletronicos: 22 }, faz: [], apoio: ["recepcao", "sapateira", "armario"], temas: ["neon", "moderno", "espaco"] },
+  esportivo: { nome: "Esportivo", sub: "campo com gols, brinquedo e eletrônicos", icone: "bi-dribbble", bom: [90, 1200], pesos: { campo: 44, principal: 18, eletronicos: 18 }, principal: ["linha", "esportivo", "vila"], faz: [], apoio: ["recepcao", "sapateira", "banco"], temas: ["cidade", "selva", "moderno"] },
 };
+/** O modelo pronto que mais combina com a sala, na ordem: [chave]. */
+export function modelosPara(m2, pe = 4) {
+  const nota = (p) => (m2 < p.bom[0] ? (p.bom[0] - m2) / p.bom[0] : m2 > p.bom[1] ? (m2 - p.bom[1]) / p.bom[1] : -0.2 + Math.abs(Math.log(m2 / Math.sqrt(p.bom[0] * p.bom[1]))) * 0.05) + (pe < 2.9 && (p.principal || [])[0] === "vila" ? 0.3 : 0);
+  return Object.keys(PROGRAMAS).map((k) => [k, nota(PROGRAMAS[k])]).map((x, i) => [x[0], x[1] < 0 ? -10 + i : x[1]]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+}
+/** O programa da ideia `i`: o brinquedo principal dela no lugar de "principal", só entre os que cabem. */
+function daIdeia(programa, i, catalogo, sala) {
+  if (!programa.principal || !(programa.pesos || {}).principal) return { programa, principal: "" };
+  const W = Math.max(sala.x1 - sala.x0, sala.z1 - sala.z0), D = Math.min(sala.x1 - sala.x0, sala.z1 - sala.z0), cabem = programa.principal.filter((k) => { const a = (catalogo.areas || {})[k]; return a && Math.max(...a.min) <= W && Math.min(...a.min) <= D && (a.pe_direito_minimo || 0) <= sala.pe; });
+  const k = cabem[i % Math.max(1, cabem.length)] || "", pesos = { ...programa.pesos }; if (k) pesos[k] = (pesos[k] || 0) + pesos.principal; delete pesos.principal; return { programa: { ...programa, pesos }, principal: k };
+}
 
 const EPS = 0.012;
 const arred = (v) => Math.round(v * 1000) / 1000;
 const RAD = Math.PI / 180;
 export const metros = (v) => (Math.round(v * 100) / 100).toFixed(2).replace(".", ",");
+/** A área sem casas à toa: "140", "136,5". */
+export const m2 = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
 const limitar = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export function sorteio(semente) {
@@ -615,11 +636,11 @@ function tamanhoDaArea(a, alvo, sala) {
     .map((v, i) => Math.max(i ? Math.min(...a.min) : Math.max(...a.min), Math.round(v * 4) / 4));
 }
 
-/** As máquinas do sortimento: um modelo de cada tipo antes de repetir, as com objeto 3D na frente. */
-function sortimento(catalogo, sala, rnd, evitar) {
+/** As máquinas do sortimento (só as do site; com `so`, só as escolhidas): um modelo de cada tipo antes de repetir, as com objeto 3D na frente. */
+function sortimento(catalogo, sala, rnd, so) {
   const grupos = new Map();
   for (const i of catalogo.itens || []) {
-    if (i.tipo === "grande" || Number(i.medidas[0]) + REGRAS.folgaTeto > sala.pe || evitar.has(String(i.id))) continue;
+    if (i.tipo === "grande" || Number(i.medidas[0]) + REGRAS.folgaTeto > sala.pe || (so && !so.has(String(i.id)))) continue;
     if (!grupos.has(i.desenho)) grupos.set(i.desenho, []);
     grupos.get(i.desenho).push(i);
   }
@@ -657,7 +678,7 @@ function montar(espaco, programa, catalogo, fixos, jeito, semente, f) {
     const [wm, dm] = [Math.max(...a.min), Math.min(...a.min)];
     const q = (v2, minimo) => Math.max(minimo, Math.round(v2 * 4) / 4); // de 25 em 25 cm, nunca abaixo do mínimo
     const op = (programa.opcoes || {})[k] || {};
-    return { a, alvo, o: novaArea(k, q(wm + (w - wm) * f, wm), q(dm + (d - dm) * f, dm), { semente: 1 + Math.floor(rnd() * 9999), ...(op.porte ? { porte: op.porte } : {}), ...(op.sem && op.sem.length ? { sem: op.sem } : {}) }) };
+    return { a, alvo, o: novaArea(k, q(wm + (w - wm) * f, wm), q(dm + (d - dm) * f, dm), { semente: 1 + Math.floor(rnd() * 9999), ...(op.porte ? { porte: op.porte } : {}), ...(op.sem && op.sem.length ? { sem: op.sem } : {}), ...(op.lojas && op.lojas.length ? { lojas: op.lojas } : {}), ...(op.texto ? { texto: op.texto } : {}), ...(op.esporte ? { esporte: op.esporte } : {}) }) };
   }).sort((x, y) => y.o.w * y.o.d - x.o.w * x.o.d);
   // a recepção antes de tudo (é a única que tem de ficar na porta), depois as áreas, o que foi pedido, o sortimento e o resto do apoio
   const apoio = (programa.apoio || []).filter((k) => APOIO[k]);
@@ -675,7 +696,7 @@ function montar(espaco, programa, catalogo, fixos, jeito, semente, f) {
     meta = Math.max(4, util * (pesoE / Math.max(somaPesos, 60)));
     const jaTem = planta.postos.filter((p) => p.o.tipo === "item");
     postas = jaTem.reduce((s, p) => s + 4 * p.zona.hw * p.zona.hd, 0);
-    const fila = sortimento(catalogo, sala, rnd, new Set());
+    const fila = sortimento(catalogo, sala, rnd, programa.so ? new Set(programa.so.map(String)) : null);
     let falhas = 0;
     for (let volta = 0; volta < 3 + Math.floor(sala.area / 300) && postas < meta && falhas < 6; volta++) {
       for (const i of fila) {
@@ -709,13 +730,13 @@ function melhorDe(espaco, programa, catalogo, fixos, jeito, semente) {
 /** Três ideias para o mesmo espaço, da melhor nota para a pior: [{ nome, objetos, fora, nota, numeros, problemas }]. */
 export function projetar(espaco, programa, catalogo, { fixos = [], semente = 1, ideias = 3, aoAndar = null } = {}) {
   if (contornoTorto(espaco.contorno)) return [];
-  const saida = [], vistas = new Set();
+  const saida = [], vistas = new Set(), sala = prepararSala(espaco);
   for (let i = 0; i < ideias; i++) {
-    const jeito = JEITOS[i % JEITOS.length];
+    const jeito = JEITOS[i % JEITOS.length], { programa: prog, principal } = daIdeia(programa, i, catalogo, sala);
     // numa sala apertada, dois jeitos podem cair na mesma planta: tenta outra semente antes de repetir
     let r = null, marca = "";
     for (let t = 0; t < (espaco.contorno.length && saida.length ? 3 : 1); t++) {
-      r = melhorDe(espaco, programa, catalogo, fixos.map((o) => ({ ...o })), jeito, semente * 31 + i * 7 + t * 101);
+      r = melhorDe(espaco, prog, catalogo, fixos.map((o) => ({ ...o })), jeito, semente * 31 + i * 7 + t * 101);
       marca = r.objetos.map((o) => `${o.area || o.ref || o.apoio}|${o.x}|${o.z}`).sort().join(";");
       if (!vistas.has(marca)) break;
     }
@@ -724,7 +745,7 @@ export function projetar(espaco, programa, catalogo, { fixos = [], semente = 1, 
     if (aoAndar) aoAndar((i + 1) / ideias);
     const c = conferir({ espaco, objetos: r.objetos }, catalogo);
     const faltou = r.fora.filter((x) => x.exigido).length;
-    saida.push({ nome: jeito.nome, objetos: r.objetos, fora: r.fora, numeros: c.numeros, problemas: c.problemas, nota: Math.max(0, c.nota - faltou * 12) });
+    saida.push({ nome: principal ? catalogo.areas[principal].nome : jeito.nome, jeito: jeito.nome, principal, tema: (programa.temas || [])[i % Math.max(1, (programa.temas || []).length)] || "", objetos: r.objetos, fora: r.fora, numeros: c.numeros, problemas: c.problemas, nota: Math.max(0, c.nota - faltou * 12) });
   }
   return saida.sort((a, b) => b.nota - a.nota);
 }

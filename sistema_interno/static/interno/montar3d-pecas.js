@@ -72,8 +72,8 @@ export const COM_COR2 = new Set(["plataforma", "piso_eva", "rede"]);
 /* ---------------------------------------------------------------- as peças antigas e as ferramentas
    Os desenhos das peças de sempre (coluna, barra, plataforma...) e as ferramentas que todos usam
    (material com cache, malha com sombra, tubo, a textura da rede). Moram aqui, e não dentro do
-   editor, para o site desenhar o MESMO projeto (o "Monte seu projeto" do cliente, core/static/
-   site/projeto3d/) com o mesmo código do painel. */
+   editor, para o Arquiteto 3D (arquiteto/) e a ficha dos pedidos antigos do site
+   (core/static/site/projeto3d/) desenharem com o mesmo código. */
 export const CATALOGO_BASE = {
   coluna: { nome: "Coluna", d: { altura: 3.5, diametro: 0.12 }, cor: "#2563eb" },
   barra: { nome: "Barra", d: { comprimento: 1.5, diametro: 0.1 }, cor: "#facc15" },
@@ -106,16 +106,17 @@ export function desenhosBase(T, utilidades) {
       c.width = c.height = 64;
       const g = c.getContext("2d");
       g.strokeStyle = "#ffffff";
-      g.lineWidth = 6;
+      g.lineWidth = 7;
       g.strokeRect(0, 0, 64, 64);
       texturaRede = new T.CanvasTexture(c);
       texturaRede.wrapS = texturaRede.wrapT = T.RepeatWrapping;
       texturaRede.colorSpace = T.SRGBColorSpace;
+      texturaRede.anisotropy = 8;
     }
     const tex = texturaRede.clone();
     tex.needsUpdate = true;
     tex.repeat.set(Math.max(1, largura / 0.1), Math.max(1, altura / 0.1));
-    const m = new T.MeshStandardMaterial({ color: cor, map: tex, alphaTest: 0.5, transparent: false, side: T.DoubleSide, roughness: 0.8 });
+    const m = new T.MeshStandardMaterial({ color: cor, map: tex, alphaTest: 0.12, alphaToCoverage: true, transparent: false, side: T.DoubleSide, roughness: 0.8 });
     m.alphaMap = tex;
     return m;
   }

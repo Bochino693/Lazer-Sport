@@ -252,8 +252,8 @@ def _fontes_evento(objeto_id):
 # projeto
 # ----------------------------------------------------------------------
 
-PEDIDOS_3D = Metrica("pedidos_3d", "Pedidos “Monte seu projeto”", "bi-box-seam", ajuda="Espaços montados pelo cliente no site.", so_geral=True)
-FECHADOS_3D = Metrica("fechados_3d", "Pedidos 3D fechados", "bi-patch-check", ajuda="Pedidos do “Monte seu projeto” marcados como fechados (pela data do pedido).", so_geral=True)
+PEDIDOS_3D = Metrica("pedidos_3d", "Pedidos 3D do site (antigos)", "bi-box-seam", ajuda="Espaços que o cliente montava no site; a área saiu do ar em dezembro de 2026.", so_geral=True)
+FECHADOS_3D = Metrica("fechados_3d", "Pedidos 3D fechados", "bi-patch-check", ajuda="Pedidos 3D do site marcados como fechados (pela data do pedido).", so_geral=True)
 NOVOS_PROJETOS = Metrica("novos_projetos", "Projetos cadastrados", "bi-folder-plus", ajuda="Brinquedos projetados cadastrados no painel.", so_geral=True)
 MONTAGENS = Metrica("montagens", "Montagens 3D", "bi-boxes", ajuda="Montagens feitas no laboratório 3D para o projeto.")
 
@@ -657,7 +657,7 @@ def _tipos():
         "projeto": Tipo(
             "projeto", "Projetos", "projeto", (CRIACAO,), [PEDIDOS_3D, FECHADOS_3D, NOVOS_PROJETOS, MONTAGENS], _fontes_projeto, Projetos,
             "pedidos_3d", _nomes(Projetos, "titulo"),
-            avisos=["A página do projeto no site não tem contador de visitas: aqui entram os pedidos do “Monte seu projeto” e as montagens 3D."],
+            avisos=["A página do projeto no site não tem contador de visitas: aqui entram os pedidos 3D antigos do site e as montagens 3D."],
         ),
         "cliente": Tipo(
             "cliente", "Clientes", "cliente", (VENDAS, GESTAO),

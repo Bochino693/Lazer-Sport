@@ -82,6 +82,8 @@ BLOCOS = {
         Item("Lista de montagem", "lista_montagem", "bi-list-ol", "lista_montagem"),
         Item("Acompanhamento", "minha_producao", "bi-list-check", "producao",
              ativo=("producao_ordem_detalhe",), selo="count_producao"),
+        # o projeto aprovado no Arquiteto 3D: o 3D, os processos animados e as pranchas (seção 191)
+        Item("Projetos 3D", "projetos_producao", "bi-rulers", "producao", ativo=("projeto_producao",)),
         Item("Produtos e ficha técnica", "produtos_producao", "bi-diagram-3-fill", "producao"),
         Item("Guias das etapas", "guias_producao", "bi-journal-richtext", "producao"),
         Item("Ordens de produção", "ordens_producao", "bi-hammer", "producao"),
@@ -90,8 +92,9 @@ BLOCOS = {
         Item("Clientes", "clientes_inner", "bi-people-fill", "clientes", selo="count_clientes_incompletos"),
         Item("Orçamentos", "orcamentos_inner", "bi-file-earmark-text-fill", "orcamentos",
              selo="count_orcamentos", selo_zero=True, selo_titulo="Em aberto"),
-        Item("Projetos 3D do site", "pedidos_projeto_3d", "bi-badge-3d-fill", "clientes",
-             ativo=("pedido_projeto_3d",)),
+        # os espaços que a fábrica projeta (seção 191); os pedidos antigos do site abrem por dentro dele
+        Item("Arquiteto 3D", "arquiteto", "bi-badge-3d-fill", "clientes",
+             ativo=("arquiteto_projeto", "pedidos_projeto_3d", "pedido_projeto_3d"), sem_navegacao_suave=True),
         # as assinaturas dos clientes num lugar só, por orçamento e por O.S. (seção 137)
         Item("Assinaturas", "assinaturas_inner", "bi-pen-fill", "assinaturas_menu_comercial"),
         Item("Clientes no mapa", "clientes_admin", "bi-geo-alt-fill", "gestao"),

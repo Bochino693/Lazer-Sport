@@ -47,6 +47,7 @@ const FABRICA = {
   degraus_espuma: ["D", "Degrau de espuma", "chao", "un"], degraus: ["D", "Degraus ninja", "chao", "un"], escada: ["D", "Escada", "brincadeiras", "un"], piso_eva: ["V", "Piso de EVA", "base", "m2"], colchao: ["V", "Colchão", "chao", "m2"], quadra: ["V", "Piso da quadra", "base", "m2"],
   triangulo: ["O", "Obstáculo de espuma", "brincadeiras", "un"], rolo: ["O", "Rolo de espuma", "brincadeiras", "un"], rolos: ["O", "Conjunto de rolos", "brincadeiras", "un"], sacos: ["O", "Sacos de empurrar", "brincadeiras", "un"], pendulos: ["O", "Bolas penduradas", "brincadeiras", "un"],
   campo: ["V", "Piso do campo", "base", "m2"], rede_volei: ["Q", "Rede com postes", "brincadeiras", "un"], gol: ["Q", "Gol com rede", "brincadeiras", "un"], tabela: ["Q", "Tabela de basquete", "brincadeiras", "un"], arco: ["Q", "Portal", "brincadeiras", "un"],
+  loja: ["Y", "Lojinha de faz de conta", "brincadeiras", "un"], painel_arte: ["N", "Painel da frente", "acabamento", "m2"], onda: ["W", "Onda furada", "brincadeiras", "un"], tubo_s: ["S", "Tobogã de tubo em S", "descidas", "un"], teto_rede: ["R", "Rede de teto", "redes", "m2"], fita_led: ["X", "Fita de LED quente", "acabamento", "un"],
   roda: ["W", "Roda de ripas", "brincadeiras", "un"], ondas: ["W", "Ondas de rede", "brincadeiras", "un"], colmeia: ["W", "Colmeia", "brincadeiras", "un"], led: ["X", "Fita de LED", "acabamento", "un"],
 };
 const daFabrica = (tipo) => FABRICA[tipo] || ["Z", tipo.charAt(0).toUpperCase() + tipo.slice(1).replace(/_/g, " "), "brincadeiras", "un"];
@@ -55,6 +56,8 @@ const daFabrica = (tipo) => FABRICA[tipo] || ["Z", tipo.charAt(0).toUpperCase() 
 function medidaDaPeca({ tipo, d }) {
   const c = (v) => Math.round(v * 1000) / 10, t = (v) => String(c(v)).replace(".", ",");
   if (tipo === "toboga") return `Ø ${t(0.76)} · giro de ${t(d.raio * 2)} · altura ${t(d.altura)} · ${br(d.voltas, 1)} volta`;
+  if (tipo === "tubo_s") return `Ø ${t(d.diametro)} · avanço ${t(d.avanco)} · altura ${t(d.altura)}`;
+  if (tipo === "onda") return `${t(d.comprimento)} × ${t(d.largura)}`;
   if (tipo === "escorregador") return `${t(d.comprimento)} × ${t(d.largura)} · altura ${t(d.altura)}`;
   if (tipo === "rampa_rolos") return `${t(d.comprimento)} × ${t(d.largura)} · sobe ${t(d.altura)} · ${d.rolos} rolos`;
   if (d.diametro && d.profundidade) return `Ø ${t(d.diametro)} × ${t(d.profundidade)}`;
@@ -63,11 +66,12 @@ function medidaDaPeca({ tipo, d }) {
   return [l, p, a].filter((v) => v).map(t).join(" × ") + (d.quantidade > 1 ? ` · ${Math.round(d.quantidade)} un` : d.degraus > 1 ? ` · ${d.degraus} degraus` : "");
 }
 const areaDaPeca = ({ tipo, d }) => (tipo === "meio_piso" ? (d.largura * d.profundidade) / 2
-  : (d.largura || d.comprimento || 0) * (["plataforma", "piso_eva", "colchao", "quadra", "campo"].includes(tipo) ? d.profundidade || 0 : d.altura || d.profundidade || 0));
+  : (d.largura || d.comprimento || 0) * (["plataforma", "piso_eva", "colchao", "quadra", "campo", "teto_rede"].includes(tipo) ? d.profundidade || 0 : d.altura || d.profundidade || 0));
 
 /** O retângulo no chão de uma peça ({ x0, x1, z0, z1 }), com o giro dela. */
 function pegada(pc) {
-  const d = pc.d, l = (d.largura ?? d.comprimento ?? d.diametro ?? 0.2) / 2, p = (d.profundidade ?? (pc.tipo === "rampa_rolos" || pc.tipo === "escorregador" ? d.largura : d.espessura) ?? 0.1) / 2;
+  if (pc.tipo === "tubo_s") return { x0: pc.p[0] - pc.d.desvio - pc.d.diametro / 2, x1: pc.p[0] + pc.d.desvio + pc.d.diametro / 2, z0: pc.p[2], z1: pc.p[2] + pc.d.avanco };
+  const d = pc.tipo === "onda" ? { largura: pc.d.comprimento, profundidade: pc.d.largura } : pc.d, l = (d.largura ?? d.comprimento ?? d.diametro ?? 0.2) / 2, p = (d.profundidade ?? (pc.tipo === "rampa_rolos" || pc.tipo === "escorregador" ? d.largura : d.espessura) ?? 0.1) / 2;
   const [hx, hz] = pc.tipo === "rampa_rolos" || pc.tipo === "escorregador" ? [d.comprimento / 2, d.largura / 2] : pc.tipo === "degraus_espuma" ? [(Math.round(d.degraus || 1) * 0.3) / 2, d.largura / 2] : [l, p];
   const c = Math.abs(Math.cos(pc.r * RAD)), s = Math.abs(Math.sin(pc.r * RAD)), ex = hx * c + hz * s, ez = hx * s + hz * c;
   return { x0: pc.p[0] - ex, x1: pc.p[0] + ex, z0: pc.p[2] - ez, z1: pc.p[2] + ez };
@@ -274,7 +278,7 @@ function processos(m) {
     const b = m.barras.filter((x) => x.lance === i);
     if (!b.length) continue;
     const cols = b.filter((x) => x.papel === "coluna" || x.papel === "pe").length, tr = b.length - cols, y = m.lances[i];
-    por("montagem", i === 0 ? "Primeira fiada: bases e travessas de baixo" : cols ? `Travessas e colunas do nível +${br(y)} m` : `Fechamento do topo, nível +${br(y)} m`, {
+    por("montagem", i === 0 ? "Primeira fiada: bases e travessas de baixo" : cols ? `Travessas e colunas do nível +${br(y)} m` : i < total - 1 ? `Travessas do nível +${br(y)} m` : `Fechamento do topo, nível +${br(y)} m`, {
       desenho: "iso", texto: [cols ? `${cols} colunas` : "", tr ? `${tr} travessas` : ""].filter(Boolean).join(" e ") + ".",
       fazer: i === 0 ? ["Pôr as colunas nos pontos marcados, começando pelo eixo de referência.", "Ligar as travessas de baixo sem apertar de vez.", "Esquadrejar o conjunto e só então dar o aperto final."] : [`Encaixar as travessas do nível +${br(y)} m nas conexões, sem o aperto final.`, cols ? "Emendar as colunas de cima, uma torre de cada vez, sempre com duas pessoas." : "Fechar o quadro de cima em toda a volta.", "Conferir o prumo e apertar."],
       conferir: ["Prumo das colunas (até 3 mm por metro).", "Nível das travessas.", i === 0 ? "Diagonais iguais em cada módulo." : "Todas as conexões com o aperto conferido e marcado."], ferramentas: ["Chave da conexão", "Nível de bolha", "Martelo de borracha", ...(i ? ["Escada ou andaime", "Cinto e capacete"] : [])], barras: ids(b) });

@@ -5517,3 +5517,13 @@ class UnidadeMontagem(Prime):
 
     def __str__(self):
         return f"{self.nome} ({self.numero}/{self.de})"
+
+
+# O Arquiteto 3D (LEIA-ME-V10, 191): as tabelas moram num arquivo só delas.
+from .models_arquiteto import (  # noqa: E402,F401
+    ImagemArquiteto,
+    ObjetoCriado,
+    ProcessoFeito,
+    ProjetoArquiteto,
+    RevisaoProjeto,
+)

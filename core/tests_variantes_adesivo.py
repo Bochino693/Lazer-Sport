@@ -348,7 +348,7 @@ class ObjetoNaArenaTests(TestCase):
                 resposta = self.client.get(reverse("brinquedo_detalhe", args=[brinquedo.pk]))
                 self.assertContains(resposta, f'data-modelo="/static/{_glb(chave)}')
 
-    def test_e_uma_maquina_no_monte_seu_projeto(self):
+    def test_e_uma_maquina_no_catalogo_3d(self):
         itens = {i["id"]: i for i in projeto3d.catalogo()["itens"]}
         hockey = itens[f"modelo-{HOCKEY}"]
         self.assertEqual((hockey["tipo"], hockey["desenho"], hockey["medidas"]), ("maquina", "hockey", [0.9, 0.86, 1.51]))
