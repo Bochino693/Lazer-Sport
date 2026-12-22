@@ -6,7 +6,7 @@
 //   mexer       empurrar, girar e jogar longe: a sala continua certa; o que foi liberado para ficar em cima fica onde foi posto
 //   ligacoes    no mundo de bolinhas: o que fica no alto tem por onde subir e descer, e as bocas de uma ligação se encostam
 //   elementos   cada elemento solto na medida dele, e todo brinquedo desmonta e monta igual
-//   nomes       toda peça do mundo tem nome próprio, o que faz, como se brinca e o mecanismo
+//   nomes       toda peça do mundo tem nome próprio, o que faz, como se brinca, o mecanismo e desenho nas pranchas
 //   vida        as bolinhas que caem saem de cima, caem dentro da área e voltam; o relógio parado não mexe em nada
 //   adesivos    adesivo nunca sai da parede nem cai em cima de outro, a não ser o que foi liberado
 import { readFileSync } from "node:fs";
@@ -88,6 +88,7 @@ const PARTES = {
     console.log(voltas, "peças tiradas e devolvidas");
   },
   async nomes() {
+    { const { MUNDO } = await traz("materiais.js"), folha = readFileSync(new URL("axono-mundo.js", D), "utf8"); for (const t of Object.keys(MUNDO)) ok(folha.includes(`case "${t}"`), `${t}: sem desenho próprio nas pranchas`); }
     const W = await traz("mundo.js"), vistos = new Map(); for (const [t, b] of Object.entries(W.BLOCOS_DO_MUNDO)) for (const feitio of ["", ...(b.feitios || [])]) { const v = W.vidaDe({ t, feitio }), nome = `${b.nome}${feitio ? ", " + feitio : ""}`; ok(v && v.nome && v.nome !== t, `${nome}: sem nome próprio`); if (v) for (const q of ["faz", "como", "mecanismo"]) ok(String(v[q] || "").length > 8, `${nome}: falta "${q}"`); if (v && vistos.has(v.nome)) ok(vistos.get(v.nome) === t, `${v.nome}: dois brinquedos diferentes com o mesmo nome`); if (v) vistos.set(v.nome, t); } console.log(vistos.size, "nomes");
   },
   async vida() {

@@ -98,7 +98,7 @@ export const MUNDO = {
   tunel_luz: ["X", "Túnel de luz", "eletrica", "eletrica", (d) => 2 * d.profundidade * d.altura + 2 * d.largura * d.altura - 2 * disco(d.diametro), { esc: 1, partes: 4, prende: "Caixa presa ao piso; luz de emergência com bateria.", dentro: "fita de LED de 24 V atrás de acrílico e quadro de tubo" }],
   arvore_casulos: ["W", "Árvore de casulos", "fibra", "soltos", (d) => cil(0.75, 1) + d.casulos * 2.4, { esc: 1, partes: 5, prende: "Base chumbada no piso; cada casulo com dois pontos de fixação e giro travado.", dentro: "tronco e galhos de tubo de aço, um por casulo" }],
   castelo_redondo: ["G", "Castelo redondo", "fibra", "casca", (d) => cil(d.diametro, d.altura) * 0.85, { esc: 1, partes: 8, prende: "Gomos aparafusados entre si e no quadro de travessas do andar.", dentro: "anel de tubo no piso, no andar e no topo; janelas de policarbonato" }],
-  percurso_cordas: ["R", "Percurso de cordas", "rede", "soltos", (d) => (d.largura + d.profundidade) * 2.2, { esc: 1, partes: 8, prende: "Cada peça pendurada na travessa de cima por abraçadeira e destorcedor.", dentro: "cordas de 16 mm, quatro ilhas de espuma e grampos escondidos" }],
+  percurso_cordas: ["R", "Percurso de cordas", "rede", "soltos", (d) => (d.largura + d.profundidade) * 2.2, { esc: 1, partes: 8, soma: (d) => 4 * Math.PI * 0.43 ** 2 * d.piso * 36 + (4 * Math.hypot(d.largura / 2 - 0.5, d.profundidade / 2 - 0.5, d.bico - d.altura) + d.bico) * 3.2, prende: "Cada peça pendurada na travessa de cima por abraçadeira e destorcedor.", dentro: "cordas de 16 mm, quatro ilhas de espuma, mastro e braços de tubo e grampos escondidos" }],
   trenzinho: ["W", "Trenzinho", "fibra", "soltos", (d) => d.comprimento * (d.largura * 2 + d.altura * 2), { esc: 1, partes: 4, prende: "Base chumbada no piso, com as rodas protegidas.", dentro: "chassi de tubo de aço, piso de espuma e motorredutor das rodas" }],
   camas_petala: ["L", "Camas em pétala", "cama", "soltos", (d) => d.largura * d.profundidade, { esc: 1, prende: "Quadro nivelado no piso, com pés reguláveis.", dentro: "uma cama redonda por pétala e plataforma de espuma" }],
 };
@@ -139,12 +139,12 @@ const DE_SEMPRE = {
 };
 /** Todo peso tem um teto honesto: arredonda para 1 kg até 50 e para 5 kg daí em diante. */
 const redondo = (v) => (v < 1 ? Math.max(0.2, Math.round(v * 10) / 10) : v < 50 ? Math.round(v) : Math.round(v / 5) * 5);
-/** A ficha de uma peça do modelo: { material, nome, esp, como, conferir, prende, dentro, peso, superficie, volume, partes, escultural, novo }. */
+/** A ficha de uma peça do modelo: { material, nome, esp, como, conferir, prende, dentro, peso (com `op.soma`: o que é de outro material), superficie, volume, partes, escultural, novo }. */
 export function fichaDaPeca({ tipo, d, marca, mundo }) {
   let mat, med, op;
   if (mundo) { const c = cadastroDe(tipo, d); mat = c.material; med = c.medida; op = { ...c.op, novo: c.novo }; } else { const s = DE_SEMPRE[(marca || "Z")[0]] || DE_SEMPRE.O; mat = s[0]; med = s[1](d); op = { prende: s[2] }; }
   const M = MATERIAIS[mat], cav = mundo ? cavaletesDe(tipo, d) : 0, dentro = op.esc ? 1.35 : 1; // o quadro por dentro pesa cerca de um terço da casca
-  return { material: mat, nome: M.nome, esp: M.esp, como: M.como, conferir: M.conferir, prende: (op.prende || "") + (cav && tipo !== "pista_boia" ? ` ${cav === 1 ? "Um cavalete de tubo" : `${cav} cavaletes de tubo`} no meio do vão.` : ""), cavaletes: cav, dentro: op.dentro || "", peso: redondo(med * M.kg * dentro), superficie: M.volume ? 0 : med, volume: M.volume ? med : 0, partes: Math.max(1, typeof op.partes === "function" ? op.partes(d) : op.partes || 1), escultural: !!op.esc, novo: !!op.novo };
+  return { material: mat, nome: M.nome, esp: M.esp, como: M.como, conferir: M.conferir, prende: (op.prende || "") + (cav && tipo !== "pista_boia" ? ` ${cav === 1 ? "Um cavalete de tubo" : `${cav} cavaletes de tubo`} no meio do vão.` : ""), cavaletes: cav, dentro: op.dentro || "", peso: redondo(med * M.kg * dentro + (op.soma ? op.soma(d) : 0)), superficie: M.volume ? 0 : med, volume: M.volume ? med : 0, partes: Math.max(1, typeof op.partes === "function" ? op.partes(d) : op.partes || 1), escultural: !!op.esc, novo: !!op.novo };
 }
 /** Quantas bolinhas de 7 cm enchem o mar (umas 3.200 por m³). */
 export const bolinhasDe = (d) => Math.round((d.largura * d.profundidade * d.altura * 3200) / 100) * 100;
