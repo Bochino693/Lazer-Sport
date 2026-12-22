@@ -1,5 +1,6 @@
 // O Arquiteto 3D em Node, sem tela (LEIA-ME-V10, seção 191). uso: node arquiteto.mjs <parte> <catalogo.json>
 //   ideias      as três ideias em várias salas: nada em cima de nada, nada fora, três jeitos diferentes, a mesma pergunta dá a mesma resposta
+//   tetobaixo   debaixo de mezanino (2,40 m) também sai brinquedo de verdade, sem torre, e nada passa do teto
 //   mexer       empurrar, girar e jogar longe: a sala continua certa; o que foi liberado para ficar em cima fica onde foi posto
 //   ligacoes    no mundo de bolinhas: o que fica no alto tem por onde subir e descer, e as bocas de uma ligação se encostam
 //   elementos   cada elemento solto na medida dele, e todo brinquedo desmonta e monta igual
@@ -24,6 +25,16 @@ const PARTES = {
       for (let a = 0; a < 3; a++) for (let b = a + 1; b < 3; b++) if (r.ideias[b]) ok(P.parecidas(r.ideias[a].digital, r.ideias[b].digital) < 0.9, `${onde}: a ideia ${a + 1} e a ${b + 1} são quase a mesma`);
       if (w === 6) ok(JSON.stringify(P.pensar(copia(pedido), cat).ideias.map((i) => i.digital)) === JSON.stringify(r.ideias.map((i) => i.digital)), `${onde}: a mesma pergunta deu outra resposta`);
     }
+  },
+  async tetobaixo() {
+    const P = await traz("pensar.js"), B = await traz("blocos.js"), E = await traz("estruturas.js");
+    for (const [w, d, programa] of [[10, 8, "completo"], [6, 5, "compacto"], [9, 7, "mundo"]]) {
+      const espaco = M.salaRetangular(w, d, 2.4), r = P.pensar({ espaco, programa: { ...M.PROGRAMAS[programa] }, licoes: [], linhas: ["moderno", "padrao", "tematico"], rodada: 0 }, cat), onde = `${w} × ${d} ${programa}, teto de 2,40 m`;
+      ok(r.ideias.length === 3, `${onde}: vieram ${r.ideias.length} ideias`); ok(r.ideias.filter((i) => i.objetos.some((o) => o.tipo === "area")).length >= 2, `${onde}: quase só máquina`);
+      for (const i of r.ideias) { ok(!i.problemas.some((p) => p.nivel === "erro"), `${onde}, ${i.nome}: ${frases(i.problemas)}`); for (const o of i.objetos.filter((q) => q.tipo === "area")) { ok(!(o.blocos || []).some((b) => B.BLOCOS[b.t].alta), `${onde}, ${i.nome}: tem torre`); const e = E.pecasDaArea(o, espaco, i.tema); ok(e.altura <= 2.4, `${onde}, ${i.nome}: ${M.nomeDe(o, cat)} tem ${e.altura.toFixed(2)} m`); } }
+    }
+    const espaco = M.salaRetangular(12, 10, 2.4), teto = (blocos) => M.conferir({ espaco, tema: "mar", objetos: [{ ...M.novaArea("mundo", 7, 6, { nx: 7, nz: 6 }), id: "a", x: 0, z: -1, blocos }] }, cat).problemas.some((p) => p.codigo === "altura"), portal = { t: "portal", x: 3, z: 5, w: 2, d: 1, vira: "frente" };
+    ok(!teto([portal, { t: "cupula", x: 0, z: 0, w: 3, d: 3, vira: "frente" }]), "o mundo só de peças baixas foi recusado no teto baixo"); ok(teto([portal, { t: "pistas", x: 0, z: 0, w: 4, d: 4, vira: "frente" }]), "o escorregador alto passou no teto baixo");
   },
   async mexer() {
     const S = await traz("espaco.js"), salas = [M.salaRetangular(8, 7, 4), M.salaRetangular(13, 10, 4), M.salaEmL(14, 12, 5, 5, 4)], rnd = sorte(77); salas[1].obstaculos = [{ id: "p1", tipo: "pilar", x: 1, z: 0, w: 0.5, d: 0.5, r: 0 }];

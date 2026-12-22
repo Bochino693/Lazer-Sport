@@ -408,7 +408,7 @@ def pensar(pedido: dict, catalogo: dict, licoes=(), aprendizados=(), formatos=()
     `pedido` = a sala, o modelo, as linhas e o que foi recusado, em medidas; `formatos` = os que a equipe ensinou (repertorio.aprendidos).
     """
     linhas = [k for k in regras.LINHAS if k in (pedido.get("linhas") or ())] or list(regras.LINHAS)
-    minimos = "\n".join(f'{k}: pé-direito mínimo {a["pe_direito_minimo"]:g} m' for k, a in catalogo["areas"].items() if a.get("pe_direito_minimo"))
+    minimos = "\n".join(f'{k}: pé-direito mínimo {a["pe_direito_minimo"]:g} m' + (f' (só com peças baixas, {a["pe_direito_baixo"]:g} m)' if a.get("pe_direito_baixo") else "") for k, a in catalogo["areas"].items() if a.get("pe_direito_minimo"))
     fixo = (
         _QUEM + _PENSAR
         + f"\nTEMAS: {_pares(regras.TEMAS)}\nFAZ DE CONTA E PEQUENOS: {_pares(regras.APOIO)}\nPEDIDOS DOS BLOCOS: {', '.join(regras.PEDIDOS_DOS_BLOCOS)}\nPEDIDOS DO PARQUE: {', '.join(regras.PEDIDOS_DO_PARQUE)}"

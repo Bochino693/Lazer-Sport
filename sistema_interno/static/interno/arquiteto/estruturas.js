@@ -5,7 +5,7 @@
    deixa o projeto aprovado refazer as peças iguais na fábrica.
    ====================================================================== */
 import { gerar, paletaDaCor } from "../montar3d-gerador.js";
-import { DA_CASA, TEMAS, coresDaCasa } from "./casa.js";
+import { DA_CASA, TEMAS, coresDaCasa, paletaDoTema } from "./casa.js";
 import { modeloDaEstrutura, CRITERIOS } from "./execucao.js";
 import { nomeDe } from "./motor.js";
 import { vestida } from "./peles.js";
@@ -19,7 +19,7 @@ export function pecasDaArea(o, espaco, tema) {
   let e;
   if (DA_CASA[o.area]) e = DA_CASA[o.area](o.w, o.d, pe - 0.02, o.semente || 1, { cores: coresDaCasa(t, o.cor, paletaDaCor), sem: o.sem, esporte: o.esporte, tela: o.tela, piso: o.piso, piso2: o.piso2, lojas: o.lojas, texto: o.texto, lado: o.lado, blocos: o.blocos, nx: o.nx, nz: o.nz, alto: o.alto, andar: o.andar, base: o.base });
   else {
-    e = gerar(o.area, { largura: o.w, profundidade: o.d, altura: pe }, cor, o.semente || 1, { estilo: o.estilo || TEMAS[t].estilo || "colorido", porte: o.porte, sem: o.sem });
+    e = gerar(o.area, { largura: o.w, profundidade: o.d, altura: pe }, cor, o.semente || 1, { estilo: o.estilo || TEMAS[t].estilo || "colorido", porte: o.porte, sem: o.sem, paleta: !o.cor || o.cor === TEMAS[t].cor ? paletaDoTema(t) : null });
     e = { ...e, modulos: e.modulos || [], altura: Math.max(0.3, ...e.pecas.map((p) => (p.p[1] || 0) + (p.d.altura || 0))) };
   }
   if (o.pele) e = vestida(e, o, { pe, cores: coresDaCasa(t, o.cor, paletaDaCor), semente: o.semente || 1 }); // a fachada escultural, por fora

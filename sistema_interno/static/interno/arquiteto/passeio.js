@@ -103,6 +103,8 @@ function chegada(chao, doc) {
 }
 /** Os brinquedos altos sem janela: de dentro não se vê nada, então a parada é do lado de fora. */
 const FECHADOS = new Set(["robo"]);
+/** O que é chato e tem frente: de lado só se vê a beira, então a parada é diante da tela. */
+const COM_FRENTE = new Set(["telao"]);
 /** O que se visita dentro de um mundo ou de um parque: [{ nome, faz, x, z, y, alvo, vai: "piso" | "sobe" | "desce", pausa }] a partir da entrada. */
 function visitaPorDentro(o, a, chao, maximo) {
   const { est, porta } = a, M = est.modulos, g = (o.r || 0) * RAD, sala = (x, z) => [o.x + x * Math.cos(g) + z * Math.sin(g), o.z - x * Math.sin(g) + z * Math.cos(g)], meio = (i) => sala(metade(M[i].x0, M[i].x1), metade(M[i].z0, M[i].z1)), topoDe = (i) => M[i].topo || 1, l = [], feitos = new Set();
@@ -114,7 +116,8 @@ function visitaPorDentro(o, a, chao, maximo) {
   const vista = (i, de, y) => {
     const m = M[i], w = m.x1 - m.x0, d = m.z1 - m.z0, cx = metade(m.x0, m.x1), cz = metade(m.z0, m.z1), pontos = []; let melhor = null;
     if (FECHADOS.has(m.tipo)) { const r0 = rostoDe(i); for (const a of [0, 20, -20, 40, -40, ...(deLado.has(i) ? [60, -60, 90, -90] : [])]) for (const r of [3.8, 3.2, 2.7]) pontos.push([cx + Math.sin((r0 + a) * RAD) * r, cz + Math.cos((r0 + a) * RAD) * r, Math.abs(a) / 14 + (3.8 - r)]); }
-    else { const f = Math.min(2.4, Math.max(0.9, topoDe(i) * 0.55)); for (const [dx, dz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) for (const k of [1, 0.7, 0.45]) pontos.push([cx + dx * (w / 2 + f * k), cz + dz * (d / 2 + f * k), (dz === 1 ? 0 : 0.6) + (1 - k) * 2]); }
+    else if (COM_FRENTE.has(m.tipo)) { const r0 = rostoDe(i); for (const a of [0, 15, -15, 30, -30, 45, -45, 60, -60]) for (const r of [2.8, 2.3, 3.4, 1.8]) pontos.push([cx + Math.sin((r0 + a) * RAD) * r, cz + Math.cos((r0 + a) * RAD) * r, Math.abs(a) / 12 + Math.abs(2.8 - r)]); }
+    if (!pontos.length) { const f = Math.min(2.4, Math.max(0.9, topoDe(i) * 0.55)); for (const [dx, dz] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) for (const k of [1, 0.7, 0.45]) pontos.push([cx + dx * (w / 2 + f * k), cz + dz * (d / 2 + f * k), (dz === 1 ? 0 : 0.6) + (1 - k) * 2]); }
     for (const [lx0, lz0, pena] of pontos) { const [x, z] = sala(lx0, lz0), v = chao.noPerto(x, z, y); if (v < 0) continue; const q = chao.no(v), [a1, b1] = chao.ponto(q.n), erro = Math.hypot(a1 - x, b1 - z), ex = a1 - o.x, ez = b1 - o.z, [lx, lz] = [ex * Math.cos(g) - ez * Math.sin(g), ex * Math.sin(g) + ez * Math.cos(g)]; if (erro > 0.7 || (FECHADOS.has(m.tipo) && !deLado.has(i) && Math.hypot(lx - cx, lz - cz) < 2.8) || Math.abs(q.y - y) > 0.3 || Math.abs(lx) > o.w / 2 - 0.4 || Math.abs(lz) > o.d / 2 - 0.4) continue; const nota = erro * 3 + Math.hypot(a1 - de[0], b1 - de[1]) * (FECHADOS.has(m.tipo) ? 0.05 : 0.3) + pena; if (!melhor || nota < melhor.nota) melhor = { nota, v }; }
     return melhor ? melhor.v : -1;
   };

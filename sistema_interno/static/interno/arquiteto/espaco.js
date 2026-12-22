@@ -14,7 +14,7 @@
      vaos(doc, cat)              os vãos livres da sala, do maior para o menor
      sugerir(doc, cat, op)       o que cabe bem neles, já no lugar certo
    ====================================================================== */
-import { APOIO, REGRAS, batem, cabeNaSala, conferir, corpos, dentroDoContorno, impede, itemDe, nomeDe, novaArea, novoApoio, novoItem, novoMundo, novoParque, novosBlocos, prepararSala, sobrepoe, testador, zonaDe } from "./motor.js";
+import { APOIO, REGRAS, batem, cabeNaSala, conferir, corpos, dentroDoContorno, impede, itemDe, nomeDe, novaArea, novoApoio, novoItem, novoMundo, novoParque, novosBlocos, peDe, prepararSala, sobrepoe, testador, zonaDe } from "./motor.js";
 import { MODELOS_DE_BLOCOS, modulosEm, usarModelo, vaoDe } from "./blocos.js";
 import { ELEMENTOS, blocoDoConjunto, comoElemento, desempacotar, lugarPelaMedida, medidaDoElemento, novoElemento, soltarBloco } from "./elementos.js";
 
@@ -38,7 +38,7 @@ export function quemPode(doc, antes, catalogo) {
 }
 /** O teto: { k: "teto", alto | pede } quando a coisa não cabe em pé onde está, ou null. */
 export function noTeto(o, catalogo, sala) {
-  if (o.tipo === "peca") return null; if (o.tipo === "area") { const a = (catalogo.areas || {})[o.area]; return a && sala.pe < a.pe_direito_minimo ? { k: "teto", pede: a.pe_direito_minimo } : null; }
+  if (o.tipo === "peca") return null; if (o.tipo === "area") { const a = (catalogo.areas || {})[o.area]; return a && sala.pe < peDe(a, o) ? { k: "teto", pede: peDe(a, o) } : null; }
   const alto = a3((o.y || 0) + (o.h || 0)); return alto + (o.tipo === "item" ? REGRAS.folgaTeto : 0) > sala.pe + 0.001 ? { k: "teto", alto } : null;
 }
 /** Só continua liberado o que está mesmo em cima de outro do mesmo lote (a cópia, o conjunto guardado). */
@@ -156,7 +156,7 @@ export function sugerir(doc, catalogo, { vao = null, fora = [], conjuntos = [], 
   const maior = Math.max(alvo.w, alvo.d), menor = Math.min(alvo.w, alvo.d), cands = [], L = (v, a, b) => Math.max(a, Math.min(b, v));
   // as áreas, do tamanho do vão (entre o mínimo e o máximo de cada uma)
   for (const [k, a] of Object.entries(catalogo.areas)) {
-    if (pe < a.pe_direito_minimo || (pode && !pode.areas.has(k)) || !porTipo.brinquedos) continue; const max = a.max_principal || a.max, [M1, M2] = [Math.max(...max), Math.min(...max)], [m1, m2] = [Math.max(...a.min), Math.min(...a.min)], [i1, i2] = [Math.max(...a.ideal), Math.min(...a.ideal)]; if (m1 > maior + 0.3 || m2 > menor + 0.3) continue; const q = (v) => Math.floor(v * 4) / 4, w = q(L(maior - 0.4, m1, Math.min(M1, Math.max(i1, maior * 0.85)))), d = q(L(menor - 1, m2, Math.min(M2, Math.max(i2, menor * 0.7))));
+    if (pe < peDe(a) || (pode && !pode.areas.has(k)) || !porTipo.brinquedos) continue; const max = a.max_principal || a.max, [M1, M2] = [Math.max(...max), Math.min(...max)], [m1, m2] = [Math.max(...a.min), Math.min(...a.min)], [i1, i2] = [Math.max(...a.ideal), Math.min(...a.ideal)]; if (m1 > maior + 0.3 || m2 > menor + 0.3) continue; const q = (v) => Math.floor(v * 4) / 4, w = q(L(maior - 0.4, m1, Math.min(M1, Math.max(i1, maior * 0.85)))), d = q(L(menor - 1, m2, Math.min(M2, Math.max(i2, menor * 0.7))));
     if (k === "blocos") cands.push(["brinquedos", novosBlocos(blocosComMedida(L(w, 3.3, 16)), blocosComMedida(L(d, 1.15, 4.4)), pe, 7)]); else if (k === "mundo") cands.push(["brinquedos", novoMundo(L(w, 5, 16), L(d, 5, 12), pe, 7)]); else if (k === "parque") cands.push(["brinquedos", novoParque(blocosComMedida(L(w, 6, 24), "parque"), blocosComMedida(L(d, 6, 24), "parque"), pe, 7, { rede: true })]); else cands.push(["brinquedos", novaArea(k, w, d, { semente: 7 })]);
   }
   if (porTipo.brinquedos && !pode) for (const [k, m] of Object.entries(MODELOS_DE_BLOCOS)) { if (Math.max(m.w, m.d) > maior + 0.3 || Math.min(m.w, m.d) > menor + 0.3) continue; const o = usarModelo(novaArea("blocos", 4, 2, { semente: 7 }), k); if ((o.alto || 0) > pe - 0.05) continue; cands.push(["brinquedos", { ...o, nome: m.nome, inteiro: true }]); }

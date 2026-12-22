@@ -171,6 +171,17 @@ export function criarLojas(T, h) {
     // a placa
     const wp = w * 0.9, z = zf + 0.03, pl = malha(new T.PlaneGeometry(wp, aPlaca), placa(op.texto || L.nome, L.placa, L.simbolo, wp, aPlaca)); pl.position.set(0, a - aPlaca / 2, z); pl.castShadow = false; g.push(pl); cx(0, a - aPlaca * 0.8, z - 0.03, wp * 0.8, aPlaca * 0.6, 0.045, L.placa);
     if (!op.soFrente) for (const s of [-1, 1]) cx(s * (w / 2 - e / 2), yT - 0.02, 0, e, 0.04, d, L.corpo);
+    // solta no salão, ela é vista por trás e de lado: as costas e as laterais também são da loja
+    if (!op.soFrente) {
+      const costas = (l, al, nome) => cartaz(["costas", tipo, L.corpo, op.texto || "", l.toFixed(2), al.toFixed(2), nome].join("|"), l, al, (g, W, H) => {
+        const n = Math.max(5, Math.round(l / 0.16) | 1), f = W / n, y = H * 0.13, r = Math.min(W * 0.33, H * 0.2); g.fillStyle = L.corpo; g.fillRect(0, 0, W, H);
+        g.fillStyle = L.placa; g.globalAlpha = 0.22; g.fillRect(0, H * 0.8, W, H * 0.2); g.globalAlpha = 1; g.fillStyle = "#fffdf6"; g.fillRect(0, H * 0.795, W, H * 0.012);
+        for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? "#fff8ec" : L.toldo; g.fillRect(i * f, 0, f + 1, y); g.beginPath(); g.arc((i + 0.5) * f, y, f / 2, 0, Math.PI); g.fill(); }
+        g.fillStyle = "#fffdf6"; g.beginPath(); g.arc(W / 2, H * 0.46, r, 0, 7); g.fill(); g.fillStyle = g.strokeStyle = L.placa; g.lineJoin = g.lineCap = "round"; (SIMBOLOS[L.simbolo] || SIMBOLOS.carrinho)(g, W / 2, H * 0.46, r * 1.25);
+        if (nome) { let t = H * 0.075; g.textAlign = "center"; g.textBaseline = "middle"; for (; t > 8; t -= 2) { g.font = `800 ${t}px "Trebuchet MS", "Segoe UI", Arial, sans-serif`; if (g.measureText(nome).width < W * 0.86) break; } g.fillStyle = "#fffdf6"; g.shadowColor = "rgba(0,0,0,.4)"; g.shadowBlur = t * 0.12; g.fillText(nome, W / 2, H * 0.73); g.shadowBlur = 0; }
+      });
+      qd(0, yT / 2, -d / 2 - 0.004, w - 0.01, yT - 0.01, costas(w, yT, op.texto || L.nome), Math.PI); for (const s of [-1, 1]) qd(s * (w / 2 + 0.004), yT / 2, 0, d - 0.01, yT - 0.01, costas(d, yT, ""), (s * Math.PI) / 2);
+    }
     return g;
   }
   return { loja, placa, cartaz };

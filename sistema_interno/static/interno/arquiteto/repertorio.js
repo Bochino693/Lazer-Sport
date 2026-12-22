@@ -41,7 +41,7 @@ export function publicoDe(P) {
   return tem("trampolim") || tem("ninja") || tem("parque") || (tem("principal") && (P.principal || []).length && P.principal.every((k) => k === "parque")) ? "pulo" : "familia";
 }
 /** O formato funciona nesta sala? `cabe(area)`: se a área cabe pela medida dela. */
-export const servePara = (f, s) => s.area >= f.m2[0] && s.area <= f.m2[1] && s.lado >= f.lado && s.pe >= f.pe && f.para.includes(s.publico) && (!f.principal || s.cabe(f.principal)) && !(s.nao || []).includes(f.principal) && !(s.semGrande && GRANDES.includes(f.principal));
+export const servePara = (f, s) => s.area >= f.m2[0] && s.area <= f.m2[1] && s.lado >= f.lado && s.pe >= f.pe && s.pe <= (f.pe_max || 99) && f.para.includes(s.publico) && (!f.principal || s.cabe(f.principal)) && !(s.nao || []).includes(f.principal) && !(s.semGrande && GRANDES.includes(f.principal));
 /**
  * Os formatos da linha para esta sala, do que mais combina para o que menos combina. A mesma pergunta dá a mesma ordem; a
  * rodada nova começa de onde a outra parou. `s` = { linha, publico, area, lado, pe, cabe, nao, semGrande, tema, rodada,

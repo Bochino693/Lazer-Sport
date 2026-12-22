@@ -32,6 +32,7 @@ AREAS_DA_CASA = {
         "nome": "Mundo de bolinhas", "sub": "Casas em cúpula, cápsulas, nave, robô, vulcão, barco, tubo em S e pistas num mar de bolinhas, em módulos de 1 m.",
         "icone": "bi-stars", "min": (5.0, 5.0), "min_elemento": (0.86, 0.86), "ideal": (11.0, 8.0), "max": (26.0, 20.0),
         "seguranca": 0.0, "uso": {"frente": 1.2, "tras": 0.02, "lados": 0.05}, "pe_direito_minimo": 2.6,
+        "pe_direito_baixo": 2.3,  # só com peças baixas (casinha, túnel, areia, camas): sem torre, a brincadeira cabe debaixo de um mezanino
     },
     "vila": {
         "nome": "Kid Play com lojinhas", "sub": "Lojas de faz de conta no térreo, andar de brincar em cima, subida de ondas e tobogã de tubo.",

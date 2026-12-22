@@ -898,7 +898,8 @@ const MONTADORES = { brinquedao, esportivo, ninja, trampolim, baby };
  * `medidas`: { largura, profundidade, altura } do espaço (m). `semente`: muda a ideia.
  * `opcoes`: { estilo: "colorido" | "neon" | "selva", aprendido: { modulo, nivel },
  *            porte: "compacto" | "medio" | "grande" (o maior que cabe, se vazio),
- *            sem: [componentes que o cliente tirou] } -- ver PORTES.
+ *            sem: [componentes que o cliente tirou],
+ *            paleta: as cores prontas de cada papel, no lugar das que sairiam da cor raiz } -- ver PORTES.
  */
 export function gerar(tipo, medidas, cor, semente = 1, opcoes = {}) {
   if (!MONTADORES[tipo]) tipo = "brinquedao";
@@ -907,7 +908,7 @@ export function gerar(tipo, medidas, cor, semente = 1, opcoes = {}) {
   const D = Math.max(2, Math.min(40, Number(medidas.profundidade) || PROJETOS[tipo].medidas.profundidade));
   const H = Math.max(2, Math.min(12, Number(medidas.altura) || PROJETOS[tipo].medidas.altura));
   const estilo = ESTILOS[opcoes.estilo] ? opcoes.estilo : "colorido";
-  const paleta = paletaDaCor(cor, estilo);
+  const paleta = { ...paletaDaCor(cor, estilo), ...(opcoes.paleta || {}) };
   const P = new Projeto(paleta);
   const regras = montar(P, W, D, H, sorteio(semente * 2654435761), {
     estilo, aprendido: opcoes.aprendido || {}, porte: opcoes.porte || "", sem: opcoes.sem || [],

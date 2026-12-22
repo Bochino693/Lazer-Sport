@@ -13,7 +13,7 @@ from pathlib import Path
 
 from django.test import SimpleTestCase
 
-from .arquiteto import regras
+from .arquiteto import regras, repertorio
 
 RAIZ = Path(__file__).resolve().parent
 MAQUINAS = (
@@ -30,7 +30,7 @@ def catalogo_de_teste():
     areas = regras._areas()
     for area in areas.values():
         area.setdefault("portes", [])
-    return {"areas": areas, "componentes": {}, "fixos": [], "itens": itens}
+    return {"areas": areas, "componentes": {}, "fixos": [], "itens": itens, "repertorio": repertorio.para_tela()}
 
 
 class ArquitetoEmNodeTests(SimpleTestCase):
@@ -51,6 +51,9 @@ class ArquitetoEmNodeTests(SimpleTestCase):
 
     def test_as_tres_ideias_nao_poem_nada_em_cima_de_nada(self):
         self.rodar("ideias")
+
+    def test_teto_baixo_tambem_tem_brinquedo(self):
+        self.rodar("tetobaixo")
 
     def test_mexer_nunca_estraga_a_sala(self):
         self.rodar("mexer")

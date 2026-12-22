@@ -25,7 +25,7 @@ import { mural, claridade, mistura } from "./murais.js";
 import { desenharPiso, livreNoChao } from "./piso.js";
 import { criarTeto } from "./teto.js";
 import { criarReceitas, BIBLIOTECA, conferirReceita } from "./receitas.js";
-import { TEMAS } from "./casa.js";
+import { TEMAS, corDoMovel } from "./casa.js";
 import { prepararSala, itemDe, APOIO } from "./motor.js";
 import { desenhosBase, desenhosExtra } from "../montar3d-pecas.js";
 import { maquina3d } from "./maquinas3d.js";
@@ -157,7 +157,7 @@ export function criarCena(T, extras) {
     let dentro = new T.Group();
     if (o.tipo === "area") { const e = pecasDaArea(o, doc.espaco, doc.tema); for (const pc of e.pecas) dentro.add(desenharPeca(pc)); o.h = Math.round(e.altura * 1000) / 1000; } else if (o.tipo === "peca") dentro.add(desenharPeca({ ...o.peca, p: [0, 0, 0], r: 0, cor: o.cor || o.peca.cor }));
     else if (o.tipo === "apoio" && o.apoio === "jipe") { const m = maquina3d(T, h, { id: "jipe", nome: "Simulador de jipe", medidas: [o.h, o.w, o.d] }); dentro.add(m); g.userData.espera = m.userData.espera.then(() => { if (extras.aoMudar) extras.aoMudar(); }); }
-    else if (o.tipo === "apoio") for (const m of apoio(o.apoio, o.w, o.h, o.d, { cor: o.cor, texto: o.texto })) dentro.add(m);
+    else if (o.tipo === "apoio") for (const m of apoio(o.apoio, o.w, o.h, o.d, { cor: o.cor || corDoMovel(o.apoio, o.tema || doc.tema), texto: o.texto })) dentro.add(m);
     else if (o.tipo === "criado") { const r = conferirReceita(daReceita(o.receita)); if (r) for (const m of receita(r, o.w, o.h, o.d)) dentro.add(m); else { const m = h.malha(h.caixa(o.w, o.h, o.d), h.material("#94a3b8")); m.position.y = o.h / 2; dentro.add(m); } } else {
       const i = itemDe(o.ref, catalogo) || {};
       const url = o.modelo || i.modelo, feita = url ? null : maquina3d(T, h, i, { adesivo: o.adesivo, w: o.w, d: o.d, h: o.h });

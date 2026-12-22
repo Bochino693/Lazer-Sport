@@ -46,7 +46,7 @@ COMPOSICAO = (
 
 def _f(chave, nome, linha, tema, m2, porque, regras_, **mais):
     return {
-        "chave": chave, "nome": nome, "linha": linha, "tema": tema, "ceu": "", "base": "", "m2": list(m2), "lado": 4.0, "pe": 2.6, "para": ["familia"],
+        "chave": chave, "nome": nome, "linha": linha, "tema": tema, "ceu": "", "base": "", "m2": list(m2), "lado": 4.0, "pe": 2.6, "pe_max": 0, "para": ["familia"],
         "principal": "", "pesos": {}, "mundo": [], "feitios": {}, "blocos": [], "parque": [], "lojas": [], "soltos": [], "pele": {}, "esporte": "",
         "maquinas": [], "faz": [], "apoio": [], "regras": list(regras_), "porque": porque, "percurso": "", "conta": [], **mais,
     }
@@ -312,6 +312,48 @@ FORMATOS = [
        ("O brinquedo com a lona na parede do fundo.", "A montaria na frente: é a bilheteria."), ceu="estrelas", lado=4.0,
        principal="linha", pesos={"linha": 46, "eletronicos": 22}, pele={"linha": "circo", "vila": "circo", "blocos": "circo"}, soltos=[["bicho", ""], ["bolao", "pontas"]], maquinas=["montaria", "carrossel"],
        percurso="Monta na bilheteria, sobe na lona, passa pelos rolos e desce no tobogã, dentro das bolinhas.", conta=["linha"]),
+    # ------------------------------------------------------------------ TETO BAIXO: debaixo de mezanino, tudo acontece na altura da criança
+    _f("lagoa_de_luz", "Lagoa de luz", "moderno", "galaxia", (40, 900), "O teto é baixo, então a luz desce até as bolinhas: túnel aceso, ninhos e um chafariz no meio.",
+       ("O túnel de luz na entrada do mar, para atravessar logo de cara.", "Nada de torre: o que sobe aqui é a bolinha, no chafariz.", "Céu de estrelas para o teto sumir."), ceu="estrelas", lado=5.6, pe=2.3, pe_max=2.75,
+       principal="mundo", pesos={"mundo": 54, "eletronicos": 18}, mundo=["laser", "cupula", "petala", "chafariz", "telao", "casulos"], feitios={"laser": "estrelado", "cupula": "bicho", "casulos": "lanterna", "portal": "luzes"}, maquinas=["fliperama", "basquete"],
+       percurso="Entra pelo portal aceso, atravessa o túnel de estrelas, pula de cama em cama até o chafariz e acerta o telão.", conta=["laser", "chafariz"]),
+    _f("rua_pintada", "Rua pintada", "padrao", "cidade", (28, 700), "A rua vai no chão e liga tudo: o trenzinho, as lojinhas e a ilha dos pequenos. Com teto baixo, quem anda é a criança.",
+       ("A rua pintada passa na frente de cada porta.", "As lojinhas de um lado, a ilha macia do outro.", "Banco dos pais na esquina, com vista para tudo."), lado=4.4, pe=2.4, pe_max=2.75,
+       principal="kids", pesos={"kids": 38, "eletronicos": 22}, soltos=[["trem", "bonde"], ["giro", ""], ["bolao", "pontas"]], faz=["mercadinho", "oficina", "petshop"], maquinas=["montaria", "hockey"], apoio=["banco"],
+       percurso="Pega o trem na primeira esquina, desce no mercadinho, passa pela oficina e termina escalando a ilha macia.", conta=["trem", "kids"]),
+    _f("quintal_molhado", "Quintal depois da chuva", "tematico", "natural", (40, 600), "Choveu e o quintal virou lagoa: a lagarta saiu, a casa de cogumelo abriu a porta e a areia está boa de cavar.",
+       ("A casa de cogumelo no fundo e a lagarta no caminho até ela.", "A areia num canto, longe do portal.", "O guarda-sol só onde o teto deixa."), ceu="nuvens", lado=5.6, pe=2.3, pe_max=2.75, para=["familia", "baby"],
+       principal="mundo", pesos={"mundo": 54, "baby": 12, "eletronicos": 12}, mundo=["cupula", "areia", "bicho", "casulos", "bolao", "petala"], feitios={"cupula": "cogumelo", "casulos": "gota", "bolao": "orelhas", "portal": "flor"}, maquinas=["montaria"], faz=["pufes"], apoio=["banco"],
+       percurso="Passa pelo arco de flores, monta na lagarta, se esconde na casa de cogumelo, balança no ninho e vai cavar na areia.", conta=["cupula", "areia"]),
+    _f("esquina_acesa", "Esquina acesa", "moderno", "menta", (14, 66), "Uma casinha redonda, um túnel de luz e a bola gigante: três paradas acesas numa loja de teto baixo.",
+       ("A casinha no canto do fundo, com a porta para quem entra.", "O túnel atravessado no meio do caminho.", "As máquinas numa parede só."), ceu="estrelas", lado=3.2, pe=2.3, pe_max=2.75, para=["familia", "baby"],
+       principal="", pesos={"eletronicos": 26}, soltos=[["cupula", "babado"], ["laser", "arcoiris"], ["bolao", "orelhas"], ["carrossel", "xicaras"]], maquinas=["fliperama", "montaria"], mundo=["cupula", "laser", "bolao"],
+       feitios={"cupula": "babado", "laser": "arcoiris", "bolao": "orelhas", "portal": "luzes"}, percurso="Atravessa o túnel do arco-íris, entra na casinha, espia pela janela e sai empurrando a bola gigante.", conta=["cupula", "laser"]),
+    _f("acampamento", "Acampamento de sala", "tematico", "natural", (14, 66), "Barraca, lanternas penduradas e uma lagarta de estimação: acampar na loja, com teto baixo e tudo.",
+       ("A casa de cogumelo é a barraca, no canto do fundo.", "Os ninhos de lanterna do lado dela.", "A lagarta na frente, na altura dos pequenos."), ceu="estrelas", lado=3.2, pe=2.3, pe_max=2.75, para=["familia", "baby"],
+       principal="", pesos={"eletronicos": 24}, soltos=[["cupula", "cogumelo"], ["casulos", "lanterna"], ["bicho", ""], ["areia", ""]], maquinas=["montaria", "tiro"], faz=["pufes"], mundo=["cupula", "casulos", "bicho"],
+       feitios={"cupula": "cogumelo", "casulos": "lanterna", "portal": "flor"}, percurso="Monta na lagarta, balança na lanterna, entra na barraca de cogumelo e conta história no pufe.", conta=["cupula", "casulos"]),
+    # ------------------------------------------------------------------ o que as salas chinesas de 36 a 70 m² ensinaram, e três composições grandes
+    _f("nuvem_de_redes", "Nuvem de redes", "moderno", "menta", (72, 640), "Uma rede presa por cima das bolinhas faz um andar inteiro no ar: quem está embaixo vê os pés de quem passa.",
+       ("A rede no meio, esticada entre as torres.", "As travessias de corda de um lado, a torre redonda do outro.", "Embaixo da rede só bolinha: nada duro."), ceu="nuvens", lado=6.8, pe=2.9,
+       principal="mundo", pesos={"mundo": 60, "eletronicos": 12}, mundo=["tambor", "teia", "cordas", "bolao", "doce"], feitios={"tambor": "cristal", "teia": "doces", "cordas": "bolinhas", "bolao": "pontas", "portal": "leque"}, maquinas=["basquete", "simulador"],
+       percurso="Vence as cordas de ilha em ilha, sobe na rede, atravessa por cima das bolinhas e desce por dentro da torre redonda.", conta=["teia", "cordas"]),
+    _f("duas_torres", "Parque das duas torres", "moderno", "pop", (110, 900), "Duas torres, uma de cada lado, e a passagem no ar entre elas: embaixo rodam o carrossel e o trenzinho, como num parque que chegou à cidade.",
+       ("As torres nas pontas do fundo e a passagem acesa no meio.", "As pistas viradas para a frente, dentro das bolinhas.", "Areia e carrossel baixos, na frente."), ceu="nuvens", lado=8.0, pe=2.9,
+       principal="mundo", pesos={"mundo": 58, "eletronicos": 14}, mundo=["capsula", "tambor", "areia", "carrossel", "trem", "telao"], feitios={"tambor": "listrado", "capsula": "xadrez", "carrossel": "lona", "trem": "maria", "portal": "monstro"}, maquinas=["carrossel", "basquete"], faz=["sorveteria"], apoio=["mesa"],
+       percurso="Sobe na cápsula, atravessa no alto até a torre redonda, desce girando nas bolinhas, dá uma volta no carrossel e cava na areia.", conta=["tambor", "capsula", "carrossel"]),
+    _f("pista_digital", "Pista digital", "moderno", "faisca", (150, 2600), "Tudo é placar: as camas acendem, o túnel cronometra e a parede de escalar mostra quem foi mais longe.",
+       ("As camas no meio, as provas em volta, como uma pista.", "O túnel de luz é a largada.", "As máquinas de esporte na saída, para a revanche."), ceu="estrelas", lado=9.0, pe=3.2, para=["pulo", "esporte"],
+       principal="parque", pesos={"parque": 54, "eletronicos": 20}, parque=["camas", "ninja", "escalada", "wipeout", "basquete", "equilibrio"], soltos=[["laser", "laser"]], maquinas=["basquete", "hockey", "simulador"], apoio=["banco"],
+       percurso="Larga pelo túnel de luz, salta as camas, vence a trave e o ninja, escala e fecha na revanche do basquete.", conta=["parque", "laser"]),
+    _f("telhado_dos_gatos", "Telhado dos gatos", "tematico", "uva", (36, 120), "À noite os gatos tomam o telhado: olhos acesos na casa redonda, bolas de lã no chão e uma pista para fugir rolando.",
+       ("A casa de olhos num canto e a pista no outro, as duas no fundo.", "As bolas de lã soltas no meio."), ceu="estrelas", lado=5.6, pe=2.8,
+       principal="mundo", pesos={"mundo": 60, "eletronicos": 14}, mundo=["pistas", "cupula", "bolao", "bicho"], feitios={"pistas": "reto", "cupula": "bicho", "bolao": "orelhas", "portal": "arcos"}, maquinas=["montaria", "fliperama"],
+       percurso="Espia pelos olhos do gato, sobe no telhado, desce rolando pela pista e brinca com as bolas de lã.", conta=["pistas", "cupula"]),
+    _f("palco_da_musica", "Palco da música", "tematico", "neon", (32, 220), "O brinquedo é a caixa de som e a sala é o show: cada passo é uma nota e o tobogã é a saída do palco.",
+       ("A caixa de som na parede do fundo, de frente para a porta.", "O estúdio ao lado do palco.", "O túnel aceso é o corredor dos artistas."), ceu="estrelas", lado=4.4, pe=2.6,
+       principal="linha", pesos={"linha": 44, "eletronicos": 24}, pele={"linha": "som", "vila": "som", "blocos": "som"}, soltos=[["laser", "arcoiris"], ["bolao", "pontas"]], faz=["estudio"], maquinas=["fliperama", "pinball"],
+       percurso="Atravessa o túnel de luz, grava no estúdio, sobe ao palco, dança nos rolos e sai pelo tobogã.", conta=["linha"]),
 ]
 CHAVES = {f["chave"]: f for f in FORMATOS}
 
@@ -366,7 +408,7 @@ def para_tela(extras=()):
 
 def cabe(f, m2, lado, pe):
     """O formato funciona numa sala desta área, com este lado menor e esta altura?"""
-    return f["m2"][0] <= m2 <= f["m2"][1] and lado >= f["lado"] and pe >= f["pe"]
+    return f["m2"][0] <= m2 <= f["m2"][1] and lado >= f["lado"] and f["pe"] <= pe <= (f["pe_max"] or 99)
 
 
 def _em_linha(f):

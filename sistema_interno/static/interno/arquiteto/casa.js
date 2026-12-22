@@ -92,6 +92,20 @@ export function coresDaCasa(tema, cor, paletaDaCor) {
   return { coluna: p.estrutura, travessa: p.acento, pisos: [p.piso, p.destaque, p.varias[0]], espuma: [p.varias[0], p.acento, p.destaque, p.varias[3]], toboga: p.destaque, saia: [p.estrutura, p.varias[3]], roda: p.acento };
 }
 
+const claridade = (c) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255); return 0.299 * r + 0.587 * g + 0.114 * b; };
+/** As cores do tema nos papéis do projetista (montar3d-gerador.js): a área baby e a ilha kids combinam com o resto da sala. */
+export function paletaDoTema(tema) {
+  const t = TEMAS[tema], c = t && t.casa; if (!c) return null;
+  const forma = c.forma || [...c.pisos, ...c.espuma], n = (l, i) => l[i % l.length], firme = [t.cor, ...forma].find((v) => claridade(v) < 0.72) || t.cor;
+  return { estrutura: firme, piso: n(c.pisos, 0), destaque: c.toboga, acento: c.roda, apoio: c.escuro || "#2b2f3a", protecao: n(c.espuma, 3), clara: c.claro || "#ffffff", chao: n(c.pisos, 1), chao2: n(c.espuma, 2), varias: [n(c.espuma, 0), c.roda, c.toboga, n(c.pisos, 1), n(c.pisos, 0), n(c.espuma, 2)] };
+}
+/** A cor que um móvel da loja ganha do tema enquanto ninguém escolhe outra. O balcão leva letra branca: a dele é sempre firme. */
+export function corDoMovel(apoio, tema) {
+  const t = TEMAS[tema], c = t && t.casa; if (!c) return "";
+  const firmes = [t.cor, ...(c.forma || []), ...c.pisos, ...c.espuma].filter((v) => claridade(v) < 0.6), n = (i) => firmes[i % Math.max(1, firmes.length)] || t.cor;
+  return { recepcao: n(0), letreiro: n(0), totem: n(1), banco: c.toboga, sofa: n(2), mesinha: c.roda, vaso: n(1) }[apoio] || "";
+}
+
 /* ---------------------------------------------------------------- o brinquedão em linha */
 const NOMES_DO_MEIO = { sacos: "Sacos de empurrar", rolos: "Rolos", tunel: "Túnel de rede", janela: "Mirante", rampa: "Rampa de rolos", roda: "Roda", ondas: "Ondas de rede" };
 

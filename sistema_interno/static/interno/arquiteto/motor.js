@@ -25,7 +25,10 @@
    (sen r, cos r). É um RASCUNHO: o projeto final é da engenharia da fábrica
    (NBR 16071; a rota acessível é a da NBR 9050).
    ====================================================================== */
-import { ocupacaoDe, comporBlocos, comporArea, modulosEm, vaoDe } from "./blocos.js";
+import { BLOCOS, ocupacaoDe, comporBlocos, comporArea, modulosEm, vaoDe } from "./blocos.js";
+
+/** O pé-direito que a área pede. O mundo só de peças baixas cabe em teto baixo; com torre ou escorregador, não. Sem `o`: o menor em que ela existe. */
+export const peDe = (area, o) => (area.pe_direito_baixo && !(o && (o.blocos || []).some((b) => (BLOCOS[b.t] || {}).alta)) ? area.pe_direito_baixo : area.pe_direito_minimo || 0);
 
 
 export const REGRAS = {
@@ -437,7 +440,7 @@ export function conferir(doc, catalogo) {
     else if (!cabeNaSala(c.zona, sala)) por("uso-parede", "aviso", `${nome(c)}: a faixa de uso encosta na parede; afaste um pouco.`, c.ids);
     const alto = (c.o.y || 0) + (c.o.h || 0);
     const area = c.o.tipo === "area" ? (catalogo.areas || {})[c.o.area] : null;
-    if (area && sala.pe < area.pe_direito_minimo) por("altura", "erro", `${nome(c)} pede pé-direito de ${metros(area.pe_direito_minimo)} m; a sala tem ${metros(sala.pe)} m.`, c.ids);
+    if (area && sala.pe < peDe(area, c.o)) por("altura", "erro", `${nome(c)} pede pé-direito de ${metros(peDe(area, c.o))} m; a sala tem ${metros(sala.pe)} m.`, c.ids);
     else if (!area && alto + (c.o.tipo === "item" ? REGRAS.folgaTeto : 0) > sala.pe + 0.001) por("altura", "erro", `${nome(c)} tem ${metros(alto)} m de altura; o pé-direito é ${metros(sala.pe)} m.`, c.ids);
     if (area && !(c.o.blocos || []).length && (Math.max(c.o.w, c.o.d) < Math.max(...area.min) - 0.01 || Math.min(c.o.w, c.o.d) < Math.min(...area.min) - 0.01)) {
       por("pequena", "aviso", `${nome(c)} está menor que o mínimo (${metros(area.min[0])} × ${metros(area.min[1])} m).`, c.ids);
@@ -641,7 +644,7 @@ class Planta {
   por(o, jeito, rnd, serve = null) {
     const item = o.tipo === "item" ? itemDe(o.ref, this.catalogo) : null;
     const area = o.tipo === "area" ? this.catalogo.areas[o.area] : null;
-    if (area && this.sala.pe < area.pe_direito_minimo) return { motivo: `pede pé-direito de ${metros(area.pe_direito_minimo)} m; a sala tem ${metros(this.sala.pe)} m`, codigo: "altura" };
+    if (area && this.sala.pe < peDe(area, o)) return { motivo: `pede pé-direito de ${metros(peDe(area, o))} m; a sala tem ${metros(this.sala.pe)} m`, codigo: "altura" };
     if (item && o.h + REGRAS.folgaTeto > this.sala.pe) return { motivo: `tem ${metros(o.h)} m de altura; o pé-direito é ${metros(this.sala.pe)} m`, codigo: "altura" };
     const parede = item ? item.parede : area ? area.parede : (APOIO[o.apoio] || {}).parede;
     let achou = false;

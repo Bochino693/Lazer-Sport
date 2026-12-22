@@ -17,7 +17,7 @@
    Roda na linha à parte (trabalho.js). `aoAndar({ fase, texto, f, plantas, fora, amostra })`:
    em "montar", `amostra` são os objetos da planta que acabou de ser testada.
    ====================================================================== */
-import { APOIO, cantos, conferir, contornoTorto, corpoDe, itemDe, melhorDe, metros, nomeDe, novoMundo, novoParque, novosBlocos, prepararSala, testador } from "./motor.js";
+import { APOIO, cantos, conferir, contornoTorto, corpoDe, itemDe, melhorDe, metros, nomeDe, novoMundo, novoParque, novosBlocos, peDe, prepararSala, testador } from "./motor.js";
 import { acertarTudo, acomodar, aperto, conflito, familiaDe, sugerir, vaos } from "./espaco.js";
 import { BLOCOS, medidasDe } from "./blocos.js";
 import { blocoDoConjunto, medidaDoElemento, novoElemento } from "./elementos.js";
@@ -78,7 +78,7 @@ export function entenderQueixa(texto) {
 const SO_ARRUMACAO = new Set(["classico", "corrida", "equilibrio", "folgado"]);
 const ASSINATURA = new Set(["suspenso", "estadio", "mergulho", "cidade", "corrida", "disputa", "classico", "miudos", "equipe", "ninja", "quadra", "voo", "vilinha", "descobrir", "torreloja"]);
 const VEZES = (p, m) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v * (typeof m === "function" ? m(k) : m[k] || 1)]).filter(([, v]) => v > 0));
-const cabeEm = (catalogo, sala, P) => { const W = Math.max(sala.x1 - sala.x0, sala.z1 - sala.z0), D = Math.min(sala.x1 - sala.x0, sala.z1 - sala.z0), nao = new Set(P.nao || []); return (k) => { const a = catalogo.areas[k]; return !!a && !nao.has(k) && Math.max(...a.min) <= W && Math.min(...a.min) <= D && (a.pe_direito_minimo || 0) <= sala.pe; }; };
+const cabeEm = (catalogo, sala, P) => { const W = Math.max(sala.x1 - sala.x0, sala.z1 - sala.z0), D = Math.min(sala.x1 - sala.x0, sala.z1 - sala.z0), nao = new Set(P.nao || []); return (k) => { const a = catalogo.areas[k]; return !!a && !nao.has(k) && Math.max(...a.min) <= W && Math.min(...a.min) <= D && peDe(a) <= sala.pe; }; };
 /** Os pesos do pedido já com o gosto da equipe e com o que a pessoa reclamou. */
 function pesosDoPedido(P, q, ap, cabe) {
   const base = { ...P.pesos }; for (const k of Object.keys(base)) if (k !== "principal" && k !== "eletronicos") base[k] *= 1 + 0.45 * (ap.areas[k] || 0);

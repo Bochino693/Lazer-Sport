@@ -287,7 +287,7 @@ class RepertorioTests(TestCase):
                 self.assertTrue(set(f["mundo"]) & {"pistas", "tubo", "tambor", "castelo"}, f["chave"])
 
     def test_tem_formato_para_cada_linha_em_qualquer_sala(self):
-        for m2, lado, pe in ((20, 4, 3), (48, 6, 3), (108, 9, 4), (140, 10, 4), (280, 14, 4), (600, 20, 5)):
+        for m2, lado, pe in ((20, 4, 3), (48, 6, 3), (108, 9, 4), (140, 10, 4), (280, 14, 4), (600, 20, 5), (30, 5, 2.4), (80, 8, 2.4), (300, 15, 2.5)):
             for linha in regras.LINHAS:
                 self.assertTrue([f for f in repertorio.FORMATOS if f["linha"] == linha and repertorio.cabe(f, m2, lado, pe)], (m2, linha))
 
@@ -426,7 +426,7 @@ class AdesivosTests(BaseArquiteto):
 
     @skipUnless(shutil.which("node"), "sem o Node nesta máquina")
     def test_quinhentos_movimentos_sem_nada_em_cima_de_nada(self):
-        r = subprocess.run(["node", str(Path(__file__).parent / "testes_js" / "adesivos.mjs"), str(ARQUITETO_JS)], capture_output=True, text=True, timeout=300)
+        r = subprocess.run(["node", str(Path(__file__).parent / "tests_js" / "adesivos.mjs"), str(ARQUITETO_JS)], capture_output=True, text=True, timeout=300)
         self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-3000:])
 
 
