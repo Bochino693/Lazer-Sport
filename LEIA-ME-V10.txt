@@ -16328,7 +16328,7 @@ TestCodigo, test_nucleo_diagramas, test_servidor, test_janela,
 test_conteudo_do_exe, test_atualizar).
 
 
-191. GERADOR 2.1.9: O GERAR TERMINA E O APK LEVA AS PEÇAS DO ARDUINO
+191. GERADOR 2.2.0: O GERAR TERMINA E TODO JOGO ABRE AO LIGAR
 ==========================================================================
 
 O PEDIDO DO DONO (22/12/2026). "este gerador ainda nao funciona, não é
@@ -16414,15 +16414,39 @@ operador). Seis defeitos na trava padrão, que vai em todos os jogos:
   * ANDROID 7 A 10. Em tela inteira eles não dizem a altura do teclado.
     Agora, sem essa medida, o quadro fica na parte da tela que nenhum
     teclado cobre.
-  * O JOGO EM VOLTA DA ATIVAÇÃO. A janela do Windows abre pequena e vira
-    tela cheia: por um instante o jogo aparecia numa faixa embaixo
-    (visto no Moto Jet Kids). Agora o fundo da trava passa das bordas.
+  * A JANELA QUE CRESCE. A do Windows abre pequena e vira tela cheia: o
+    quadro seguinte saía maior que o fundo da trava. Agora o fundo passa
+    das bordas. (A imagem de abertura do jogo, que o motor mostra antes
+    de qualquer código, continua a aparecer antes da ativação.)
 
 TELA LIMPA (pedido do dono: "nao quero poluição visual durante os jogos,
 eles devem, ser limpos e livres, so vao pedir o ativador"). O Gerador só
 mostra a tela de ATIVAÇÃO, uma vez. Depois do serial a trava some
 inteira: nem aviso, nem número, nem marca. Aberto de novo, o jogo vai
 direto. Textos como "DEMONSTRAÇÃO" e "MODO LIVRE" são do próprio jogo.
+
+TODO JOGO ABRE AO LIGAR O APARELHO (pedido do dono: "o dragon bowling
+alem dos outros jogos, vao rodar na aquario que permite a inicialização
+direta, entao todos devem ter, claro que as confirmações das permissoes
+sempre após o ativador"). O Gerador põe em todo APK uma peça pequena que
+faz duas coisas:
+  * LIGAR. O aparelho termina de ligar e o jogo abre. Até o Android 9 não
+    precisa de mais nada. Do Android 10 em diante o Android só deixa um
+    aplicativo abrir sozinho com "Sobrepor a outros apps" permitido: a
+    página dele é aberta uma vez, logo depois da ativação. É permitir e
+    apertar VOLTAR.
+  * NADA PERGUNTADO ANTES DO SERIAL. Com a tela da ativação aberta, a
+    câmera, o Arduino no USB e a tela inicial ficam esperando. As
+    perguntas vêm depois do serial certo, com o jogo já na frente.
+  * O DRAGON BOWLING NÃO SE PÕE MAIS ATRÁS DO ANDROID. Ele já abria ao
+    ligar, mas 20 segundos depois abria a página "tela inicial" do
+    Android por cima de si mesmo, e, com a depuração USB ligada, mexia
+    nas telas da TV. Como a abertura agora é da peça nova, isso não
+    acontece mais. TV Box que já escolheu o jogo como tela inicial, ou
+    que está com a de fábrica desligada (PREPARAR_TV.bat), fica como
+    está.
+  * O jogo precisa ser aberto uma vez depois de instalado. APK gerado
+    antes da 2.2.0 não tem isto: gerar de novo.
 
 O QUIOSQUE AO LIGAR A TV BOX. O Android às vezes fecha a tela do jogo no
 meio da abertura e abre de novo. O Godot caía nessa hora, e o Android
@@ -16433,7 +16457,8 @@ O MOTOR 3.6 PASSOU A SER O 3.6.3, o mesmo dos roteiros de APK dos jogos
 (as peças prontas foram feitas para ele).
 
 NO SITE. Nada muda no programa do site. gerador_apk/ é o espelho do
-Gerador 2.1.9.
+Gerador 2.2.0. (A 2.1.9 foi preparada e não chegou a ser publicada: a
+2.2.0 leva tudo dela.)
 
 COMO FOI PROVADO. RASCUNHO: a rodada final ainda não terminou; esta parte
 será completada antes de publicar.
