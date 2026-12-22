@@ -55,6 +55,9 @@ class ArquitetoEmNodeTests(SimpleTestCase):
     def test_teto_baixo_tambem_tem_brinquedo(self):
         self.rodar("tetobaixo")
 
+    def test_a_camera_da_foto_nunca_fica_dentro_de_uma_maquina(self):
+        self.rodar("fotos")
+
     def test_mexer_nunca_estraga_a_sala(self):
         self.rodar("mexer")
 

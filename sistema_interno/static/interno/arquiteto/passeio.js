@@ -92,6 +92,20 @@ class Chao {
   reta(a, b) { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (this.g * 0.5)); for (let i = 0; i <= n; i++) if (!this.eLivre(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n)) return false; return true; }
   alisar(p) { const s = [p[0]]; let i = 0; while (i < p.length - 1) { let j = p.length - 1; while (j > i + 1 && !this.reta(p[i], p[j])) j--; s.push(p[j]); i = j; } return s; }
 }
+/**
+ * De onde fotografar `o` dentro da sala: um ponto livre (nunca dentro de uma máquina nem fora da parede), na altura do olho, com a frente dele à
+ * vista e o mínimo de coisas no meio. Prefere três quartos de frente, na distância pedida. { x, z, alvo } ou null, se não há lugar.
+ */
+export function deOndeSeVe(o, doc, catalogo, dist, olho = 1.55, chao = new Chao(doc, catalogo)) {
+  const f = frenteDe(o, dist), base = (o.r || 0) * RAD, d = Math.hypot(f.x - o.x, f.z - o.z), alvo = f.alvo, outros = doc.objetos.filter((q) => q !== o && q.tipo !== "peca" && (q.y || 0) < 2.2).map((q) => ({ c: corpoDe(q), y0: q.y || 0, y1: (q.y || 0) + (q.h || 1.5) }));
+  let melhor = null, menos = 1e9;
+  for (const a of [0.42, -0.42, 0.2, -0.2, 0.68, -0.68, 0, 0.95, -0.95]) for (const k of [1, 0.86, 1.16, 0.72, 1.35]) {
+    const x = o.x + Math.sin(base + a) * d * k, z = o.z + Math.cos(base + a) * d * k; if (!dentroDoContorno(x, z, chao.sala.contorno) || !chao.eLivre(x, z)) continue;
+    let tapa = 0; for (let i = 1; i < 14; i++) { const t = i / 14, px = x + (alvo[0] - x) * t, pz = z + (alvo[2] - z) * t, py = olho + (alvo[1] - olho) * t; if (outros.some((q) => py > q.y0 && py < q.y1 && noRet(q.c, px, pz))) tapa++; }
+    const custo = Math.abs(Math.abs(a) - 0.42) * 0.6 + Math.abs(k - 1) * 1.1 + tapa * 0.5; if (custo < menos) { menos = custo; melhor = { x, z, alvo }; }
+  }
+  return melhor;
+}
 export const criarChao = (doc, catalogo, op) => new Chao(doc, catalogo, op);
 
 const OLHO = 1.6, OLHO_ALTO = 1.18, metade = (a, b) => (a + b) / 2;

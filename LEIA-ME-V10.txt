@@ -16326,3 +16326,167 @@ que o teste lia). Só o teste mudou; o Gerador não.
 TESTES. Gerador: 714 testes, no Linux e no Windows (test_diagramas
 TestCodigo, test_nucleo_diagramas, test_servidor, test_janela,
 test_conteudo_do_exe, test_atualizar).
+
+
+191. ARQUITETO 3D: O PROGRAMA DA EMPRESA QUE PROJETA OS ESPAÇOS
+==========================================================================
+
+OS PEDIDOS DO DONO (22/12/2026). Resumo do que ele pediu, em várias
+mensagens: "um software arquiteto para minha empresa usar somente ele para
+tudo"; gerar sozinho áreas kids para shopping a partir da medida e do tipo,
+juntando brinquedão, área kids, baby e eletrônicos; "como um auto cad mas
+tudo em 3d"; aprender com as imagens que ele manda; projeto de execução
+quando der o OK; passeio para o cliente; ponte com o Blender; "tudo deve e
+pode ser editavel"; só as máquinas do site, com nome e medida; nada em cima
+de nada; três linhas de ideia (moderno da China, padrão, temático); "nada
+estatico, pense na vida das coisas e crie nomeclaturas e funções"; papéis de
+parede temáticos, adesivos e texturas editáveis.
+
+O QUE SAIU DO SITE. O "Monte seu projeto/espaço" e os textos que explicavam
+como montar. O gerador agora é só interno.
+
+O QUE É (Comercial > Arquiteto 3D, host interno.).
+  * A SALA. Medida, formato (retângulo, L ou contorno livre), lados
+    abertos, portas, pilares, pé-direito e as fotos do espaço do cliente.
+  * O PEDIDO E AS TRÊS IDEIAS. A pessoa diz o que quer (ou deixa a
+    Arquiteta escolher), marca as máquinas e a linha. Ela pensa à vista de
+    todos, experimenta dezenas de plantas, critica cada uma e mostra três
+    ideias, uma por linha, com o porquê, o que acontece em cada brinquedo e
+    por onde a criança passa. Dá para mesclar, pedir de novo e ensinar.
+  * O EDITOR. Tudo se pega, gira, estica, pinta, troca, guarda na coleção e
+    volta. Zoom de frente em sequência, medidas sempre à vista (com botão
+    para esconder), desfazer.
+  * O QUE CABE. Mostra os vãos livres e o que entra em cada um.
+  * NADA EM CIMA DE NADA. Toda mudança é conferida contra a sala e contra
+    as outras coisas; o que bate vai para o lugar livre mais perto e a tela
+    diz o que fez. Quem quiser sobrepor marca "Pode ficar em cima de
+    outro" (campo `livre`), no brinquedo e no adesivo.
+  * O MUNDO DE BOLINHAS. Robô, nave, cápsula, vulcão, casas, tubos, pistas,
+    pontes e túneis numa malha de 1 m. O que fica no alto está sempre
+    ligado e tem subida e descida; borda, rede e portão fecham o mar.
+    Cada peça tem nome próprio, o que faz, como se brinca e o mecanismo.
+  * AS COISAS SE MEXEM (vida.js). A nave gira e solta bolinhas, o chafariz
+    sobe, os olhos seguem, as luzes correm. A posição é uma conta do
+    tempo: a foto e a folha saem sempre na mesma pose. Em computador fraco
+    o ritmo cai sozinho; com uma janela aberta por cima, a cena espera; quem
+    pediu menos movimento ao sistema recebe a cena parada.
+  * PAREDES, PISO, TETO, ADESIVOS E TEXTURAS. Papéis de parede desenhados
+    no tema, com cor e tamanho editáveis; adesivos na parede, no piso e nas
+    faces dos brinquedos; textura em qualquer cor de qualquer peça.
+  * O PROJETO DE EXECUÇÃO. No OK sai a revisão (R01, R02...) com as
+    pranchas A3: plantas, elevações, tubos, lista de corte, ligações,
+    mecanismos, adesivagem e a montagem passo a passo, também animada.
+  * PARA O CLIENTE. Folhas no formato da casa, cartaz, passeio por link,
+    vídeo e fotos. O link sai sem notas, sem o nome interno e sem o cliente.
+  * NA PRODUÇÃO. Os projetos aprovados abrem em 3D para a fábrica.
+  * NA PÁGINA PROJETOS DO SITE. Os projetos em 3D que a equipe liga. Sem
+    nenhum ligado, a galeria de fotos de antes continua.
+
+O PROGRAMA PARA WINDOWS (ferramentas/arquiteto, em Go, um .exe de 8 MB).
+  * UM DOWNLOAD SÓ. Quem baixa o Arquiteto 3D não instala mais nada: na
+    primeira vez que abre, o programa traz sozinho o Blender oficial (5.3.1,
+    uns 400 MB), confere o arquivo pela soma oficial, abre na pasta dele e
+    pronto. Não pede senha de administrador e não mexe num Blender que já
+    exista. Caiu a internet, continua de onde parou; fechou a janela, termina
+    de trazer antes de sair. A tela mostra quanto falta e deixa pedir as
+    fotos para "assim que ele chegar". Se o computador já tem um Blender 4.2
+    ou mais novo, usa esse.
+  * PACOTE COMPLETO, para levar em pen drive: "montar.sh pacote" junta o
+    programa e o Blender oficial num .zip só (uns 415 MB; grande demais para
+    o repositório e para o servidor do site). Com ele nada é baixado.
+  * Na primeira vez pergunta se fica na área de trabalho e no menu Iniciar.
+  * Abre o Arquiteto em janela própria (Edge ou Chrome do computador):
+    "Apresentar > Foto realista" manda o projeto, o Blender fotografa e cada
+    foto cai no projeto na hora.
+  * SEGURANÇA. A ponte só escuta no próprio computador, só responde ao
+    endereço do painel, e o roteiro do Blender vai dentro do programa. Da
+    rede só se executa o Blender oficial, e só com a soma certa.
+  * O BLENDER É LIVRE (GNU GPL), da Blender Foundation: vai inteiro, sem
+    mudança, com a pasta de licenças dele.
+  * Quem não usa o programa baixa o pacote do projeto (.zip) com o atalho
+    para Windows, Mac e Linux.
+  * O .exe NÃO É ASSINADO: na primeira vez o Windows pode mostrar o aviso
+    do SmartScreen ("Mais informações > Executar assim mesmo").
+
+A INTELIGÊNCIA ARTIFICIAL. O motor que projeta, valida e critica roda no
+navegador e funciona sem ela. Com a chave ANTHROPIC_API_KEY no servidor, a
+conversa, a leitura das imagens de referência e a criação de objetos 3D
+novos passam a usar a IA (modelo em ORCAMENTO_IA_MODELO). O nome do cliente
+nunca vai no pedido.
+
+O QUE O ENGENHEIRO PRECISA REVER E ASSINAR (as folhas também dizem).
+  O cálculo é uma primeira conta com o tubo e o aço que estão nos critérios
+  do projeto. As cascas de fibra e espuma, a rede suspensa, as fundações e
+  tudo que se mexe (motor, redutor, soprador, proteção, elétrica) NÃO estão
+  dimensionados.
+
+SEGURANÇA DOS BRINQUEDOS, PARA DECIDIR ANTES DE FABRICAR.
+  * Na Ponte das Fitas nada cruza a passagem: as fitas são curtas e saem de
+    cada arco, com velcro que solta ao puxar.
+  * O brinquedão antigo com tubo de 48,3 x 2,65 mm fica acima do limite nas
+    travessas em 206 das 207 variações calculadas (até 2,4 vezes). A folha
+    avisa em vermelho e sugere parede de 3,00 mm. O tubo é escolha da
+    fábrica: o programa não troca sozinho.
+  * Mundo de bolinhas: tubo 60 x 80 com a parede escolhida pela conta.
+    Nenhuma barra reprovada em 1.384 variações, mas a pior usa 99,96% do
+    limite: passa sem folga.
+  * Peso da fachada, carga das peças que giram (x 1,5) e enfeite pendurado
+    no teto são estimativas. Falta norma de playground (NBR 16071), balanço
+    do conjunto, bases, laudo de fogo e distância até o sprinkler.
+
+O REPERTÓRIO (sistema_interno/arquiteto/repertorio.py). 73 formatos de sala:
+  29 modernos, 17 no padrão da casa e 27 temáticos, tirados das imagens que o
+  dono mandou e de pesquisa na web. São ideias de composição; nenhuma arte,
+  marca ou personagem de outra empresa foi copiado. Cinco são para teto baixo
+  (2,30 a 2,75 m, debaixo de mezanino): só peça baixa, nada de torre. Antes
+  disso o gerador só enfileirava máquinas nessas lojas. A área baby, a ilha
+  kids e o balcão seguem as cores do tema; cor escolhida à mão vale mais.
+
+AS MÁQUINAS. Só as do site, com o nome e a medida do cadastro. As que têm
+  desenho próprio em 3D ficam em arquiteto/maquinas; as outras saem como
+  volume na medida certa, com o aviso "meramente ilustrativo".
+
+ARQUIVOS.
+  Tela (sistema_interno/static/interno/arquiteto/, módulos sem compilação):
+    motor.js, espaco.js, pensar.js, repertorio.js  a planta, os vãos, as ideias
+    trabalho.js, cabeca.js     o gerador fora da tela, para ela não travar
+    arquiteto.js, palco.js, cena.js, luz.js, vida.js  o editor e o 3D
+    mundo.js, blocos.js, parque.js, casa.js, peles.js, formas.js  brinquedos
+    desenhos*.js, maquinas3d.js, maquinas/, lojas.js, receitas.js  as formas
+    papeis*.js, murais.js, piso.js, teto.js, texturas.js, adesivos*.js,
+      editor-paredes.js        paredes, piso, teto, adesivos e texturas
+    execucao.js, montagem.js, axono*.js, prancha*.js, folhas-casa.js  as folhas
+    passeio.js, circuito.js, andavel.js, cinema.js, estudio.js  passeio e filme
+    blender.js, blender/, programa.js  o pacote e a conversa com o programa
+    cliente.js, fabrica.js, lista.js   as páginas do cliente, fábrica e lista
+  Servidor: sistema_interno/arquiteto/ (regras.py, repertorio.py, ia.py,
+    armazenamento.py, programa/), models_arquiteto.py, views_arquiteto*.py,
+    projetos_no_site.py, migrações 0093 a 0096.
+  Programa: ferramentas/arquiteto/. Trocou um .go ou o montar_no_blender.py?
+    "montar.sh" refaz o .exe que vai no repositório.
+
+COMANDOS.
+  sh ferramentas/arquiteto/montar.sh                      o .exe
+  sh ferramentas/arquiteto/montar.sh teste                os testes dele
+  sh ferramentas/arquiteto/montar.sh pacote <zip> <pasta> o pacote completo
+
+TESTES. sistema_interno.tests_arquiteto, tests_arquiteto_js (o motor de
+  verdade rodando no Node: nada em cima de nada, teto baixo, ligações, nomes,
+  movimento, adesivos, câmera da foto) e tests_arquiteto_programa.
+
+CONFERIDO DE VERDADE.
+  * Na tela, em 1366 e em 390 px: criar a sala, gerar, mexer, papel, adesivos,
+    apresentar, aprovar, passeio, página do cliente e da fábrica.
+  * O programa num simulador de Windows (Wine): baixou o Blender oficial,
+    conferiu a soma e entregou 6 de 6 fotos no projeto.
+  * As fotos de uma sala inteira feitas no Blender e olhadas uma a uma. Foi
+    assim que apareceram dois defeitos, já corrigidos: chão preto onde dois
+    tapetes disputavam a mesma altura, e câmera dentro de uma máquina.
+
+NÃO CONFERIDO.
+  * Windows de verdade (a janela, o SmartScreen e a pergunta do navegador
+    para falar com o programa) e placa de vídeo ou celular de verdade: a
+    velocidade foi vista só num computador sem placa de vídeo.
+  * A IA com a chave de verdade: os testes usam respostas de mentira.
+  * Folha impressa em papel. No A4 a menor letra fica com uns 2,1 mm; o
+    tamanho certo é o A3.

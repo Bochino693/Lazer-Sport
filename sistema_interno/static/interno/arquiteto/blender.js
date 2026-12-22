@@ -7,7 +7,7 @@
    (passeio.js): o que sai do Blender confere com o projeto aprovado.
    ====================================================================== */
 import { prepararSala } from "./motor.js";
-import { rotaDoPasseio, frenteDe, sequencia } from "./passeio.js";
+import { deOndeSeVe, rotaDoPasseio, sequencia } from "./passeio.js";
 import { nomeDeArquivo } from "./ui.js";
 
 const n3 = (v) => Math.round(v * 1000) / 1000;
@@ -31,14 +31,20 @@ export function zipar(arquivos, quando = new Date()) {
 const ABERTURA = 40;
 /** A distância em que todos os pontos cabem numa foto 16:9 (a da tela depende dos painéis abertos; esta não). */
 function distancia(pontos, alvo, giro, inclinacao, folga) { const ty = Math.tan((ABERTURA / 2) * RAD) / folga, tx = (ty * 16) / 9, sg = Math.sin(giro), cg = Math.cos(giro), si = Math.sin(inclinacao), ci = Math.cos(inclinacao); let D = 1; for (const [px, py, pz] of pontos) { const x = px - alvo.x, y = py - alvo.y, z = pz - alvo.z, u = x * cg - z * sg, f = x * sg + z * cg, w = f * ci + y * si, v = y * ci - f * si; D = Math.max(D, Math.abs(u) / tx + w, Math.abs(v) / ty + w); } return D; }
+/** A foto de fora com a sala no meio do quadro e do maior tamanho que cabe: a perspectiva puxa o canto de perto para baixo, então a mira sobe ou desce até sobrar igual dos dois lados. */
+function enquadrar(pontos, meio, giro, inclinacao, folga) {
+  const sg = Math.sin(giro), cg = Math.cos(giro), si = Math.sin(inclinacao), ci = Math.cos(inclinacao); let alvo = { ...meio }, D = distancia(pontos, alvo, giro, inclinacao, folga);
+  for (let n = 0; n < 6; n++) { let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const [px, py, pz] of pontos) { const x = px - alvo.x, y = py - alvo.y, z = pz - alvo.z, f = x * sg + z * cg, w = D - (f * ci + y * si), u = (x * cg - z * sg) / w, v = (y * ci - f * si) / w; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); } const du = ((u0 + u1) / 2) * D, dv = ((v0 + v1) / 2) * D; alvo = { x: alvo.x + cg * du - sg * si * dv, y: alvo.y + ci * dv, z: alvo.z - sg * du - cg * si * dv }; D = distancia(pontos, alvo, giro, inclinacao, folga); }
+  return { alvo, D };
+}
 /** O que o Blender precisa saber além das formas: { nome, sala, luz, cameras: [{ nome, de, para, abertura, fora }], passeio: { fps, quadros: [[x, y, z, ax, ay, az]] } } em metros, y para cima. */
 export function cenasDe(E) {
   const s = prepararSala(E.doc.espaco), cantos = s.contorno.flatMap(([x, z]) => [[x, 0, z], [x, s.pe * 0.85, z]]), meio = { x: (s.x0 + s.x1) / 2, y: s.pe * 0.22, z: (s.z0 + s.z1) / 2 }, olho = 1.55;
-  const deFora = (nome, giro, inclinacao) => { const d = distancia(cantos, meio, giro, inclinacao, 1.05), c = Math.cos(inclinacao); return { nome, de: [meio.x + d * Math.sin(giro) * c, meio.y + d * Math.sin(inclinacao), meio.z + d * Math.cos(giro) * c].map(n3), para: [meio.x, meio.y, meio.z].map(n3), abertura: ABERTURA, fora: true }; };
+  const deFora = (nome, giro, inclinacao) => { const { alvo, D: d } = enquadrar(cantos, meio, giro, inclinacao, 1.08), c = Math.cos(inclinacao); return { nome, de: [alvo.x + d * Math.sin(giro) * c, alvo.y + d * Math.sin(inclinacao), alvo.z + d * Math.cos(giro) * c].map(n3), para: [alvo.x, alvo.y, alvo.z].map(n3), abertura: ABERTURA, fora: true }; };
   const cameras = [deFora("de frente", 0, 0.42), deFora("canto direito", 0.62, 0.5), deFora("canto esquerdo", -0.62, 0.5), deFora("do alto", 0.001, 1.15)], porta = s.portas[0];
-  if (porta) cameras.push({ nome: "quem chega", de: [porta.meio[0] - porta.lado.n[0] * 0.9, olho, porta.meio[1] - porta.lado.n[1] * 0.9].map(n3), para: [meio.x, 1.25, meio.z].map(n3), abertura: 62, fora: false });
+  if (porta) cameras.push({ nome: "quem chega", de: [porta.meio[0] + porta.lado.n[0] * 0.2, olho, porta.meio[1] + porta.lado.n[1] * 0.2] /* um passo para dentro: o batente não tapa a foto */.map(n3), para: [meio.x, 1.25, meio.z].map(n3), abertura: 62, fora: false });
   const grandes = sequencia(E.doc, E.catalogo).map(E.objeto).filter((o) => o && o.tipo !== "peca").sort((a, b) => (b.tipo === "area") - (a.tipo === "area") || b.w * b.h - a.w * a.h).slice(0, 5);
-  for (const o of grandes) { const f = frenteDe(o, o.tipo === "area" ? Math.min(5, Math.max(1.8, o.w * 0.55)) : 1.8), lado = (o.r || 0) * RAD + 0.42, d = Math.hypot(f.x - o.x, f.z - o.z); cameras.push({ nome: E.nome(o), de: [Math.min(s.x1 - 0.25, Math.max(s.x0 + 0.25, o.x + Math.sin(lado) * d)), olho, Math.min(s.z1 - 0.25, Math.max(s.z0 + 0.25, o.z + Math.cos(lado) * d))].map(n3), para: f.alvo.map(n3), abertura: 58, fora: false }); }
+  for (const o of grandes) { const v = deOndeSeVe(o, E.doc, E.catalogo, o.tipo === "area" ? Math.min(5, Math.max(1.8, o.w * 0.55)) : 1.8, olho); if (v) cameras.push({ nome: E.nome(o), de: [v.x, olho, v.z].map(n3), para: v.alvo.map(n3), abertura: 58, fora: false }); }
   const rota = E.doc.objetos.length ? rotaDoPasseio(E.doc, E.catalogo, { maximo: 9, pausa: 1.3 }) : { quadros: [], fps: 30 };
   return { versao: 1, nome: E.dados.nome, sala: { contorno: s.contorno, pe: s.pe, area: n3(s.area || 0) }, cameras, passeio: { fps: rota.fps, passo: 3, quadros: rota.quadros.filter((_, i) => i % 3 === 0).map((q) => [q.x, q.y ?? olho, q.z, ...q.alvo].map(n3)) } };
 }
@@ -51,7 +57,7 @@ export function cenaParaFora(E) {
   const fora = []; let paredes = 0;
   raiz.traverse((m) => {
     if (m.userData.brilho || m.isSprite || m.isLine || m.userData.aviso || (m.isMesh && m.userData.fachada)) { fora.push(m); return; } if (!m.isMesh) return;
-    if (m.userData.parede !== undefined) m.name = `parede ${++paredes}`; else if (m.name === "teto" || m.name === "piso") m.name = m.name; if (!m.userData.vida) m.userData = {};
+    if (m.userData.parede !== undefined || (m.userData.adesivo || {}).onde === "parede") m.name = `parede ${++paredes}`; /* só existem de dentro: de fora não tapam a sala nem ficam flutuando */ else if (m.name === "teto" || m.name === "piso") m.name = m.name; if (!m.userData.vida) m.userData = {};
   });
   fora.forEach((m) => m.parent && m.parent.remove(m)); raiz.updateMatrixWorld(true); return raiz;
 }

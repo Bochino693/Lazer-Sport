@@ -1,6 +1,7 @@
 // O Arquiteto 3D em Node, sem tela (LEIA-ME-V10, seção 191). uso: node arquiteto.mjs <parte> <catalogo.json>
 //   ideias      as três ideias em várias salas: nada em cima de nada, nada fora, três jeitos diferentes, a mesma pergunta dá a mesma resposta
 //   tetobaixo   debaixo de mezanino (2,40 m) também sai brinquedo de verdade, sem torre, e nada passa do teto
+//   fotos       a câmera de cada foto fica num lugar livre da sala, nunca dentro de uma máquina
 //   mexer       empurrar, girar e jogar longe: a sala continua certa; o que foi liberado para ficar em cima fica onde foi posto
 //   ligacoes    no mundo de bolinhas: o que fica no alto tem por onde subir e descer, e as bocas de uma ligação se encostam
 //   elementos   cada elemento solto na medida dele, e todo brinquedo desmonta e monta igual
@@ -35,6 +36,16 @@ const PARTES = {
     }
     const espaco = M.salaRetangular(12, 10, 2.4), teto = (blocos) => M.conferir({ espaco, tema: "mar", objetos: [{ ...M.novaArea("mundo", 7, 6, { nx: 7, nz: 6 }), id: "a", x: 0, z: -1, blocos }] }, cat).problemas.some((p) => p.codigo === "altura"), portal = { t: "portal", x: 3, z: 5, w: 2, d: 1, vira: "frente" };
     ok(!teto([portal, { t: "cupula", x: 0, z: 0, w: 3, d: 3, vira: "frente" }]), "o mundo só de peças baixas foi recusado no teto baixo"); ok(teto([portal, { t: "pistas", x: 0, z: 0, w: 4, d: 4, vira: "frente" }]), "o escorregador alto passou no teto baixo");
+  },
+  async fotos() {
+    const P = await traz("pensar.js"), V = await traz("passeio.js"), E = await traz("estruturas.js"), dentro = (o, x, z) => { const a = (-(o.r || 0) * Math.PI) / 180, dx = x - o.x, dz = z - o.z; return Math.abs(dx * Math.cos(a) + dz * Math.sin(a)) < o.w / 2 + 0.05 && Math.abs(-dx * Math.sin(a) + dz * Math.cos(a)) < o.d / 2 + 0.05; };
+    for (const [w, d, pe] of [[12, 9, 2.7], [7, 6, 3], [16, 12, 4]]) {
+      const espaco = M.salaRetangular(w, d, pe); for (const i of P.pensar({ espaco, programa: { ...M.PROGRAMAS.completo }, licoes: [], rodada: 1 }, cat).ideias) {
+        const doc = { espaco, tema: i.tema, objetos: i.objetos }; for (const o of doc.objetos) if (o.tipo === "area") o.h = E.pecasDaArea(o, espaco, i.tema).altura; let achou = 0;
+        for (const o of doc.objetos) { const v = V.deOndeSeVe(o, doc, cat, o.tipo === "area" ? Math.min(5, Math.max(1.8, o.w * 0.55)) : 1.8); if (!v) continue; achou++; const bate = doc.objetos.find((q) => dentro(q, v.x, v.z)); ok(!bate, `${w} × ${d}, ${i.nome}: a foto de ${M.nomeDe(o, cat)} sai de dentro de ${bate && M.nomeDe(bate, cat)}`); ok(Math.abs(v.x) < w / 2 && Math.abs(v.z) < d / 2, `${w} × ${d}, ${i.nome}: a foto de ${M.nomeDe(o, cat)} sai de fora da sala`); }
+        ok(achou >= Math.min(3, doc.objetos.length), `${w} × ${d}, ${i.nome}: só ${achou} fotos`);
+      }
+    }
   },
   async mexer() {
     const S = await traz("espaco.js"), salas = [M.salaRetangular(8, 7, 4), M.salaRetangular(13, 10, 4), M.salaEmL(14, 12, 5, 5, 4)], rnd = sorte(77); salas[1].obstaculos = [{ id: "p1", tipo: "pilar", x: 1, z: 0, w: 0.5, d: 0.5, r: 0 }];
