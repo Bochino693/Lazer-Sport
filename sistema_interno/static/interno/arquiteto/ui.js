@@ -25,7 +25,7 @@ export function el(tag, op = {}, ...filhos) {
 export const icone = (nome) => el("i", { class: "bi " + nome, "aria-hidden": "true" });
 
 export function botao({ icone: ic, texto, titulo, classe = "", aoClicar, ligado, desligado }) {
-  return el("button", { type: "button", class: "aq-botao " + classe, title: titulo || null, "aria-label": texto ? null : titulo, "aria-pressed": ligado === undefined ? null : String(!!ligado), disabled: !!desligado, on: { click: aoClicar } }, ic ? icone(ic) : null, texto ? el("span", { text: texto }) : null);
+  return el("button", { type: "button", class: "aq-botao " + classe, title: titulo || null, "aria-label": texto || titulo || null, "aria-pressed": ligado === undefined ? null : String(!!ligado), disabled: !!desligado, on: { click: aoClicar } }, ic ? icone(ic) : null, texto ? el("span", { text: texto }) : null);
 }
 
 /** As fichas de escolher (no lugar da lista suspensa). `opcoes`: [{ v, nome, icone, cor, sub }]. */

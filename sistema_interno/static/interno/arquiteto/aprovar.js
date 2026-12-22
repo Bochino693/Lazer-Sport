@@ -1,12 +1,18 @@
 /* O OK: congela a revisão (R01, R02...), monta o PDF do projeto de execução e manda para a Produção. */
 import { estruturasDo } from "./estruturas.js";
+import { carregarLogo, fotografarAlvo } from "./folhas-casa.js";
 import { el, icone, botao, campoTexto, secao, janela, avisar, baixar, nomeDeArquivo } from "./ui.js";
 
 /** As folhas e o PDF do documento: { folhas, bytes }. `aoAndar(0..1, texto)`. */
-export async function montarExecucao({ projeto, doc, catalogo, imagem, aoAndar = () => {} }) {
+export async function montarExecucao({ projeto, doc, catalogo, imagem, fotos, logo, aoAndar = () => {} }) {
   aoAndar(0.05, "Contando as peças…"); await new Promise((r) => setTimeout(r, 40)); const [{ pranchas }, { pdfDe }] = await Promise.all([import("./pranchas.js"), import("./papel.js")]), estruturas = estruturasDo(doc, catalogo);
-  aoAndar(0.25, "Desenhando as pranchas…"); await new Promise((r) => setTimeout(r, 40)); const folhas = pranchas({ projeto, doc, catalogo, imagem, estruturas });
+  aoAndar(0.25, "Desenhando as pranchas…"); await new Promise((r) => setTimeout(r, 40)); const folhas = pranchas({ projeto, doc, catalogo, imagem, estruturas, fotos, logo });
   const bytes = await pdfDe(folhas, { titulo: `Projeto de execução · ${projeto.nome} · ${projeto.revisao}`, assunto: "Projeto de execução", data: new Date() }, (f) => aoAndar(0.55 + f * 0.4, `Montando o PDF: folha ${Math.max(1, Math.round(f * folhas.length))} de ${folhas.length}`)); return { folhas, bytes };
+}
+/** As fotos em fundo branco das folhas com chamadas: a sala e cada estrutura, { sala, [código]: { bytes, w, h, em } }. */
+export async function fotosDo(E, aoAndar = () => {}) {
+  const saida = {}, alvos = [["sala", "sala", { giro: 26, inclinacao: 38 }], ...estruturasDo(E.doc, E.catalogo).filter((e) => e.objeto.tipo === "area").map((e) => [e.codigo, e.objeto.id, { giro: 28, inclinacao: 24 }])];
+  for (const [i, [k, alvo, op]] of alvos.entries()) { aoAndar(i / alvos.length); saida[k] = await fotografarAlvo(E, alvo, { vista: "persp", w: 1680, h: 1050, ...op }); await new Promise((r) => setTimeout(r, 10)); } return saida;
 }
 export const imagemDo = async (E) => { const b = await E.retrato(E.doc, 1800, 1120, { aqui: true }); return { bytes: new Uint8Array(await b.arrayBuffer()), w: 1800, h: 1120 }; };
 
@@ -22,7 +28,7 @@ export function abrirAprovar(E) {
   const mostra = (f, t) => { andar.hidden = false; andar.firstChild.style.width = f * 100 + "%"; andar.lastChild.textContent = t; };
   async function rodar(aprovando) {
     ok.disabled = ver.disabled = true; try {
-      mostra(0.02, "Tirando a foto do projeto…"); await new Promise((r) => setTimeout(r, 40)); const projeto = { nome: E.dados.nome, cliente: E.dados.cliente, local: E.dados.local, revisao: aprovando ? nova : "Prévia", data: new Date().toLocaleDateString("pt-BR"), aprovado: aprovando }, { folhas, bytes } = await montarExecucao({ projeto, doc: E.doc, catalogo: E.catalogo, imagem: await imagemDo(E), aoAndar: mostra });
+      mostra(0.02, "Tirando a foto do projeto…"); await new Promise((r) => setTimeout(r, 40)); const projeto = { nome: E.dados.nome, cliente: E.dados.cliente, local: E.dados.local, revisao: aprovando ? nova : "Prévia", data: new Date().toLocaleDateString("pt-BR"), aprovado: aprovando }, { folhas, bytes } = await montarExecucao({ projeto, doc: E.doc, catalogo: E.catalogo, imagem: await imagemDo(E), fotos: await fotosDo(E, (f) => mostra(0.03 + f * 0.02, "Fotografando cada brinquedo…")), logo: await carregarLogo(E.raiz.dataset.logo), aoAndar: mostra });
       const arq = new Blob([bytes], { type: "application/pdf" }), nome = `projeto-de-execucao-${nomeDeArquivo(E.dados.nome)}-${projeto.revisao.toLowerCase()}.pdf`;
       if (!aprovando) { baixar(arq, nome); avisar("sucesso", "PDF pronto", `${folhas.length} folhas A3.`); return; }
       mostra(0.97, "Guardando a revisão…"); await E.guardar(); const r = await E.pedir("aprovar", { dados: E.comoArquivo(E.doc), resumo: JSON.stringify(E.resumo()), pdf: new File([arq], nome, { type: "application/pdf" }), folhas: folhas.length, nota: nota.campo.value, ciente: erros.length ? "1" : "" });

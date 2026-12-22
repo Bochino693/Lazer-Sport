@@ -54,8 +54,8 @@ export class Folha {
   texto(x, y, s, o = {}) { const t = limpar(s); if (t) this.ops.push({ k: "t", x, y, s: t, tam: 3, fonte: "h", cor: "#1b2a3a", alinha: "e", gira: 0, ...o }); return this; }
   /** Um parágrafo; devolve o y depois dele. */
   paragrafo(x, y, larg, s, o = {}) { const tam = o.tam || 3, e = o.entre || tam * 1.36; for (const l of quebrar(s, larg, tam, o.fonte || "h")) { this.texto(x, y, l, o); y += e; } return y; }
-  /** `bytes`: um JPEG (Uint8Array), com o tamanho dele em pixels. */
-  imagem(x, y, w, h, bytes, pw, ph) { this.ops.push({ k: "i", x, y, w, h, bytes, pw, ph }); return this; }
+  /** `bytes`: um JPEG (Uint8Array), com o tamanho dele em pixels. Com transparência: `alfa` (um byte por ponto, vai no PDF) e `png` (o endereço, vai na tela). `op`: 0 a 1. */
+  imagem(x, y, w, h, bytes, pw, ph, o = {}) { this.ops.push({ k: "i", x, y, w, h, bytes, pw, ph, ...o }); return this; }
   recortar(x, y, w, h) { this.ops.push({ k: "(", x, y, w, h }); return this; }
   soltar() { this.ops.push({ k: ")" }); return this; }
 }
@@ -73,7 +73,7 @@ export function svgDe(f) {
     else if (o.k === "r") out.push(`<rect x="${n2(o.x)}" y="${n2(o.y)}" width="${n2(o.w)}" height="${n2(o.h)}" rx="${o.raio}" ${est(o)}/>`);
     else if (o.k === "c") out.push(`<ellipse cx="${n2(o.x)}" cy="${n2(o.y)}" rx="${n2(o.r)}" ry="${n2(o.ry)}" ${est(o)}/>`);
     else if (o.k === "t") out.push(`<text x="${n2(o.x)}" y="${n2(o.y)}" font-family='${FONTES[o.fonte][1]}' font-weight="${FONTES[o.fonte][2]}" font-size="${n2(o.tam)}" fill="${o.cor}" text-anchor="${{ e: "start", m: "middle", d: "end" }[o.alinha]}"${o.gira ? ` transform="rotate(${n2(o.gira)} ${n2(o.x)} ${n2(o.y)})"` : ""}>${esc(o.s)}</text>`);
-    else if (o.k === "i") out.push(`<image x="${n2(o.x)}" y="${n2(o.y)}" width="${n2(o.w)}" height="${n2(o.h)}" preserveAspectRatio="none" href="data:image/jpeg;base64,${b64(o.bytes)}"/>`);
+    else if (o.k === "i") out.push(`<image x="${n2(o.x)}" y="${n2(o.y)}" width="${n2(o.w)}" height="${n2(o.h)}" preserveAspectRatio="none"${o.op != null ? ` opacity="${o.op}"` : ""} href="${o.png || `data:image/jpeg;base64,${b64(o.bytes)}`}"/>`);
     else if (o.k === "(") out.push(`<clipPath id="${id}${++rec}"><rect x="${n2(o.x)}" y="${n2(o.y)}" width="${n2(o.w)}" height="${n2(o.h)}"/></clipPath><g clip-path="url(#${id}${rec})">`);
     else out.push("</g>");
   }
@@ -106,7 +106,7 @@ function conteudo(f, imagens, opacidades) {
   for (const o of f.ops) {
     if (o.k === "(") { c.push(`q ${n3(o.x)} ${n3(Y(o.y + o.h))} ${n3(o.w)} ${n3(o.h)} re W n`); ult = ""; continue; }
     if (o.k === ")") { c.push("Q"); ult = ""; continue; }
-    if (o.k === "i") { imagens.push(o); c.push(`q ${n3(o.w)} 0 0 ${n3(o.h)} ${n3(o.x)} ${n3(Y(o.y + o.h))} cm /I${imagens.length} Do Q`); continue; }
+    if (o.k === "i") { imagens.push(o); if (o.op != null) opacidades.add(o.op); c.push(`q ${o.op != null ? `/G${Math.round(o.op * 100)} gs ` : ""}${n3(o.w)} 0 0 ${n3(o.h)} ${n3(o.x)} ${n3(Y(o.y + o.h))} cm /I${imagens.length} Do Q`); continue; }
     if (o.k === "t") {
       const w = larguraDo(o.s, o.tam, o.fonte), dx = o.alinha === "m" ? -w / 2 : o.alinha === "d" ? -w : 0, a = (-(o.gira || 0) * Math.PI) / 180, co = Math.cos(a), si = Math.sin(a);
       c.push(`BT ${rgb(o.cor)} rg /${o.fonte.toUpperCase()} ${n3(o.tam)} Tf ${n3(co)} ${n3(si)} ${n3(-si)} ${n3(co)} ${n3(o.x + dx * co)} ${n3(Y(o.y) + dx * si)} Tm ${cadeia(o.s)} Tj ET`); ult = ""; continue;
@@ -133,9 +133,10 @@ export async function pdfDe(folhas, info = {}, aoAndar) {
   const paginas = [];
   for (let i = 0; i < folhas.length; i++) {
     const f = folhas[i], imagens = [], opacidades = new Set(), texto = latin(conteudo(f, imagens, opacidades)), menor = await comprimir(texto), corpo = menor || texto;
-    const nC = prox++, nP = prox++, nI = imagens.map(() => prox++);
+    const nC = prox++, nP = prox++, nI = imagens.map(() => prox++), nA = imagens.map((im) => (im.alfa ? prox++ : 0));
     abrir(nC); por(`<< /Length ${corpo.length}${menor ? " /Filter /FlateDecode" : ""} >>\nstream\n`); por(corpo); por("\nendstream\nendobj\n");
-    imagens.forEach((im, k) => { abrir(nI[k]); por(`<< /Type /XObject /Subtype /Image /Width ${im.pw} /Height ${im.ph} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bytes.length} >>\nstream\n`); por(im.bytes); por("\nendstream\nendobj\n"); });
+    for (let k = 0; k < imagens.length; k++) if (nA[k]) { const im = imagens[k], z = await comprimir(im.alfa), u = z || im.alfa; abrir(nA[k]); por(`<< /Type /XObject /Subtype /Image /Width ${im.pw} /Height ${im.ph} /ColorSpace /DeviceGray /BitsPerComponent 8${z ? " /Filter /FlateDecode" : ""} /Length ${u.length} >>\nstream\n`); por(u); por("\nendstream\nendobj\n"); }
+    imagens.forEach((im, k) => { abrir(nI[k]); por(`<< /Type /XObject /Subtype /Image /Width ${im.pw} /Height ${im.ph} /ColorSpace /DeviceRGB /BitsPerComponent 8${nA[k] ? ` /SMask ${nA[k]} 0 R` : ""} /Filter /DCTDecode /Length ${im.bytes.length} >>\nstream\n`); por(im.bytes); por("\nendstream\nendobj\n"); });
     abrir(nP);
     por(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n3(f.largura * PT)} ${n3(f.altura * PT)}] /Contents ${nC} 0 R /Resources << /Font << /H 3 0 R /B 4 0 R /T 5 0 R >>${nI.length ? ` /XObject << ${nI.map((n, k) => `/I${k + 1} ${n} 0 R`).join(" ")} >>` : ""}${opacidades.size ? ` /ExtGState << ${[...opacidades].map((o) => `/G${Math.round(o * 100)} << /ca ${o} /CA ${o} >>`).join(" ")} >>` : ""} >> >>\nendobj\n`);
     paginas.push(nP);

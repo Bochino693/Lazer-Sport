@@ -18,7 +18,8 @@
      data-cores="{% estatico 'site/arena/cores3d.js' %}"
      data-gerador="{% estatico 'interno/montar3d-gerador.js' %}"
      data-motor="{% estatico 'interno/arquiteto/arquiteto.js' %}"
-     data-logo="{% static 'images/logoofi-512.webp' %}">
+     data-logo="{% static 'images/logoofi-512.webp' %}"
+     data-logo-grande="{% static 'images/logoofi.png' %}">
   {% csrf_token %}
   <canvas class="aq-tela" tabindex="0" aria-label="O projeto em 3D"></canvas>
   <div class="aq-nomes" aria-hidden="true"></div>

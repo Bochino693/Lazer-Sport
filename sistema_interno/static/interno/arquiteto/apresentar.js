@@ -6,7 +6,9 @@ import * as M from "./motor.js";
 import { abrirCinema, gravarPasseio } from "./cinema.js";
 import { montarCartaz, FORMATOS } from "./cartaz.js";
 import { sequencia, frenteDe } from "./passeio.js";
-import { el, icone, botao, fichas, campoTexto, secao, janela, avisar, confirmar, baixar, nomeDeArquivo } from "./ui.js";
+import { folhasDaCasa, alvosDe, FOLHAS } from "./folhas-casa.js";
+import { svgDe, pdfDe } from "./papel.js";
+import { el, icone, botao, fichas, campoTexto, interruptor, secao, janela, avisar, confirmar, baixar, nomeDeArquivo } from "./ui.js";
 
 const voltaDaVista = (E) => { E.palco.mostrarTudo(E.sala()); };
 /** As vistas prontas das fotos: { nome, tira(w, h) -> Blob }. */
@@ -18,9 +20,29 @@ export function vistasDe(E) {
 }
 
 export function abrirApresentar(E) {
-  const j = janela(E.raiz, { titulo: "Apresentar ao cliente", sub: E.dados.nome, classe: "aq-janela--apresentar" }), corpo = el("div", { class: "aq-apresentar" }); let aba = "fotos";
-  const abas = fichas({ classe: "aq-abas", valor: aba, rotulo: "O que mostrar", opcoes: [{ v: "fotos", nome: "Fotos", icone: "bi-images" }, { v: "cartaz", nome: "Cartaz", icone: "bi-file-richtext" }, { v: "passeio", nome: "Passeio e link", icone: "bi-link-45deg" }], aoMudar: (v) => { aba = v; mostrar(); } }); j.corpo.append(abas, corpo);
-  const mostrar = () => ({ fotos, cartaz, passeio })[aba](); mostrar();
+  const j = janela(E.raiz, { titulo: "Apresentar ao cliente", sub: E.dados.nome, classe: "aq-janela--apresentar" }), corpo = el("div", { class: "aq-apresentar" }); let aba = E.abaDaApresentacao || "projeto", vez = 0; const urls = [], url = (b) => { const u = URL.createObjectURL(b); urls.push(u); return u; };
+  const abas = fichas({ classe: "aq-abas", valor: aba, rotulo: "O que mostrar", opcoes: [{ v: "projeto", nome: "Projeto para o cliente", icone: "bi-easel2" }, { v: "fotos", nome: "Fotos", icone: "bi-images" }, { v: "cartaz", nome: "Cartaz", icone: "bi-file-richtext" }, { v: "passeio", nome: "Passeio e link", icone: "bi-link-45deg" }], aoMudar: (v) => { E.abaDaApresentacao = aba = v; vez++; mostrar(); } }); j.corpo.append(abas, corpo);
+  const mostrar = () => ({ projeto, fotos, cartaz, passeio })[aba](); mostrar();
+
+  /* ------------------------------------------------ o projeto no formato da casa */
+  function projeto() {
+    const alvos = alvosDe(E); if (!alvos.length) { corpo.replaceChildren(el("p", { class: "aq-nota", text: "Ponha alguma coisa no projeto primeiro." })); return; }
+    const op = (E.folhasDoCliente = E.folhasDoCliente || { folhas: Object.keys(FOLHAS), medidas: true, titulo: "", sub: "" }); if (!alvos.some((a) => a.v === op.alvo)) op.alvo = (alvos[1] || alvos[0]).v;
+    const lugar = el("div", { class: "aq-folhas-casa", "aria-live": "polite" }), estado = el("p", { class: "aq-mini" }), pdf = botao({ icone: "bi-file-earmark-pdf", texto: "Baixar o PDF", classe: "aq-botao--ok", desligado: true, aoClicar: () => sair("pdf") }), png = botao({ icone: "bi-images", texto: "Baixar as imagens", desligado: true, aoClicar: () => sair("png") }); let prontas = [];
+    const nome = () => nomeDeArquivo(op.titulo || (op.alvo === "sala" ? E.dados.nome : E.nome(E.objeto(op.alvo))));
+    async function monta() {
+      const n = ++vez; pdf.disabled = png.disabled = true; prontas = []; lugar.replaceChildren(...op.folhas.map((k) => el("figure", {}, el("div", { class: "aq-foto-espera" }, el("span", { class: "aq-gira" })), el("figcaption", {}, el("span", { text: FOLHAS[k] }))))); estado.textContent = op.folhas.length ? "Montando as folhas…" : "Escolha pelo menos uma folha."; await new Promise((r) => setTimeout(r, 60)); if (n !== vez || !op.folhas.length) return;
+      try { const l = await folhasDaCasa(E, { ...op, parou: () => n !== vez, aoPronta: (f) => { if (n !== vez) return; const fig = lugar.children[op.folhas.indexOf(f.chave)]; if (fig) fig.replaceChildren(el("img", { src: url(new Blob([svgDe(f)], { type: "image/svg+xml" })), alt: `${FOLHAS[f.chave]}: ${f.titulo}` }), el("figcaption", {}, el("span", { text: FOLHAS[f.chave] }), botao({ icone: "bi-download", titulo: `Baixar a imagem: ${FOLHAS[f.chave]}`, classe: "aq-botao--icone", aoClicar: (e) => sair("png", [f], e.currentTarget) }))); } }); if (n !== vez) return; prontas = l; pdf.disabled = png.disabled = false; estado.textContent = `${l.length} folha${l.length > 1 ? "s" : ""} em A3, prontas para mandar.`; [...lugar.children].forEach((f) => { if (f.querySelector(".aq-gira")) f.remove(); }); } catch (e) { console.error(e); if (n === vez) { estado.textContent = "As folhas não saíram."; avisar("erro", "As folhas não saíram", e.message); } }
+    }
+    async function sair(tipo, quais = prontas, b = null) {
+      const bs = b ? [b] : [pdf, png]; bs.forEach((x) => { x.disabled = true; }); try {
+        if (tipo === "pdf") baixar(new Blob([await pdfDe(quais, { titulo: quais[0].titulo, autor: "Lazer & Sport", assunto: "Projeto" })], { type: "application/pdf" }), `projeto-${nome()}.pdf`);
+        else for (const f of quais) { baixar(await imagemDaFolha(f), `${nome()}-${nomeDeArquivo(FOLHAS[f.chave])}.png`); await new Promise((r) => setTimeout(r, 250)); }
+      } catch (e) { avisar("erro", "Não saiu", e.message); } finally { bs.forEach((x) => { x.disabled = false; }); }
+    }
+    const texto = (k, rotulo, limite, dica) => campoTexto({ rotulo, valor: op[k], limite, dica, aoMudar: (v) => { op[k] = v; monta(); } });
+    corpo.replaceChildren(el("div", { class: "aq-casa" }, el("div", {}, el("div", { class: "aq-linha aq-casa-topo" }, estado, png, pdf), lugar), el("div", { class: "aq-casa-lado" }, secao("O que mostrar", fichas({ opcoes: alvos, valor: op.alvo, aoMudar: (v) => { op.alvo = v; op.titulo = op.sub = ""; projeto(); } })), secao("Folhas", fichas({ varias: true, opcoes: Object.entries(FOLHAS).map(([v, n]) => ({ v, nome: n })), valor: op.folhas, aoMudar: (v) => { op.folhas = Object.keys(FOLHAS).filter((k) => v.includes(k)); monta(); } })), interruptor({ rotulo: "Medidas no desenho", sub: "Na perspectiva e na vista de frente", valor: op.medidas, aoMudar: (v) => { op.medidas = v; monta(); } }), secao("Textos", texto("titulo", "Nome que vai na folha", 60, op.alvo === "sala" ? E.dados.nome : E.nome(E.objeto(op.alvo))), texto("sub", "Linha em vermelho", 80, "As medidas, automático"))))); monta();
+  }
 
   /* ------------------------------------------------ as fotos */
   async function fotos() {
@@ -51,5 +73,9 @@ export function abrirApresentar(E) {
     b.disabled = true; j.fechar(); let parar = false; const conta = el("strong", { text: "0%" }), tampa = el("div", { class: "aq-gravando" }, icone("bi-record-circle"), el("span", { text: "Gravando o passeio" }), conta, botao({ texto: "Parar", aoClicar: () => { parar = true; } })); E.raiz.append(tampa); E.raiz.classList.add("aq-no-cinema");
     try { const v = await gravarPasseio({ palco: E.palco, doc: E.doc, catalogo: E.catalogo, aoAndar: (f) => { conta.textContent = Math.round(f * 100) + "%"; }, parou: () => parar }); if (v) { baixar(v, `passeio-${nomeDeArquivo(E.dados.nome)}.${v.type.includes("mp4") ? "mp4" : "webm"}`); avisar("sucesso", "Vídeo pronto"); } } catch (e) { avisar("erro", "O vídeo não saiu", e.message); } finally { tampa.remove(); E.raiz.classList.remove("aq-no-cinema"); E.palco.sairDoPe(); voltaDaVista(E); }
   }
+}
+/** A folha em PNG, no tamanho de uma tela grande (2800 px de largura). */
+async function imagemDaFolha(f, larg = 2800) {
+  const u = URL.createObjectURL(new Blob([svgDe(f).replace("<svg ", `<svg width="${larg}" height="${Math.round((larg * f.altura) / f.largura)}" `)], { type: "image/svg+xml" })), i = new Image(); try { await new Promise((ok, nao) => { i.onload = ok; i.onerror = () => nao(new Error("a folha não virou imagem")); i.src = u; }); const c = document.createElement("canvas"); c.width = larg; c.height = Math.round((larg * f.altura) / f.largura); c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); return await new Promise((ok, nao) => c.toBlob((b) => (b ? ok(b) : nao(new Error("a imagem não saiu"))), "image/png")); } finally { URL.revokeObjectURL(u); }
 }
 abrirApresentar.andar = (E, livre = true) => { E.escolher([]); E.abrirPainel(null); abrirCinema({ raiz: E.raiz, palco: E.palco, doc: E.doc, catalogo: E.catalogo, medidas: E.medidas, livre, ilustrativo: E.ilustrativo, aoFechar: () => E.modo("volta") }); };

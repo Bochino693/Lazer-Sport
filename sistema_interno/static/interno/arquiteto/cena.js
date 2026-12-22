@@ -159,7 +159,7 @@ export function criarCena(T, extras) {
   function desenharSala(doc, op = {}) {
     const s = prepararSala(doc.espaco), amb = ambienteDo(doc), g = new T.Group(), pe = s.pe; g.name = "sala";
     // o piso, com a segunda cor em ondas em volta das áreas
-    const manchas = doc.objetos.filter((o) => o.tipo === "area" || o.tipo === "apoio" && (APOIO[o.apoio] || {}).grupo === "fazdeconta").map((o) => ({ x: o.x, z: o.z, w: o.w, d: o.d, r: o.r || 0, folga: 0.75 }));
+    const manchas = doc.objetos.filter((o) => o.tipo === "area" && !o.base || o.tipo === "apoio" && (APOIO[o.apoio] || {}).grupo === "fazdeconta").map((o) => ({ x: o.x, z: o.z, w: o.w, d: o.d, r: o.r || 0, folga: 0.75 }));
     const p = desenharPiso(T, { contorno: s.contorno, piso: amb.piso, manchas }), forma = new T.Shape(s.contorno.map(([x, z]) => new T.Vector2(x, -z))), geo = new T.ShapeGeometry(forma), pos = geo.attributes.position, uv = geo.attributes.uv;
     for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - p.x0) / p.L, 1 - (-pos.getY(i) - p.z0) / p.C);
     geo.rotateX(-Math.PI / 2);

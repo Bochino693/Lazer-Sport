@@ -442,7 +442,7 @@ function notaDe(problemas, n) {
 }
 export function nomeDe(o, catalogo) {
   if (!o) return "";
-  if (o.nome) return o.nome;
+  if (o.nome && o.tipo !== "item") return o.nome; // a máquina do site leva sempre o nome do cadastro
   if (o.tipo === "area") return ((catalogo.areas || {})[o.area] || {}).nome || "Área";
   if (o.tipo === "item") return (itemDe(o.ref, catalogo) || {}).nome || "Máquina";
   if (o.tipo === "apoio") return (APOIO[o.apoio] || {}).nome || "Apoio";

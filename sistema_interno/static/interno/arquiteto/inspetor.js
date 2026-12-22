@@ -41,6 +41,7 @@ export function criarInspetor(E, caixa) {
     corpo.append(acoes([o]));
     if (ilus) corpo.append(el("p", { class: "aq-nota" }, icone("bi-info-circle"), el("span", { text: o.tipo === "item" ? "O desenho 3D é meramente ilustrativo. A medida é a do cadastro do site." : "Desenho 3D meramente ilustrativo." })));
     corpo.append(secao("Medidas", medidas(o, i)), secao("Lugar", lugar(o)));
+    if (o.tipo === "area" || o.tipo === "criado") corpo.append(secao("Nome no projeto", campoTexto({ valor: o.nome || "", limite: 60, dica: M.nomeDe({ ...o, nome: "" }, E.catalogo), aoMudar: (t) => { if (t) o.nome = t; else delete o.nome; E.mudou({ tudo: false, ids: [o.id] }); E.avisa("escolha"); } })));
     if (o.tipo === "area") corpo.append(...area(o, a));
     if (i && (i.adesivos || []).length) corpo.append(secao("Adesivo", fichas({ opcoes: i.adesivos.map((x) => ({ v: x.slug, nome: x.nome })), valor: o.adesivo || (i.adesivos.find((x) => x.url === i.modelo) || i.adesivos[0]).slug, aoMudar: (v) => { o.adesivo = v; refaz(o); } })));
     if (o.tipo === "apoio" && (M.APOIO[o.apoio].grupo === "fazdeconta" || o.apoio === "letreiro")) corpo.append(secao("Letreiro", campoTexto({ valor: o.texto || "", limite: 24, dica: "O nome na placa", aoMudar: (t) => { if (t) o.texto = t; else delete o.texto; refaz(o); } })));
