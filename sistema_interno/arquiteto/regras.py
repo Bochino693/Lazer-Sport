@@ -21,7 +21,12 @@ AREAS_DA_CASA = {
     "blocos": {
         "nome": "Brinquedão de blocos", "sub": "Você monta: campo, lojinhas, piscina, ondas, túnel, tobogã... em linha, em L, em U ou suspenso.",
         "icone": "bi-bricks", "min": (2.1, 1.0), "ideal": (9.6, 2.2), "max": (30.0, 20.0), "max_principal": (15.0, 3.9),
-        "seguranca": 0.0, "uso": {"frente": 1.0, "tras": 0.05, "lados": 0.1}, "parede": True, "pe_direito_minimo": 2.5,
+        "min_elemento": (0.86, 0.86), "seguranca": 0.0, "uso": {"frente": 1.0, "tras": 0.05, "lados": 0.1}, "parede": True, "pe_direito_minimo": 2.5,
+    },
+    "parque": {
+        "nome": "Parque de trampolins", "sub": "Piso elevado com camas, basquete, ninja, escalada, wipe out, tirolesa e piscina de espuma, em módulos de 2 m.",
+        "icone": "bi-grid-3x3", "min": (6.0, 6.0), "min_elemento": (1.7, 1.7), "ideal": (14.0, 12.0), "max": (40.0, 40.0),
+        "seguranca": 0.0, "uso": {"frente": 1.2, "tras": 0.02, "lados": 0.02}, "pe_direito_minimo": 3.2,
     },
     "vila": {
         "nome": "Kid Play com lojinhas", "sub": "Lojas de faz de conta no térreo, andar de brincar em cima, subida de ondas e tobogã de tubo.",
@@ -60,6 +65,7 @@ PROGRAMAS = {
     "kidplay": "Kid Play: lojinhas embaixo, brincadeira em cima e tobogã, com algumas máquinas", "compacto": "Compacto: um brinquedo e poucas máquinas, para loja pequena",
     "buffet": "Buffet infantil: brinquedo, baby, máquinas e mesas para os pais",
     "completo": "Tudo junto: brinquedão, kids, baby, faz de conta e eletrônicos", "brinquedos": "Kids e baby, sem máquinas",
+    "parque": "Parque de trampolins: camas, basquete, ninja, escalada, tirolesa e piscina de espuma, no piso elevado",
     "torres": "Brinquedão grande em torres, com eletrônicos", "eletronicos": "Só eletrônicos", "baby": "Baby, de 0 a 3 anos",
     "radical": "Radical: trampolim, ninja e eletrônicos", "esportivo": "Esportivo: campo com gols, brinquedão e eletrônicos",
 }
@@ -82,14 +88,14 @@ def _areas():
     """As áreas do Arquiteto na ordem em que a tela mostra: as do jeito da casa primeiro."""
     todas = {}
     base = {k: copy.deepcopy(v) for k, v in projeto3d.AREAS.items()}
-    for chave in ("blocos", "vila", "linha", "brinquedao", "kids", "camakids", "baby", "campo", "esportivo", "trampolim", "ninja"):
+    for chave in ("blocos", "parque", "vila", "linha", "brinquedao", "kids", "camakids", "baby", "campo", "esportivo", "trampolim", "ninja"):
         area = copy.deepcopy(AREAS_DA_CASA.get(chave) or base.get(chave))
         if not area:
             continue
         area["icone"] = ICONES.get(chave, area.get("icone") or "bi-bounding-box")
         if chave == "brinquedao":
             area["nome"] = "Brinquedão em torres"
-        for campo in ("min", "ideal", "max", "max_principal"):
+        for campo in ("min", "min_elemento", "ideal", "max", "max_principal"):
             if campo in area:
                 area[campo] = [float(v) for v in area[campo]]
         todas[chave] = area
@@ -195,21 +201,26 @@ def _espaco(bruto):
 # Os blocos do brinquedão de blocos (blocos.js, `BLOCOS`): só entram os que o desenho conhece.
 BLOCOS = ("campo", "loja", "piscina", "cubos", "cama", "percurso", "escorregador", "piso", "ondas", "tunel", "redev", "sacos", "rolos", "triangulos", "almofadas", "varas", "toboga",
           "subida", "redonda", "muro", "torre")
+#: Os blocos do parque de trampolins (parque.js, `BLOCOS_DO_PARQUE`).
+BLOCOS_DO_PARQUE = ("camas", "basquete", "inclinada", "queimada", "fosso", "rampa", "pulo", "escalada", "ninja", "wipeout", "cotonete", "equilibrio", "radical", "escorrega", "tirolesa", "entrada", "vao")
 OPCOES_DO_BLOCO = {
     "vira": ("frente", "tras", "esq", "dir"), "entrada": ("esq", "dir"), "fundo": ("estadio", "torcida", "nenhum"),
     "arte": ("rede", "janela", "castelo", "marca", "furado", "discos", "estrelas", "liso", "aberto"),
+    "prova": ("argolas", "cordas", "varas", "sacos", "barras", "discos"), "nivel": ("alto", "medio", "baixo"),
 }
-BASES = ("", "grama", "madeira", "azul")
-MAX_BLOCOS = 160
+BASES = {"blocos": ("", "grama", "madeira", "azul"), "parque": ("", "rede")}
+MAX_BLOCOS = 240
 
 
-def _blocos(lista, nx, nz):
+def _blocos(lista, nx, nz, conhecidos=BLOCOS):
     """Os blocos dentro da malha de nx × nz módulos (a sobreposição quem confere é o desenho)."""
     saida = []
     for b in lista[:MAX_BLOCOS] if isinstance(lista, list) else ():
-        if not isinstance(b, dict) or b.get("t") not in BLOCOS:
+        if not isinstance(b, dict) or b.get("t") not in conhecidos:
             continue
-        x, z = int(numero(b.get("x"), 0, nx - 1)), int(numero(b.get("z"), 0, nz - 1))
+        x, z = int(numero(b.get("x"), 0, 999)), int(numero(b.get("z"), 0, 999))
+        if x >= nx or z >= nz:
+            continue
         q = {"t": b["t"], "x": x, "z": z, "w": int(numero(b.get("w"), 1, nx - x, 1)), "d": int(numero(b.get("d"), 1, nz - z, 1))}
         if b.get("n") == 2:
             q["n"] = 2
@@ -249,13 +260,13 @@ def _objeto(o):
         if o.get("lado") in (1, -1):
             s["lado"] = o["lado"]
         _cores(o, ("piso", "piso2"), s)
-        if s["area"] == "blocos":
+        if s["area"] in BASES:
             s["nx"], s["nz"] = int(numero(o.get("nx"), 1, 40, 8)), int(numero(o.get("nz"), 1, 40, 2))
-            s["blocos"] = _blocos(o.get("blocos"), s["nx"], s["nz"])
-            for c, a, b in (("alto", 1.8, 8), ("andar", 0.8, 6)):
+            s["blocos"] = _blocos(o.get("blocos"), s["nx"], s["nz"], BLOCOS_DO_PARQUE if s["area"] == "parque" else BLOCOS)
+            for c, a, b in (("alto", 1.8, 8), ("andar", 0.4, 6)):
                 if isinstance(o.get(c), (int, float)) and not isinstance(o.get(c), bool):
                     s[c] = numero(o[c], a, b)
-            if o.get("base") in BASES:
+            if o.get("base") in BASES[s["area"]]:
                 s["base"] = o["base"]
         if not s["area"]:
             return None
@@ -315,8 +326,9 @@ def limpar_gerador(g):
             s[c] = [k for k in g[c][:20] if k in APOIO]
     if isinstance(g.get("lojas"), list):
         s["lojas"] = [k for k in g["lojas"][:12] if k in LOJAS]
-    if isinstance(g.get("blocos"), list):
-        s["blocos"] = [k for k in g["blocos"][:16] if _chave(k)]
+    for c in ("blocos", "parque"):
+        if isinstance(g.get(c), list):
+            s[c] = [k for k in g[c][:20] if _chave(k)]
     if texto(g.get("texto"), 24):
         s["texto"] = texto(g["texto"], 24)
     return s

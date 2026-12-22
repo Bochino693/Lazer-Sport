@@ -22,7 +22,7 @@
    do projeto de execução cotam.
    ====================================================================== */
 import { sorteio } from "./motor.js";
-import { montarBlocos } from "./blocos.js";
+import { montarBlocos, montarOParque } from "./blocos.js";
 
 export const PADRAO = { coluna: 0.12, travessa: 0.1, modulo: 1.077, fileira: 1.07, andares: [0.12, 1.11, 2.1], guarda: 1.09, degrau: 0.45 };
 const a3 = (v) => Math.round(v * 1000) / 1000;
@@ -562,5 +562,5 @@ export function campo(W, D, H, semente, op = {}) {
   return { pecas, modulos, niveis, topo: tela ? at : ag, perfil: pc, altura: Math.max(tela ? at : 0, e.cesta && !sem.includes("cesta") ? alto + 0.75 : ag), titulo: `${e.nome} ${cm(W)} × ${cm(D)} m`,
     regras: [`${e.nome} de ${cm(cx)} × ${cm(cz)} m, em ${e.texto}.`, e.gol && !sem.includes("gol") ? `Dois gols de ${cm(lg)} × ${cm(ag)} m, com rede.` : "", e.cesta && !sem.includes("cesta") ? `Duas tabelas, aro a ${cm(alto)} m.` : "", e.rede && !sem.includes("rede") ? "Rede no meio, com postes estofados." : "", tela ? `Tela de ${cm(at)} m em volta, com a entrada na frente.` : "Sem tela em volta."].filter(Boolean) };
 }
-export const DA_CASA = { blocos: montarBlocos, vila, linha, brinquedao: torre, kids: ilha, camakids: camaKids, campo };
+export const DA_CASA = { blocos: montarBlocos, parque: montarOParque, vila, linha, brinquedao: torre, kids: ilha, camakids: camaKids, campo };
 export const OPCOES_DA_LINHA = { toboga: "Tobogã", escorregador: "Escorregador", cama: "Cama elástica", rampa: "Rampa de rolos", roda: "Roda", ondas: "Ondas de rede", sacos: "Sacos", rolos: "Rolos", tunel: "Túnel", janela: "Mirante" };

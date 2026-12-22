@@ -51,8 +51,13 @@ const FABRICA = {
   espiral: ["S", "Tobogã em espiral", "descidas", "un"], escorregador_onda: ["S", "Escorregador de pistas", "descidas", "un"], tunel_tela: ["U", "Túnel de tela", "brincadeiras", "un"], rede_v: ["W", "Rede em V", "brincadeiras", "un"], argola: ["W", "Argola com rede", "brincadeiras", "un"],
   arco_entrada: ["Q", "Arco de entrada", "brincadeiras", "un"], almofada: ["O", "Placa de espuma", "brincadeiras", "un"], varas: ["O", "Varas penduradas", "brincadeiras", "un"], tela_furada: ["R", "Tela furada da ponta", "redes", "m2"], janela_castelo: ["J", "Painel de tijolos com janela", "redes", "m2"],
   painel_estadio: ["N", "Painel do estádio", "acabamento", "m2"], colchonete: ["V", "Colchonete da saída", "chao", "un"], disco: ["V", "Tapete redondo", "chao", "un"], base_chao: ["V", "Piso da base", "base", "m2"],
+  cama_parque: ["L", "Cama elástica do parque", "chao", "un"], parede_cama: ["L", "Cama de parede inclinada", "chao", "un"], cama_rampa: ["L", "Trampolim inclinado", "chao", "un"], cesta_parque: ["Q", "Cesta com tabela", "brincadeiras", "un"], fosso_espuma: ["B", "Piscina de cubos de espuma", "chao", "un"], bolas_parque: ["B", "Piscina de bolinhas da chegada", "chao", "un"],
+  prova_ninja: ["W", "Prova ninja pendurada", "brincadeiras", "un"], wipeout: ["W", "Wipe Out (motor e braços)", "brincadeiras", "un"], trave_duelo: ["O", "Trave do duelo", "brincadeiras", "un"], tronco: ["O", "Tronco de equilíbrio", "brincadeiras", "un"], barra_radical: ["W", "Barra de macaco", "brincadeiras", "un"], trilho_tirolesa: ["W", "Trilho da tirolesa com carrinho", "brincadeiras", "un"],
+  degrau_pulo: ["D", "Plataforma do pulo", "chao", "un"], rampa_parque: ["S", "Escorregador com degraus", "descidas", "un"], escada_parque: ["D", "Escada da entrada", "chao", "un"], saia_parque: ["N", "Saia do piso elevado", "acabamento", "m2"], escalada: ["W", "Parede de escalada", "brincadeiras", "m2"],
   roda: ["W", "Roda de ripas", "brincadeiras", "un"], ondas: ["W", "Ondas de rede", "brincadeiras", "un"], colmeia: ["W", "Colmeia", "brincadeiras", "un"], led: ["X", "Fita de LED", "acabamento", "un"],
 };
+/** As peças compridas do parque: a medida e a pegada são comprimento × largura. */
+const COMPRIDAS = ["prova_ninja", "trave_duelo", "barra_radical", "trilho_tirolesa"];
 const daFabrica = (tipo) => FABRICA[tipo] || ["Z", tipo.charAt(0).toUpperCase() + tipo.slice(1).replace(/_/g, " "), "brincadeiras", "un"];
 
 /** A medida de uma peça como a fábrica lê (cm). */
@@ -70,7 +75,7 @@ function medidaDaPeca({ tipo, d }) {
   if (tipo === "rampa_rolos") return `${t(d.comprimento)} × ${t(d.largura)} · sobe ${t(d.altura)} · ${d.rolos} rolos`;
   if (d.diametro && d.profundidade) return `Ø ${t(d.diametro)} × ${t(d.profundidade)}`;
   if (d.diametro && d.comprimento) return `Ø ${t(d.diametro)} × ${t(d.comprimento)}`;
-  const l = d.largura ?? d.comprimento, p = d.profundidade, a = d.altura;
+  const longa = COMPRIDAS.includes(tipo), l = longa ? d.comprimento : d.largura ?? d.comprimento, p = longa ? d.largura : d.profundidade, a = d.altura;
   return [l, p, a].filter((v) => v).map(t).join(" × ") + (d.quantidade > 1 ? ` · ${Math.round(d.quantidade)} un` : d.degraus > 1 ? ` · ${d.degraus} degraus` : "");
 }
 const areaDaPeca = ({ tipo, d }) => (tipo === "meio_piso" ? (d.largura * d.profundidade) / 2
@@ -80,8 +85,8 @@ const areaDaPeca = ({ tipo, d }) => (tipo === "meio_piso" ? (d.largura * d.profu
 function pegada(pc) {
   if (pc.tipo === "tubo_s") return { x0: pc.p[0] - pc.d.desvio - pc.d.diametro / 2, x1: pc.p[0] + pc.d.desvio + pc.d.diametro / 2, z0: pc.p[2], z1: pc.p[2] + pc.d.avanco };
   if (pc.tipo === "espiral") { const R = pc.d.raio + pc.d.diametro / 2; return { x0: pc.p[0] - R, x1: pc.p[0] + R, z0: pc.p[2] - R, z1: pc.p[2] + R }; }
-  if (["disco", "argola"].includes(pc.tipo)) { const R = pc.d.diametro / 2; return { x0: pc.p[0] - R, x1: pc.p[0] + R, z0: pc.p[2] - R, z1: pc.p[2] + R }; }
-  const d = pc.tipo === "tunel_tela" ? { largura: pc.d.comprimento, profundidade: pc.d.diametro } : pc.tipo === "rede_v" || pc.tipo === "escorregador_onda" ? { largura: pc.d.comprimento, profundidade: pc.d.largura } : pc.tipo === "onda" ? { largura: pc.d.comprimento, profundidade: pc.d.largura } : pc.d, l = (d.largura ?? d.comprimento ?? d.diametro ?? 0.2) / 2, p = (d.profundidade ?? (pc.tipo === "rampa_rolos" || pc.tipo === "escorregador" ? d.largura : d.espessura) ?? 0.1) / 2;
+  if (["disco", "argola", "wipeout"].includes(pc.tipo)) { const R = pc.d.diametro / 2; return { x0: pc.p[0] - R, x1: pc.p[0] + R, z0: pc.p[2] - R, z1: pc.p[2] + R }; }
+  const d = COMPRIDAS.includes(pc.tipo) ? { largura: pc.d.comprimento, profundidade: pc.d.largura } : pc.tipo === "tunel_tela" || pc.tipo === "tronco" ? { largura: pc.d.comprimento, profundidade: pc.d.diametro } : pc.tipo === "rede_v" || pc.tipo === "escorregador_onda" ? { largura: pc.d.comprimento, profundidade: pc.d.largura } : pc.tipo === "onda" ? { largura: pc.d.comprimento, profundidade: pc.d.largura } : pc.d, l = (d.largura ?? d.comprimento ?? d.diametro ?? 0.2) / 2, p = (d.profundidade ?? (pc.tipo === "rampa_rolos" || pc.tipo === "escorregador" ? d.largura : d.espessura) ?? 0.1) / 2;
   const [hx, hz] = pc.tipo === "rampa_rolos" || pc.tipo === "escorregador" ? [d.comprimento / 2, d.largura / 2] : pc.tipo === "degraus_espuma" ? [(Math.round(d.degraus || 1) * 0.3) / 2, d.largura / 2] : [l, p];
   const c = Math.abs(Math.cos(pc.r * RAD)), s = Math.abs(Math.sin(pc.r * RAD)), ex = hx * c + hz * s, ez = hx * s + hz * c;
   return { x0: pc.p[0] - ex, x1: pc.p[0] + ex, z0: pc.p[2] - ez, z1: pc.p[2] + ez };
@@ -119,7 +124,7 @@ function travessasDosPisos(pecas, colunas) {
  * `est`: { pecas, modulos, perfil } (o que casa.js e o projetista devolvem).
  */
 export function modeloDaEstrutura(est, criterios) {
-  const c = { ...CRITERIOS, ...(criterios || {}) };
+  const c = { ...CRITERIOS, ...(criterios || {}), ...(est.tubo ? { ret: est.tubo.ret, parede: est.tubo.paredes[0] } : {}) };
   const pecas = est.pecas.map((p) => ({ ...p, r: p.r || 0 }));
   const colunas = pecas.filter((p) => p.tipo === "coluna");
   let barrasDe = pecas.filter((p) => p.tipo === "barra");
@@ -201,6 +206,8 @@ export function modeloDaEstrutura(est, criterios) {
   const zs = saida.flatMap((p) => [p.pegada.z0, p.pegada.z1]).concat(colunas.flatMap((p) => [p.p[2] - p.d.diametro / 2, p.p[2] + p.d.diametro / 2]));
   const caixa = { x0: a3(Math.min(...xs)), x1: a3(Math.max(...xs)), z0: a3(Math.min(...zs)), z1: a3(Math.max(...zs)), h: a3(Math.max(0.1, est.altura || 0, ...colunas.map((p) => p.p[1] + p.d.altura), ...saida.map((p) => p.p[1] + (p.d.altura || 0)))) };
   const m = { eixosX, eixosZ, barras, pecas: saida, nos: listaNos, conexoes, bases, montantes: colunas.filter((p) => p.p[1] >= 0.2).map((p) => ({ x: p.p[0], z: p.p[2], y: p.p[1], h: p.d.altura })), suspensas: [...new Set(colunas.filter((p) => p.p[1] >= 0.2).map((p) => eixo(p.p[0], p.p[2])))].filter((e) => !bases.some((b) => b.eixo === e)), lances, modulos, caixa, criterios: c, titulo: est.titulo || "Estrutura", regras: est.regras || [] };
+  // o tubo retangular do parque: a medida é a da fábrica e a parede é a primeira em que tudo passa
+  if (est.tubo) for (const parede of est.tubo.paredes) { c.parede = parede; if (!calcular(m, { ...c }).reprovadas) break; }
   m.corte = planoDeCorte(barras, c);
   m.materiais = materiais(m);
   m.etapas = processos(m);
@@ -238,12 +245,14 @@ export function planoDeCorte(barras, c) {
 }
 
 /* ---------------------------------------------------------------- os materiais */
-const pesoDoTubo = (c) => 0.0246615 * (c.diametro - c.parede) * c.parede; // kg/m
+/** O nome do tubo adotado: "Ø 48,3 × 2,65 mm" ou "60 × 80 × 3,00 mm". */
+export const nomeDoTubo = (c) => (c.ret ? `${c.ret[0]} × ${c.ret[1]} × ${br(c.parede)} mm` : `Ø ${br(c.diametro, 1)} × ${br(c.parede)} mm`);
+const pesoDoTubo = (c) => c.ret ? 0.00785 * (2 * (c.ret[0] + c.ret[1]) * c.parede - 4 * c.parede ** 2) : 0.0246615 * (c.diametro - c.parede) * c.parede; // kg/m
 function materiais(m) {
   const c = m.criterios, linhas = [], tubo = m.corte.metros;
   const por = (grupo, nome, qtd, unidade, obs) => { if (qtd) linhas.push({ grupo, nome, qtd, unidade, obs: obs || "" }); };
   if (tubo) {
-    por("Estrutura", `Tubo Ø ${br(c.diametro, 1)} × ${br(c.parede)} mm`, m.corte.barras, `barras de ${br(c.barra, 0)} m`, `${br(tubo, 1)} m cortados · ${br(tubo * pesoDoTubo(c), 0)} kg`);
+    por("Estrutura", `Tubo ${nomeDoTubo(c)}`, m.corte.barras, `barras de ${br(c.barra, 0)} m`, `${br(tubo, 1)} m cortados · ${br(tubo * pesoDoTubo(c), 0)} kg`);
     for (const n of m.conexoes) por("Estrutura", `Conexão: ${n.nome}`, n.qtd, "un", "modelo da conexão a confirmar");
     por("Estrutura", "Base de coluna", m.bases.length, "un", "fixação no piso a confirmar");
     por("Acabamento", "Espuma tubular", Math.ceil(tubo * 1.05), "m", "com 5% de perda");
@@ -309,6 +318,10 @@ function processos(m) {
 /* ---------------------------------------------------------------- o memorial */
 /** O tubo: área (mm²), inércia (mm⁴), módulo resistente elástico e plástico (mm³), raio de giração (mm), peso (kg/m). */
 export function secao(c) {
+  if (c.ret) { // de pé: a altura maior na vertical; a coluna confere pelo lado fraco
+    const [b, h] = c.ret, t = c.parede, A = b * h - (b - 2 * t) * (h - 2 * t), I = (b * h ** 3 - (b - 2 * t) * (h - 2 * t) ** 3) / 12, Im = (h * b ** 3 - (h - 2 * t) * (b - 2 * t) ** 3) / 12;
+    return { A, I, Im, W: I / (h / 2), Z: (b * h ** 2 - (b - 2 * t) * (h - 2 * t) ** 2) / 4, r: Math.sqrt(Im / A), peso: pesoDoTubo(c) };
+  }
   const D = c.diametro, d = D - 2 * c.parede, A = (Math.PI / 4) * (D ** 2 - d ** 2), I = (Math.PI / 64) * (D ** 4 - d ** 4);
   return { A, I, W: I / (D / 2), Z: (D ** 3 - d ** 3) / 6, r: Math.sqrt(I / A), peso: pesoDoTubo(c) };
 }
@@ -317,7 +330,7 @@ export function secao(c) {
 const TUBOS = [[42.4, 2.65], [48.3, 2.65], [48.3, 3], [48.3, 3.35], [48.3, 3.75], [60.3, 3], [60.3, 3.75], [60.3, 4.5], [76.1, 3.75]];
 function calcular(m, outro = null) {
   const c = outro || m.criterios, s = secao(c), E = 200000, ga = 1.1, gg = 1.4, gq = 1.5;
-  const pisos = m.pecas.filter((p) => ["plataforma", "meio_piso", "rampa_rolos", "roda", "tunel_tela", "rede_v"].includes(p.tipo));
+  const pisos = m.pecas.filter((p) => ["plataforma", "meio_piso", "rampa_rolos", "roda", "tunel_tela", "rede_v", "cama_parque"].includes(p.tipo)), alturaDe = (p) => p.p[1] + (p.tipo === "cama_parque" ? p.d.altura : 0);
   const vigas = new Map(), reacoes = new Map(), nosDe = [...m.bases.map((k) => ({ x: k.x, z: k.z, h: k.altura, chao: true })), ...(m.montantes || [])];
   /** O vão de verdade de uma travessa: quantos quadros existem entre as duas colunas que chegam ao chão, e o maior trecho dela. */
   const livre = (b) => {
@@ -333,7 +346,7 @@ function calcular(m, outro = null) {
     const emX = Math.abs(b.a[0] - b.b[0]) >= Math.abs(b.a[2] - b.b[2]), x0 = Math.min(b.a[0], b.b[0]), x1 = Math.max(b.a[0], b.b[0]), z0 = Math.min(b.a[2], b.b[2]), z1 = Math.max(b.a[2], b.b[2]);
     let faixa = 0;
     for (const p of pisos) {
-      const q = p.pegada, y = p.p[1];
+      const q = p.pegada, y = alturaDe(p);
       if (b.papel === "inclinada" ? p.tipo !== "rampa_rolos" : p.tipo === "rampa_rolos" || Math.abs(y - b.a[1]) > 0.22) continue;
       // o piso apoia metade em cada travessa da beira dele
       const naBeira = emX ? Math.min(Math.abs(b.a[2] - q.z0), Math.abs(b.a[2] - q.z1)) < 0.12 && x1 > q.x0 + 0.1 && x0 < q.x1 - 0.1 : Math.min(Math.abs(b.a[0] - q.x0), Math.abs(b.a[0] - q.x1)) < 0.12 && z1 > q.z0 + 0.1 && z0 < q.z1 - 0.1;
@@ -357,7 +370,7 @@ function calcular(m, outro = null) {
     if (vigas.has(k)) vigas.get(k).qtd++; else vigas.set(k, v);
   }
   for (const p of pisos) {
-    const q = p.pegada; let perto = m.bases.filter((k) => k.x >= q.x0 - 0.2 && k.x <= q.x1 + 0.2 && k.z >= q.z0 - 0.2 && k.z <= q.z1 + 0.2 && k.altura >= p.p[1] - 0.6);
+    const q = p.pegada; let perto = m.bases.filter((k) => k.x >= q.x0 - 0.2 && k.x <= q.x1 + 0.2 && k.z >= q.z0 - 0.2 && k.z <= q.z1 + 0.2 && k.altura >= alturaDe(p) - 0.6);
     const N = (gg * c.peso + gq * c.carga) * (q.x1 - q.x0) * (q.z1 - q.z0) * (p.tipo === "meio_piso" ? 0.5 : 1);
     // piso suspenso: o peso dele desce pelas colunas mais próximas que chegam ao chão
     if (!perto.length) { const cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2; perto = m.bases.map((k) => [Math.hypot(k.x - cx, k.z - cz), k]).sort((a, b) => a[0] - b[0]).slice(0, 4).map((a) => a[1]); }
@@ -367,13 +380,13 @@ function calcular(m, outro = null) {
     const lances = m.barras.filter((b) => b.papel === "coluna" && b.no === k.eixo), Lmax = Math.max(0.1, ...lances.map((b) => b.eixo));
     const N = (reacoes.get(k.eixo) || 0) + (gg * k.altura * 3 * s.peso * 9.81) / 1000;
     // NBR 8800: curva única, comprimento de flambagem igual ao lance (nós ligados nas duas direções)
-    const Ne = (Math.PI ** 2 * E * s.I) / (Lmax * 1000) ** 2, l0 = Math.sqrt((s.A * c.fy) / Ne), chi = l0 <= 1.5 ? 0.658 ** (l0 ** 2) : 0.877 / l0 ** 2, NRd = (chi * s.A * c.fy) / ga / 1000;
+    const Ne = (Math.PI ** 2 * E * (s.Im || s.I)) / (Lmax * 1000) ** 2, l0 = Math.sqrt((s.A * c.fy) / Ne), chi = l0 <= 1.5 ? 0.658 ** (l0 ** 2) : 0.877 / l0 ** 2, NRd = (chi * s.A * c.fy) / ga / 1000;
     return { eixo: k.eixo, lance: a3(Lmax), N, NRd, uso: N / NRd, esbeltez: (Lmax * 1000) / s.r, passa: N <= NRd };
   }).sort((a, b) => b.uso - a.uso);
   const lista = [...vigas.values()].sort((a, b) => Math.max(b.uso, b.flecha / b.limite) - Math.max(a.uso, a.flecha / a.limite));
   const reprovadas = lista.filter((v) => !v.passa).concat(colunas.filter((k) => !k.passa));
   let sugestao = null;
-  if (reprovadas.length && !outro) for (const [diametro, parede] of TUBOS) { const k = { ...c, diametro, parede }; if (pesoDoTubo(k) <= pesoDoTubo(c)) continue; if (!calcular(m, k).reprovadas) { sugestao = { diametro, parede }; break; } }
+  if (reprovadas.length && !outro && !c.ret) for (const [diametro, parede] of TUBOS) { const k = { ...c, diametro, parede }; if (pesoDoTubo(k) <= pesoDoTubo(c)) continue; if (!calcular(m, k).reprovadas) { sugestao = { diametro, parede }; break; } }
   return { sugestao, secao: s, vigas: lista, colunas, reprovadas: reprovadas.length, maiorUso: Math.max(0, ...lista.map((v) => Math.max(v.uso, v.flecha / v.limite)), ...colunas.map((k) => k.uso)), maiorBase: Math.max(0, ...colunas.map((k) => k.N)), temEstrutura: m.barras.length > 0 };
 }
 /** O que o memorial NÃO confere (vai escrito na prancha). */

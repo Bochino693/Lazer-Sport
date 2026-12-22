@@ -135,12 +135,14 @@ export function desenhosBase(T, utilidades) {
   /* Cada desenho: um grupo com a base no chão (y = 0) e o meio em x = z = 0. */
   const DESENHOS = {
     coluna(d, cor) {
+      if (d.lados) { const q = caixa(d.lados[0], d.altura, d.lados[1]); q.translate(0, d.altura / 2, 0); return [malha(q, material(cor, { metalness: 0.2, roughness: 0.4 }))]; }
       const g = new T.CylinderGeometry(d.diametro / 2, d.diametro / 2, d.altura, 24);
       g.translate(0, d.altura / 2, 0);
       return [malha(g, material(cor, { metalness: 0.2, roughness: 0.4 }))];
     },
     barra(d, cor) {
       const r = d.diametro / 2;
+      if (d.lados) { const q = caixa(d.comprimento, d.lados[1], d.lados[0]); q.translate(0, r, 0); return [malha(q, material(cor, { metalness: 0.2, roughness: 0.4 }))]; }
       const g = new T.CylinderGeometry(r, r, d.comprimento, 20);
       g.rotateZ(Math.PI / 2);
       g.translate(0, r, 0);

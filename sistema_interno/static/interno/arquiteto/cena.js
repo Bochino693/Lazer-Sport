@@ -13,6 +13,7 @@
    ====================================================================== */
 import { desenhosDaVila } from "./desenhos-vila.js";
 import { desenhosDosBlocos } from "./desenhos-blocos.js";
+import { desenhosDoParque } from "./desenhos-parque.js";
 import { pecasDaArea } from "./estruturas.js";
 import { desenhosDaCasa, criarApoio, mural, desenharPiso } from "./desenhos.js";
 import { criarReceitas, BIBLIOTECA, conferirReceita } from "./receitas.js";
@@ -41,7 +42,7 @@ export function ambienteDo(doc) {
 export function criarCena(T, extras) {
   const base = desenhosBase(T, extras.utilidades), h = base.ferramentas, DESENHOS = { ...base.desenhos, ...desenhosExtra(T, h) };
   Object.assign(DESENHOS, desenhosDaCasa(T, h), desenhosDaVila(T, h));
-  const novos = desenhosDosBlocos(T, h), painel = DESENHOS.painel_arte; Object.assign(DESENHOS, novos, { painel_arte: (d, cor, extra) => (d.furo ? novos.boca_do_painel(d, cor, extra) : painel(d, cor, extra)) });
+  const novos = desenhosDosBlocos(T, h), painel = DESENHOS.painel_arte; Object.assign(DESENHOS, novos, desenhosDoParque(T, h), { painel_arte: (d, cor, extra) => (d.furo ? novos.boca_do_painel(d, cor, extra) : painel(d, cor, extra)) });
   const apoio = criarApoio(T, h), receita = criarReceitas(T, h), maquina = extras.maquinas(T, () => extras.aoMudar && extras.aoMudar());
   const originais = new WeakMap(), guardaTemas = { userData: {} }, pintados = new Map(), redes = new Map();
 

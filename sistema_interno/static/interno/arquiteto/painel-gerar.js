@@ -7,6 +7,7 @@ import * as M from "./motor.js";
 import { TEMAS, LOJAS_DA_VILA, NOMES_DAS_LOJAS } from "./casa.js";
 import { plantaSvg } from "./planta.js";
 import { QUER } from "./blocos.js";
+import { QUER_NO_PARQUE } from "./parque.js";
 import { el, icone, botao, fichas, campoTexto, secao, janela, avisar, campoMedida } from "./ui.js";
 
 const NIVEIS = ["nada", "pouco", "bom", "muito"];
@@ -30,6 +31,7 @@ export function painelGerar(E, caixa) {
       caixa.append(
         secao("Quanto de cada coisa", ...niveis.map((k) => el("div", { class: "aq-peso" }, el("span", { text: nomeDoPeso(k) }), fichas({ classe: "aq-fichas--nivel", rotulo: nomeDoPeso(k), opcoes: NIVEIS.map((n, v) => ({ v, nome: n })), valor: !pesos[k] ? 0 : pesos[k] < base(k) * 0.8 ? 1 : pesos[k] > base(k) * 1.2 ? 3 : 2, aoMudar: (v) => { g.pesos = { ...pesosDe(), [k]: [0, base(k) * 0.5, base(k), base(k) * 1.7][v] }; guardar(); } }))), fichas({ rotulo: "Mais áreas", opcoes: Object.entries(E.catalogo.areas).filter(([k]) => !(k in pesos)).map(([v, a]) => ({ v, nome: "+ " + a.nome })), valor: null, aoMudar: (k) => { g.pesos = { ...pesosDe(), [k]: 24 }; guardar(); mostrar(); } })),
         secao("Brinquedão sob medida: o que não pode faltar", fichas({ varias: true, opcoes: Object.entries(QUER).map(([v, nome]) => ({ v, nome })), valor: g.blocos || [], aoMudar: (v) => { g.blocos = v; if (v.length && !pesosDe().blocos) g.pesos = { ...pesosDe(), blocos: 40 }; guardar(); } })),
+        secao("Parque de trampolins: o que não pode faltar", fichas({ varias: true, opcoes: Object.entries(QUER_NO_PARQUE).map(([v, nome]) => ({ v, nome })), valor: g.parque || [], aoMudar: (v) => { g.parque = v; if (v.length && !pesosDe().parque && g.modelo !== "parque") g.pesos = { ...pesosDe(), parque: 40 }; guardar(); } })),
         secao("Lojinhas (do Kid Play e do brinquedão)", fichas({ varias: true, opcoes: LOJAS_DA_VILA.map((v) => ({ v, nome: NOMES_DAS_LOJAS[v] })), valor: g.lojas || [], aoMudar: (v) => { g.lojas = v; guardar(); } }), campoTexto({ rotulo: "Nome na placa", valor: g.texto || "", limite: 24, dica: "KIDS PLAY", aoMudar: (t) => { g.texto = t; guardar(); } })),
         secao("Faz de conta solto", fichas({ varias: true, opcoes: Object.entries(M.APOIO).filter(([, a]) => ["fazdeconta", "pequenos"].includes(a.grupo)).map(([v, a]) => ({ v, nome: a.nome })), valor: g.faz || P().faz, aoMudar: (v) => { g.faz = v; guardar(); } })),
         secao("Recepção e pais", fichas({ varias: true, opcoes: Object.entries(M.APOIO).filter(([, a]) => a.grupo === "apoio").map(([v, a]) => ({ v, nome: a.nome })), valor: g.apoio || [...new Set(P().apoio)], aoMudar: (v) => { g.apoio = v; guardar(); } })));
@@ -53,7 +55,7 @@ export function painelGerar(E, caixa) {
   }
 
   /* ------------------------------------------------ as três ideias */
-  function programa() { const p = P(), op = { ...((g.lojas || []).length ? { lojas: g.lojas } : {}), ...(g.texto ? { texto: g.texto } : {}) }; return { pesos: pesosDe(), principal: p.principal, faz: g.faz || p.faz, apoio: g.apoio ? [...g.apoio, ...p.apoio.filter((k, i) => g.apoio.includes(k) && p.apoio.indexOf(k) !== i)] : p.apoio, so: maquinas.filter((m) => !g.fora.includes(String(m.id))).map((m) => String(m.id)), itens: Object.entries(qtd()).map(([id, n]) => ({ id, qtd: n })), blocos: p.blocos, opcoes: { vila: op, blocos: { ...((g.blocos || []).length ? { itens: g.blocos } : {}), ...op } }, temas: g.tema ? [g.tema] : p.temas }; }
+  function programa() { const p = P(), op = { ...((g.lojas || []).length ? { lojas: g.lojas } : {}), ...(g.texto ? { texto: g.texto } : {}) }; return { pesos: pesosDe(), principal: p.principal, faz: g.faz || p.faz, apoio: g.apoio ? [...g.apoio, ...p.apoio.filter((k, i) => g.apoio.includes(k) && p.apoio.indexOf(k) !== i)] : p.apoio, so: maquinas.filter((m) => !g.fora.includes(String(m.id))).map((m) => String(m.id)), itens: Object.entries(qtd()).map(([id, n]) => ({ id, qtd: n })), blocos: p.blocos, opcoes: { vila: op, blocos: { ...((g.blocos || []).length ? { itens: g.blocos } : {}), ...op }, parque: (g.parque || []).length ? { itens: g.parque } : {} }, temas: g.tema ? [g.tema] : p.temas }; }
   /** Roda o arrumador à parte (Worker); sem Worker, na própria tela. */
   function calcular(aoAndar) {
     const fixos = E.doc.objetos.filter((o) => o.travado), pedido = { espaco: E.doc.espaco, programa: programa(), catalogo: { areas: E.catalogo.areas, itens: E.catalogo.itens }, op: { fixos, semente: semente++ } };

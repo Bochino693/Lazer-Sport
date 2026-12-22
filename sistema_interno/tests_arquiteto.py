@@ -101,6 +101,19 @@ class GuardarTests(BaseArquiteto):
 
 
 class PasseioTests(BaseArquiteto):
+    def test_blocos_do_parque_sao_conferidos(self):
+        doc = documento()
+        doc["objetos"] = [{"id": "p1", "tipo": "area", "area": "parque", "nx": 4, "nz": 3, "x": 0, "z": 0, "w": 8, "d": 6, "h": 3, "r": 0, "base": "rede", "andar": 0.6, "blocos": [
+            {"t": "camas", "x": 0, "z": 0, "w": 2, "d": 2, "cor": "#ff0000"}, {"t": "ninja", "x": 2, "z": 0, "w": 1, "d": 2, "prova": "cordas"},
+            {"t": "ninja", "x": 3, "z": 0, "w": 1, "d": 1, "prova": "<script>"}, {"t": "campo", "x": 0, "z": 2, "w": 1, "d": 1}, {"t": "camas", "x": 9, "z": 0, "w": 1, "d": 1}]}]
+        area = regras.limpar_documento(doc)["objetos"][0]
+        self.assertEqual([b["t"] for b in area["blocos"]], ["camas", "ninja", "ninja"], "bloco do brinquedão ou fora da malha não entra no parque")
+        self.assertEqual([area["blocos"][1].get("prova"), area["blocos"][2].get("prova")], ["cordas", None])
+        self.assertEqual((area["base"], area["andar"]), ("rede", 0.6))
+        doc["objetos"][0]["base"] = "grama"
+        self.assertNotIn("base", regras.limpar_documento(doc)["objetos"][0], "a base do brinquedão não serve no parque")
+        self.assertIn("parque", regras.catalogo()["areas"])
+
     def test_o_link_do_cliente_vai_sem_notas_e_desligado_nao_abre(self):
         self.enviar("passeio", {"fazer": "ligar", "dados": json.dumps(documento())})
         self.projeto.refresh_from_db()

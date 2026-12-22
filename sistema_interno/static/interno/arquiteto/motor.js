@@ -25,7 +25,7 @@
    (sen r, cos r). É um RASCUNHO: o projeto final é da engenharia da fábrica
    (NBR 16071; a rota acessível é a da NBR 9050).
    ====================================================================== */
-import { ocupacaoDe, comporBlocos, modulosEm, vaoDe } from "./blocos.js";
+import { ocupacaoDe, comporBlocos, comporArea, modulosEm, vaoDe } from "./blocos.js";
 
 
 export const REGRAS = {
@@ -83,6 +83,7 @@ export const PROGRAMAS = {
   buffet: { nome: "Buffet infantil", sub: "brinquedo, baby, máquinas e lugar para os pais", icone: "bi-balloon", bom: [70, 500], pesos: { principal: 32, baby: 14, kids: 10, eletronicos: 18 }, principal: ["vila", "brinquedao", "linha"], faz: ["cozinha", "sorveteria", "mesinha"], apoio: ["recepcao", "sapateira", "mesa", "mesa", "sofa"], temas: ["doces", "moderno", "cidade"] },
   torres: { nome: "Brinquedão grande", sub: "em torres altas, com eletrônicos", icone: "bi-buildings", bom: [60, 600], pesos: { brinquedao: 50, eletronicos: 26 }, faz: [], apoio: ["recepcao", "sapateira"], temas: ["selva", "cidade", "espaco"] },
   eletronicos: { nome: "Arcade", sub: "só eletrônicos, nas paredes e em ilhas", icone: "bi-joystick", bom: [20, 900], pesos: { eletronicos: 85 }, faz: [], apoio: ["recepcao", "totem"], temas: ["neon", "espaco", "moderno"] },
+  parque: { nome: "Parque de trampolins", sub: "camas, basquete, ninja, escalada, tirolesa e piscina de espuma", icone: "bi-grid-3x3", bom: [70, 1500], pe: 3.2, pesos: { principal: 72, eletronicos: 10 }, principal: ["parque"], blocos: [[], [], []], faz: [], apoio: ["recepcao", "sapateira", "armario", "banco"], temas: ["colorido", "neon", "moderno"] },
   baby: { nome: "Baby", sub: "de 0 a 3 anos, tudo baixo e macio", icone: "bi-balloon-heart", bom: [14, 120], pesos: { baby: 70 }, faz: ["mesinha", "cozinha", "painel_sensorial"], apoio: ["recepcao", "sapateira", "banco"], temas: ["natural", "doces", "mar"] },
   radical: { nome: "Radical", sub: "trampolim, ninja e eletrônicos", icone: "bi-lightning-charge", bom: [90, 900], pesos: { trampolim: 45, ninja: 20, eletronicos: 22 }, faz: [], apoio: ["recepcao", "sapateira", "armario"], temas: ["neon", "moderno", "espaco"] },
   esportivo: { nome: "Esportivo", sub: "campo com gols, brinquedo e eletrônicos", icone: "bi-dribbble", bom: [90, 1200], pesos: { campo: 44, principal: 18, eletronicos: 18 }, principal: ["linha", "blocos", "esportivo", "vila"], faz: [], apoio: ["recepcao", "sapateira", "banco"], temas: ["cidade", "selva", "moderno"] },
@@ -656,6 +657,11 @@ export function novaArea(area, w, d, extra) {
   return { id: novoId(), tipo: "area", area, x: 0, y: 0, z: 0, r: 0, w: arred(w), d: arred(d), h: 0, semente: 1, ...extra };
 }
 
+/** O parque de trampolins já montado para a medida: `quer` = { itens, rede: false para as beiras encostadas em parede }. */
+export function novoParque(w, d, pe, semente, quer = {}, extra) {
+  const nx = modulosEm(w, "parque"), nz = modulosEm(d, "parque");
+  return novaArea("parque", w, d, { semente, nx, nz, alto: arred(Math.min(2.6, pe - 0.05)), base: quer.rede === false ? "" : "rede", blocos: comporArea("parque", nx, nz, pe, quer, semente), ...extra });
+}
 /** O brinquedão de blocos já montado para a medida: `quer` = { itens, lojas, alto }. */
 export function novosBlocos(w, d, pe, semente, quer = {}, extra) {
   const nx = modulosEm(w), nz = modulosEm(d), maquinas = (quer.itens || []).includes("maquinas"), alto = quer.alto || (pe >= 3.95 && nz >= 2 && nx <= 7 && !maquinas && !(quer.itens || []).length && semente % 3 === 0 ? 4 : pe >= 3.6 && maquinas ? 3.5 : pe >= 3.3 ? 3.2 : Math.min(2.6, pe - 0.1));
@@ -716,6 +722,7 @@ function montar(espaco, programa, catalogo, fixos, jeito, semente, f) {
     const q = (v2, minimo) => Math.max(minimo, Math.round(v2 * 4) / 4); // de 25 em 25 cm, nunca abaixo do mínimo
     const op = (programa.opcoes || {})[k] || {};
     if (k === "blocos") { const L = Math.max(4.4, q(wm + (w - wm) * f, wm)), P = Math.max(2.2, q(dm + (d - dm) * f, dm)); return { a, alvo, o: novosBlocos(vaoDe(modulosEm(L)), vaoDe(modulosEm(P)), sala.pe, 1 + Math.floor(rnd() * 9999), { itens: op.itens, lojas: op.lojas }, op.texto ? { texto: op.texto } : {}) }; }
+    if (k === "parque") return { a, alvo, o: novoParque(vaoDe(modulosEm(q(wm + (w - wm) * f, wm), "parque"), "parque"), vaoDe(modulosEm(q(dm + (d - dm) * f, dm), "parque"), "parque"), sala.pe, 1 + Math.floor(rnd() * 9999), { itens: op.itens }) };
     return { a, alvo, o: novaArea(k, q(wm + (w - wm) * f, wm), q(dm + (d - dm) * f, dm), { semente: 1 + Math.floor(rnd() * 9999), ...(op.porte ? { porte: op.porte } : {}), ...(op.sem && op.sem.length ? { sem: op.sem } : {}), ...(op.lojas && op.lojas.length ? { lojas: op.lojas } : {}), ...(op.texto ? { texto: op.texto } : {}), ...(op.esporte ? { esporte: op.esporte } : {}) }) };
   }).sort((x, y) => y.o.w * y.o.d - x.o.w * x.o.d);
   // a recepção antes de tudo (é a única que tem de ficar na porta), depois as áreas, o que foi pedido, o sortimento e o resto do apoio
@@ -800,6 +807,7 @@ export function encaixar(doc, objeto, catalogo, semente = 1) {
       const [wm, dm] = [Math.max(...a.min), Math.min(...a.min)], maior = Math.max(objeto.w, objeto.d), menor = Math.min(objeto.w, objeto.d);
       o.w = arred(Math.max(Math.min(wm, maior), wm + (maior - wm) * f));
       o.d = arred(Math.max(Math.min(dm, menor), dm + (menor - dm) * f));
+      if (o.area === "parque" && f < 1) { const n = novoParque(vaoDe(Math.max(3, Math.floor(o.w / 2)), "parque"), vaoDe(Math.max(3, Math.floor(o.d / 2)), "parque"), doc.espaco.pe_direito || 4, o.semente || 1); Object.assign(o, { w: n.w, d: n.d, nx: n.nx, nz: n.nz, blocos: n.blocos }); }
       if (o.area === "blocos" && f < 1) { const n = novosBlocos(vaoDe(modulosEm(Math.max(o.w, 3.3))), vaoDe(modulosEm(Math.max(o.d, 1.1))), doc.espaco.pe_direito || 4, o.semente || 1); Object.assign(o, { w: n.w, d: n.d, nx: n.nx, nz: n.nz, alto: n.alto, blocos: n.blocos }); }
     }
     r = planta.por(o, JEITOS[0], sorteio(semente));

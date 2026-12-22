@@ -27,7 +27,7 @@ import { painelArquiteta } from "./painel-arquiteta.js";
 import { painelConferir } from "./painel-conferir.js";
 import { criarInspetor } from "./inspetor.js";
 import { criarMontador } from "./montador.js";
-import { ajustarMalha } from "./blocos.js";
+import { ajustarMalha, eDeBlocos } from "./blocos.js";
 import { abrirApresentar } from "./apresentar.js";
 import { abrirAprovar } from "./aprovar.js";
 
@@ -189,12 +189,12 @@ export async function iniciar(raiz) {
     mudou({ ids: a.id ? [a.id] : E.escolhidos().map((o) => o.id), posicao: a.tipo !== "lado" }); E.avisa("escolha");
   };
   E.limites = (o, campo) => {
-    if (o.tipo !== "area") return [0.05, 40]; const a = E.catalogo.areas[o.area], max = a.max_principal || a.max;
+    if (o.tipo !== "area") return [0.05, 40]; const a = E.catalogo.areas[o.area], max = a.max_principal || a.max, min = a.min_elemento || a.min;
     // a área deitada ou em pé: o lado maior vai até o máximo do maior
-    return campo === "w" ? [Math.min(...a.min), Math.max(...max)] : [Math.min(...a.min), Math.max(...max)];
+    return [Math.min(...min), Math.max(...(o.area === "parque" ? a.max : max))];
   };
   /** A peça solta: esticar o grupo estica a medida dela (largura, profundidade, comprimento...). */
-  function esticarPeca(o, de) { if (o.area === "blocos" && (o.w !== de.w || o.d !== de.d)) ajustarMalha(o); if (o.tipo !== "peca") return; const d = o.peca.d, pares = [["w", ["largura", "comprimento", "diametro"]], ["d", ["profundidade", "largura"]], ["h", ["altura"]]]; for (const [c, nomes] of pares) { if (Math.abs(o[c] - de[c]) < 1e-6) continue; const n = nomes.find((k) => d[k] !== undefined && Math.abs((de.peca.d[k] ?? 0) - de[c]) < 0.06) || nomes.find((k) => d[k] !== undefined); if (n) d[n] = a3((de.peca.d[n] || de[c]) + (o[c] - de[c])); } }
+  function esticarPeca(o, de) { if (eDeBlocos(o.area) && (o.w !== de.w || o.d !== de.d)) ajustarMalha(o); if (o.tipo !== "peca") return; const d = o.peca.d, pares = [["w", ["largura", "comprimento", "diametro"]], ["d", ["profundidade", "largura"]], ["h", ["altura"]]]; for (const [c, nomes] of pares) { if (Math.abs(o[c] - de[c]) < 1e-6) continue; const n = nomes.find((k) => d[k] !== undefined && Math.abs((de.peca.d[k] ?? 0) - de[c]) < 0.06) || nomes.find((k) => d[k] !== undefined); if (n) d[n] = a3((de.peca.d[n] || de[c]) + (o[c] - de[c])); } }
   E.esticarPeca = esticarPeca;
   function girarVarios(lista, c, g) { const s = Math.sin(g * RAD), k = Math.cos(g * RAD); for (const b of lista) { const o = E.objeto(b.id), dx = b.x - c[0], dz = b.z - c[1]; o.x = a3(c[0] + dx * k + dz * s); o.z = a3(c[1] - dx * s + dz * k); o.r = giro360((b.r || 0) + g); cena.posicionar(grupos.get(o.id), o); } }
   /** O ímã: encosta na parede (de costas para ela) e alinha com o vizinho; o resto anda de 5 em 5 cm. */
