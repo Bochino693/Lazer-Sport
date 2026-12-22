@@ -239,8 +239,7 @@ def montar(args) -> int:
     else:
         commit = baixar_do_github(repo, fonte)
     log(f"   commit {commit[:7] or '?'}")
-    if args.jogo:
-        por_a_sonda(fonte, variante.get("pasta") or "")
+    por_a_sonda(fonte, variante.get("pasta") or "")
     # (o Godot de Linux sem tela não fecha sozinho depois de importar: o godot_sem_tela.py fecha)
     comando_godot = [sys.executable, str(Path(__file__).with_name("godot_sem_tela.py")), str(godot)]
     site = SiteFalso(fonte, chave=CHAVE, numero=31, serial=SERIAL, jogo=slug)
@@ -431,6 +430,36 @@ class Aparelho:
                 log("      | " + t[:230])
         return caiu
 
+    def por_que(self, linhas_do_jogo: int = 80) -> None:
+        """O jogo saiu da frente, fechou ou ficou preto: põe no log o que o Android sabe disso."""
+        log("   POR QUÊ? As janelas na tela, de cima para baixo:")
+        janela = ""
+        for linha in sh("dumpsys", "window", "windows").splitlines():
+            if re.match(r"\s*Window #\d+ Window\{", linha):
+                janela = linha.strip()
+            elif janela and re.search(r"isOnScreen=true|mHasSurface=true.*isReadyForDisplay\(\)=true", linha):
+                log("      : " + janela[:200])
+                janela = ""
+        for linha in re.findall(r"^.*(?:mCurrentFocus|mFocusedApp|mRotation=|init=\d+x\d+).*$",
+                                sh("dumpsys", "window", "displays"), re.M)[:8]:
+            log("      : " + linha.strip()[:200])
+        log("   As camadas com imagem:")
+        for linha in [x for x in sh("dumpsys", "SurfaceFlinger", "--list").splitlines()
+                      if self.pacote in x or "SurfaceView" in x][:20]:
+            log("      : " + linha.strip()[:200])
+        log("   Quem o Android abriu, encerrou ou trocou de tela:")
+        for linha in [x for x in adb("logcat", "-b", "events", "-d", "-v", "time", tempo=120).splitlines() if re.search(
+                r"am_(kill|proc_died|crash|anr|low_memory|proc_start)|wm_(set_resumed|finish|destroy|restart|relaunch|"
+                r"on_paused|on_stop|create|new_intent)|killinfo", x)
+                and re.search(re.escape(self.pacote) + r"|kill|died|crash|anr|low_memory|resumed", x)][-50:]:
+            log("      : " + linha[:260])
+        log("   O que o jogo e o Android escreveram:")
+        for linha in [x for x in adb("logcat", "-d", "-v", "time", tempo=180).splitlines() if re.search(
+                r"godot|DragonBowling|LazerLigar|EGL_BAD|OpenGL|ColorBuffer|ActivityTaskManager|lowmemorykiller|Killing|"
+                r"BLASTBufferQueue|SurfaceView|Vigia|guarda:|" + re.escape(self.pacote), x, re.I)
+                and "app_time_stats" not in x][-linhas_do_jogo:]:
+            log("      : " + linha[:230])
+
     def marcar(self, passo: str) -> None:
         """Deixa uma marca no registro do Android: o rastro de um passo começa nela."""
         sh("log", "-t", "LSPROVA", passo)
@@ -532,7 +561,7 @@ class Aparelho:
         return bool(esperar(lambda: sh("getprop", "sys.boot_completed").strip() == "1", segundos, 5))
 
 
-def provar_um(apk: Path, pacote: str, provas: Path, rotulo: str, titulo: str = "") -> tuple:
+def provar_um(apk: Path, pacote: str, provas: Path, rotulo: str, titulo: str = "", serial: str = "") -> tuple:
     """Roda o roteiro inteiro com um APK. Devolve (defeitos, limites do aparelho); sem defeitos = tudo certo."""
     a = Aparelho(pacote, provas)
     defeitos, limites = [], []
@@ -562,6 +591,9 @@ def provar_um(apk: Path, pacote: str, provas: Path, rotulo: str, titulo: str = "
     def sem_queda(quando: str) -> bool:
         return conferir(not a.mostrar_quedas(quando), f"o jogo não caiu ({quando})")
 
+    def do_jogo_agora() -> str:
+        return "\n".join(x for x in adb("logcat", "-d", "-v", "brief", tempo=120).splitlines() if "LSSONDA" in x or "LSBOTAO" in x)
+
     def fim():
         (provas / f"{rotulo}-registro.txt").write_text(adb("logcat", "-d", "-v", "time", tempo=180), encoding="utf-8")
         adb("uninstall", pacote)
@@ -585,7 +617,15 @@ def provar_um(apk: Path, pacote: str, provas: Path, rotulo: str, titulo: str = "
 
     log("2. Abrir o jogo pela lista de apps")
     a.abrir_pela_lista()
-    ligou = esperar(a.inicio_ligada, 150)
+    if serial:
+        # antes do serial o jogo não se oferece como tela inicial: o quiosque dele fica esperando a ativação
+        conferir(esperar(lambda: "LSSONDA" in do_jogo_agora(), 150), "o jogo abriu na tela do serial")
+        nada_perguntado(a, conferir, 25)
+        livre = lambda: "ativado: " in adb("logcat", "-d", "-s", "LazerLigar", tempo=120)
+        conferir(digitar_o_serial(a, serial, livre, lambda: onde_esta_o_ativar(do_jogo_agora())),
+                 "com o serial digitado, o jogo é liberado")
+        responder_perguntas(a, conferir)
+    ligou = esperar(a.inicio_ligada, 60 if serial else 150)
     pid = a.pid()
     conferir(bool(pid), "o jogo abriu (o processo está vivo)")
     conferir(ligou, "o jogo ligou o quiosque sozinho (o complemento respondeu ao jogo)",
@@ -738,6 +778,9 @@ def provar_um(apk: Path, pacote: str, provas: Path, rotulo: str, titulo: str = "
              "30 segundos depois o jogo continua aberto e o quiosque ligado", f"na frente: {a.na_frente()}")
     uma_copia("depois de religar")
     sem_queda("depois de religar")
+    log("   sobrepor a outros apps: " + (" ".join(sh("appops", "get", a.pacote, "SYSTEM_ALERT_WINDOW").split())[:160] or "?"))
+    for linha in adb("logcat", "-d", "-s", "LazerLigar", tempo=120).splitlines()[-12:]:
+        log("      : " + linha[:200])
     criadas = a.telas_criadas("(o aparelho acabou de ligar: o registro começa do zero)")[0]
     log(f"   desde que o aparelho ligou, o Android abriu o jogo {criadas} vez(es)"
         + (" (o jogo fechou no meio da partida do aparelho e a tela de entrada o abriu de novo)" if criadas > 1 else ""))
@@ -821,7 +864,7 @@ def provar(args) -> int:
 
     resultados = []
     for apk, rotulo in tentativas:
-        defeitos, limites = provar_um(apk, pacote, provas, rotulo, jogo.get("titulo", ""))
+        defeitos, limites = provar_um(apk, pacote, provas, rotulo, jogo.get("titulo", ""), jogo.get("serial", ""))
         resultados.append((rotulo, defeitos, limites))
         if not defeitos and rotulo == "como-o-Gerador-entrega":
             break   # o original passou: a cópia para emulador não acrescenta nada
@@ -886,6 +929,17 @@ def registro_grande() -> None:
     emulador): as linhas que a prova vai ler sumiam. Sem a poda automática dele também."""
     adb("logcat", "-G", "16M")
     adb("logcat", "-P", "")
+    fechar_o_adb_de_dentro()
+
+
+def fechar_o_adb_de_dentro() -> None:
+    """Numa TV Box a depuração pela REDE vem desligada; no emulador ela fica aberta e nem pergunta nada. O Dragon
+    Bowling e o Strike Kids usam essa porta, se existir, para preparar a TV sozinhos (desligam a tela inicial do
+    aparelho): no Android 14 do emulador isso derrubava o próprio sistema e a tela ficava preta. Fecha só o caminho
+    de um app do aparelho até ela; o do robô vem de fora."""
+    saida = sh("su", "0", "iptables", "-I", "OUTPUT", "-o", "lo", "-p", "tcp", "--dport", "5555", "-j", "REJECT").strip()
+    if saida:
+        log("   (porta da depuração por dentro do aparelho: " + saida[:120] + ")")
 
 
 def prender_a_tela(presa: bool) -> tuple:
@@ -1141,6 +1195,12 @@ def criptografados(args) -> int:
     return 1 if falhou else 0
 
 
+def onde_esta_o_ativar(registro: str):
+    """Onde a sonda diz que está o botão ATIVAR (None se ela não disse)."""
+    achados = re.findall(r"LSBOTAO x=(-?\d+) y=(-?\d+)", registro)
+    return tuple(int(n) for n in achados[-1]) if achados else None
+
+
 def digitar_o_serial(a: "Aparelho", serial: str, livre, botao=lambda: None) -> bool:
     """Digita o serial na tela de ativação, como o operador, até `livre()` dizer que o jogo foi liberado.
 
@@ -1172,8 +1232,149 @@ def digitar_o_serial(a: "Aparelho", serial: str, livre, botao=lambda: None) -> b
         sh("input", "tap", int(largura * 0.95), int(altura * 0.95))
         if esperar(livre, 12):
             return True
+        if "mInputShown=true" in sh("dumpsys", "input_method"):
+            a.tecla("BACK")     # (teclado de TV não tem o ✓ naquele canto: fecha, e na próxima toca no ATIVAR)
+            time.sleep(1)
         log(f"   o serial não entrou ({vez + 1}ª vez): na frente {a.na_frente()}; foto: {a.foto(f'serial{vez}')}")
     return False
+
+
+# ====================================================================== ligar com o aparelho; perguntas só depois do ativador
+def nada_perguntado(a: "Aparelho", conferir, segundos: int = 45) -> None:
+    """Com a tela do serial aberta, o Android não pode pôr nada por cima dela nem oferecer o jogo como tela inicial."""
+    por_cima, fim = [], time.monotonic() + segundos     # (o Dragon Bowling perguntava aos 20 e poucos segundos)
+    while time.monotonic() < fim:
+        frente = a.na_frente()
+        if frente and not frente.startswith(f"{a.pacote}/") and frente not in por_cima:
+            por_cima.append(frente)
+            log("   por cima da ativação: " + frente + "; foto: " + a.foto(f"por-cima{len(por_cima)}"))
+        time.sleep(1.5)
+    conferir(not por_cima, f"{segundos} s na tela do serial, e o Android não perguntou nada", ", ".join(por_cima))
+    conferir(a.pacote not in a.candidatos("HOME"), "…nem oferece o jogo como tela inicial antes do serial")
+    fechadas = [x.split("desligada: ", 1)[1].strip() for x in adb("logcat", "-d", "-s", "LazerLigar", tempo=120).splitlines()
+                if "ate a ativacao, desligada: " in x]
+    if fechadas:
+        log("   portas do jogo fechadas até a ativação: " + ", ".join(sorted(set(fechadas))))
+
+
+def responder_perguntas(a: "Aparelho", conferir, segundos: int = 110) -> None:
+    """Liberado o jogo, faz o papel do operador: permite o que o Android perguntar. Do Android 10 em diante uma
+    das perguntas tem que ser o "Sobrepor a outros apps": sem ele o jogo não abre sozinho ao ligar."""
+    vistas, sobrepor, fim, parado = [], False, time.monotonic() + segundos, time.monotonic()
+    while time.monotonic() < fim:
+        frente = a.na_frente()      # (uma leitura só: a página pode abrir entre uma leitura e outra)
+        if not frente or frente.startswith(f"{a.pacote}/"):
+            if time.monotonic() - parado > (25 if sobrepor or a.sdk < 29 else segundos):
+                break       # (há um tempo sem pergunta nenhuma)
+            time.sleep(1.5)
+            continue
+        time.sleep(1.5)     # (a tela acaba de abrir)
+        frente = a.na_frente() or frente
+        if frente.startswith(f"{a.pacote}/"):
+            continue
+        vistas.append(frente)
+        log(f"   o Android pergunta: {frente}; foto: {a.foto(f'pergunta{len(vistas)}')}")
+        if not a.pid() or "launcher" in frente.lower():     # (isso não é pergunta: o jogo fechou ou foi para trás)
+            a.por_que()
+            break
+        permitido = re.search(r"SYSTEM_ALERT_WINDOW: allow", sh("appops", "get", a.pacote, "SYSTEM_ALERT_WINDOW"))
+        if a.sdk >= 29 and "settings" in frente.lower() and not permitido:
+            sobrepor = True
+            sh("appops", "set", a.pacote, "SYSTEM_ALERT_WINDOW", "allow")
+            a.tecla("BACK")
+        else:
+            sh("uiautomator", "dump", "/sdcard/lsprova.xml", tempo=40)
+            achados = re.findall(r'resource-id="[^"]*:id/(permission_allow\w*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
+                                 sh("cat", "/sdcard/lsprova.xml"))
+            achados.sort(key=lambda x: "one_time" in x[0] or "selected" in x[0])
+            if achados:
+                nome, *onde = achados[0]
+                x1, y1, x2, y2 = map(int, onde)
+                log(f"      permito ({nome})")
+                a.tocar(((x1 + x2) // 2, (y1 + y2) // 2))
+            else:
+                a.tecla("BACK")
+        time.sleep(2.5)
+        parado = time.monotonic()
+    log("   depois do serial o Android perguntou: " + (", ".join(vistas) or "nada"))
+    if a.sdk >= 29:
+        conferir(sobrepor, "depois do serial, o Android pede o “Sobrepor a outros apps” (é o que deixa abrir ao ligar)")
+    conferir(esperar(a.jogo_na_frente, 20, 2), "respondidas as perguntas, o jogo está na frente", a.na_frente())
+
+
+def religar(a: "Aparelho", conferir, tolera: int = 0) -> bool:
+    """Desliga e liga o aparelho: o jogo tem que abrir sozinho, sem ninguém tocar em nada, e ficar na frente.
+
+    `tolera`: por quantos segundos uma página do Android pode cobrir o jogo antes de ele voltar sozinho (o Dragon
+    Bowling e o Strike Kids abrem a da tela inicial enquanto ninguém os escolhe)."""
+    log("   RELIGANDO O APARELHO")
+    adb("reboot")
+    time.sleep(12)
+    if not conferir(a.esperar_ligar(), "o aparelho ligou de novo"):
+        return False
+    registro_grande()
+    ligado = time.monotonic()
+    abriu = conferir(esperar(lambda: a.jogo_na_frente() and a.pid(), 150, 3), "ao ligar, o jogo abre SOZINHO",
+                     f"na frente: {a.na_frente()}")
+    if abriu:
+        log(f"   aberto {time.monotonic() - ligado:.0f} s depois de o Android terminar de ligar")
+        # (a tela da TV Box termina de carregar depois e podia ficar por cima: olha o tempo todo)
+        fim, coberto, por_cima = time.monotonic() + (110 if tolera else 45), 0.0, []
+        antes = time.monotonic()
+        while time.monotonic() < fim:
+            time.sleep(2)
+            frente, agora = a.na_frente(), time.monotonic()
+            if not frente.startswith(f"{a.pacote}/"):
+                coberto += agora - antes
+                if frente not in por_cima:
+                    por_cima.append(frente)
+                    log(f"   {agora - ligado:.0f} s depois de ligar, por cima do jogo: {frente or 'nada'}; foto: "
+                        + a.foto(f"coberto{len(por_cima)}"))
+            antes = agora
+        certo = coberto <= tolera + 6 if tolera else not por_cima or (coberto < 6 and a.jogo_na_frente())
+        abriu = conferir(certo and a.jogo_na_frente() and a.pid(), "…e continua na frente"
+                         + (f" (ou volta sozinho em até {tolera} s)" if tolera else ""),
+                         f"coberto por {coberto:.0f} s: {', '.join(por_cima)}; agora na frente: {a.na_frente()}")
+        if por_cima:
+            log(f"   ficou coberto por {coberto:.0f} s no total")
+    log("   sobrepor a outros apps: " + (" ".join(sh("appops", "get", a.pacote, "SYSTEM_ALERT_WINDOW").split())[:160] or "?"))
+    if not abriu:
+        for linha in [x for x in adb("logcat", "-d", "-v", "time", tempo=180).splitlines() if re.search(
+                r"LazerLigar|Background activity|BOOT_COMPLETED|Ligou|ActivityTaskManager.*START|ActivityManager.*START|"
+                + re.escape(a.pacote), x)][:60]:
+            log("      : " + linha[:230])
+    return bool(abriu)
+
+
+def so_a_do_jogo(a: "Aparelho", apk: Path, serial: str, conferir) -> None:
+    """A TV Box preparada pelo PREPARAR_TV.bat de um jogo está com a tela inicial de fábrica desligada, e o jogo é
+    trocado pelo APK do Gerador: a tela inicial que ele traz é a única do aparelho e não pode ser desligada."""
+    fabrica = sorted({x.split("/", 1)[0].strip() for x in a.candidatos("HOME").splitlines() if "/" in x}
+                     - {a.pacote, "android", "com.android.settings", "com.android.tv.settings"})
+    log("   SEM A TELA INICIAL DE FÁBRICA: " + ", ".join(fabrica))
+    adb("uninstall", a.pacote, tempo=120)
+    try:
+        for pacote in fabrica:
+            log("      " + sh("pm", "disable-user", "--user", "0", pacote).strip()[:160])
+        if not conferir("Success" in instalar(apk), "o APK instala na TV Box sem a tela de fábrica"):
+            return
+        time.sleep(ASSENTAR_DEPOIS_DE_INSTALAR)
+        a.marcar("sozinha")
+        a.abrir_pela_lista()
+        sonda = lambda: re.findall(r"LSSONDA quadros=\d+ parado=(\w+)", "\n".join(desde_a_marca("sozinha")))
+        conferir(esperar(sonda, 120), "…e abre")
+        time.sleep(8)
+        conferir(a.pacote in a.candidatos("HOME"), "antes do serial, a tela inicial do jogo (a única) continua ligada")
+        digitar_o_serial(a, serial, lambda: sonda() and sonda()[-1].lower() == "false",
+                         lambda: onde_esta_o_ativar("\n".join(desde_a_marca("sozinha"))))
+        conferir(sonda() and sonda()[-1].lower() == "false", "…o serial libera o jogo")
+        time.sleep(12)
+        conferir(a.pacote in a.candidatos("HOME"), "…e depois do serial ela também continua")
+        for linha in adb("logcat", "-d", "-s", "LazerLigar", tempo=120).splitlines()[-8:]:
+            log("      : " + linha[:200])
+    finally:
+        for pacote in fabrica:
+            sh("pm", "enable", pacote)
 
 
 # ====================================================================== o arquivo FINAL, o que vai para a máquina
@@ -1181,7 +1382,9 @@ def finais(args) -> int:
     """Os APKs que o .exe do Gerador montou (criptografados, com o motor ARM), sem mexer em nada neles.
 
     Com a trava: a ativação aparece, o serial é digitado, o jogo começa e, aberto de novo, não pede mais nada.
-    Sem a trava: a ativação não aparece em momento nenhum. Quem diz o que está na tela é a foto dela."""
+    Sem a trava: a ativação não aparece em momento nenhum. Quem diz o que está na tela é a foto dela.
+    Instalados sem permissão nenhuma, como na máquina: o Android só pergunta depois do serial. E, religando o
+    aparelho, o jogo abre sozinho."""
     from lsgerador.axml import Axml
     from PIL import Image
     import tela_da_trava
@@ -1203,10 +1406,14 @@ def finais(args) -> int:
         return bool(certo)
 
     fichas = sorted(pasta.glob("*.json"))
-    for arquivo in fichas:
+    fila, repetido = list(fichas), False
+    while fila:
+        arquivo = fila.pop(0)
+        antes = len(defeitos)
         ficha = json.loads(arquivo.read_text(encoding="utf-8"))
         apk, serial = arquivo.with_suffix(".apk"), ficha["serial"]
-        rotulo = "com serial" if serial else "SEM serial"
+        rotulo = ("com serial" if serial else "SEM serial") + (
+            "" if ficha.get("criptografado", True) else ", sem criptografia") + (", de novo" if repetido and not fila else "")
         with zipfile.ZipFile(apk) as zf:
             x = Axml(zf.read("AndroidManifest.xml"))
             pacote = x.atributo(x.raiz(), "package", android=False)
@@ -1215,7 +1422,7 @@ def finais(args) -> int:
         nome = arquivo.stem.rsplit("-", 1)[-1]
         log(f"=== {ficha['titulo']} {rotulo}, no Android {sh('getprop', 'ro.build.version.release')}: {ficha['arquivo']} "
             f"({apk.stat().st_size / 1e6:.0f} MB; motores: {', '.join(motores_do_apk(apk))})")
-        disse = instalar(apk, "-g")
+        disse = instalar(apk)
         if not conferir("Success" in disse, "o APK instala", disse[-300:]):
             continue
         time.sleep(ASSENTAR_DEPOIS_DE_INSTALAR)
@@ -1241,32 +1448,39 @@ def finais(args) -> int:
             certo = conferir(not viu_a_trava, f"{quando}, a tela do serial não aparece", f"{viu_a_trava:.0%} da tela")
             certo &= conferir(not a.mostrar_quedas(quando), f"{quando}, o jogo não caiu")
             certo &= conferir(a.pid(), f"{quando}, o jogo continua aberto")
-            if not conferir(foto is not None and tela_da_trava.cores(foto) > 20, f"{quando}, o jogo está desenhando"):
-                certo = False
-                log("   o que o Android escreveu:")
-                for linha in [x for x in adb("logcat", "-d", "-v", "time", tempo=180).splitlines() if re.search(
-                        r"godot|EGL|OpenGLRenderer|gralloc|ColorBuffer|TelaCheia|DragonBowling|ActivityTaskManager.*Displayed|"
-                        r"ActivityTaskManager.*START", x, re.I)][-70:]:
-                    log("      : " + linha[:230])
+            certo &= conferir(foto is not None and tela_da_trava.cores(foto) > 20, f"{quando}, o jogo está desenhando")
+            if not certo:
+                a.por_que()
             return certo
 
         if serial:
             pediu = esperar(lambda: (lambda f: f is not None and tela_da_trava.na_trava(f))(tela()), 240, 3)
             log("   foto: " + a.foto(nome + "-ativacao"))
             if conferir(pediu, "o jogo abre pedindo o serial"):
-                time.sleep(3)
+                nada_perguntado(a, conferir)
                 livre = lambda: (lambda f: f is not None and not tela_da_trava.na_trava(f))(tela())
                 if conferir(digitar_o_serial(a, serial, livre), "com o serial digitado, o jogo é liberado"):
-                    ver_o_jogo(45, "depois do serial")
+                    responder_perguntas(a, conferir)
+                    ver_o_jogo(30, "depois do serial")
                     a.fechar_a_forca()
                     a.abrir_pela_lista()
                     ver_o_jogo(50, "aberto de novo")
+                    if religar(a, conferir):
+                        ver_o_jogo(20, "ligando o aparelho")
         else:
             esperar(lambda: (lambda f: f is not None and a.jogo_na_frente() and tela_da_trava.cores(f) > 20)(tela()), 240, 3)
-            ver_o_jogo(60, "sem serial")
+            responder_perguntas(a, conferir)
+            ver_o_jogo(45, "sem serial")
+            if religar(a, conferir):
+                ver_o_jogo(20, "ligando o aparelho")
         a.mostrar_quedas("no fim")
         (provas / f"{arquivo.stem}-registro.txt").write_text(adb("logcat", "-d", "-v", "time", tempo=180), encoding="utf-8")
         adb("uninstall", pacote)
+        if len(defeitos) > antes and not repetido and arquivo == fichas[0]:
+            # o primeiro divide o aparelho com o Android que acabou de ligar. Repetir não apaga o defeito: só diz se é
+            # do jogo (acontece de novo) ou da hora em que ele foi aberto
+            repetido = True
+            fila.append(arquivo)
     if not fichas:
         defeitos.append("não chegou nenhum APK para abrir")
     log("TUDO CERTO" if not defeitos else "FALHOU: " + "; ".join(defeitos))
@@ -1293,7 +1507,7 @@ def pecas(args) -> int:
             defeitos.append(frase)
         return bool(certo)
 
-    instalou = instalar(pasta / "jogo-emulador.apk", "-g")
+    instalou = instalar(pasta / "jogo-emulador.apk")
     if conferir("Success" in instalou, "o APK instala", instalou[-300:]):
         time.sleep(ASSENTAR_DEPOIS_DE_INSTALAR)
         a.marcar("pecas")
@@ -1325,18 +1539,18 @@ def pecas(args) -> int:
                     re.findall(r"LSSONDA quadros=(\d+) parado=(\w+) cena=(.*)", "\n".join(registro()))]
         antes = esperar(sonda, 30)
         conferir(antes and antes[-1][1], "sem o serial, o jogo fica parado na trava", str(antes[-1:]))
-        def botao():
-            achados = re.findall(r"LSBOTAO x=(-?\d+) y=(-?\d+)", "\n".join(registro()))
-            return tuple(int(n) for n in achados[-1]) if achados else None
-        digitar_o_serial(a, ficha["serial"], lambda: sonda() and not sonda()[-1][1], botao)
+        nada_perguntado(a, conferir, 20)
+        digitar_o_serial(a, ficha["serial"], lambda: sonda() and not sonda()[-1][1],
+                         lambda: onde_esta_o_ativar("\n".join(registro())))
         for linha in [x for x in registro() if "LSBOTAO" in x][-1:]:
             log("   a tela de ativação: " + linha.split("LSBOTAO", 1)[1].strip()[:260])
         liberou = sonda()
         if conferir(liberou and not liberou[-1][1], "com o serial digitado, o jogo é liberado", str(liberou[-1:])):
-            time.sleep(45)          # (carrega, aquece, chega ao menu)
+            responder_perguntas(a, conferir)
+            time.sleep(15)          # (carrega, aquece, chega ao menu)
             agora = sonda()
             quadros = agora[-1][0] - liberou[-1][0] if agora else 0
-            conferir(quadros > 20 and not agora[-1][1], f"o jogo anda depois do serial ({quadros} quadros em 45 s)")
+            conferir(quadros > 20 and not agora[-1][1], f"o jogo anda depois do serial ({quadros} quadros)")
             conferir(not a.mostrar_quedas("depois do serial"), "o jogo não caiu depois do serial")
             conferir(a.pid(), "o jogo continua aberto depois do serial")
             log(f"   cena: {agora[-1][2] if agora else '?'}; na frente: {a.na_frente()}; foto: {a.foto('jogando')}")
@@ -1344,6 +1558,19 @@ def pecas(args) -> int:
         for linha in [x for x in registro() if re.match(r"\w/[Gg]odot\s*\(", x) and "LSSONDA" not in x and "LSBOTAO" not in x][-25:]:
             log("      " + linha[:220])
         (provas / "registro.txt").write_text(adb("logcat", "-d", "-v", "time", tempo=180), encoding="utf-8")
+        inicio = next((x.strip() for x in a.candidatos("HOME").splitlines() if x.strip().startswith(a.pacote + "/")), "")
+        if any("desligada: " in x and re.search(r"Inicio", x) for x in registro()):
+            conferir(inicio, "depois do serial, a tela inicial do jogo volta a ser como ele traz")
+        if liberou and religar(a, conferir, 35 if inicio and a.sdk < 29 else 0):
+            agora = esperar(lambda: re.findall(r"LSSONDA quadros=(\d+) parado=(\w+)", "\n".join(
+                adb("logcat", "-d", "-v", "brief", tempo=120).splitlines())), 60, 4)
+            conferir(agora and agora[-1][1].lower() == "false", "aberto sozinho, o jogo já está liberado", str(agora[-1:]))
+            log("   foto: " + a.foto("religado"))
+        if inicio and a.sdk < 30:
+            log(f"   O OPERADOR ESCOLHE O JOGO COMO TELA INICIAL: {inicio}: "
+                + sh("pm", "set-home-activity", inicio).strip()[:120])
+            religar(a, conferir)
+            so_a_do_jogo(a, pasta / "jogo-emulador.apk", ficha["serial"], conferir)
     log("TUDO CERTO" if not defeitos else f"FALHOU: {'; '.join(defeitos)}")
     return 1 if defeitos else 0
 

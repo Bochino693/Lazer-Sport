@@ -16449,13 +16449,15 @@ faz duas coisas:
   * NADA PERGUNTADO ANTES DO SERIAL. Com a tela da ativação aberta, a
     câmera, o Arduino no USB e a tela inicial ficam esperando. As
     perguntas vêm depois do serial certo, com o jogo já na frente.
-  * O DRAGON BOWLING NÃO SE PÕE MAIS ATRÁS DO ANDROID. Ele já abria ao
-    ligar, mas 20 segundos depois abria a página "tela inicial" do
-    Android por cima de si mesmo, e, com a depuração USB ligada, mexia
-    nas telas da TV. Como a abertura agora é da peça nova, isso não
-    acontece mais. TV Box que já escolheu o jogo como tela inicial, ou
-    que está com a de fábrica desligada (PREPARAR_TV.bat), fica como
-    está.
+  * DRAGON BOWLING E STRIKE KIDS já abriam sozinhos, pelo código deles, e
+    continuam assim: a peça vai junto como segunda garantia. Eles também
+    se oferecem como TELA INICIAL do Android. Vale a pena escolher o jogo
+    (SEMPRE): a caixa liga direto nele e a pergunta não volta. Enquanto
+    ninguém escolher, até o Android 9 eles abrem essa página uns 20
+    segundos depois de ligar; sem ninguém ali, o jogo volta sozinho para
+    a frente em menos de meio minuto.
+  * DEVOLVER A TV, no menu do operador desses jogos, continua valendo:
+    aí nada abre o jogo sozinho.
   * O jogo precisa ser aberto uma vez depois de instalado. APK gerado
     antes da 2.2.0 não tem isto: gerar de novo.
 
