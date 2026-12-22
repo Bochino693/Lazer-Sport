@@ -16384,7 +16384,7 @@ entregue. Quem gerou APK destes sete jogos na 2.1.8 ou antes deve gerar
 de novo.
 
 A TELA DO SERIAL (achado digitando o serial num Android, como o
-operador). Quatro defeitos na trava padrão, que vai em todos os jogos:
+operador). Cinco defeitos na trava padrão, que vai em todos os jogos:
   * O JOGO PEGAVA AS TECLAS. Partes que "nunca pausam" seguiam vivas
     atrás da trava. No Dragon Bowling o 5 virava crédito e sumia do
     campo: serial certo dava "Serial errado", e cinco erros bloqueiam a
@@ -16397,6 +16397,14 @@ operador). Quatro defeitos na trava padrão, que vai em todos os jogos:
     cortado. Agora ele acompanha o giro.
   * TECLADO POR CIMA. No Android de tela deitada o teclado cobria o
     campo. Agora o quadro sobe para a parte livre.
+  * ANDROID 7 A 10. Em tela inteira eles não dizem a altura do teclado.
+    Agora, sem essa medida, o quadro fica na parte da tela que nenhum
+    teclado cobre.
+
+O QUIOSQUE AO LIGAR A TV BOX. O Android às vezes fecha a tela do jogo no
+meio da abertura e abre de novo. O Godot caía nessa hora, e o Android
+esquecia que o jogo era a tela inicial (voltava a perguntar qual usar).
+Agora o jogo sai limpo e abre de novo sozinho.
 
 O MOTOR 3.6 PASSOU A SER O 3.6.3, o mesmo dos roteiros de APK dos jogos
 (as peças prontas foram feitas para ele).
