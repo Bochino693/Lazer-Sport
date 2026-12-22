@@ -290,9 +290,10 @@ Na máquina, na primeira vez:
 2. Digite o serial. **Agora** o Android faz as perguntas daquele jogo: a
    câmera, o Arduino no USB...
 3. Do **Android 10 em diante** ele abre também a página **“Sobrepor a outros
-   apps”**: permita e aperte **VOLTAR**. Sem isso o Android não deixa nenhum
-   aplicativo abrir sozinho ao ligar. Até o Android 9 essa página não existe
-   e não aparece.
+   apps”**: permita e aperte **VOLTAR**. Do Android 11 em diante ela abre na
+   lista de aplicativos: toque no nome do jogo (o aviso na tela diz qual),
+   ligue a chave e volte. Sem isso o Android não deixa nenhum aplicativo abrir
+   sozinho ao ligar. Até o Android 9 essa página não existe e não aparece.
 
 Pronto: da próxima vez que o aparelho ligar, o jogo abre direto.
 
@@ -304,6 +305,10 @@ Pronto: da próxima vez que o aparelho ligar, o jogo abre direto.
 - Se ninguém permitir, ela volta nas duas vezes seguintes em que o jogo for
   aberto à mão e depois não insiste mais: aí é em *Configurações → Apps →
   (o jogo) → Sobrepor a outros apps*.
+- No **Android 14** (e, por garantia, nos mais novos), depois de permitir,
+  desligue a primeira vez **pelo menu do Android**, e só depois pela tomada. Esse
+  Android demora a gravar a permissão: puxando a tomada antes, ele a esquece, e o
+  jogo pede de novo quando for aberto. No 11 ela é gravada na hora.
 - O jogo precisa ter sido **aberto uma vez** depois de instalado: antes disso
   o Android não avisa o aplicativo que o aparelho ligou.
 - Nada aparece por cima do jogo: nenhum aviso, janela ou botão.
@@ -311,9 +316,9 @@ Pronto: da próxima vez que o aparelho ligar, o jogo abre direto.
   **tela inicial** do Android, e os dois primeiros têm a própria instalação
   guiada. Isso é do jogo e continua como o jogo faz, só que **depois do
   ativador**. Vale a pena escolher o jogo (**Sempre**): a caixa liga direto
-  nele e a pergunta não volta. Enquanto ninguém escolher, até o Android 9 eles
-  abrem a página da tela inicial uns 20 segundos depois de ligar; sem ninguém
-  ali, o jogo volta para a frente sozinho em menos de meio minuto.
+  nele. Até o Android 9 o Dragon Bowling ainda abre a página da tela inicial
+  uns 20 segundos depois de ligar, às vezes mesmo já escolhido; sem ninguém
+  ali, ela sai sozinha em poucos segundos e o jogo continua.
 - **DEVOLVER A TV**, no menu do operador desses jogos, continua valendo: aí nada
   abre o jogo sozinho.
 - APK gerado **sem a trava** também abre sozinho; nele as perguntas vêm logo
