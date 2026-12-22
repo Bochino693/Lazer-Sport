@@ -27,7 +27,7 @@ export function criarTeto(T, utilidades) {
     for (let i = 0; i < p.count; i += 3) { const m = (e) => (p[e](i) + p[e](i + 1) + p[e](i + 2)) / 3; cor.set(typeof pinta === "string" ? pinta : pinta(m("getX"), m("getY"), m("getZ"), i / 3)); for (let q = i; q < i + 3; q++) { const s = brilho || 0.8 - 0.2 * n.getY(q) - lado * (1.15 - 0.55 * n.getX(q) - 0.83 * n.getZ(q)); c[q * 3] = cor.r * s; c[q * 3 + 1] = cor.g * s; c[q * 3 + 2] = cor.b * s; } }
     g.setAttribute("color", new T.BufferAttribute(c, 3)); g.translate(x, y, z); return g;
   }
-  const junta = (l) => { const g = l.length > 1 ? utilidades.mergeGeometries(l) : l[0]; if (l.length > 1) l.forEach((q) => q.dispose()); const m = new T.Mesh(g, tinta); m.name = "ceu"; m.userData.semToque = m.userData.semCanto = true; return m; };
+  const junta = (l) => { const g = l.length > 1 ? utilidades.mergeGeometries(l) : l[0]; if (l.length > 1) l.forEach((q) => q.dispose()); const m = new T.Mesh(g, tinta); m.name = "ceu"; m.userData.semToque = true; return m; };
   const vivo = (vida, filhos, x = 0, y = 0, z = 0) => { const g = new T.Group(); g.add(...filhos); g.position.set(x, y, z); g.userData.vida = vida; return g; };
   const bola = (r, k, x = 0, y = 0, z = 0, seg = 18, brilho = 0, lado = 0) => pintada(new T.SphereGeometry(r, seg, Math.round(seg * 0.7)), k, x, y, z, brilho, lado), fio = (y0, y1) => pintada(new T.CylinderGeometry(0.005, 0.005, Math.max(0.01, y1 - y0), 5), "#c8ccd8", 0, (y0 + y1) / 2, 0);
 
@@ -51,7 +51,7 @@ export function criarTeto(T, utilidades) {
   /** As malhas do teto. `sala`: a de prepararSala; `forma`: o contorno dela; `objetos`: os do projeto, com a altura. */
   function desenharTeto({ sala: s, forma, ceu, teto, tema, objetos, escuro }) {
     const saida = [], pe = s.pe, W = s.x1 - s.x0, D = s.z1 - s.z0, noite = ceu === "estrelas", r = sorte(41), t = tintasDe(tema), ceuG = new T.Group(), dentro = (x, z, f = 0) => [[0, 0], [f, 0], [-f, 0], [0, f], [0, -f]].every(([a, b]) => dentroDoContorno(x + a, z + b, s.contorno)), M = new T.Matrix4();
-    ceuG.name = "ceu"; ceuG.userData.soDentro = pe; ceuG.visible = false;
+    ceuG.name = "ceu"; ceuG.userData.soDentro = pe; ceuG.userData.pendurado = true; ceuG.visible = false;
     // a laje: só o lado de baixo, com luz própria (o sol do estúdio vem de cima e não a alcança)
     const ft = new T.ShapeGeometry(forma), pos = ft.attributes.position, uv = ft.attributes.uv; ft.rotateX(-PI / 2); for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - s.x0) / Math.max(W, D), (pos.getZ(i) - s.z0) / Math.max(W, D)); if (ft.attributes.normal.getY(0) > 0) { const q = ft.index.array; for (let i = 0; i < q.length; i += 3) { const a = q[i]; q[i] = q[i + 1]; q[i + 1] = a; } ft.computeVertexNormals(); }
     const laje = new T.Mesh(ft, new T.MeshBasicMaterial(ceu !== "liso" ? { map: lajePintada(ceu, teto, tema), color: noite ? "#ffffff" : "#e9edf2" } : { color: mistura(teto, claridade(teto) > 0.4 ? "#8d8b90" : "#000000", claridade(teto) > 0.4 ? 0.24 : 0.1) })); laje.position.y = pe; laje.name = "teto"; saida.push(laje);

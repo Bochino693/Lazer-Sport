@@ -67,12 +67,12 @@ export function criarReflexo(T, renderer, cena) {
 export function criarLuz(T, E, renderer, cena, { esconder = () => [] } = {}) {
   const alvo = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples: 4 }), comp = new E.EffectComposer(renderer, alvo), reflexo = criarReflexo(T, renderer, cena), cam0 = new T.PerspectiveCamera(), base = new E.RenderPass(cena, cam0), ao = new E.GTAOPass(cena, cam0, 8, 8), bloom = new E.UnrealBloomPass(new T.Vector2(8, 8), 0.42, 0.5, 1.55), saida = new E.OutputPass(), fim = new E.ShaderPass(ACABAMENTO);
   ao.updateGtaoMaterial({ radius: 0.42, distanceExponent: 1.4, thickness: 0.9, scale: 1.15, samples: 12, distanceFallOff: 0.8, screenSpaceRadius: false }); ao.updatePdMaterial({ lumaPhi: 2.2, depthPhi: 2, normalPhi: 3, radius: 8, radiusExponent: 1.4, rings: 2.5, samples: 16 }); ao.blendIntensity = 0.92;
-  // a rede, o vidro, o brilho e o que pende do teto (`semCanto`) somem do mapa de profundidade: senão a sombra sairia num plano cheio na frente de tudo
+  // a rede, o vidro, o brilho e o que pedir (`semCanto`) somem do mapa de profundidade: senão a sombra sairia num plano cheio na frente de tudo
   // (o borrão junta amostras de brilho parecido: com `lumaPhi` alto o próprio chuvisco se salvava dele)
-  const guardados = []; ao.overrideVisibility = () => { guardados.length = 0; cena.traverse((m) => { const mt = m.material; if (!m.visible || !mt) return; const mats = Array.isArray(mt) ? mt : [mt]; if (m.isPoints || m.isLine || m.userData.semCanto || mats.some((q) => q.transparent || q.alphaTest > 0)) { guardados.push(m); m.visible = false; } }); }; ao.restoreVisibility = () => { guardados.forEach((m) => { m.visible = true; }); };
+  const guardados = []; ao.overrideVisibility = () => { guardados.length = 0; cena.traverse((m) => { const mt = m.material; if (!m.visible || !mt) return; const mats = Array.isArray(mt) ? mt : [mt]; if (m.isPoints || m.isLine || m.userData.semCanto || (!m.userData.comCanto && mats.some((q) => q.transparent || q.alphaTest > 0))) { guardados.push(m); m.visible = false; } }); }; ao.restoreVisibility = () => { guardados.forEach((m) => { m.visible = true; }); };
   for (const p of [base, ao, bloom, saida, fim]) comp.addPass(p);
   let nivel = 2, W = 8, H = 8;
-  function tamanho(w, h, dpr) { W = w; H = h; comp.setPixelRatio(dpr); comp.setSize(w, h); ao.setSize(Math.round(w * dpr * (dpr > 1.4 ? 0.6 : 1)), Math.round(h * dpr * (dpr > 1.4 ? 0.6 : 1))); }
+  function tamanho(w, h, dpr) { W = w; H = h; comp.setPixelRatio(dpr); comp.setSize(w, h); const q = dpr > 1.4 ? 0.6 : 1.25; ao.setSize(Math.round(w * dpr * q), Math.round(h * dpr * q)); } // mais fina que a tela comum: a quina deixa de sair serrilhada
   function desenhar(camera, n = nivel) {
     reflexo.forca(n >= 1 ? 1 : 0); if (n >= 1) reflexo.desenhar(camera, Math.round(W * 0.75), Math.round(H * 0.75), esconder());
     if (n <= 0) { renderer.render(cena, camera); return; }

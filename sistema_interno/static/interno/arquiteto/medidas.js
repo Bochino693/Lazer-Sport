@@ -8,7 +8,7 @@ import { prepararSala, corpoDe, metros, nomeDe, APOIO, cantos } from "./motor.js
 import { botao } from "./ui.js";
 
 const RAD = Math.PI / 180;
-export const medidaDe = (o) => `${metros(o.w)} × ${metros(o.d)}` + (o.h ? ` · alt. ${metros(o.h)} m` : " m");
+export const medidaDe = (o) => `${metros(o.w)} × ${metros(o.d)}` + (o.h ? ` · alt.\u00a0${metros(o.h)}\u00a0m` : "\u00a0m");
 /** Um ponto do objeto (x para o lado, z para a frente) no mundo. */
 export const noMundo = (o, x, z) => { const s = Math.sin((o.r || 0) * RAD), c = Math.cos((o.r || 0) * RAD); return [o.x + x * c + z * s, o.z - x * s + z * c]; };
 

@@ -27,6 +27,12 @@ export function pecasDaArea(o, espaco, tema) {
   guardadas.set(k, e);
   return e;
 }
+/** Guarda em cada bloco do mundo a cor que ele tem agora: tirar ou pôr um bloco não muda a cor dos outros. */
+export function fixarTons(o, espaco, tema) {
+  if (o.area !== "mundo" || !(o.blocos || []).some((b) => !Number.isInteger(b.tom))) return;
+  const e = pecasDaArea(o, espaco, tema), chave = (b) => [b.t, b.x, b.z].join(); const tons = new Map((e.blocos || []).map((b, i) => [chave(b), (e.tons || [])[i]]));
+  for (const b of o.blocos) if (!Number.isInteger(b.tom) && Number.isInteger(tons.get(chave(b)))) b.tom = tons.get(chave(b));
+}
 /** As peças soltas de um grupo viram uma estrutura também (o que foi explodido e mexido à mão). */
 function pecasDoGrupo(lista) {
   const xs = lista.map((o) => o.x), zs = lista.map((o) => o.z), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;

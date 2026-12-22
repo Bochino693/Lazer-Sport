@@ -16,7 +16,7 @@
    ====================================================================== */
 import { APOIO, REGRAS, batem, cabeNaSala, conferir, corpos, dentroDoContorno, impede, itemDe, nomeDe, novaArea, novoApoio, novoItem, novoMundo, novoParque, novosBlocos, prepararSala, sobrepoe, testador, zonaDe } from "./motor.js";
 import { MODELOS_DE_BLOCOS, modulosEm, usarModelo, vaoDe } from "./blocos.js";
-import { ELEMENTOS, blocoDoConjunto, desempacotar, medidaDoElemento, novoElemento } from "./elementos.js";
+import { ELEMENTOS, blocoDoConjunto, comoElemento, desempacotar, lugarPelaMedida, medidaDoElemento, novoElemento, soltarBloco } from "./elementos.js";
 
 const a3 = (v) => Math.round(v * 1000) / 1000, copiar = (o) => JSON.parse(JSON.stringify(o));
 const desloca = (q, x, z) => ({ ...q, cx: q.cx + x, cz: q.cz + z, x0: q.x0 + x, x1: q.x1 + x, z0: q.z0 + z, z1: q.z1 + z });
@@ -101,6 +101,12 @@ export function acertar(doc, antes, catalogo, { salaMudou = false, juntos = fals
   }
   return r;
 }
+/** Onde o bloco `b` ficaria fora do brinquedo `o`, no lugar livre mais perto: { x, z, r }, ou null quando a sala não tem onde. Não mexe em nada: serve para saber antes de tirar. */
+export function lugarFora(doc, catalogo, o, b, { copia = false, perto = null } = {}) {
+  const resto = copiar(o), e = copia ? comoElemento(o, b) : soltarBloco(resto, resto.blocos[o.blocos.indexOf(b)]), outros = doc.objetos.flatMap((q) => (q !== o ? [q] : copia ? [o] : resto.blocos.length ? [resto] : []));
+  const n = { ...e, ...(lugarPelaMedida({ ...doc, objetos: outros }, e, perto || [e.x, e.z]) || {}) }, p = acomodar({ ...doc, objetos: [...outros, n] }, catalogo, [n.id]); return p && { x: a3(n.x + p.dx), z: a3(n.z + p.dz), r: n.r || 0 };
+}
+
 /** Refaz os lugares que a conferência reprovou, mexendo no mínimo: { doc, mexeu: [ids], restam }. */
 export function acertarTudo(doc, catalogo) {
   let d = copiar(doc); const peso = (q) => { const c = conferir(q, catalogo); return { c, n: c.problemas.reduce((s, p) => s + (p.nivel === "erro" ? 10 : 1), 0) }; }; let agora = peso(d); const mexeu = new Set();

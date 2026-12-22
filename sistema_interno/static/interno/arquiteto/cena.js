@@ -194,10 +194,10 @@ export function criarCena(T, extras) {
     // o piso toma a luz de cima em cheio: um tom a menos no material deixa na tela a cor que a pessoa escolheu, e não um branco
     const chao = new T.Mesh(geo, new T.MeshStandardMaterial({ map: p.textura, color: amb.escuro ? "#f3f3f3" : "#dadada", roughness: 0.55, side: T.DoubleSide })); chao.receiveShadow = true; chao.name = "piso"; chao.userData.piso = true; g.add(chao);
     // as paredes: só o lado de dentro (de fora, vê-se através), com o mural correndo por cima da porta
-    // a base: uma faixa em volta do piso, um tom abaixo dele, que recorta a sala do fundo em qualquer foto
+    // a base: uma faixa em volta do piso, um tom abaixo dele, que recorta a sala do fundo em qualquer foto (só do lado de quem olha: atrás, vazava na quina)
     const base = h.material(mistura(amb.piso.cor, amb.escuro ? "#0d0b1c" : "#5a4a52", amb.escuro ? 0.6 : 0.5), { roughness: 0.7 });
     s.lados.forEach((l, i) => {
-      const b = new T.Mesh(new T.BoxGeometry(l.L + 0.2, 0.09, 0.1), base); b.position.set((l.a[0] + l.b[0]) / 2 - l.n[0] * 0.05, -0.034, (l.a[1] + l.b[1]) / 2 - l.n[1] * 0.05); b.rotation.y = l.r * RAD; b.userData.semToque = true; g.add(b);
+      const b = new T.Mesh(new T.BoxGeometry(l.L + 0.2, 0.09, 0.1), base); b.position.set((l.a[0] + l.b[0]) / 2 - l.n[0] * 0.05, -0.034, (l.a[1] + l.b[1]) / 2 - l.n[1] * 0.05); b.rotation.y = l.r * RAD; b.userData.semToque = true; b.userData.fachada = { a: l.a, n: l.n, fora: true }; g.add(b);
       if (l.tipo === "aberto") { const q = new T.Mesh(new T.BoxGeometry(l.L, 0.02, 0.05), h.material("#cbd5e1")); q.position.set((l.a[0] + l.b[0]) / 2, 0.012, (l.a[1] + l.b[1]) / 2); q.rotation.y = l.r * RAD; g.add(q); return; }
       const vidro = l.tipo === "vidro", mat = vidro ? new T.MeshPhysicalMaterial({ color: "#bfe6f2", transparent: true, opacity: 0.22, roughness: 0.05, side: T.DoubleSide }) : adesivos.parede(amb, i, l.L, pe, doc.tema) || new T.MeshStandardMaterial({ map: mural(T, amb.muralDa(i), l.L, pe, amb.corDaParede(i), 3, doc.tema, { ...amb.papelDa(i), leve: op.leve }), roughness: 0.78 });
       const painel = (t0, t1, y0, y1) => {
@@ -207,8 +207,8 @@ export function criarCena(T, extras) {
         const c = (t0 + t1) / 2, dirX = Math.cos(l.r * RAD), dirZ = -Math.sin(l.r * RAD), inv = dirX * l.u[0] + dirZ * l.u[1] < 0;
         for (let k = 0; k < u.count; k++) { const a = u.getX(k), t = inv ? t1 - a * (t1 - t0) : t0 + a * (t1 - t0); u.setXY(k, inv ? 1 - t / l.L : t / l.L, (y0 + u.getY(k) * (y1 - y0)) / pe); }
         m.position.set(l.a[0] + l.u[0] * c, (y0 + y1) / 2, l.a[1] + l.u[1] * c); m.rotation.y = l.r * RAD; m.receiveShadow = true; m.userData.parede = i; g.add(m);
-        // a espessura: a faixa em cima e embaixo, por fora
-        for (const y of [y1 >= pe - 0.01 ? pe : null, y0 < 0.01 ? 0.02 : null]) if (y !== null) { const b = new T.Mesh(new T.BoxGeometry(t1 - t0 + 0.01, 0.04, 0.12), h.material(vidro ? "#94a3b8" : amb.escuro ? "#3b3a5c" : "#f4f3f1", { roughness: 0.9 })); b.position.set(m.position.x - l.n[0] * 0.06, y - 0.02, m.position.z - l.n[1] * 0.06); b.rotation.y = l.r * RAD; b.userData.fachada = { a: l.a, n: l.n }; g.add(b); const f = new T.Mesh(new T.BoxGeometry(t1 - t0, 0.012, 0.012), fioDeFora); f.position.copy(b.position); f.rotation.y = b.rotation.y; f.userData.fachada = { a: l.a, n: l.n, fora: true }; g.add(f); }
+        // a espessura: a faixa em cima, por fora; embaixo só o fio, que a base já fecha
+        for (const y of [y1 >= pe - 0.01 ? pe : null, y0 < 0.01 ? 0.02 : null]) if (y !== null) { const b = new T.Mesh(new T.BoxGeometry(t1 - t0 + 0.01, 0.04, 0.12), h.material(vidro ? "#94a3b8" : amb.escuro ? "#3b3a5c" : "#f4f3f1", { roughness: 0.9 })); b.position.set(m.position.x - l.n[0] * 0.06, y - 0.02, m.position.z - l.n[1] * 0.06); b.rotation.y = l.r * RAD; b.userData.fachada = { a: l.a, n: l.n }; if (y > 0.1) g.add(b); const f = new T.Mesh(new T.BoxGeometry(t1 - t0, 0.012, 0.012), fioDeFora); f.position.copy(b.position); f.rotation.y = b.rotation.y; f.userData.fachada = { a: l.a, n: l.n, fora: true }; g.add(f); }
         if (y0 < 0.01 && !vidro) { const r = new T.Mesh(new T.PlaneGeometry(t1 - t0, 0.1), h.material("#ffffff", { roughness: 0.6 })); r.position.set(m.position.x + l.n[0] * 0.012, 0.05, m.position.z + l.n[1] * 0.012); r.rotation.y = l.r * RAD; g.add(r); if (amb.rodape) fita(l, t0, t1, 0.115, 1, amb, 0.55).forEach((m) => g.add(m)); }
       };
       let t = 0;
@@ -236,7 +236,7 @@ export function criarCena(T, extras) {
   /** Uma fita de LED num trecho da parede e o clarão dela na pintura; `para`: 1 sobe, -1 desce, `alto` metros. */
   function fita(l, t0, t1, y, para, { led, escuro }, alto) {
     if (!clarao) { const c = document.createElement("canvas"); c.width = 4; c.height = 128; const q = c.getContext("2d"), r = q.createLinearGradient(0, 0, 0, 128); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.2, "rgba(255,255,255,.42)"); r.addColorStop(0.55, "rgba(255,255,255,.1)"); r.addColorStop(1, "rgba(255,255,255,0)"); q.fillStyle = r; q.fillRect(0, 0, 4, 128); clarao = new T.CanvasTexture(c); }
-    const c = (t0 + t1) / 2, em = (m, h2, f) => { m.position.set(l.a[0] + l.u[0] * c + l.n[0] * f, h2, l.a[1] + l.u[1] * c + l.n[1] * f); m.rotation.y = l.r * RAD; m.userData.brilho = 1; return m; }, g = new T.PlaneGeometry(t1 - t0, alto); if (para > 0) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, 1 - u.getY(i)); }
+    const c = (t0 + t1) / 2, em = (m, h2, f) => { m.position.set(l.a[0] + l.u[0] * c + l.n[0] * f, h2, l.a[1] + l.u[1] * c + l.n[1] * f); m.rotation.y = l.r * RAD; m.userData.brilho = m.userData.semToque = 1; return m; }, g = new T.PlaneGeometry(t1 - t0, alto); if (para > 0) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, 1 - u.getY(i)); }
     return [em(new T.Mesh(new T.PlaneGeometry(t1 - t0, 0.03), new T.MeshBasicMaterial({ color: new T.Color(led).multiplyScalar(2.4) })), y, 0.022), em(new T.Mesh(g, new T.MeshBasicMaterial({ map: clarao, color: led, transparent: true, opacity: escuro ? 0.5 : 0.26, blending: T.AdditiveBlending, depthWrite: false })), y + (para * alto) / 2, 0.015)];
   }
   /** Um pilar ou degrau que já existe no lugar. O pilar sem cor escolhida é vestido no tema: espuma até 1,6 m, dois anéis e a parede até o teto. */

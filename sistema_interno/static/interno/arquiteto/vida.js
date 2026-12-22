@@ -37,7 +37,7 @@ export function ondeCai(v, i, t, s, L = null) {
 let bola = null;
 /** Põe as bolinhas num grupo de chuva: uma malha por cor. */
 function semear(T, g) {
-  const v = g.userData.vida, cores = v.cores && v.cores.length ? v.cores : ["#ffffff"], n = Math.min(240, v.n || 60); bola = bola || new T.IcosahedronGeometry(1, 2);
+  const v = g.userData.vida, cores = v.cores && v.cores.length ? v.cores : ["#ffffff"], n = Math.min(240, v.n || 60); bola = bola || new T.IcosahedronGeometry(1, 1);
   cores.forEach((c, k) => { const q = Math.floor(n / cores.length) + (k < n % cores.length ? 1 : 0); if (!q) return; const m = new T.InstancedMesh(bola, new T.MeshStandardMaterial({ color: c, roughness: 0.3 }), q); m.frustumCulled = false; m.castShadow = false; m.userData = { semToque: true, bolinhas: k, de: cores.length }; g.add(m); });
 }
 

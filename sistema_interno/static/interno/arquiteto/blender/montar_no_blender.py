@@ -16,6 +16,7 @@ import math
 import os
 import re
 import sys
+import unicodedata
 
 import bpy
 from mathutils import Vector
@@ -214,7 +215,9 @@ def ajustes(op):
 
 
 def nome_de_arquivo(t):
-    return re.sub(r"[^\w-]+", "-", t, flags=re.UNICODE).strip("-").lower() or "foto"
+    # sem acento: o nome passa pelo Windows, pelo Blender e pela tela, e nem todos leem "ã" igual
+    t = unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode()
+    return re.sub(r"[^\w-]+", "-", t).strip("-").lower() or "foto"
 
 
 def fotografar(op, prontas, saida):

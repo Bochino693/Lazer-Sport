@@ -6,7 +6,7 @@
 #   ./montar.sh linux    um de Linux, só para testar a ponte aqui
 #   ./montar.sh pacote <blender-X-windows-x64.zip> <pasta>
 #                        o pacote completo para levar em pen drive: programa + Blender oficial
-#                        num .zip só (uns 380 MB; não vai para o repositório)
+#                        num .zip só (uns 415 MB; não vai para o repositório)
 #   ./montar.sh teste    os testes do programa
 set -euo pipefail
 AQUI="$(cd "$(dirname "$0")" && pwd)"

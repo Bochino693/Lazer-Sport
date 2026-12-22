@@ -9,8 +9,8 @@ import * as M from "./motor.js";
 import { BLOCOS, ajustarMalha, comporArea, eDeBlocos, moduloDe, querDa } from "./blocos.js";
 import * as L from "./elementos.js";
 import { pecasDaArea } from "./estruturas.js";
-import { acertar, acomodar } from "./espaco.js";
-import { porAdesivo, todosOs } from "./adesivos-lugar.js";
+import { acertar, acomodar, lugarFora } from "./espaco.js";
+import { porAdesivo, todosOs, trocarTema } from "./adesivos-lugar.js";
 import { nomeDaArte } from "./adesivos.js";
 import { MURAIS } from "./murais.js";
 import { TEXTURAS } from "./texturas.js";
@@ -41,7 +41,7 @@ export async function aplicar(E, ops, { aoCriar = () => {} } = {}) {
     switch (op.acao) {
       case "remover": o.blocos = o.blocos.filter((q) => q !== b); solta(o); return null;
       case "trocar": { const n = L.trocarBloco(o, b, op.tipo, doc.espaco, doc.tema); if (!n) { falhas.push(`${BLOCOS[op.tipo].nome} não cabe no lugar de ${nome}`); return b; } vestir(n, op); blocoDe.set(op.alvo, n); return n; }
-      case "soltar": { const e = L.soltarBloco(o, b), quer = op.x >= 0 && op.z >= 0 ? [lugar(op.x, "x"), lugar(op.z, "z")] : [e.x, e.z]; solta(o); const p = L.lugarPelaMedida(doc, e, quer) || { x: e.x, z: e.z, r: e.r }, n = { ...e, ...p }; doc.objetos.push(n); novos.push(n.id); return null; }
+      case "soltar": { const p = lugarFora(doc, E.catalogo, o, b, { perto: op.x >= 0 && op.z >= 0 ? [lugar(op.x, "x"), lugar(op.z, "z")] : null }); if (!p) { falhas.push(`${nome}: não há lugar livre fora do brinquedo, então ficou nele`); return b; } const n = { ...L.soltarBloco(o, b), ...p }; solta(o); doc.objetos.push(n); novos.push(n.id); return null; }
       case "mover": if (!L.moverBloco(o, b, lugar(Math.max(0, op.x), "x"), lugar(Math.max(0, op.z), "z"))) falhas.push(`${nome}: não há módulo livre ali no brinquedo`); return b;
       case "girar": if (!L.virarBloco(o, b, op.giro < 0 ? 0 : op.giro)) falhas.push(`${nome} não tem lado para virar`); return b;
       case "medida": if (!L.medirBloco(o, b, op.largura, op.fundo)) falhas.push(`${nome}: esse tamanho não cabe entre os vizinhos`); return b;
@@ -84,9 +84,9 @@ export async function aplicar(E, ops, { aoCriar = () => {} } = {}) {
         }
         case "adesivo": {
           const so = ladoDe(op.alvo), alvo = o ? { objeto: o.id, face: "frente" } : op.alvo === "piso" ? { piso: true } : { parede: so }; if (so !== null && !paredeDe(so)) break; const onde = o ? `em ${nomeAntes}` : alvo.piso ? "no piso" : `na parede ${so + 1}`, cores = [op.cor, op.cor2].filter(Boolean), dado = { arte: op.tipo, ...(op.tipo === "texto" ? { texto: op.texto, letra: "contorno" } : {}), ...(op.largura ? { w: op.largura } : {}), ...(op.giro > 0 ? { giro: op.giro % 360 } : {}), ...(cores.length ? { cores } : {}), ...(op.x >= 0 && !o ? (alvo.piso ? (op.z >= 0 ? { x: lugar(op.x, "x"), z: lugar(op.z, "z") } : {}) : { x: op.x, y: op.altura || Math.min(1.7, sala().pe * 0.5) }) : {}) };
-          const a = porAdesivo(doc, alvo, dado, E.catalogo, { raio: 3 }); if (a) conta(`Pus o adesivo ${nomeDaArte(a)} ${onde}`, o ? o.id : null); else falhas.push(`o adesivo ${nomeDaArte(dado)} não coube ${onde}`); break;
+          const g = o && E.grupos.get(o.id), a = porAdesivo(doc, alvo, dado, E.catalogo, { raio: 3, ...(g ? { apoio: E.cena.adesivos.apoioDe(o, g, "frente"), menor: 0.4 } : {}) }); if (a) conta(`Pus o adesivo ${nomeDaArte(a)} ${onde}`, o ? o.id : null); else falhas.push(`o adesivo ${nomeDaArte(dado)} não coube ${onde}`); break;
         }
-        case "tema": doc.tema = op.tipo; delete doc.ambiente; tudo = true; break;
+        case "tema": trocarTema(doc, op.tipo); tudo = true; break;
         case "opcao": if (op.tipo === "sem") { const s = new Set(o.sem || []); for (const k of op.texto.split(/[,; ]+/).filter(Boolean)) s.add(k); o.sem = [...s]; } else o[op.tipo] = op.texto; break;
         case "outra_versao": o.semente = 1 + Math.floor(Math.random() * 99999); if (eDeBlocos(o.area)) { ajustarMalha(o); o.blocos = comporArea(o.area, o.nx, o.nz, o.alto || 3.2, {}, o.semente); } break;
         case "travar": o.travado = true; break; case "destravar": delete o.travado; break;

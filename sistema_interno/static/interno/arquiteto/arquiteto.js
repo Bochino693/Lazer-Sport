@@ -36,8 +36,8 @@ import { painelConferir } from "./painel-conferir.js";
 import { criarInspetor } from "./inspetor.js";
 import { criarMontador } from "./montador.js";
 import { criarColecao } from "./colecao.js";
-import { blocoNoPonto, comoElemento, lugarPelaMedida } from "./elementos.js";
-import { pecasDaArea } from "./estruturas.js";
+import { blocoNoPonto, comoElemento, lugarPelaMedida, nomeDoBloco, soltosNoAlto } from "./elementos.js";
+import { pecasDaArea, fixarTons } from "./estruturas.js";
 import { BLOCOS, ajustarMalha, eAberta, eDeBlocos } from "./blocos.js";
 import { abrirApresentar } from "./apresentar.js";
 import { abrirAprovar } from "./aprovar.js";
@@ -75,6 +75,7 @@ export async function iniciar(raiz) {
   E.sala = () => (salaG ? salaG.userData.sala : M.prepararSala(E.doc.espaco));
 
   /* ================================================== a história e o guardar */
+  const tons = () => { for (const o of E.doc.objetos) try { fixarTons(o, E.doc.espaco, E.doc.tema); } catch (e) { console.warn("sem os tons", e); } }; tons();
   const historia = [JSON.stringify(E.doc)]; let onde = 0, relogio = 0, relogioConf = 0, edicao = dados.edicao, sujo = false, guardando = null, capaEm = 0, travou = false;
   /** O motivo em palavras: "bateria em Área baby". */
   E.motivo = (p) => (!p ? "" : p.k === "fora" ? "ficaria fora da sala" : p.k === "pilar" ? "bateria num pilar" : p.k === "porta" ? "taparia a porta" : p.k === "teto" ? (p.pede ? `pede ${M.metros(p.pede)} m de pé-direito e a sala tem ${M.metros(E.sala().pe)} m` : `passaria do teto: chega a ${M.metros(p.alto)} m e o pé-direito é ${M.metros(E.sala().pe)} m`) : `ficaria em cima de ${p.com ? E.nome(p.com) : "outra coisa"}`);
@@ -105,16 +106,20 @@ export async function iniciar(raiz) {
       if (sala || (areas && M && !leve)) desenharSala(); // o piso em ondas acompanha as áreas
       medidas.nomes(E.doc, E.catalogo, { ilustrativo: E.ilustrativo }); marcar(); palco.pedir(true);
     }
-    if (leve) return;
+    if (leve) return; tons();
     const s = JSON.stringify(E.doc); if (s === historia[onde]) return;
     historia.length = onde + 1; historia.push(s); if (historia.length > 80) historia.shift(); onde = historia.length - 1; depoisDeMudar();
   }
   function depoisDeMudar() { sujo = true; estado("mudou"); clearTimeout(relogio); relogio = setTimeout(guardar, 2200); clearTimeout(relogioConf); relogioConf = setTimeout(conferir, 140); botoesDaHistoria(); E.avisa("mudou"); }
   function voltarPara(i) { if (i < 0 || i >= historia.length) return; onde = i; E.doc = JSON.parse(historia[i]); for (const id of [...sel]) if (!E.objeto(id)) sel.delete(id); E.desenharTudo(); depoisDeMudar(); E.avisa("escolha"); }
   E.podeVoltar = () => [onde > 0, onde < historia.length - 1]; E.abrirParedes = (op) => abrirParedes(E, op); E.mudou = mudou; E.desfazer = () => voltarPara(onde - 1); E.refazer = () => voltarPara(onde + 1);
-  function conferir() { E.conf = M.conferir(E.doc, E.catalogo); medidas.mandar(); E.avisa("conferiu", E.conf); selo(); }
+  function conferir() {
+    E.conf = M.conferir(E.doc, E.catalogo); // e o que o motor não vê: peça alta do mundo sem caminho para chegar ou descer
+    E.conf.soltos = E.doc.objetos.flatMap((o) => soltosNoAlto(o).map((b) => ({ id: o.id, texto: `${nomeDoBloco(b)}: falta caminho lá em cima.` }))); E.conf.nota = Math.max(0, E.conf.nota - Math.min(24, 8 * E.conf.soltos.length));
+    medidas.mandar(); E.avisa("conferiu", E.conf); selo();
+  }
   E.conferir = () => { conferir(); return E.conf; };
-  E.resumo = () => { const c = E.conf || E.conferir(); return { nota: c.nota, graves: c.problemas.filter((p) => p.nivel === "erro").length, avisos: c.problemas.filter((p) => p.nivel !== "erro").length }; };
+  E.resumo = () => { const c = E.conf || E.conferir(); return { nota: c.nota, graves: c.problemas.filter((p) => p.nivel === "erro").length, avisos: c.problemas.filter((p) => p.nivel !== "erro").length + (c.soltos || []).length }; };
   E.comoArquivo = (o) => new Blob([JSON.stringify(o)], { type: "application/json" });
   async function guardar() {
     clearTimeout(relogio); if (!sujo || travou) return true; if (guardando) return guardando.then(guardar);

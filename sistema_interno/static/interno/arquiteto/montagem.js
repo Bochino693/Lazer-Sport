@@ -65,12 +65,12 @@ export function criarMontagem({ palco, cena, medidas, estrutura }) {
     return nomes;
   }
 
-  /** O caminho do eletroduto, do quadro a cada brinquedo que se mexe ou acende. */
+  /** (No celular a etiqueta leva só o número e a primeira palavra do nome, para caber perto da peça.) O caminho do eletroduto, do quadro a cada brinquedo que se mexe ou acende. */
   function energia(so = null) {
     guia.clear(); const E = m.energia; if (!E || !E.pontos.length) return []; const pontos = so ? E.pontos.filter((k) => k.acoes.some((a) => a === "gira" || a === "sopra")) : E.pontos, p = [], y = 0.06, onde = (x, z, a = y) => new T.Vector3(x, a, z).add(raiz.position);
     for (const k of pontos) for (let i = 1; i < k.rota.length; i++) { const [a, b] = [k.rota[i - 1], k.rota[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.01) continue; const q = new T.Mesh(new T.BoxGeometry(L + 0.05, 0.05, 0.05), fioDaEnergia); q.position.set((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2); q.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); guia.add(q); }
-    const cx2 = new T.Mesh(new T.BoxGeometry(0.4, 0.55, 0.16), fioDaEnergia); cx2.position.set(E.quadro.x, 1.3, E.quadro.z); guia.add(cx2); p.push({ texto: "Quadro e botão de parada", p: onde(E.quadro.x, E.quadro.z, 1.75), forte: true, foge: true, classe: "aq-rotulo--livre" });
-    for (const k of pontos) p.push({ texto: `${k.n} · ${k.nome}`, medida: k.acoes.map((a) => ACAO[a]).filter(Boolean).join(", "), p: onde(k.x, k.z, k.y + 0.2), foge: true, classe: "aq-rotulo--marca" }); return p;
+    const cx2 = new T.Mesh(new T.BoxGeometry(0.4, 0.55, 0.16), fioDaEnergia); cx2.position.set(E.quadro.x, 1.3, E.quadro.z); guia.add(cx2); const estreita = innerWidth < 700; p.push({ texto: estreita ? "Quadro" : "Quadro e botão de parada", p: onde(E.quadro.x, E.quadro.z, 1.75), forte: true, foge: true, classe: "aq-rotulo--livre" });
+    for (const k of pontos) p.push({ texto: estreita ? `${k.n} · ${k.nome.split(" ")[0]}` : `${k.n} · ${k.nome}`, medida: estreita ? "" : k.acoes.map((a) => ACAO[a]).filter(Boolean).join(", "), p: onde(k.x, k.z, k.y + 0.2), foge: true, classe: "aq-rotulo--marca" }); return p;
   }
   const fioDaEnergia = new T.MeshBasicMaterial({ color: "#ff9f4a" }), ACAO = { gira: "gira", sopra: "sopra", acende: "acende" };
 
@@ -108,7 +108,7 @@ export function criarMontagem({ palco, cena, medidas, estrutura }) {
   const usadas = [...new Set([...pedacos.values()].map((p) => p.camada))].sort((a, b) => a - b), degrau = Math.max(0.9, Math.min(1.7, m.caixa.h * 0.5));
   function abrir() { const k = aberto * aberto * (3 - 2 * aberto); for (const p of pedacos.values()) { const c = p.g.userData.casa, n = usadas.indexOf(p.camada); p.g.position.set(c.x + (c.x - cx) * 0.16 * k * Math.min(1, n), c.y + n * degrau * k, c.z + (c.z - cz) * 0.16 * k * Math.min(1, n)); } }
   function explodir(sim) {
-    if (atual >= 0) inteira(); querAberto = sim ? 1 : 0; mexer(!sim); const nomes = []; if (sim) for (const n of usadas) { const l = [...pedacos.values()].filter((p) => p.camada === n), alto = Math.max(...l.map((p) => p.g.userData.casa.y)); nomes.push({ texto: NOME_DA_CAMADA[n], p: new T.Vector3(m.caixa.x0 - 0.3, Math.min(alto, m.caixa.h * 0.7) * 0.5 + usadas.indexOf(n) * degrau, m.caixa.z1).add(raiz.position), forte: true, classe: "aq-rotulo--marca" }); }
+    if (atual >= 0) inteira(); querAberto = sim ? 1 : 0; mexer(!sim); const nomes = []; if (sim) for (const n of usadas) { const l = [...pedacos.values()].filter((p) => p.camada === n), alto = Math.max(...l.map((p) => p.g.userData.casa.y)); nomes.push({ texto: NOME_DA_CAMADA[n], p: new T.Vector3(m.caixa.x0 - 0.3, Math.min(alto, m.caixa.h * 0.7) * 0.5 + usadas.indexOf(n) * degrau, m.caixa.z1).add(raiz.position), forte: true, foge: true, classe: "aq-rotulo--marca" }); }
     medidas.ligar({ nomes: true, sala: false }); medidas.livres(nomes); if (sim) medidas.escolhido(null); else geral(); if (sim) enquadrarAberta(900); else enquadrar(900); palco.pedir(true);
   }
   function inteira() { parar(); atual = -1; voando.forEach((v) => v.chuva && chover(v.p, 1)); voando = []; aberto = querAberto = 0; mexer(true); guia.clear(); for (const p of pedacos.values()) { p.g.position.copy(p.g.userData.casa); vestir(p, "cor"); } medidas.livres([]); geral(); palco.pedir(true); }

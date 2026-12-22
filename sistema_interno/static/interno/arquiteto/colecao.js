@@ -11,6 +11,7 @@
    ====================================================================== */
 import * as M from "./motor.js";
 import * as L from "./elementos.js";
+import { lugarFora } from "./espaco.js";
 import { criarEstudio } from "./estudio.js";
 import { el, botao, campoTexto, avisar, confirmar, janela } from "./ui.js";
 
@@ -35,11 +36,13 @@ export function criarColecao(E) {
   E.elemento = (t) => L.novoElemento(t, { pe: E.sala().pe });
   E.porElemento = (t) => E.por(E.elemento(t));
   /** O bloco sai do brinquedo e vira coisa própria, no lugar livre mais perto de onde estava. */
-  E.recolher = (o, b, { copia = false } = {}) => {
+  E.recolher = (o, b, { copia = false, teimar = false } = {}) => {
     if (o.travado) { avisar("aviso", "O brinquedo está travado", "Destrave para tirar um elemento dele."); return null; }
+    // só sai se tiver onde ficar: o bloco nunca some no caminho
+    const p = lugarFora(E.doc, E.catalogo, o, b, { copia }); if (!p && !teimar) { avisar("aviso", copia ? `${L.nomeDoBloco(b)}: não há lugar para a cópia` : `${L.nomeDoBloco(b)} ficou no brinquedo`, "Não há lugar livre para isso fora dele. Libere espaço na sala ou aumente a sala.", { rotulo: "Pôr fora mesmo assim", aoClicar: () => { if (E.objeto(o.id) === o && o.blocos.includes(b)) E.recolher(o, b, { copia, teimar: true }); } }); return null; }
     // no mundo, a ponte que ficou no ar se refaz ou sai junto
     const e = copia ? L.comoElemento(o, b) : L.soltarBloco(o, b), nome = L.nomeDoBloco(b), vazio = !copia && !o.blocos.length, ponte = !copia && !vazio && o.area === "mundo" ? L.religar(o) : []; if (vazio) E.doc.objetos = E.doc.objetos.filter((q) => q.id !== o.id);
-    const p = L.lugarPelaMedida(E.doc, e, [e.x, e.z]) || { x: e.x, z: e.z, r: e.r }, novo = { ...e, ...p }; E.doc.objetos.push(novo); E.mudou({ ids: [o.id, novo.id] }); E.escolher(novo.id); avisar("sucesso", copia ? `${nome}: uma cópia solta` : `${nome} saiu do brinquedo`, `${M.metros(novo.w)} × ${M.metros(novo.d)} m. ${ponte.length ? ponte.join(" ") : "Arraste para o lugar que quiser."}`); return novo;
+    const novo = { ...e, ...(p || { livre: true }) }; E.doc.objetos.push(novo); E.mudou({ ids: [o.id, novo.id], liberar: !p }); if (!E.objeto(novo.id)) { E.desfazer(); return null; } E.escolher(novo.id); avisar("sucesso", copia ? `${nome}: uma cópia solta` : `${nome} saiu do brinquedo`, `${M.metros(novo.w)} × ${M.metros(novo.d)} m. ${ponte.length ? ponte.join(" ") : "Arraste para o lugar que quiser."}`); return novo;
   };
   E.juntarBrinquedos = (ids) => {
     const l = ids.map(E.objeto).filter(Boolean); if (l.some((o) => o.travado)) { avisar("aviso", "Tem brinquedo travado", "Destrave para juntar."); return null; } const r = L.juntar(l); if (r.motivo) { avisar("aviso", "Não deu para juntar", r.motivo); return null; }

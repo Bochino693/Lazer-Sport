@@ -34,7 +34,7 @@ import (
 const (
 	versaoDoJunto  = "5.3.1" // a versão com que o roteiro foi testado
 	arquivoDoJunto = "blender-" + versaoDoJunto + "-windows-x64.zip"
-	somaDoJunto    = "" // sha256 do arquivo, da lista oficial (blender-5.3.1.sha256)
+	somaDoJunto    = "7545c1e6e505297e8ba63d2cd6939daeba6c90c91946a8f6b7ef741e334b8005" // sha256, da lista oficial blender-5.3.1.sha256
 	espacoDoJunto  = uint64(2500 << 20)
 	versaoMinima   = 402 // 4.2
 )

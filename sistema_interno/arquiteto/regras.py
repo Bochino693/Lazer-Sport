@@ -328,6 +328,8 @@ def _blocos(lista, nx, nz, conhecidos=BLOCOS):
         if b.get("esporte") in ESPORTES:
             q["esporte"] = b["esporte"]
         _cores(b, ("cor",), q)
+        if _ligado(b.get("tom")) and 0 <= b["tom"] <= 11:  # a cor da paleta do tema que já é deste bloco do mundo
+            q["tom"] = int(b["tom"])
         saida.append(q)
     return saida
 

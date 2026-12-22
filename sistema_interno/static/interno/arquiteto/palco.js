@@ -53,7 +53,7 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
   const pe = { x: 0, z: 0, olho: 1.6, giro: 0, inclinacao: 0, eLivre: null, teclas: new Set(), manche: [0, 0], filme: null };
   const livres = () => ({ w: Math.max(80, larg - margens.esq - margens.dir), h: Math.max(80, alt - margens.topo - margens.baixo) });
   /** De fora, os batentes da parede que está entre a câmera e a sala somem. */
-  function fachadas() { const dentroOuPlanta = modo !== "volta"; mundo.traverse((m) => { const f = m.userData.fachada; if (f) m.visible = (dentroOuPlanta || (camera.position.x - f.a[0]) * f.n[0] + (camera.position.z - f.a[1]) * f.n[1] > 0) === !f.fora; else if (m.userData.soDentro) m.visible = modo !== "planta" && camera.position.y < m.userData.soDentro; }); }
+  function fachadas() { const dentroOuPlanta = modo !== "volta"; mundo.traverse((m) => { const f = m.userData.fachada; if (f) m.visible = (dentroOuPlanta || (camera.position.x - f.a[0]) * f.n[0] + (camera.position.z - f.a[1]) * f.n[1] > 0) === !f.fora; else if (m.userData.soDentro) m.visible = modo !== "planta" && camera.position.y < m.userData.soDentro && !(modo === "volta" && m.userData.pendurado); }); }
   function posicionar() {
     if (modo === "pe") { camera.position.set(pe.x, pe.olho, pe.z); const c = Math.cos(pe.inclinacao); camera.lookAt(pe.x + Math.sin(pe.giro) * c, pe.olho + Math.sin(pe.inclinacao), pe.z + Math.cos(pe.giro) * c); return; }
     vista.inclinacao = limitar(vista.inclinacao, 0.02, 1.54); vista.distancia = limitar(vista.distancia, 0.5, 260);
@@ -191,7 +191,7 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
     const na = modo === "pe" ? { esq: 0, dir: 0, topo: 0, baixo: 0 } : margens, dentro = (v, a, b, sobra) => { const q = a < b ? Math.max(a, Math.min(b, v)) : v; return Math.abs(q - v) <= sobra ? q : NaN; };
     for (const [, x, y, z, n] of ordem) { const px = dentro(((x + 1) / 2) * larg, na.esq + n.w / 2 + 6, larg - na.dir - n.w / 2 - 6, n.w / 2 + 60); let py = dentro(((1 - y) / 2) * alt, na.topo + n.h + 4, alt - na.baixo - 4, n.h + 30); const bate = (a) => postos.some((q) => a.x0 < q.x1 && a.x1 > q.x0 && a.y0 < q.y1 && a.y1 > q.y0);
       // a etiqueta que não pode sumir (`foge`) sobe ou desce até o lugar livre mais perto
-      if (n.foge) for (const s of [0, -1, 1, -2, 2, -3, 3]) { const t = py + s * (n.h + 5); if (!bate({ x0: px - n.w / 2 - 3, x1: px + n.w / 2 + 3, y0: t - n.h - 2, y1: t + 2 })) { py = t; break; } }
+      if (n.foge) for (const s of [0, -1, 1, -2, 2, -3, 3]) { const t = py + s * (n.h + 5); if (t >= na.topo + n.h + 3 && t <= alt - na.baixo - 3 && !bate({ x0: px - n.w / 2 - 3, x1: px + n.w / 2 + 3, y0: t - n.h - 2, y1: t + 2 })) { py = t; break; } }
       const a = { x0: px - n.w / 2 - 3, x1: px + n.w / 2 + 3, y0: py - n.h - 2, y1: py + 2 }, ok = z < 1 && px > 0 && px < larg && py > 0 && py < alt && !(n.id && escondidos.some((g) => g.userData.id === n.id)) && (n.forte || !bate(a)); if (ok) postos.push(a); n.e.style.visibility = ok ? "visible" : "hidden"; if (ok) n.e.style.transform = `translate(${Math.round(px - n.w / 2)}px, ${Math.round(py - n.h)}px)`; }
   }
 
@@ -216,7 +216,9 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
     // parado há um instante: um quadro só, no capricho
     if (!fixo && luz && !bonitoEm && agora - mexeuEm > 160) { bonitoEm = agora; pintar(2); }
   }
-  const pintar = (n) => { posicionar(); fachadas(); if (luz) luz.desenhar(ativa(), n); else renderer.render(cena, ativa()); ajeitarNomes(); if (ouvir.desenhou) ouvir.desenhou(); };
+  /** Em fundo claro a borda escura da lente parece sujeira: só entra no fundo escuro e andando. */
+  const semBorda = () => { const c = cena.background; luz.semVinheta = modo === "volta" && !!c && c.isColor && c.r * 0.21 + c.g * 0.72 + c.b * 0.07 > 0.4; };
+  const pintar = (n) => { posicionar(); fachadas(); if (luz) { semBorda(); luz.desenhar(ativa(), n); } else renderer.render(cena, ativa()); ajeitarNomes(); if (ouvir.desenhou) ouvir.desenhou(); };
   // os tetos e luminárias só aparecem por dentro
   function desenhar() { pintar(fixo ? nivel : 2); }
   requestAnimationFrame(quadro);
@@ -225,7 +227,7 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
   async function foto(w = 1600, h = 1000, { tipo = "image/jpeg", qualidade = 0.9, vista: outra = null, modo: outroModo = null, fundo: papel = FUNDO_DA_FOTO } = {}) {
     const tela0 = pintado; if (papel) pintarFundo(...papel);
     const g = { alvo: vista.alvo.clone(), giro: vista.giro, inclinacao: vista.inclinacao, distancia: vista.distancia }, m = { ...margens }, mo = modo, aj = ajudas.visible, pr = renderer.getPixelRatio(); margens = { esq: 0, dir: 0, topo: 0, baixo: 0 }; if (outroModo) modo = outroModo; ajudas.visible = false; const L = larg, A = alt; larg = w; alt = h; camera.clearViewOffset(); camera.aspect = w / h; camera.updateProjectionMatrix(); if (outra) { const o = typeof outra === "function" ? outra() : outra; Object.assign(vista, { giro: o.giro ?? vista.giro, inclinacao: o.inclinacao ?? vista.inclinacao, distancia: o.distancia ?? vista.distancia }); if (o.alvo) vista.alvo.copy(o.alvo); }
-    renderer.setPixelRatio(1); renderer.setSize(w, h, false); posicionar(); fachadas(); const vinheta = luz && luz.semVinheta; if (luz) { if (papel && modo === "volta") luz.semVinheta = true; luz.tamanho(w, h, 1); luz.desenhar(ativa(), 2); luz.semVinheta = vinheta; } else renderer.render(cena, ativa()); const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(tela, 0, 0);
+    renderer.setPixelRatio(1); renderer.setSize(w, h, false); posicionar(); fachadas(); if (luz) { semBorda(); luz.tamanho(w, h, 1); luz.desenhar(ativa(), 2); } else renderer.render(cena, ativa()); const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(tela, 0, 0);
     if (papel) pintarFundo(...tela0); larg = L; alt = A; modo = mo; margens = m; ajudas.visible = aj; Object.assign(vista, { giro: g.giro, inclinacao: g.inclinacao, distancia: g.distancia }); vista.alvo.copy(g.alvo); renderer.setPixelRatio(pr); tamanho(); desenhar(); return new Promise((ok) => c.toBlob(ok, tipo, qualidade));
   }
   tamanho();

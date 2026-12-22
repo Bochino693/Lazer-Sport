@@ -26,7 +26,7 @@ export function papeisDe(doc, sala = prepararSala(doc.espaco)) {
   }).filter(Boolean);
 }
 /** Há papel ou adesivo para uma folha? */
-export const temAdesivagem = (doc, sala) => papeisDe(doc, sala).length > 0 || adesivagemDe(doc).length > 0;
+export const temAdesivagem = (doc, sala, catalogo) => papeisDe(doc, sala).length > 0 || adesivagemDe(doc, catalogo).length > 0;
 
 /** A etiqueta com o código, no primeiro canto livre em volta do contorno. */
 function etiqueta(f, t, c, postas, dentro) {
@@ -105,7 +105,7 @@ function folhasDosObjetos(ctx, codigo) {
 const tabelas2 = (f, x, y, cols, ls) => tabela(f, x, y, cols, ls.slice(0, Math.max(1, cabem(cols, ls, 279 - y, JUSTA))), JUSTA);
 /** Todas as folhas de adesivagem. `plantaDaSala` vem de pranchas.js. */
 export function folhasAdesivagem(ctx, { plantaDaSala }) {
-  const { doc, sala } = ctx; if (!temAdesivagem(doc, sala)) return []; const { itens, codigos, codigo } = codigosDe(doc, ctx.catalogo), papel = new Set(papeisDe(doc, sala).map((p) => p.i));
+  const { doc, sala } = ctx; if (!temAdesivagem(doc, sala, ctx.catalogo)) return []; const { itens, codigos, codigo } = codigosDe(doc, ctx.catalogo), papel = new Set(papeisDe(doc, sala).map((p) => p.i));
   return [...folhasDaGrafica(ctx, itens, codigos), ...sala.lados.flatMap((l, i) => (l.tipo !== "aberto" && (daParede(doc, i).length || papel.has(i)) ? folhasDaParede(ctx, i, codigo) : [])), ...folhaDoPiso(ctx, codigo, plantaDaSala), ...folhasDosObjetos(ctx, codigo)];
 }
 /** A lista da gráfica com os códigos: { itens, codigos: Map(item -> "A1"), codigo(adesivo) }. */

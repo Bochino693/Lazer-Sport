@@ -11,7 +11,7 @@
    as malhas como estão.
    ====================================================================== */
 import { telaDoAdesivo, proporcaoDe, temContorno, coresDaArte, BEIRA } from "./adesivos.js";
-import { daParede, FACES, medidaDaFace } from "./adesivos-lugar.js";
+import { contornoDe, daParede, FACES, medidaDaFace } from "./adesivos-lugar.js";
 import { TEXTURAS, telaDaTextura, coresDaTextura } from "./texturas.js";
 import { tintasDe } from "./pincel.js";
 
@@ -36,7 +36,7 @@ export function criarAdesivos3d(T, op = {}) {
     telas.set(k, e); while (telas.size > MAX_TELAS) { const [k2, v] = telas.entries().next().value; telas.delete(k2); v.t.dispose(); for (const [m, q] of materiais) if (q.map === v.t) { q.dispose(); materiais.delete(m); } } return t;
   }
   /** `ordem`: quem vem depois na lista fica por cima. Sai antes das redes e dos vidros, que passam na frente. */
-  function materialDe(a, tema, maior, ordem) { const map = texturaDe(a, tema, maior), k = map.uuid + "|" + ordem; let m = materiais.get(k); if (!m) { m = new T.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 - ordem * 2 }); if (a.letra === "neon" && a.arte === "texto") { m.emissive.set("#ffffff"); m.emissiveMap = map; m.emissiveIntensity = m.userData.luz = 0.9; } m.name = "adesivo"; materiais.set(k, m); } return m; }
+  function materialDe(a, tema, maior, ordem) { const map = texturaDe(a, tema, maior), k = map.uuid + "|" + ordem; let m = materiais.get(k); if (!m) { m = new T.MeshStandardMaterial({ map, transparent: true, alphaTest: 0.35, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 - ordem * 2 }); if (a.letra === "neon" && a.arte === "texto") { m.emissive.set("#ffffff"); m.emissiveMap = map; m.emissiveIntensity = m.userData.luz = 0.9; } m.name = "adesivo"; materiais.set(k, m); } return m; }
   const caixaDe = (a) => { const p = proporcaoDe(a), b = 2 * BEIRA * Math.min(1, p); return [a.w * (1 + b), a.w * (p + b)]; };
   function malhaDe(a, tema, ordem, geo, marca) { const [w, h] = caixaDe(a), m = new T.Mesh(geo || new T.PlaneGeometry(w, h), materialDe(a, tema, pixelsDe(Math.max(w, h), op.celular), ordem)); m.renderOrder = -60 + ordem; m.receiveShadow = true; m.name = "adesivo"; m.userData.adesivo = { id: a.id, ...marca }; if (a.letra === "neon" && a.arte === "texto") m.userData.vida = { t: "pisca", seg: 3.2, min: 0.72, fase: ordem }; return m; }
 
@@ -73,29 +73,44 @@ export function criarAdesivos3d(T, op = {}) {
     return (g[face] = { z, nx, ny, L, A });
   }
   const fundoEm = (r, x, y) => { const i = Math.round((x / r.L + 0.5) * r.nx - 0.5), j = Math.round((y / r.A) * r.ny - 0.5); if (i < 0 || j < 0 || i >= r.nx || j >= r.ny) return NaN; const v = r.z[j * r.nx + i]; return v < Infinity ? v : NaN; };
+  /** Os pontos da peça debaixo do adesivo e o quanto ela é inteira ali: { pts, cheio (0 a 1), quebra (degraus entre vizinhos) }. */
+  function debaixo(r, a, w, h, N = 11) {
+    const c = Math.cos((a.giro || 0) * RAD), s = Math.sin((a.giro || 0) * RAD), g = [], pts = []; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const p = (i / (N - 1) - 0.5) * w * 0.94, q = (j / (N - 1) - 0.5) * h * 0.94, x = p * c + q * s, y = -p * s + q * c, z = fundoEm(r, a.x + x, a.y + y); g.push(z); if (z === z) pts.push([x, y, z]); }
+    let quebra = 0, pares = 0; const lim = 0.02 + (Math.max(w, h) / (N - 1)) * 1.5; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (const [k, ok] of [[(i + 1) * N + j, i + 1 < N], [i * N + j + 1, j + 1 < N]]) if (ok) { pares++; if (!(Math.abs(g[i * N + j] - g[k]) < lim)) quebra++; }
+    return { pts, cheio: pts.length / (N * N), quebra: quebra / pares };
+  }
+  /** Para escolher o lugar na face: 1 = chapa lisa e inteira atrás do adesivo, 0 = vão. */
+  function apoioDe(o, grupo, face) { const r = relevoDa(grupo, o, face); return (a) => { const [w, h] = caixaDe(a), d = debaixo(r, a, w, h, 7); return Math.max(0, d.cheio - d.quebra * 2.2); }; }
   /** O plano que melhor encosta na peça debaixo do adesivo: { z0, bx, by (o caimento), resto }. */
   function encosto(r, a, w, h) {
-    const c = Math.cos((a.giro || 0) * RAD), s = Math.sin((a.giro || 0) * RAD), pts = []; for (let i = 0; i < 11; i++) for (let j = 0; j < 11; j++) { const p = (i / 10 - 0.5) * w * 0.94, q = (j / 10 - 0.5) * h * 0.94, x = p * c + q * s, y = -p * s + q * c, z = fundoEm(r, a.x + x, a.y + y); if (z === z) pts.push([x, y, z]); } if (pts.length < 12) return null;
+    const { pts, quebra } = debaixo(r, a, w, h); if (pts.length < 12) return null;
     const med = pts.map((q) => q[2]).sort((x, y) => x - y)[Math.floor(pts.length * 0.42)]; let l = pts.filter((q) => Math.abs(q[2] - med) < Math.max(0.12, Math.max(w, h) * 0.75)), f = null;
     for (let volta = 0; volta < 3 && l.length > 8; volta++) { let sx = 0, sy = 0, sz = 0; for (const [x, y, z] of l) { sx += x; sy += y; sz += z; } const n = l.length, mx = sx / n, my = sy / n, mz = sz / n; let xx = 1e-9, xy = 0, yy = 1e-9, xz = 0, yz = 0; for (const [x, y, z] of l) { xx += (x - mx) ** 2; yy += (y - my) ** 2; xy += (x - mx) * (y - my); xz += (x - mx) * (z - mz); yz += (y - my) * (z - mz); } const d = xx * yy - xy * xy || 1e-9, bx = (xz * yy - yz * xy) / d, by = (yz * xx - xz * xy) / d; f = { z0: mz - bx * mx - by * my, bx, by }; const e = l.map((q) => Math.abs(q[2] - f.z0 - bx * q[0] - by * q[1])), lim = Math.max(0.012, [...e].sort((x, y) => x - y)[Math.floor(e.length * 0.72)] * 1.6); if (volta < 2) l = l.filter((_, i) => e[i] <= lim); }
-    if (!f) return { z0: med, bx: 0, by: 0, resto: 0 }; const lim = 1.3; f.bx = Math.max(-lim, Math.min(lim, f.bx)); f.by = Math.max(-lim, Math.min(lim, f.by)); const sobra = pts.map((q) => q[2] - f.z0 - f.bx * q[0] - f.by * q[1]), perto = sobra.filter((e) => Math.abs(e) < 0.05); f.resto = Math.max(...perto.map((e) => -e), 0); f.curvo = sobra.filter((e) => Math.abs(e) > 0.014 && Math.abs(e) < 0.4).length / pts.length; return f;
+    if (!f) return { z0: med, bx: 0, by: 0, resto: 0 }; const lim = 1.3; f.bx = Math.max(-lim, Math.min(lim, f.bx)); f.by = Math.max(-lim, Math.min(lim, f.by)); const sobra = pts.map((q) => q[2] - f.z0 - f.bx * q[0] - f.by * q[1]), perto = sobra.filter((e) => Math.abs(e) < 0.05); f.resto = Math.max(...perto.map((e) => -e), 0); f.curvo = sobra.filter((e) => Math.abs(e) > 0.014 && Math.abs(e) < 0.4).length / pts.length;
+    // onde a peça tem vão ou degrau (tela, quina, painel recortado) o adesivo não dobra para dentro: vira uma placa, presa no que está mais à frente
+    if (quebra > 0.07 && sobra.filter((e) => Math.abs(e) < 0.035).length < 121 * 0.8) { const zs = pts.map((q) => q[2]).sort((x, y) => x - y); return { z0: zs[Math.floor(zs.length * 0.02)], bx: 0, by: 0, resto: 0.004, curvo: 0, placa: true }; } return f;
+  }
+  /** A placa: o recorte em volta do desenho (não o retângulo), para a sombra suave da peça de trás não passar por cima dela. */
+  function placa(a, w, h) {
+    const ct = contornoDe({ ...a, x: 0, y: 0 }, { onde: "objeto" }), c = Math.cos((a.giro || 0) * RAD), s = Math.sin((a.giro || 0) * RAD), l = ct.pts.map(([x, y]) => { const r = Math.hypot(x, y) || 1, f = 1 + (ct.m * 1.15) / r; return [x * f, y * f]; }); let area = 0; l.forEach(([x, y], i) => { const [x2, y2] = l[(i + 1) % l.length]; area += x * y2 - x2 * y; }); if (area < 0) l.reverse();
+    const pos = [], uv = [], ix = []; for (const [x, y] of l) { const px = Math.max(-w / 2, Math.min(w / 2, x * c - y * s)), py = Math.max(-h / 2, Math.min(h / 2, x * s + y * c)); pos.push(px * c + py * s, -px * s + py * c, 0); uv.push(px / w + 0.5, py / h + 0.5); } for (let i = 1; i + 1 < l.length; i++) ix.push(0, i, i + 1); const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
   }
   /** Os adesivos de um objeto, no grupo dele (que ainda não foi girado nem levado para o lugar, ou já: tanto faz). */
   function noObjeto(o, doc, grupo) {
     const saida = []; (o.adesivos || []).forEach((a, n) => {
       if (sumiu(a)) return;
       const face = FACES[a.face] ? a.face : "frente", [org, dx, dy, dn] = planoDe(o, face), [w, h] = caixaDe(a), r = relevoDa(grupo, o, face), e = encosto(r, a, w, h), curvo = e && e.curvo > 0.3; let geo = null; const c = Math.cos((a.giro || 0) * RAD), s = Math.sin((a.giro || 0) * RAD), frente = 0.003 + n * 0.0004;
-      if (e) { // a malha do adesivo já nasce deitada na peça: cada ponto desce até o plano (ou até a curva) dela
+      if (e && e.placa) { geo = placa(a, w, h); geo.translate(0, 0, e.resto - e.z0); } else if (e) { // a malha do adesivo já nasce deitada na peça: cada ponto desce até o plano (ou até a curva) dela
         const q = curvo ? 14 : 1; geo = new T.PlaneGeometry(w, h, q, q); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) * c + p.getY(i) * s, y = -p.getX(i) * s + p.getY(i) * c; let z = e.z0 + e.bx * x + e.by * y - e.resto; if (curvo) { let soma = 0, k = 0; for (const [i2, j2] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const f = fundoEm(r, a.x + x + i2 * 0.012, a.y + y + j2 * 0.012); if (f === f && Math.abs(f - z) < 0.45) { soma += f; k++; } } if (k) z = soma / k - 0.002; } p.setXYZ(i, x, y, -z); } geo.computeVertexNormals();
       } else { geo = new T.PlaneGeometry(w, h); geo.rotateZ(-(a.giro || 0) * RAD); }
-      const m = malhaDe(a, doc.tema, n, geo, { onde: "objeto", objeto: o.id, face }); m.position.copy(org).addScaledVector(dx, a.x).addScaledVector(dy, a.y).addScaledVector(dn, frente); m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(dx, dy, dn)); saida.push(m);
+      const m = malhaDe(a, doc.tema, n, geo, { onde: "objeto", objeto: o.id, face }); m.position.copy(org).addScaledVector(dx, a.x).addScaledVector(dy, a.y).addScaledVector(dn, frente); m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(dx, dy, dn)); if (e && e.placa) m.userData.comCanto = 1; saida.push(m);
     }); return saida;
   }
   /** Refaz os adesivos de um grupo já desenhado (o .glb que chegou, a peça que mudou de cor). */
   function noGrupo(o, doc, grupo) { for (const m of [...grupo.children]) if (m.userData.adesivo) { grupo.remove(m); m.geometry.dispose(); } relevos.delete(grupo); if (o.adesivos && o.adesivos.length) for (const m of noObjeto(o, doc, grupo)) grupo.add(m); return grupo; }
   /** Espera as imagens que ainda estão chegando (as fotos e as folhas chamam antes de fotografar). */
   const prontos = () => Promise.all([...fotos.values()].map((e) => e.espera).filter(Boolean));
-  return { naSala, noObjeto, noGrupo, parede, imagemDe, prontos, esquecer(id) { fotos.delete(String(id)); } };
+  return { naSala, noObjeto, noGrupo, apoioDe, parede, imagemDe, prontos, esquecer(id) { fotos.delete(String(id)); } };
 }
 /** Um adesivo solto num plano, para quem monta a própria cena (as fachadas): malha de `a.w` metros virada para +z. */
 export function desenharAdesivos(T, lista, { tema = "selva", imagens = null, aoMudar = null } = {}) { const c = criarAdesivos3d(T, { imagens, aoMudar }); return c.naSala({ tema, ambiente: { paredes: [{ adesivos: lista }] } }, { lados: [{ a: [0, 0], b: [100, 0], L: 100, u: [1, 0], n: [0, 1], r: 0, tipo: "parede" }] }); }
