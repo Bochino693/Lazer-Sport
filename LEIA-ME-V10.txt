@@ -16441,6 +16441,10 @@ O REPERTÓRIO (sistema_interno/arquiteto/repertorio.py). 73 formatos de sala:
   (2,30 a 2,75 m, debaixo de mezanino): só peça baixa, nada de torre. Antes
   disso o gerador só enfileirava máquinas nessas lojas. A área baby, a ilha
   kids e o balcão seguem as cores do tema; cor escolhida à mão vale mais.
+  Quem pede "Shopping completo" recebe brinquedo E eletrônicos nas três
+  linhas, de 8 x 7 a 16 x 12 m e de 2,50 a 4 m de teto. Quando não cabe tudo,
+  sai primeiro o móvel miúdo (mercadinho, sapateira) e depois a ilha kids, e
+  a ideia diz o que ficou de fora.
 
 AS MÁQUINAS. Só as do site, com o nome e a medida do cadastro. As que têm
   desenho próprio em 3D ficam em arquiteto/maquinas; as outras saem como

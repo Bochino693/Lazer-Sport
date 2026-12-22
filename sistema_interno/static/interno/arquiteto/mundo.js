@@ -285,7 +285,7 @@ const LUGAR = { cupula: [0.1, 0.72], teia: [0.5, 0.55], chafariz: [0.5, 0.62], b
  */
 export function comporMundo(nx, nz, quer, rnd, cabe, H = 4) {
   const Q = quer || {}, pede = [...new Set((Q.itens || []).filter((t) => dados(t) && !dados(t).liga && t !== "portal"))], area = nx * nz, teto = area * 0.62, conta = (l) => l.reduce((v, b) => v + (dados(b.t).livre ? 0 : b.w * b.d), 0), escolher = (l) => l[Math.floor(rnd() * l.length)], misturar = (l) => l.map((v) => [rnd(), v]).sort((a, b) => a[0] - b[0]).map((v) => v[1]);
-  const serve = (t) => { const B = dados(t); return B && !(B.alta && t !== "teia" && H < (t === "vulcao" || t === "boia" ? 2.4 : 2.7)) && Math.max(...B.min) <= Math.max(nx, nz) - 1 && Math.min(...B.min) <= Math.min(nx, nz) - 1; };
+  const serve = (t) => { const B = dados(t); return B && !(t === "carrossel" && H < 2.3) && !(B.alta && H < (t === "vulcao" || t === "boia" ? 2.4 : t === "teia" ? 2.6 : 2.7)) && Math.max(...B.min) <= Math.max(nx, nz) - 1 && Math.min(...B.min) <= Math.min(nx, nz) - 1; };
   const feitio = (t) => { const l = dados(t).feitios; return l ? { feitio: (Q.feitios || {})[t] || escolher(l) } : {}; };
   const bate = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.z < b.z + b.d && a.z + a.d > b.z, frenteDe = (b, n = 2) => { const [dx, dz] = PASSO[viraDoMundo(b)]; return { x: dx > 0 ? b.x + b.w : dx < 0 ? b.x - n : b.x, z: dz > 0 ? b.z + b.d : dz < 0 ? b.z - n : b.z, w: dx ? n : b.w, d: dz ? n : b.d }; };
   const solido = (b) => !dados(b.t).livre && b.t !== "bicho" && !dados(b.t).liga, pisa = (b) => b.t !== "bicho" && !dados(b.t).liga, dentroDaSala = (f) => f.x >= 0 && f.z >= 0 && f.x + f.w <= nx && f.z + f.d <= nz;
@@ -347,7 +347,9 @@ export function comporMundo(nx, nz, quer, rnd, cabe, H = 4) {
     return null;
   };
   const giros = (t) => (t === "telao" ? [dentro, "frente", fora] : ["frente", dentro]), tenta = (t, k) => { const [a, b] = LUGAR[t] || [0.5, 0.6]; return por(t, lx(a), b, { giros: giros(t), k, longe: dados(t).livre || t === "doce" || t === "telao" ? 0 : 1 }); };
-  if (!heroi) { const h = sos[0] || escolher(["vulcao", "barco", "boia", "castelo", "castelo"].filter(serve)); if (h) heroi = por(h, lx(0.24), 0.1, { giros: ["frente"], k: 1.1 }); if (!heroi && serve("cupula")) heroi = por("cupula", lx(0.25), 0.1); }
+  // em teto baixo, a peça principal é a maior das pedidas: o vulcão não entra por conta própria no lugar da história do formato
+  const baixas = H < 2.7 && !sos.length ? pede.filter((t) => serve(t) && dados(t).w * dados(t).d >= 4).sort((a, b) => dados(b).w * dados(b).d - dados(a).w * dados(a).d) : [];
+  if (!heroi) { const h = sos[0] || baixas[0] || escolher(["vulcao", "barco", "boia", "castelo", "castelo"].filter(serve)); if (h) heroi = por(h, lx(0.24), 0.1, { giros: ["frente"], k: 1.1 }); if (!heroi && serve("cupula")) heroi = por("cupula", lx(0.25), 0.1); }
   for (const t of pede) if (!s.some((b) => b.t === t)) tenta(t);
   const maximo = pede.length > 3 ? 0 : Math.max(2, Math.round(area / 15)), grupos = [["chafariz", "carrossel", "casulos", "trem", "cordas"], ["telao", "laser", "giro"], ["cupula", "teia", "petala", "areia", "sombra", "cordas"], ["bicho", "bolao", "doce"]].map((g) => misturar(g.filter((t) => dados(t) && serve(t)))); let postos = 0;
   for (let volta = 0; volta < 4 && postos < maximo; volta++) for (const g of misturar(grupos.map((_, i) => i))) { if (postos >= maximo) break; const t = grupos[g].shift(); if (t && !s.some((b) => b.t === t) && tenta(t)) postos++; }

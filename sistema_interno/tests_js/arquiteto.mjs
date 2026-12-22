@@ -1,6 +1,7 @@
 // O Arquiteto 3D em Node, sem tela (LEIA-ME-V10, seção 191). uso: node arquiteto.mjs <parte> <catalogo.json>
 //   ideias      as três ideias em várias salas: nada em cima de nada, nada fora, três jeitos diferentes, a mesma pergunta dá a mesma resposta
 //   tetobaixo   debaixo de mezanino (2,40 m) também sai brinquedo de verdade, sem torre, e nada passa do teto
+//   completo    sala pedida "completa" sai com brinquedo E eletrônicos em toda linha, do teto de 2,45 m para cima
 //   fotos       a câmera de cada foto fica num lugar livre da sala, nunca dentro de uma máquina
 //   mexer       empurrar, girar e jogar longe: a sala continua certa; o que foi liberado para ficar em cima fica onde foi posto
 //   ligacoes    no mundo de bolinhas: o que fica no alto tem por onde subir e descer, e as bocas de uma ligação se encostam
@@ -36,6 +37,15 @@ const PARTES = {
     }
     const espaco = M.salaRetangular(12, 10, 2.4), teto = (blocos) => M.conferir({ espaco, tema: "mar", objetos: [{ ...M.novaArea("mundo", 7, 6, { nx: 7, nz: 6 }), id: "a", x: 0, z: -1, blocos }] }, cat).problemas.some((p) => p.codigo === "altura"), portal = { t: "portal", x: 3, z: 5, w: 2, d: 1, vira: "frente" };
     ok(!teto([portal, { t: "cupula", x: 0, z: 0, w: 3, d: 3, vira: "frente" }]), "o mundo só de peças baixas foi recusado no teto baixo"); ok(teto([portal, { t: "pistas", x: 0, z: 0, w: 4, d: 4, vira: "frente" }]), "o escorregador alto passou no teto baixo");
+  },
+  async completo() {
+    const P = await traz("pensar.js"), E = await traz("estruturas.js");
+    for (const [w, d, pe] of [[11, 8, 2.5], [10, 7, 2.5], [10, 7, 3.2], [10, 8, 3.2], [11, 8, 3.2]]) {
+      const espaco = M.salaRetangular(w, d, pe), r = P.pensar({ espaco, programa: { ...M.PROGRAMAS.completo }, licoes: [], rodada: 0 }, cat), onde = `${w} × ${d}, teto de ${pe} m`; ok(r.ideias.length === 3, `${onde}: vieram ${r.ideias.length} ideias`);
+      for (const i of r.ideias) { ok(!i.problemas.some((p) => p.nivel === "erro"), `${onde}, ${i.nome}: ${frases(i.problemas)}`); ok(i.objetos.some((o) => o.tipo === "area" && !["baby", "kids", "camakids"].includes(o.area)), `${onde}, ${i.nome}: sem brinquedo grande`); ok(i.objetos.some((o) => o.tipo === "item"), `${onde}, ${i.nome}: sem eletrônico`); }
+    }
+    // o mundo que o próprio gerador compõe cabe no teto para o qual foi composto, com ou sem vulcão
+    for (const pe of [2.3, 2.45, 2.5, 2.6, 2.75, 3]) for (let s = 1; s < 25; s++) { const espaco = M.salaRetangular(13, 12, pe), o = { ...M.novoMundo(5 + (s % 4), 4 + (s % 3), pe, s, { itens: s % 2 ? ["laser", "cupula", "petala", "chafariz"] : [] }), id: "a", x: 0, z: 0 }, e = E.pecasDaArea(o, espaco, "mar"); ok(e.altura <= pe, `mundo ${s} tem ${e.altura.toFixed(2)} m no teto de ${pe} m`); const erros = M.conferir({ espaco, tema: "mar", objetos: [o] }, cat).problemas.filter((p) => p.nivel === "erro"); ok(!erros.length, `mundo ${s} no teto de ${pe} m: ${frases(erros)}`); }
   },
   async fotos() {
     const P = await traz("pensar.js"), V = await traz("passeio.js"), E = await traz("estruturas.js"), dentro = (o, x, z) => { const a = (-(o.r || 0) * Math.PI) / 180, dx = x - o.x, dz = z - o.z; return Math.abs(dx * Math.cos(a) + dz * Math.sin(a)) < o.w / 2 + 0.05 && Math.abs(-dx * Math.sin(a) + dz * Math.cos(a)) < o.d / 2 + 0.05; };

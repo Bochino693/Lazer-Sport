@@ -28,7 +28,8 @@
 import { BLOCOS, ocupacaoDe, comporBlocos, comporArea, modulosEm, vaoDe } from "./blocos.js";
 
 /** O pé-direito que a área pede. O mundo só de peças baixas cabe em teto baixo; com torre ou escorregador, não. Sem `o`: o menor em que ela existe. */
-export const peDe = (area, o) => (area.pe_direito_baixo && !(o && (o.blocos || []).some((b) => (BLOCOS[b.t] || {}).alta)) ? area.pe_direito_baixo : area.pe_direito_minimo || 0);
+const PE_DE_QUEM_SOBE_POUCO = { vulcao: 2.45, boia: 2.45 }; // têm andar, mas baixo: cabem antes das torres
+export const peDe = (area, o) => (area.pe_direito_baixo ? Math.max(area.pe_direito_baixo, ...((o && o.blocos) || []).filter((b) => (BLOCOS[b.t] || {}).alta).map((b) => PE_DE_QUEM_SOBE_POUCO[b.t] || area.pe_direito_minimo || 0)) : area.pe_direito_minimo || 0);
 
 
 export const REGRAS = {

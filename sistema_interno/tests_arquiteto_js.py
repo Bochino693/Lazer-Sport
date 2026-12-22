@@ -16,8 +16,9 @@ from django.test import SimpleTestCase
 from .arquiteto import regras, repertorio
 
 RAIZ = Path(__file__).resolve().parent
+#: (nome, desenho, largura, altura, fundo); no catálogo a medida sai na ordem do site: altura, largura, fundo.
 MAQUINAS = (
-    ("Mesa de disco", "hockey", 0.8, 0.9, 1.83), ("Mesa de disco dupla", "hockey", 1.3, 0.9, 2.3), ("Basquete", "basquete", 1.0, 2.4, 2.2),
+    ("Mesa de disco", "hockey", 0.9, 0.8, 1.83), ("Mesa de disco dupla", "hockey", 1.3, 0.9, 2.3), ("Basquete", "basquete", 1.0, 2.4, 2.2),
     ("Basquete pequeno", "basquete", 0.8, 1.9, 1.6), ("Fliperama", "fliperama", 0.7, 1.7, 0.85), ("Fliperama duplo", "fliperama", 1.0, 1.8, 0.9),
     ("Corrida", "corrida", 0.9, 1.9, 1.7), ("Moto", "corrida", 0.8, 1.6, 1.9), ("Garra", "garra", 0.9, 1.95, 0.9), ("Garra pequena", "garra", 0.7, 1.7, 0.7),
     ("Tiro", "fliperama", 1.1, 2.1, 1.5), ("Dança", "fliperama", 1.6, 2.1, 1.8), ("Pinball", "fliperama", 0.75, 1.8, 1.4), ("Boxe", "fliperama", 0.8, 2.1, 1.2),
@@ -26,7 +27,7 @@ MAQUINAS = (
 
 def catalogo_de_teste():
     """O catálogo do Arquiteto sem ler o banco: as áreas de verdade e máquinas de mentira."""
-    itens = [{"id": str(i), "nome": nome, "desenho": desenho, "tipo": "maquina", "area": "", "medidas": [w, h, d], "medidas_reais": True, "modelo": "", "adesivos": [], "capa": "", "categorias": ["Eletrônicos"], "jogo": "", "uso": {"frente": 0.9, "lados": 0.1}, "parede": desenho != "hockey"} for i, (nome, desenho, w, h, d) in enumerate(MAQUINAS, 1)]
+    itens = [{"id": str(i), "nome": nome, "desenho": desenho, "tipo": "maquina", "area": "", "medidas": [h, w, d], "medidas_reais": True, "modelo": "", "adesivos": [], "capa": "", "categorias": ["Eletrônicos"], "jogo": "", "uso": {"frente": 0.9, "lados": 0.1}, "parede": desenho != "hockey"} for i, (nome, desenho, w, h, d) in enumerate(MAQUINAS, 1)]
     areas = regras._areas()
     for area in areas.values():
         area.setdefault("portes", [])
@@ -54,6 +55,9 @@ class ArquitetoEmNodeTests(SimpleTestCase):
 
     def test_teto_baixo_tambem_tem_brinquedo(self):
         self.rodar("tetobaixo")
+
+    def test_a_sala_completa_tem_brinquedo_e_eletronicos(self):
+        self.rodar("completo")
 
     def test_a_camera_da_foto_nunca_fica_dentro_de_uma_maquina(self):
         self.rodar("fotos")
