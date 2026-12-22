@@ -16371,6 +16371,9 @@ AS CAUSAS, E O QUE MUDOU.
     falhava "do nada". Agora o Gerador espera o arquivo soltar e monta
     de novo sozinho. Se não soltar em quatro tentativas, a tela pede
     para pôr a pasta do Gerador nas exclusões do antivírus.
+  * NADA PELA METADE. Montagem que falha ou é cancelada não deixa mais
+    um "....montando.apk" na pasta de saída, que alguém poderia instalar
+    por engano.
   * A TELA CONTA. Mostra a última linha do trabalho, os MB que já
     chegaram e há quanto tempo foi a última novidade.
 
