@@ -8,8 +8,10 @@ visível, a galeria de fotos de antes continua.
 """
 import io
 import json
+import re
 import shutil
 import tempfile
+from pathlib import Path
 
 from django.contrib.auth.models import Group, User
 from django.core.cache import cache
@@ -19,8 +21,8 @@ from PIL import Image
 
 from core.models import BrinquedosProjeto, Projetos
 
-from .arquiteto import regras
-from .models import ProjetoArquiteto, ProjetoPublicado
+from .arquiteto import ia, regras
+from .models import ElementoGuardado, ProjetoArquiteto, ProjetoPublicado
 from .permissoes import PRODUCAO, VENDAS
 
 HOST = "interno.testserver"
@@ -98,6 +100,94 @@ class GuardarTests(BaseArquiteto):
         limpo = json.dumps(guardado, ensure_ascii=False)
         self.assertNotIn("script", limpo)
         self.assertNotIn("nao-existe", limpo)
+
+
+class ColecaoTests(BaseArquiteto):
+    """A coleção da equipe: guardar um pedaço do projeto e usar em outro."""
+
+    def conjunto(self, **mais):
+        bloco = {"id": "e1", "tipo": "area", "area": "blocos", "nx": 2, "nz": 2, "x": 0, "z": 0, "w": 2.19, "d": 2.19, "h": 2.2, "r": 0, "nota": "cliente pediu desconto", "travado": True, "blocos": [{"t": "piscina", "x": 0, "z": 0, "w": 2, "d": 2}]}
+        return {"objetos": [bloco], "w": 2.19, "d": 2.19, "h": 2.2, **mais}
+
+    def guardar(self, nome="Piscina da equipe", **mais):
+        return self.enviar("guardar_elemento", {"nome": nome, "conteudo": json.dumps(self.conjunto(**mais))})
+
+    def test_guarda_sem_a_nota_do_cliente_e_devolve_o_conteudo_so_quando_pedem(self):
+        r = self.guardar()
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        guardado = ElementoGuardado.objects.get()
+        self.assertEqual((guardado.nome, guardado.quantos, guardado.largura, guardado.criado_por), ("Piscina da equipe", 1, 2.19, self.chefe))
+        self.assertNotIn("nota", guardado.objetos[0])
+        self.assertNotIn("travado", guardado.objetos[0])
+        outro = ProjetoArquiteto.objects.create(nome="Outra obra", dados=regras.limpar_documento(documento()))
+        tela = self.client.get(f"/arquiteto/{outro.pk}/", HTTP_HOST=HOST).content.decode()
+        self.assertIn("Piscina da equipe", tela, "a coleção serve em todos os projetos")
+        r = self.enviar("colecao", {"ids": json.dumps([guardado.pk, "x", 999999])}, pk=outro.pk).json()
+        self.assertEqual([i["objetos"][0]["blocos"][0]["t"] for i in r["itens"]], ["piscina"])
+
+    def test_recusa_sem_nome_vazio_e_desconhecido(self):
+        self.assertEqual(self.guardar(nome="  ").status_code, 400)
+        self.assertEqual(self.guardar(objetos=[]).status_code, 400)
+        self.assertEqual(self.guardar(objetos=[{"id": "x", "tipo": "<script>"}]).status_code, 400)
+        self.assertFalse(ElementoGuardado.objects.exists())
+
+    def test_muda_o_nome_e_tira_sem_mexer_nos_projetos(self):
+        self.guardar()
+        guardado = ElementoGuardado.objects.get()
+        self.assertEqual(self.enviar("elemento", {"elemento": guardado.pk, "nome": "Piscina grande"}).json()["item"]["nome"], "Piscina grande")
+        antes = ProjetoArquiteto.objects.get(pk=self.projeto.pk).dados
+        self.assertEqual(self.enviar("elemento", {"elemento": guardado.pk, "tirar": "1"}).status_code, 200)
+        self.assertNotIn("Piscina grande", self.client.get(f"/arquiteto/{self.projeto.pk}/", HTTP_HOST=HOST).content.decode())
+        self.assertEqual(ProjetoArquiteto.objects.get(pk=self.projeto.pk).dados, antes)
+        self.assertEqual(self.enviar("elemento", {"elemento": guardado.pk, "nome": "De volta"}).status_code, 409, "o que saiu da coleção não se mexe mais")
+
+    def test_a_fabrica_nao_guarda(self):
+        fabrica = User.objects.create_user("fabrica", "f@example.com", "senha-segura", is_staff=True)
+        fabrica.groups.add(Group.objects.get_or_create(name=PRODUCAO)[0])
+        r = self.enviar("guardar_elemento", {"nome": "X", "conteudo": json.dumps(self.conjunto())}, user=fabrica)
+        self.assertIn(r.status_code, (302, 403))
+        self.assertFalse(ElementoGuardado.objects.exists())
+
+    def test_o_grupo_do_conjunto_fica_no_documento(self):
+        doc = documento()
+        doc["objetos"][0].update(grupo="g1", nomeGrupo="Circuito")
+        o = regras.limpar_documento(doc)["objetos"][0]
+        self.assertEqual((o["grupo"], o["nomeGrupo"]), ("g1", "Circuito"))
+        self.assertEqual(regras.limpar_documento(documento(gerador={"colecao": {"3": 2, "x": 1, "4": 0}}))["gerador"]["colecao"], {"3": 2})
+
+
+class OrdensDaArquitetaTests(TestCase):
+    """O que a inteligência artificial manda fazer com os blocos só passa se existir."""
+
+    def setUp(self):
+        cache.clear()
+        self.situacao = {"objetos": [
+            {"id": "o1", "tipo": "area", "chave": "blocos", "blocos": [{"id": "o1#0", "chave": "piso"}, {"id": "o1#1", "chave": "piscina"}]},
+            {"id": "o2", "tipo": "area", "chave": "blocos", "blocos": []}, {"id": "o3", "tipo": "area", "chave": "parque", "blocos": [{"id": "o3#0"}]}, {"id": "o4", "tipo": "item", "chave": "8"}]}
+
+    def passa(self, acao, **mais):
+        ids, familias, blocos = ia.alvos_da_situacao(self.situacao)
+        return ia.limpar_operacoes([{"acao": acao, **mais}], ids, regras.catalogo(), familias, blocos, [7])[0]
+
+    def test_ordens_boas(self):
+        for acao, mais in (
+            ("elemento", {"tipo": "cama"}), ("elemento", {"tipo": "tirolesa"}), ("bloco", {"alvo": "o1", "tipo": "toboga"}), ("trocar", {"alvo": "o1#0", "tipo": "ondas"}), ("soltar", {"alvo": "o1#1"}),
+            ("juntar", {"alvo": "o1", "texto": "o2"}), ("juntar", {"alvo": "o1"}), ("colecao", {"tipo": "7"}), ("remover", {"alvo": "o1#0"}), ("cor", {"alvo": "o1#0", "cor": "#ff0000"}), ("opcao", {"alvo": "o1#0", "tipo": "vira", "texto": "esq"}),
+        ):
+            self.assertEqual(len(self.passa(acao, **mais)), 1, (acao, mais))
+
+    def test_ordens_que_nao_existem_caem(self):
+        for acao, mais in (
+            ("elemento", {"tipo": "vao"}), ("elemento", {"tipo": "foguete"}), ("bloco", {"alvo": "o1", "tipo": "ninja"}), ("bloco", {"alvo": "o4", "tipo": "piso"}), ("trocar", {"alvo": "o1", "tipo": "ondas"}), ("trocar", {"alvo": "o1#9", "tipo": "ondas"}),
+            ("soltar", {"alvo": "o1"}), ("juntar", {"alvo": "o4"}), ("juntar", {"alvo": "o1", "texto": "o4"}), ("colecao", {"tipo": "8"}), ("travar", {"alvo": "o1#0"}), ("opcao", {"alvo": "o1#0", "tipo": "vira", "texto": "cima"}), ("opcao", {"alvo": "o1#0", "tipo": "porte", "texto": "p"}),
+        ):
+            self.assertEqual(self.passa(acao, **mais), [], (acao, mais))
+
+    def test_os_blocos_do_servidor_sao_os_do_desenho(self):
+        pasta = Path(__file__).parent / "static" / "interno" / "arquiteto"
+        for arquivo, familia in (("blocos.js", regras.BLOCOS), ("parque.js", regras.BLOCOS_DO_PARQUE)):
+            achados = {m[0]: (m[1], int(m[2]), int(m[3])) for m in re.findall(r'^  (\w+): \{ nome: "([^"]+)",(?: camada: \d,)? w: (\d+), d: (\d+)', (pasta / arquivo).read_text(encoding="utf-8"), re.M)}
+            self.assertEqual(achados, familia, arquivo)
 
 
 class PasseioTests(BaseArquiteto):

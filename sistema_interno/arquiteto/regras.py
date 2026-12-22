@@ -198,11 +198,23 @@ def _espaco(bruto):
     return {"contorno": pontos, "arestas": lados, "pe_direito": numero(bruto.get("pe_direito"), 2, 30, 4), "portas": portas, "obstaculos": obstaculos}
 
 
-# Os blocos do brinquedão de blocos (blocos.js, `BLOCOS`): só entram os que o desenho conhece.
-BLOCOS = ("campo", "loja", "piscina", "cubos", "cama", "percurso", "escorregador", "piso", "ondas", "tunel", "redev", "sacos", "rolos", "triangulos", "almofadas", "varas", "toboga",
-          "subida", "redonda", "muro", "torre")
-#: Os blocos do parque de trampolins (parque.js, `BLOCOS_DO_PARQUE`).
-BLOCOS_DO_PARQUE = ("camas", "basquete", "inclinada", "queimada", "fosso", "rampa", "pulo", "escalada", "ninja", "wipeout", "cotonete", "equilibrio", "radical", "escorrega", "tirolesa", "entrada", "vao")
+# Os blocos do brinquedão de blocos (blocos.js, `BLOCOS`): chave -> (nome, largura e fundo em módulos de 1,05 m).
+# Só entram os que o desenho conhece; os nomes são conferidos com o desenho por um teste.
+BLOCOS = {
+    "campo": ("Campo", 4, 3), "loja": ("Lojinha", 1, 1), "piscina": ("Piscina de bolinhas", 2, 2), "cubos": ("Piscina de cubos", 2, 2), "cama": ("Cama elástica", 2, 2),
+    "percurso": ("Percurso de espuma", 2, 1), "escorregador": ("Escorregador", 2, 1), "piso": ("Piso com janela", 1, 1), "ondas": ("Ondas", 4, 1),
+    "tunel": ("Túnel de tela", 2, 1), "redev": ("Rede em V", 2, 1), "sacos": ("Sacos de empurrar", 1, 1), "rolos": ("Saco e rolos", 1, 1),
+    "triangulos": ("Obstáculos de espuma", 2, 1), "almofadas": ("Aperto de espuma", 1, 1), "varas": ("Varas penduradas", 1, 1), "toboga": ("Tobogã em espiral", 2, 2),
+    "subida": ("Subida", 1, 1), "redonda": ("Torre redonda", 1, 1), "muro": ("Muro de ondas", 4, 1), "torre": ("Torre", 1, 1),
+}
+#: Os blocos do parque de trampolins (parque.js, `BLOCOS_DO_PARQUE`): módulos de 2 m.
+BLOCOS_DO_PARQUE = {
+    "camas": ("Camas elásticas", 3, 3), "basquete": ("Basquete", 1, 3), "inclinada": ("Cama inclinada", 3, 1), "queimada": ("Queimada", 4, 3),
+    "fosso": ("Piscina de espuma", 3, 1), "rampa": ("Pulo com trampolim inclinado", 3, 1), "pulo": ("Pulo da plataforma", 1, 1), "escalada": ("Escalada", 3, 2),
+    "ninja": ("Ninja", 1, 2), "wipeout": ("Wipe Out", 2, 2), "cotonete": ("Luta de cotonete", 2, 1), "equilibrio": ("Equilíbrio", 2, 1), "radical": ("Radical", 2, 1),
+    "escorrega": ("Escorregador com bolinhas", 3, 1), "tirolesa": ("Tirolesa", 3, 1), "entrada": ("Entrada", 1, 1), "vao": ("Vão livre", 1, 1),
+}
+FAMILIAS_DE_BLOCOS = {"blocos": BLOCOS, "parque": BLOCOS_DO_PARQUE}
 OPCOES_DO_BLOCO = {
     "vira": ("frente", "tras", "esq", "dir"), "entrada": ("esq", "dir"), "fundo": ("estadio", "torcida", "nenhum"),
     "arte": ("rede", "janela", "castelo", "marca", "furado", "discos", "estrelas", "liso", "aberto"),
@@ -262,7 +274,7 @@ def _objeto(o):
         _cores(o, ("piso", "piso2"), s)
         if s["area"] in BASES:
             s["nx"], s["nz"] = int(numero(o.get("nx"), 1, 40, 8)), int(numero(o.get("nz"), 1, 40, 2))
-            s["blocos"] = _blocos(o.get("blocos"), s["nx"], s["nz"], BLOCOS_DO_PARQUE if s["area"] == "parque" else BLOCOS)
+            s["blocos"] = _blocos(o.get("blocos"), s["nx"], s["nz"], FAMILIAS_DE_BLOCOS.get(s["area"], BLOCOS))
             for c, a, b in (("alto", 1.8, 8), ("andar", 0.4, 6)):
                 if isinstance(o.get(c), (int, float)) and not isinstance(o.get(c), bool):
                     s[c] = numero(o[c], a, b)
@@ -296,9 +308,11 @@ def _objeto(o):
         _cores(p, ("cor", "cor2", "cor3"), s["peca"])
         if texto(p.get("texto"), 24):
             s["peca"]["texto"] = texto(p["texto"], 24)
-        for c in ("grupo", "rotulo", "nomeGrupo"):
-            if texto(o.get(c), 60):
-                s[c] = texto(o[c], 60)
+        if texto(o.get("rotulo"), 60):
+            s["rotulo"] = texto(o["rotulo"], 60)
+    for c in ("grupo", "nomeGrupo"):
+        if texto(o.get(c), 80):
+            s[c] = texto(o[c], 80)
     _cores(o, ("cor",), s)
     if o.get("travado") is True:
         s["travado"] = True
@@ -313,6 +327,28 @@ def _objeto(o):
     return s
 
 
+#: Um guardado é um pedaço de projeto, não um projeto inteiro.
+MAX_CONJUNTO = 400
+
+
+def limpar_conjunto(bruto):
+    """O que vai para a coleção: só objetos conhecidos, sem as notas, com a medida total. None quando não sobra nada."""
+    bruto = bruto if isinstance(bruto, dict) else {}
+    lista, ids = [], set()
+    for o in bruto.get("objetos", [])[:MAX_CONJUNTO] if isinstance(bruto.get("objetos"), list) else ():
+        limpo = _objeto(o)
+        if limpo and limpo["id"] not in ids:
+            ids.add(limpo["id"])
+            limpo.pop("nota", None)
+            limpo.pop("travado", None)
+            lista.append(limpo)
+    if not lista:
+        return None
+    if len(json.dumps(lista)) > MAX_JSON // 6:
+        raise DocumentoInvalido("Ficou grande demais para a coleção. Guarde em partes menores.")
+    return {"objetos": lista, "largura": numero(bruto.get("w"), 0.02, 80, lista[0]["w"]), "fundo": numero(bruto.get("d"), 0.02, 80, lista[0]["d"]), "altura": numero(bruto.get("h"), 0, 30, lista[0]["h"])}
+
+
 def limpar_gerador(g):
     """As escolhas do gerador, para a próxima vez abrir igual: o modelo, os pesos, as máquinas que podem entrar e as quantidades pedidas."""
     ids = lambda v, n: [str(c)[:80] for c in v[:n] if isinstance(c, (str, int))] if isinstance(v, list) else []  # noqa: E731
@@ -321,6 +357,8 @@ def limpar_gerador(g):
         s["pesos"] = {k: numero(v, 0, 100) for k, v in list(g["pesos"].items())[:20] if _chave(k)}
     if isinstance(g.get("qtd"), dict):
         s["qtd"] = {str(k)[:80]: int(numero(v, 0, 30)) for k, v in list(g["qtd"].items())[:200] if numero(v, 0, 30) >= 1}
+    if isinstance(g.get("colecao"), dict):
+        s["colecao"] = {str(k): int(numero(v, 0, 12)) for k, v in list(g["colecao"].items())[:40] if str(k).isdigit() and numero(v, 0, 12) >= 1}
     for c in ("faz", "apoio"):
         if isinstance(g.get(c), list):
             s[c] = [k for k in g[c][:20] if k in APOIO]

@@ -36,7 +36,7 @@ from . import regras
 IAIndisponivel = porta.IAIndisponivel
 chave_configurada = porta.chave_configurada
 
-ACOES = ("sala", "gerar", "area", "item", "apoio", "criar", "remover", "mover", "girar", "medida", "cor", "tema", "opcao", "outra_versao", "travar", "destravar", "focar", "desfazer")
+ACOES = ("sala", "gerar", "area", "elemento", "bloco", "trocar", "soltar", "juntar", "colecao", "item", "apoio", "criar", "remover", "mover", "girar", "medida", "cor", "tema", "opcao", "outra_versao", "travar", "destravar", "focar", "desfazer")
 
 
 # ======================================================================
@@ -44,7 +44,7 @@ ACOES = ("sala", "gerar", "area", "item", "apoio", "criar", "remover", "mover", 
 # ======================================================================
 class Operacao(BaseModel):
     acao: Literal[ACOES] = Field(description="O que fazer (a lista de ações está nas instruções).")
-    alvo: str = Field(description='O id do objeto do projeto, ou "paredes", "piso", "teto". "" quando não se aplica.')
+    alvo: str = Field(description='O id do objeto do projeto, o id de um bloco dentro dele ("o1#3"), ou "paredes", "piso", "teto". "" quando não se aplica.')
     tipo: str = Field(description='A chave da área, do programa, do tema, do apoio, da máquina, da opção ou o id do catálogo, conforme a ação. "" quando não se aplica.')
     texto: str = Field(description='Texto livre: o nome ou a descrição do objeto novo, o valor da opção. "" quando não se aplica.')
     cor: str = Field(description='Cor principal em #rrggbb, ou "".')
@@ -160,7 +160,15 @@ quando usar um.
 AS AÇÕES (acao: campos usados)
 - sala: largura, fundo, altura (pé-direito). Refaz a sala retangular nessa medida.
 - gerar: tipo = programa; texto = tema (ou ""). Projeta o espaço inteiro de novo, guardando o que está travado.
-- area: tipo = área; largura e fundo (0 = o ideal); x, z, giro.
+- area: tipo = área; largura e fundo (0 = o ideal); x, z, giro. Nas áreas "blocos" e "parque", texto = os blocos que não podem \
+faltar, separados por vírgula.
+- elemento: tipo = bloco. Põe UM bloco sozinho na sala, na medida dele; largura e fundo (0 = a de fábrica); x, z, giro.
+- bloco: alvo = id de um brinquedo de blocos; tipo = bloco da mesma família. Põe o bloco dentro dele, encaixado (o brinquedo cresce \
+se precisar).
+- trocar: alvo = id de um bloco ("o1#3"); tipo = o bloco que entra no lugar.
+- soltar: alvo = id de um bloco; x, z. O bloco sai do brinquedo e vira coisa própria.
+- juntar: alvo = id de um brinquedo de blocos; texto = os ids dos que se juntam a ele, separados por vírgula ("" = os encostados).
+- colecao: tipo = id de um guardado da coleção da equipe; x, z, giro.
 - item: tipo = id do catálogo; quantidade; x, z, giro.
 - apoio: tipo = apoio; quantidade; x, z, giro.
 - criar: texto = descrição completa do objeto novo; largura, fundo, altura. Use quando o que a pessoa quer não existe nas \
@@ -171,6 +179,14 @@ listas e pediu para criar. O programa desenha um objeto 3D novo. Máquina para v
 - tema: tipo = tema do projeto inteiro.
 - opcao: alvo = id da área; tipo = "porte", "esporte", "estilo", "tema" ou "sem"; texto = o valor.
 - desfazer: volta a última mudança.
+Um bloco também aceita remover, mover, girar, medida, cor, focar e opcao com o id dele. Em opcao de bloco, tipo = "vira" (frente, tras, \
+esq, dir), "loja", "esporte", "prova" (argolas, cordas, varas, sacos, barras, discos), "nivel" (alto, medio, baixo) ou "arte" (rede, \
+janela, castelo, furado, discos, estrelas, liso, aberto).
+
+ELEMENTOS
+O brinquedão de blocos e o parque de trampolins são feitos de blocos que se pegam um a um; o projeto traz os blocos de cada um. \
+Para mudar uma parte, mexa só no bloco e deixe o resto como está: refazer o brinquedo inteiro apaga o que a pessoa já arrumou. Quem \
+pede "só o tobogã" ou "só uma cama elástica" quer um elemento, não uma área. Prefira o que está na coleção quando a pessoa citar pelo nome.
 """
 
 _RECEITA = """
@@ -224,7 +240,11 @@ def _pares(d):
     return "; ".join(f"{k} = {v}" for k, v in d.items())
 
 
-def _instrucoes_da_conversa(catalogo, aprendizados):
+def _blocos_em_linha(familia, modulo):
+    return "; ".join(f"{k} = {nome} ({w * modulo:g} x {d * modulo:g} m)" for k, (nome, w, d) in familia.items() if k != "vao")
+
+
+def _instrucoes_da_conversa(catalogo, aprendizados, colecao=()):
     """O que não muda entre uma fala e outra vai na frente, com a marca do cache."""
     areas = "\n".join(
         f'{k} = {a["nome"]}: {a["sub"]} Mínimo {a["min"][0]:g} x {a["min"][1]:g} m, ideal {a["ideal"][0]:g} x {a["ideal"][1]:g} m, máximo {(a.get("max_principal") or a["max"])[0]:g} x {(a.get("max_principal") or a["max"])[1]:g} m.'
@@ -235,22 +255,25 @@ def _instrucoes_da_conversa(catalogo, aprendizados):
         _QUEM + _CONVERSA
         + f"\nPROGRAMAS: {_pares(regras.PROGRAMAS)}\nTEMAS: {_pares(regras.TEMAS)}\nESPORTES (área campo): {_pares(regras.ESPORTES)}"
         + f"\nAPOIO (faz de conta e serviço): {_pares(regras.APOIO)}\n\nÁREAS\n{areas}"
+        + f"\n\nBLOCOS da área blocos: {_blocos_em_linha(regras.BLOCOS, 1.05)}\nBLOCOS da área parque: {_blocos_em_linha(regras.BLOCOS_DO_PARQUE, 2)}\nLOJAS (opcao loja): {', '.join(regras.LOJAS)}"
         + "\n\nCATÁLOGO (id | nome | largura x fundo x altura | 3D)\n" + _linhas_do_catalogo(catalogo)
     )
     blocos = [{"type": "text", "text": fixo, "cache_control": {"type": "ephemeral"}}]
+    if colecao:
+        blocos.append({"type": "text", "text": "A COLEÇÃO DA EQUIPE (id | nome | largura x fundo x altura)\n" + "\n".join(f'{c["id"]} | {c["nome"]} | {c["w"]:g} x {c["d"]:g} x {c["h"]:g} m' for c in colecao[:80])})
     if aprendizados:
         blocos.append({"type": "text", "text": "O QUE A EQUIPE JÁ ENSINOU COM REFERÊNCIAS (use como inspiração)\n" + "\n".join(f"- {a}" for a in aprendizados[:12])})
     return blocos
 
 
-def conversar(situacao: dict, historico: list[dict], catalogo: dict, aprendizados=()):
+def conversar(situacao: dict, historico: list[dict], catalogo: dict, aprendizados=(), colecao=()):
     """(resposta, modelo). `situacao` = o projeto resumido pelo navegador; `historico` = [{de, texto}], a última fala é a da pessoa."""
     falas = "\n".join(f'{"Pessoa" if h.get("de") == "pessoa" else "Arquiteta"}: {str(h.get("texto") or "")[:1500]}' for h in historico[-16:])
     conteudo = (
         f"<projeto>\n{json.dumps(situacao, ensure_ascii=False)[:60000]}\n</projeto>\n\n<conversa>\n{falas}\n</conversa>\n\n"
         "Responda à última fala da pessoa."
     )
-    dados, modelo = porta._pedir(_instrucoes_da_conversa(catalogo, list(aprendizados)), conteudo, Resposta)
+    dados, modelo = porta._pedir(_instrucoes_da_conversa(catalogo, list(aprendizados), list(colecao)), conteudo, Resposta)
     return dados.model_dump(mode="json"), modelo
 
 
@@ -297,8 +320,25 @@ def aprender(tipo, dados_da_imagem, anotacao=""):
 # ======================================================================
 # A CONFERÊNCIA DO QUE VOLTOU
 # ======================================================================
-def limpar_operacoes(brutas, ids, catalogo):
-    """Só operação conhecida, sobre objeto que existe e com medida possível. Devolve (operações, quantas caíram)."""
+def alvos_da_situacao(situacao):
+    """(ids dos objetos, {id do brinquedo de blocos: família}, ids dos blocos) do projeto que a tela resumiu."""
+    ids, familias, blocos = set(), {}, set()
+    for o in situacao.get("objetos") or ():
+        if not isinstance(o, dict):
+            continue
+        ids.add(str(o.get("id")))
+        if o.get("chave") in regras.FAMILIAS_DE_BLOCOS and o.get("tipo") == "area":
+            familias[str(o.get("id"))] = o["chave"]
+            blocos |= {str(b.get("id")) for b in (o.get("blocos") or ()) if isinstance(b, dict)}
+    return ids, familias, blocos
+
+
+def limpar_operacoes(brutas, ids, catalogo, familias=None, blocos=(), colecao=()):
+    """Só operação conhecida, sobre objeto que existe e com medida possível. Devolve (operações, quantas caíram).
+
+    `familias` = {id do brinquedo: "blocos" ou "parque"}; `blocos` = os ids dos blocos ("o1#3"); `colecao` = os ids guardados.
+    """
+    familias, colecao = familias or {}, {str(c) for c in colecao}
     itens = {str(i["id"]) for i in catalogo["itens"]}
     boas, fora = [], 0
     for b in (brutas or [])[:80]:
@@ -311,10 +351,25 @@ def limpar_operacoes(brutas, ids, catalogo):
         a, serve = op["acao"], True
         if a not in ACOES:
             serve = False
-        elif a in ("remover", "mover", "girar", "medida", "opcao", "outra_versao", "travar", "destravar", "focar"):
+        elif a in ("outra_versao", "travar", "destravar"):
             serve = op["alvo"] in ids
+        elif a in ("remover", "mover", "girar", "medida", "opcao", "focar"):
+            serve = op["alvo"] in ids or op["alvo"] in blocos
+        elif a == "elemento":
+            serve = op["tipo"] != "vao" and any(op["tipo"] in f for f in regras.FAMILIAS_DE_BLOCOS.values())
+        elif a in ("bloco", "trocar"):
+            dono = op["alvo"].split("#")[0]
+            serve = (op["alvo"] in blocos if a == "trocar" else op["alvo"] in ids) and op["tipo"] in regras.FAMILIAS_DE_BLOCOS.get(familias.get(dono), ())
+        elif a == "soltar":
+            serve = op["alvo"] in blocos
+        elif a == "juntar":
+            outros = [i for i in op["texto"].replace(",", " ").split() if i in familias and i != op["alvo"]]
+            serve = op["alvo"] in familias and (bool(outros) or not op["texto"])
+            op["texto"] = ",".join(outros)
+        elif a == "colecao":
+            serve = op["tipo"] in colecao
         elif a == "cor":
-            serve = (op["alvo"] in ids or op["alvo"] in ("paredes", "piso", "teto")) and bool(op["cor"])
+            serve = (op["alvo"] in ids or op["alvo"] in blocos or op["alvo"] in ("paredes", "piso", "teto")) and bool(op["cor"])
         elif a == "area":
             serve = op["tipo"] in catalogo["areas"]
         elif a == "item":
@@ -330,7 +385,10 @@ def limpar_operacoes(brutas, ids, catalogo):
             serve = op["largura"] >= 2 and op["fundo"] >= 2
         elif a == "criar":
             serve = len(op["texto"]) >= 3
-        if a == "opcao" and serve:
+        if a == "opcao" and serve and op["alvo"] in blocos:
+            valores = {**regras.OPCOES_DO_BLOCO, "loja": regras.LOJAS, "esporte": regras.ESPORTES}.get(op["tipo"], ())
+            serve = op["texto"] in valores
+        elif a == "opcao" and serve:
             serve = op["tipo"] in ("porte", "esporte", "estilo", "tema", "sem")
             serve = serve and (op["tipo"] != "esporte" or op["texto"] in regras.ESPORTES) and (op["tipo"] != "tema" or op["texto"] in regras.TEMAS)
         if serve:

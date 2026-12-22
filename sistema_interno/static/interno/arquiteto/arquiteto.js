@@ -27,7 +27,10 @@ import { painelArquiteta } from "./painel-arquiteta.js";
 import { painelConferir } from "./painel-conferir.js";
 import { criarInspetor } from "./inspetor.js";
 import { criarMontador } from "./montador.js";
-import { ajustarMalha, eDeBlocos } from "./blocos.js";
+import { criarColecao } from "./colecao.js";
+import { blocoNoPonto, comoElemento, lugarPelaMedida } from "./elementos.js";
+import { pecasDaArea } from "./estruturas.js";
+import { BLOCOS, ajustarMalha, eDeBlocos } from "./blocos.js";
 import { abrirApresentar } from "./apresentar.js";
 import { abrirAprovar } from "./aprovar.js";
 
@@ -113,12 +116,12 @@ export async function iniciar(raiz) {
   const doGrupo = (id) => { const o = E.objeto(id); return o && o.grupo ? E.doc.objetos.filter((q) => q.grupo === o.grupo).map((q) => q.id) : [id]; };
   E.escolher = (ids, { focar = false, soma = false, solta = false } = {}) => {
     if (!soma) sel.clear(); for (const id of [ids].flat().filter(Boolean)) for (const x of solta ? [id] : doGrupo(id)) { if (soma && sel.has(x)) sel.delete(x); else if (E.objeto(x)) sel.add(x); }
-    if (sel.size) E.ladoEscolhido = null; marcar(); E.avisa("escolha"); if (focar && sel.size) E.focar([...sel][0]);
+    if (E.blocoTocado && !(sel.size === 1 && sel.has(E.blocoTocado.id))) E.blocoTocado = null; if (sel.size) E.ladoEscolhido = null; marcar(); E.avisa("escolha"); if (focar && sel.size) E.focar([...sel][0]);
   };
   E.escolherLado = (i) => { sel.clear(); E.ladoEscolhido = i; marcar(); E.avisa("escolha"); };
 
   const marcas = new T.Group(), alcasSala = new T.Group(); palco.ajudas.add(marcas, alcasSala);
-  const mLinha = new T.LineBasicMaterial({ color: corDe("--acento", "#ff9238"), depthTest: false, transparent: true }), mErro = new T.LineBasicMaterial({ color: corDe("--red", "#ff6470"), depthTest: false, transparent: true }), mAlca = new T.MeshBasicMaterial({ color: corDe("--acento", "#ff9238"), depthTest: false, transparent: true, toneMapped: false }), mAlca2 = new T.MeshBasicMaterial({ color: "#ffffff", depthTest: false, transparent: true, toneMapped: false }), mAnel = new T.MeshBasicMaterial({ color: corDe("--acento", "#ff9238"), depthTest: false, transparent: true, opacity: 0.4, side: T.DoubleSide, toneMapped: false });
+  const mLinha = new T.LineBasicMaterial({ color: corDe("--acento", "#ff9238"), depthTest: false, transparent: true }), mBloco = new T.LineBasicMaterial({ color: "#ffffff", depthTest: false, transparent: true }), mErro = new T.LineBasicMaterial({ color: corDe("--red", "#ff6470"), depthTest: false, transparent: true }), mAlca = new T.MeshBasicMaterial({ color: corDe("--acento", "#ff9238"), depthTest: false, transparent: true, toneMapped: false }), mAlca2 = new T.MeshBasicMaterial({ color: "#ffffff", depthTest: false, transparent: true, toneMapped: false }), mAnel = new T.MeshBasicMaterial({ color: corDe("--acento", "#ff9238"), depthTest: false, transparent: true, opacity: 0.4, side: T.DoubleSide, toneMapped: false });
   const limpar = (g) => { for (const c of [...g.children]) { c.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); g.remove(c); } };
   const contornoDe = (o, mat) => { const g = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(o.w + 0.05, Math.max(0.05, o.h) + 0.04, o.d + 0.05)), mat); g.position.set(o.x, (o.y || 0) + Math.max(0.05, o.h) / 2, o.z); g.rotation.y = (o.r || 0) * RAD; g.renderOrder = 19; g.userData.semToque = true; return g; };
   const botaoAlca = (x, y, z, alca, t = 1) => { const g = new T.Group(); g.position.set(x, y, z); g.userData.alca = alca; g.userData.tamanho = t; for (const [r, m, k] of [[0.13, mAlca2, 21], [0.1, mAlca, 22]]) { const e = new T.Mesh(new T.SphereGeometry(r, 16, 12), m); e.renderOrder = k; g.add(e); } const alvo = new T.Mesh(new T.SphereGeometry(0.24, 8, 6), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); g.add(alvo); return g; };
@@ -126,7 +129,8 @@ export async function iniciar(raiz) {
   const bate = (o) => { if ((o.y || 0) > 1.9) return false; const q = M.corpoDe(o), s = E.sala(); if (!M.cabeNaSala(q, s)) return true; return s.obstaculos.some((b) => M.sobrepoe(q, b.q)) || E.doc.objetos.some((x) => x !== o && !sel.has(x.id) && (x.y || 0) < 1.9 && !(x.tipo === "peca" && x.h < 0.12) && !(o.tipo === "peca" && (o.h < 0.12 || x.grupo === o.grupo && o.grupo)) && M.sobrepoe(q, M.corpoDe(x))); };
   function marcar() {
     limpar(marcas); const l = E.escolhidos(), um = l.length === 1 ? l[0] : null; for (const o of l) marcas.add(contornoDe(o, bate(o) ? mErro : mLinha)); medidas.escolhido(um, E.doc);
-    if (um && !um.travado) {
+    const bl = um && E.blocoDaVez && E.blocoDaVez(um); if (bl) { const est = pecasDaArea(um, E.doc.espaco, E.doc.tema), q = comoElemento(um, bl), c = BLOCOS[bl.t].camada, y0 = c === 1 && um.area !== "parque" ? est.andar : 0, y1 = Math.max(y0 + 0.3, um.area === "parque" ? est.andar + 1.6 : c === 0 ? est.andar : est.topo || um.h); marcas.add(contornoDe({ ...q, y: y0, h: y1 - y0, w: q.w - 0.12, d: q.d - 0.12 }, mBloco)); }
+    if (um && !um.travado && !bl) {
       const R = Math.hypot(um.w, um.d) / 2 + 0.42, y = (um.y || 0) + 0.05, anel = new T.Mesh(new T.RingGeometry(R - 0.035, R + 0.035, 64), mAnel); anel.rotation.x = -Math.PI / 2; anel.position.set(um.x, y, um.z); anel.renderOrder = 18; anel.userData.alca = { tipo: "giro", id: um.id }; marcas.add(anel);
       const [gx, gz] = noMundo(um, 0, R); marcas.add(botaoAlca(gx, y, gz, { tipo: "giro", id: um.id }, 1.25));
       if (E.podeEsticar(um)) for (const [k, lx, lz] of [["x+", um.w / 2, 0], ["x-", -um.w / 2, 0], ["z+", 0, um.d / 2], ["z-", 0, -um.d / 2]]) { const [x, z] = noMundo(um, lx, lz); marcas.add(botaoAlca(x, y + 0.02, z, { tipo: "lado", id: um.id, k }, 0.85)); }
@@ -144,9 +148,9 @@ export async function iniciar(raiz) {
     s.portas.forEach((p, i) => alcasSala.add(botaoAlca(p.meio[0] + p.lado.n[0] * 0.4, 0.05, p.meio[1] + p.lado.n[1] * 0.4, { tipo: "porta", i }, 1))); escalar(); palco.pedir();
   }
   /** As alças têm o mesmo tamanho na tela, de perto ou de longe. */
-  function escalar() { const c = palco.cameraAtiva, planta = palco.modo === "planta", v = new T.Vector3(), fator = matchMedia("(pointer: coarse)").matches ? 1.5 : 1; for (const g of [marcas, alcasSala]) for (const a of g.children) if (a.userData.tamanho) { a.getWorldPosition(v); a.scale.setScalar(a.userData.tamanho * fator * (planta ? palco.vista.distancia * 0.36 * 0.09 : Math.max(0.25, v.distanceTo(c.position) * 0.062))); } }
+  function escalar() { const c = palco.cameraAtiva, planta = palco.modo === "planta", v = new T.Vector3(), fator = matchMedia("(pointer: coarse)").matches ? 1.15 : 1; for (const g of [marcas, alcasSala]) for (const a of g.children) if (a.userData.tamanho) { a.getWorldPosition(v); a.scale.setScalar(a.userData.tamanho * fator * (planta ? palco.vista.distancia * 0.36 * 0.09 : Math.max(0.25, v.distanceTo(c.position) * 0.062))); } }
   palco.ouvir.desenhou = escalar;
-  palco.ouvir.foco = (g) => { raiz.classList.toggle("aq-de-frente", !!g); marcas.visible = !g; medidas.foco(g && g.userData.id); };
+  palco.ouvir.foco = (g) => { raiz.classList.toggle("aq-de-frente", !!g); marcas.visible = !g || !!E.blocoTocado; medidas.foco(g && g.userData.id); };
 
   /* ================================================== arrastar, girar, esticar */
   let arrasto = null, ultimaArea = 0;
@@ -209,8 +213,13 @@ export async function iniciar(raiz) {
     return { x: im(x, gx), z: im(z, gz), r };
   }
 
+  /** O bloco tocado dentro do brinquedo escolhido: { id, b }. */
+  E.tocarBloco = (o, b) => { E.blocoTocado = o && b ? { id: o.id, b } : null; marcas.visible = !palco.foco || !!b; marcar(); E.avisa("escolha"); };
+  E.blocoDaVez = (o) => (E.blocoTocado && E.blocoTocado.id === o.id && (o.blocos || []).includes(E.blocoTocado.b) ? E.blocoTocado.b : null);
   palco.ouvir.clique = (e) => {
-    const a = palco.acertar(e); if (a && a.alca) return; if (a && a.id) { if (soloAtivo && E.objeto(a.id) && E.objeto(a.id).grupo) E.escolher(a.id, { solta: true }); else E.escolher(a.id, { soma: e.shiftKey || e.ctrlKey || e.metaKey }); return; }
+    let a = palco.acertar(e); if (a && a.alca) { a = palco.acertar(e, { so: [palco.mundo] }); if (!a || !sel.has(a.id)) return; } if (montador.aberto) { if (a && a.id) montador.tocar(a.id, a.ponto); return; }
+    if (a && a.id && sel.size === 1 && sel.has(a.id) && !e.shiftKey && !e.ctrlKey && !e.metaKey) { const o = E.objeto(a.id); if (eDeBlocos(o.area) && (o.blocos || []).length > 1) { const b = blocoNoPonto(o, [a.ponto.x, a.ponto.y, a.ponto.z]); E.tocarBloco(o, b === E.blocoDaVez(o) ? null : b); return; } }
+    if (a && a.id) { if (soloAtivo && E.objeto(a.id) && E.objeto(a.id).grupo) E.escolher(a.id, { solta: true }); else E.escolher(a.id, { soma: e.shiftKey || e.ctrlKey || e.metaKey }); return; }
     if (a && a.obstaculo) { E.abrirPainel("espaco"); return; } if (a && a.parede !== undefined && palco.modo !== "pe") { if (sel.size) { E.escolher([]); return; } E.escolherLado(a.parede); return; } soloAtivo = false; E.escolher([]); E.ladoEscolhido = null; marcar(); E.avisa("escolha");
   };
   let soloAtivo = false;
@@ -221,15 +230,27 @@ export async function iniciar(raiz) {
   /* ================================================== pôr, tirar, girar, copiar */
   E.por = (o, { livre = false, focar = false } = {}) => {
     let r = livre ? null : M.encaixar(E.doc, o, E.catalogo, 1 + E.doc.objetos.length), novo = r && r.objeto;
+    const justo = !novo && !livre && r.motivo && (o.h || 0) <= E.sala().pe ? lugarPelaMedida(E.doc, o) : null; if (justo) { novo = { ...o, ...justo, y: o.y || 0 }; avisar("aviso", `${E.nome(o)} coube justo`, "Entrou pela medida, sem toda a faixa livre em volta. Arraste para ajustar."); }
     if (!novo) { if (!livre) avisar("aviso", `${E.nome(o)} não achou lugar livre`, `Motivo: ${r.motivo}. Ficou no meio da sala: arraste para onde quiser.`); const s = E.sala(); novo = { ...o, x: a3((s.x0 + s.x1) / 2), z: a3((s.z0 + s.z1) / 2), r: o.r || 0, y: o.y || 0 }; }
-    E.doc.objetos.push(novo); mudou({ ids: [novo.id] }); E.escolher(novo.id, { focar }); return novo;
+    delete novo.inteiro; E.doc.objetos.push(novo); mudou({ ids: [novo.id] }); E.escolher(novo.id, { focar }); return novo;
+  };
+  /** Do cartão para a sala, segurando: `fazer()` devolve os objetos em volta de (0, 0). Devolve true se chegou a arrastar. */
+  E.arrastarNovo = (e, fazer, aoSoltar = () => {}) => {
+    if (e.button !== 0 || e.pointerType === "touch") return; const x0 = e.clientX, y0 = e.clientY; let novos = null, saiu = false;
+    const anda = (ev) => {
+      if (!saiu && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 9) return; saiu = true; document.body.style.cursor = "grabbing";
+      if (!novos) { if (palco.modo === "pe" || document.elementFromPoint(ev.clientX, ev.clientY) !== tela) return; const p = palco.noChao(ev, 0), l = p && fazer(); if (!l || !l.length) return; novos = l; for (const o of l) { delete o.inteiro; o.x = a3((o.x || 0) + p[0]); o.z = a3((o.z || 0) + p[1]); } E.doc.objetos.push(...l); mudou({ ids: l.map((o) => o.id), leve: true }); E.escolher(l.map((o) => o.id)); arrasto = { tipo: "mover", o: l[0], ini: p, y: 0, lista: l.map((q) => ({ q, x: q.x, z: q.z, r: q.r })), mexeu: true }; }
+      palco.ouvir.mover(ev, 99);
+    };
+    const solta = (ev) => { window.removeEventListener("pointermove", anda); window.removeEventListener("pointerup", solta); window.removeEventListener("pointercancel", solta); document.body.style.cursor = ""; if (novos) palco.ouvir.fim(ev, false); aoSoltar(saiu, novos); };
+    window.addEventListener("pointermove", anda); window.addEventListener("pointerup", solta); window.addEventListener("pointercancel", solta);
   };
   E.tirar = (ids) => { ids = [ids].flat().filter((id) => E.objeto(id) && !E.objeto(id).travado); if (!ids.length) { avisar("aviso", "Está travado", "Destrave para tirar do projeto."); return; } E.doc.objetos = E.doc.objetos.filter((o) => !ids.includes(o.id)); ids.forEach((id) => sel.delete(id)); if (palco.foco && ids.includes(palco.foco.userData.id)) palco.desfocar(); mudou({ ids }); E.avisa("escolha"); };
   E.girar = (graus) => { const l = E.escolhidos().filter((o) => !o.travado); if (!l.length) return; if (l.length === 1) { l[0].r = giro360((l[0].r || 0) + graus); } else girarVarios(l.map(copiar), centro(l), graus); mudou({ ids: l.map((o) => o.id), posicao: true }); E.avisa("escolha"); };
   E.duplicar = () => {
     const l = E.escolhidos(); if (!l.length) return; const novos = [], mapa = new Map();
     for (const o of l) { const n = copiar(o); n.id = M.novoId(); delete n.travado; if (n.grupo) { if (!mapa.has(n.grupo)) mapa.set(n.grupo, M.novoId()); n.grupo = mapa.get(n.grupo); } novos.push(n); }
-    if (novos.length === 1 && novos[0].tipo !== "peca") { const o = novos[0], lado = noMundo(o, o.w + 0.16, 0), q = { ...o, x: a3(lado[0]), z: a3(lado[1]) }; if (M.cabeNaSala(M.corpoDe(q), E.sala()) && !E.doc.objetos.some((x) => M.sobrepoe(M.corpoDe(q), M.corpoDe(x)))) { E.doc.objetos.push(q); mudou({ ids: [q.id] }); E.escolher(q.id); } else E.por(o); return; }
+    if (novos.length === 1 && novos[0].tipo !== "peca") { const o = novos[0], lado = noMundo(o, o.w + 0.16, 0), q = { ...o, x: a3(lado[0]), z: a3(lado[1]) }; if (M.cabeNaSala(M.corpoDe(q), E.sala()) && !E.doc.objetos.some((x) => M.sobrepoe(M.corpoDe(q), M.corpoDe(x)))) { E.doc.objetos.push(q); mudou({ ids: [q.id] }); E.escolher(q.id); } else E.por({ ...o, inteiro: true }); return; }
     for (const n of novos) { n.x = a3(n.x + 0.5); n.z = a3(n.z + 0.5); } E.doc.objetos.push(...novos); mudou({ ids: novos.map((n) => n.id) }); E.escolher(novos.map((n) => n.id));
   };
   E.andar = (dx, dz) => { const l = E.escolhidos().filter((o) => !o.travado); for (const o of l) { o.x = a3(o.x + dx); o.z = a3(o.z + dz); } if (l.length) mudou({ ids: l.map((o) => o.id), posicao: true }); };
@@ -280,7 +301,7 @@ export async function iniciar(raiz) {
   barra.append(botao({ icone: "bi-chevron-left", titulo: "O anterior, de frente", classe: "aq-botao--icone", aoClicar: () => E.passar(-1) }), quem, botao({ icone: "bi-chevron-right", titulo: "O próximo, de frente", classe: "aq-botao--icone", aoClicar: () => E.passar(1) }), bLado, el("span", { class: "aq-barra-risco" }), botao({ icone: "bi-arrows-fullscreen", titulo: "Ver a sala toda", classe: "aq-botao--icone", aoClicar: E.verTudo }), bNomes, bCotas);
   function atualizarBarra() { const id = palco.foco ? palco.foco.userData.id : [...sel][0], o = id && E.objeto(id); ordem = ordem.length ? ordem : sequencia(E.doc, E.catalogo); const i = ordem.indexOf(id); quem.replaceChildren(icone("bi-zoom-in"), el("span", {}, o ? E.nome(o) : "Ver de frente", el("small", { text: o ? `${i >= 0 ? `${i + 1} de ${ordem.length} · ` : ""}${medidaDe(o)}` : "um por um" }))); bLado.disabled = !palco.foco; }
   E.ao("mudou", () => { ordem = []; atualizarBarra(); }); E.ao("escolha", atualizarBarra);
-  const inspetor = criarInspetor(E, caixaInspetor), montador = criarMontador(E); E.montar = (id) => montador.abrir(id);
+  criarColecao(E); const inspetor = criarInspetor(E, caixaInspetor), montador = criarMontador(E); E.montar = (id, b) => montador.abrir(id, b);
   E.ao("escolha", () => { const quer = sel.size > 0 || E.ladoEscolhido !== null; const antes = caixaInspetor.hidden; caixaInspetor.hidden = !quer; if (quer) { inspetor(); if (celular.matches && painel) E.abrirPainel(null); } if (antes !== caixaInspetor.hidden) ajeitar(); });
 
   /* ================================================== o teclado */

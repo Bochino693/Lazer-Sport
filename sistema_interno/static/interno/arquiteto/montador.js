@@ -13,6 +13,7 @@ import { PROVAS_NINJA, NIVEIS_DO_PULO, VOLTA_DO_PARQUE } from "./parque.js";
 import { metros } from "./motor.js";
 import { pecasDaArea } from "./estruturas.js";
 import { ESPORTES, LOJAS_DA_VILA, NOMES_DAS_LOJAS, TEMAS } from "./casa.js";
+import { melhorLugar, crescerPara, blocoNoPonto, comoElemento } from "./elementos.js";
 import { el, icone, botao, fichas, campoMedida, campoTexto, avisar, confirmar, janela, paleta } from "./ui.js";
 
 const CAMADAS = [["0", "bi-layers", "Térreo"], ["1", "bi-layer-forward", "Em cima"], ["2", "bi-building-up", "2º andar"]], copiar = (o) => JSON.parse(JSON.stringify(o)), a3 = (v) => Math.round(v * 1000) / 1000;
@@ -25,13 +26,15 @@ export function criarMontador(E) {
   const area = () => E.objeto(id), larguraDoModulo = (o) => B.moduloDe(o)[0], fundoDoModulo = (o) => B.moduloDe(o)[1], eParque = (o) => o.area === "parque";
   /** Mexeu: o 3D acompanha na hora (com um respiro) e o projeto guarda um passo do desfazer. */
   function mexeu(ja) { const vai = () => { relogio = 0; if (area()) { E.mudou({ ids: [id] }); recado(); if (caixa && (Math.abs(vistaDe[0] - (area().h || 3)) > 0.35 || Math.abs(vistaDe[1] - area().w) > 1.6)) olhar(); } }; clearTimeout(relogio); if (ja) vai(); else relogio = setTimeout(vai, 90); }
-  function abrir(qual) {
+  function abrir(qual, bloco) {
     const o = E.objeto(qual); if (!o || !B.eDeBlocos(o.area)) return; if (caixa) fechar(); id = qual; if (!o.nx || !o.nz) B.ajustarMalha(o); if (!o.blocos) { o.blocos = B.comporArea(o.area, o.nx, o.nz, o.alto || 3.2, {}, o.semente || 1); mexeu(true); }
-    camada = 0; marcado = null; raiz.classList.add("aq-montando"); caixa = el("section", { class: "aq-montador", "aria-label": "Montador de blocos" }); raiz.append(caixa); desenhar(); document.addEventListener("keydown", tecla, true); E.arrumarMargens(); E.focar(id); setTimeout(() => { if (caixa) olhar(); }, 60);
+    camada = 0; marcado = null; if (bloco && o.blocos.includes(bloco)) { marcado = o.blocos.indexOf(bloco); camada = camadaDe(bloco) === 9 ? 0 : camadaDe(bloco); } raiz.classList.add("aq-montando"); caixa = el("section", { class: "aq-montador", "aria-label": "Montador de blocos" }); raiz.append(caixa); desenhar(); document.addEventListener("keydown", tecla, true); E.arrumarMargens(); E.focar(id); setTimeout(() => { if (caixa) olhar(); }, 60);
   }
   /** De frente e um pouco de cima, com o brinquedo inteiro na parte livre da tela. */
   function olhar() { const o = area(); vistaDe = [o.h || 3, o.w]; const T = palco.T, r = ((o.r || 0) * Math.PI) / 180, s = Math.sin(r), c = Math.cos(r), pts = []; for (const x of [-o.w / 2, o.w / 2]) for (const z of [-o.d / 2, o.d / 2 + 0.6]) for (const y of [0, o.h || 3]) pts.push([o.x + x * c + z * s, y, o.z - x * s + z * c]); const alvo = new T.Vector3(o.x, (o.h || 3) * 0.42, o.z), giro = r + 0.42, inc = 0.42; palco.desfocar(); palco.irPara({ alvo, giro, inclinacao: inc, distancia: palco.distanciaPara(pts, alvo, giro, inc, 1.06) }, 500); }
-  function fechar() { if (!caixa) return; if (relogio) mexeu(true); caixa.remove(); caixa = null; raiz.classList.remove("aq-montando"); document.removeEventListener("keydown", tecla, true); E.arrumarMargens(); if (E.objeto(id)) { E.escolher(id); E.focar(id); } }
+  /** Um toque no 3D escolhe o bloco que está ali. */
+  function tocar(qual, p) { const o = area(); if (!o || qual !== id) return; const b = blocoNoPonto(o, [p.x, p.y, p.z]); marcado = b ? o.blocos.indexOf(b) : null; if (b && camadaDe(b) !== 9) camada = camadaDe(b); desenhar(); const k = caixa.querySelector('.aq-mt-bloco[aria-pressed="true"]'); if (k) k.focus({ preventScroll: true }); }
+  function fechar() { if (!caixa) return; if (relogio) mexeu(true); caixa.remove(); caixa = null; clearTimeout(relogio); raiz.classList.remove("aq-montando"); document.removeEventListener("keydown", tecla, true); E.arrumarMargens(); if (E.objeto(id)) { E.escolher(id); E.focar(id); } }
   function tecla(e) {
     if (!caixa || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) || raiz.querySelector(".aq-janela-fundo")) return; const l = area() && area().blocos, b = l && l[marcado]; const para = () => { e.preventDefault(); e.stopPropagation(); };
     if (e.key === "Escape") { para(); if (marcado !== null) { marcado = null; desenhar(); } else fechar(); return; }
@@ -46,11 +49,8 @@ export function criarMontador(E) {
   function trocarLados(b) { const n = { ...b, w: b.d, d: b.w }; for (const [dx, dz] of [[0, 0], [-1, 0], [0, -1], [1, 0], [0, 1], [-2, 0], [0, -2]]) { const q = { ...n, x: n.x + dx, z: n.z + dz }; if (cabe(q, b)) { Object.assign(b, q); desenhar(); mexeu(); return; } } avisar("aviso", "Não cabe virado", "Abra espaço em volta e tente de novo."); }
   /** Põe um bloco no primeiro lugar livre (encolhe até o menor tamanho dele, se precisar). */
   function por(t) {
-    const o = area(), M = B.BLOCOS[t], tam = [[M.w, M.d], [M.d, M.w], [Math.min(M.w, 2), Math.min(M.d, 2)], [M.w, Math.min(M.d, 1)], [Math.min(M.w, 2), 1], [1, Math.min(M.w, 2)], M.min].filter(([w, d]) => Math.max(w, d) >= Math.max(...M.min) && Math.min(w, d) >= Math.min(...M.min)); let livre = null;
-    const base = { t, ...(M.camada === 1 && camada === 2 ? { n: 2 } : {}), ...(M.vira ? { vira: M.padrao || "frente" } : {}), ...(t === "loja" ? { loja: LOJAS_DA_VILA[o.blocos.filter((b) => b.t === "loja").length % LOJAS_DA_VILA.length] } : {}) };
-    // entre os lugares livres, o que encosta nos vizinhos do mesmo andar e deixa menos coisa por resolver
-    const cam = B.camadasDe(base), viz = (b) => { let s = 0; for (const q of o.blocos) { if (!B.camadasDe(q).some((c) => cam.includes(c))) continue; const ox = Math.min(b.x + b.w, q.x + q.w) - Math.max(b.x, q.x), oz = Math.min(b.z + b.d, q.z + q.d) - Math.max(b.z, q.z); if (ox === 0 && oz > 0) s += oz; else if (oz === 0 && ox > 0) s += M.camada === 1 ? ox : -ox; else if (ox > 0 && oz > 0) s += 2; } return M.camada === 1 ? s : eParque(o) ? s * 0.2 : s - b.z * 0.4; }, avisos = (b) => { try { return (pecasDaArea({ ...o, blocos: [...o.blocos, b] }, E.doc.espaco, E.doc.tema).avisos || []).length; } catch { return 9; } };
-    for (const [w, d] of tam) { const l = []; for (let z = 0; z <= o.nz - d; z++) for (let x = 0; x <= o.nx - w; x++) for (const v of M.vira ? [base.vira, "frente", "esq", "tras", "dir"].filter((q, i, a) => a.indexOf(q) === i) : [undefined]) { const b = { ...base, ...(v ? { vira: v } : {}), x, z, w, d }; if (cabe(b)) l.push([viz(b), b]); } if (l.length) { livre = l.sort((a, b) => b[0] - a[0]).slice(0, M.vira ? 14 : 6).map(([n, b]) => [avisos(b), -n, b]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][2]; break; } }
+    const o = area(), M = B.BLOCOS[t], base = { t, ...(M.camada === 1 && camada === 2 ? { n: 2 } : {}), ...(M.vira ? { vira: M.padrao || "frente" } : {}), ...(t === "loja" ? { loja: LOJAS_DA_VILA[o.blocos.filter((b) => b.t === "loja").length % LOJAS_DA_VILA.length] } : {}) };
+    const livre = melhorLugar(o, base, E.doc.espaco, E.doc.tema) || (M.camada === 0 || M.camada === 2 ? crescerPara(o, base, E.limites(o, "w")[1]) : null);
     if (!livre) { avisar("aviso", `${M.nome} não coube`, "Tire um bloco, diminua o vizinho ou aumente o brinquedo."); return; }
     o.blocos.push(livre); marcado = o.blocos.length - 1; desenhar(); mexeu();
   }
@@ -98,7 +98,8 @@ export function criarMontador(E) {
   /* ------------------------------------------------ o bloco escolhido */
   function doBloco(o, b) {
     const m = B.BLOCOS[b.t], c = [], dado = (k) => (v) => { if (v) b[k] = v; else delete b[k]; desenhar(); mexeu(); }, L = larguraDoModulo(o), P = fundoDoModulo(o);
-    c.push(el("div", { class: "aq-mt-quem" }, el("i", { class: "bi " + m.icone, estilo: { "--cor": m.cor } }), el("div", {}, el("strong", { text: m.nome }), el("small", { text: `${metros(b.w * L)} × ${metros(b.d * P)} m` })), m.vira ? null : botao({ icone: "bi-arrow-repeat", titulo: "Virar de lado (R)", classe: "aq-botao--icone", aoClicar: () => trocarLados(b), desligado: b.w === b.d }), botao({ icone: "bi-trash3", titulo: "Tirar este bloco (Delete)", classe: "aq-botao--icone aq-botao--perigo", aoClicar: apagar })));
+    c.push(el("div", { class: "aq-mt-quem" }, el("i", { class: "bi " + m.icone, estilo: { "--cor": m.cor } }), el("div", {}, el("strong", { text: m.nome }), el("small", { text: `${metros(b.w * L)} × ${metros(b.d * P)} m` })), m.vira ? null : botao({ icone: "bi-arrow-repeat", titulo: "Virar de lado (R)", classe: "aq-botao--icone", aoClicar: () => trocarLados(b), desligado: b.w === b.d }), botao({ icone: "bi-trash3", titulo: "Tirar este bloco (Delete)", classe: "aq-botao--icone aq-botao--perigo", aoClicar: apagar })),
+      el("div", { class: "aq-linha" }, botao({ icone: "bi-box-arrow-up-right", texto: "Tirar para fora", titulo: "Vira um elemento solto na sala, na mesma medida", aoClicar: () => { const e = E.recolher(o, b); marcado = null; if (!e) return; if (area()) { fechar(); E.escolher(e.id); E.focar(e.id); } else fechar(); } }), botao({ icone: "bi-bookmark-plus", texto: "Guardar", titulo: "Guardar na coleção, para usar em outros projetos", aoClicar: () => E.guardarNaColecao([{ ...comoElemento(o, b), h: (pecasDaArea(comoElemento(o, b), E.doc.espaco, E.doc.tema) || {}).altura || o.h }]) })));
     if (m.vira) c.push(fichas({ rotulo: "Virado para", valor: b.vira || m.padrao || "frente", opcoes: Object.entries(B.VIRAR).map(([v, nome]) => ({ v, icone: SETAS[v], nome })), aoMudar: (v) => virar(b, v) }));
     if (b.t === "loja") c.push(fichas({ rotulo: "Qual lojinha", valor: b.loja || "", opcoes: LOJAS_DA_VILA.map((v) => ({ v, nome: NOMES_DAS_LOJAS[v] })), aoMudar: dado("loja") }));
     if (b.t === "campo") c.push(fichas({ rotulo: "Esporte", valor: b.esporte || "futebol", opcoes: Object.entries(ESPORTES).map(([v, e]) => ({ v, nome: e.nome })), aoMudar: dado("esporte") }), fichas({ rotulo: "Fundo do campo", valor: b.fundo || "estadio", opcoes: Object.entries(FUNDOS).map(([v, nome]) => ({ v, nome })), aoMudar: dado("fundo") }));
@@ -127,7 +128,7 @@ export function criarMontador(E) {
     const j = janela(raiz, { titulo: "Começar de um modelo", sub: "O modelo entra inteiro, na medida dele, e você muda o que quiser.", classe: "aq-janela--larga" });
     j.corpo.append(el("div", { class: "aq-mt-modelos" }, Object.entries(B.modelosDa(area().area)).map(([k, m]) => el("button", { type: "button", on: { click: async () => { if (area().blocos.length && !(await confirmar({ titulo: "Trocar pelos blocos do modelo?", texto: `${m.nome}, ${m.sub}. Dá para desfazer.`, confirmar: "Trocar", cancelar: "Deixar como está" }))) return; j.fechar(); usarModelo(area(), k); marcado = null; camada = 0; desenhar(); mexeu(true); olhar(); } } }, miniatura(m), el("strong", { text: m.nome }), el("small", { text: m.sub })))));
   }
-  return { abrir, fechar, get aberto() { return !!caixa; } };
+  return { abrir, fechar, tocar, get aberto() { return !!caixa; } };
 }
 /** Põe um modelo pronto dentro da área `o`. */
 export function usarModelo(o, k) { const m = copiar(B.modelosDa(o.area)[k]); Object.assign(o, { w: m.w, d: m.d, alto: m.alto, nx: m.nx, nz: m.nz, blocos: m.blocos, tema: m.tema }); delete o.andar; delete o.pintura; if (m.base) o.base = m.base; else delete o.base; return o; }

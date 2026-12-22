@@ -198,3 +198,29 @@ class ObjetoCriado(Prime):
 
     def __str__(self):
         return self.nome
+
+
+class ElementoGuardado(Prime):
+    """A coleção da equipe: um elemento, um brinquedo ou um conjunto guardado para usar em qualquer projeto.
+
+    `objetos` são objetos do documento (arquiteto/motor.js) em volta do centro
+    do conjunto, já conferidos por regras.limpar_conjunto. Usar um guardado
+    copia: mudar ou tirar da coleção não mexe em projeto nenhum. A lista da
+    tela nunca lê `objetos`: eles vêm quando o cartão aparece.
+    """
+
+    nome = models.CharField(max_length=80)
+    objetos = models.JSONField(default=list)
+    quantos = models.PositiveSmallIntegerField(default=1)
+    largura = models.FloatField(default=0)
+    fundo = models.FloatField(default=0)
+    altura = models.FloatField(default=0)
+    criado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+
+    class Meta:
+        verbose_name = "Elemento guardado"
+        verbose_name_plural = "Coleção de elementos"
+        ordering = ("-id",)
+
+    def __str__(self):
+        return self.nome

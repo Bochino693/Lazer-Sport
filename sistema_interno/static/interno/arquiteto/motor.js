@@ -236,6 +236,7 @@ export function cabeNaSala(q, sala) {
 /* ---------------------------------------------------------------- o lugar de cada coisa */
 /** A faixa de uso de um objeto: { frente, tras, lados }. */
 export function usoDe(o, catalogo) {
+  if (o.uso) return o.uso; // o conjunto da coleção já traz a faixa dele
   if (o.tipo === "area") {
     const a = (catalogo.areas || {})[o.area] || {}, s = a.seguranca || 0;
     return a.uso ? { frente: a.uso.frente || 0, tras: a.uso.tras || 0, lados: a.uso.lados || 0 } : { frente: s, tras: s, lados: s };
@@ -294,7 +295,7 @@ function corpos(objetos, catalogo, pe) {
 }
 
 /** O que fecha o caminho de quem anda: a zona da coisa ou, no brinquedão de blocos, só o que está no chão. */
-const tampam = (c) => (c.partes ? c.partes.filter((p) => p.y < 1.9).map((p) => p.q) : [c.zona]);
+const tampam = (c) => (c.miolo ? c.miolo.flatMap(tampam) : c.partes ? c.partes.filter((p) => p.y < 1.9).map((p) => p.q) : [c.zona]);
 
 /* ---------------------------------------------------------------- a passagem */
 /** Uma grade com o centro de quem anda: a meio corredor de toda parede, pilar e zona. */
@@ -392,7 +393,7 @@ export function conferir(doc, catalogo) {
     const area = c.o.tipo === "area" ? (catalogo.areas || {})[c.o.area] : null;
     if (area && sala.pe < area.pe_direito_minimo) por("altura", "erro", `${nome(c)} pede pé-direito de ${metros(area.pe_direito_minimo)} m; a sala tem ${metros(sala.pe)} m.`, c.ids);
     else if (!area && alto + (c.o.tipo === "item" ? REGRAS.folgaTeto : 0) > sala.pe + 0.001) por("altura", "erro", `${nome(c)} tem ${metros(alto)} m de altura; o pé-direito é ${metros(sala.pe)} m.`, c.ids);
-    if (area && (Math.max(c.o.w, c.o.d) < Math.max(...area.min) - 0.01 || Math.min(c.o.w, c.o.d) < Math.min(...area.min) - 0.01)) {
+    if (area && !(c.o.blocos || []).length && (Math.max(c.o.w, c.o.d) < Math.max(...area.min) - 0.01 || Math.min(c.o.w, c.o.d) < Math.min(...area.min) - 0.01)) {
       por("pequena", "aviso", `${nome(c)} está menor que o mínimo (${metros(area.min[0])} × ${metros(area.min[1])} m).`, c.ids);
     }
     for (const { o, q } of sala.obstaculos) if (c.partes ? c.partes.some((p) => !p.uso && sobrepoe(p.q, q)) : sobrepoe(c.corpo, q)) por("pilar", "erro", `${nome(c)} está em cima ${o.tipo === "pilar" ? "de um pilar" : "de uma parte bloqueada"}.`, c.ids);
@@ -452,6 +453,16 @@ export function nomeDe(o, catalogo) {
 }
 
 /* ---------------------------------------------------------------- pôr uma coisa no melhor lugar */
+/** As coisas de dentro do conjunto da coleção, postas onde ele está. `fechado`: nem num salão vazio se chegaria a ela. */
+const fechados = new WeakMap();
+function mioloDe(o, catalogo, pe) {
+  const lista = corpos(desempacotar(o.conteudo, o), catalogo, pe);
+  if (!fechados.has(o.conteudo)) {
+    const p = new Passagem(prepararSala(salaRetangular(o.w + 9, o.d + 9, pe, ["fundo", "direita", "frente", "esquerda"]))), la = corpos(desempacotar(o.conteudo), catalogo, pe), visto = p.alcance(la.flatMap(tampam));
+    fechados.set(o.conteudo, la.map((c) => !p.chega(visto, c.zona)));
+  }
+  const f = fechados.get(o.conteudo); return lista.map((c, i) => (f[i] ? { ...c, fechado: true } : c));
+}
 class Planta {
   constructor(espaco, catalogo, fixos = []) {
     this.sala = prepararSala(espaco);
@@ -471,7 +482,9 @@ class Planta {
     if (this.postos.some((p) => p !== menos && this.atrapalha(p, q, h))) return false;
     return cabeNaSala(q, this.sala);
   }
-  acessivel(q, menos, partes) {
+  /** Chega-se ao posto? Do conjunto da coleção, chega-se a cada coisa de dentro (menos à que já era fechada). */
+  chegaEm(visto, p) { return p.miolo ? p.miolo.every((m) => m.fechado || m.o.tipo === "peca" || this.passagem.chega(visto, m.zona)) : this.passagem.chega(visto, p.zona); }
+  acessivel(q, menos, partes, miolo) {
     const outras = menos ? this.postos.filter((p) => p !== menos) : this.postos;
     // o mapa com o que já está posto fica guardado: cada tentativa só acrescenta a dela
     const chave = menos ? menos.o.id + "-" + outras.length : "p" + outras.length;
@@ -480,8 +493,8 @@ class Planta {
       this._livre = this.passagem.base.slice();
       for (const p of outras) for (const z of tampam(p)) this.passagem._tampar(this._livre, z);
     }
-    const visto = this.passagem.alcance(partes ? tampam({ partes }) : [q], this._livre);
-    return this.passagem.chega(visto, q) && outras.every((p) => p.o.tipo === "peca" || this.passagem.chega(visto, p.zona))
+    const visto = this.passagem.alcance(partes || miolo ? tampam({ partes, miolo }) : [q], this._livre);
+    return this.chegaEm(visto, { zona: q, miolo }) && outras.every((p) => p.o.tipo === "peca" || this.chegaEm(visto, p))
       && this.sala.halls.every((h) => this.passagem.chega(visto, h));
   }
   /** Quanto da beira encosta em parede ou no vizinho (0 a 1). */
@@ -601,9 +614,10 @@ class Planta {
       lugares.sort((a, b) => b.nota - a.nota);
       for (const c of lugares.slice(0, this.sala.area > 500 ? 6 : modo ? 14 : 10)) {
         const partes = partesDe({ ...o, x: c.x, z: c.z, r: c.r }, this.catalogo, this.sala.pe);
-        if (!this.acessivel(c.zona, null, partes)) continue;
+        const miolo = o.tipo === "conjunto" ? mioloDe({ ...o, x: c.x, z: c.z, r: c.r }, this.catalogo, this.sala.pe) : null;
+        if (!this.acessivel(c.zona, null, partes, miolo)) continue;
         Object.assign(o, { x: arred(c.x), z: arred(c.z), r: c.r, y: o.y || 0 });
-        this.postos.push({ o, zona: c.zona, ...(partes ? { partes } : {}) });
+        this.postos.push({ o, zona: c.zona, ...(partes ? { partes } : {}), ...(miolo ? { miolo } : {}) });
         return { ok: true };
       }
     }
@@ -706,11 +720,13 @@ function montar(espaco, programa, catalogo, fixos, jeito, semente, f) {
   const sala = planta.sala;
   const pesos = Object.entries(programa.pesos || {}).filter(([k, v]) => v > 0 && (k === "eletronicos" || (catalogo.areas || {})[k]));
   const somaPesos = pesos.reduce((s, [, v]) => s + v, 0) || 1;
-  const util = sala.area * 0.66 - planta.postos.reduce((s, p) => s + 4 * p.zona.hw * p.zona.hd, 0);
+  const utilTodo = sala.area * 0.66 - planta.postos.reduce((s, p) => s + 4 * p.zona.hw * p.zona.hd, 0);
+  // o que veio da coleção entra inteiro, na medida dele, e ocupa a parte dele do espaço
+  const conjuntos = (programa.conjuntos || []).slice(0, 24).map((c) => ({ ...c, id: novoId() })), jaVem = (k) => conjuntos.some((c) => c.conteudo.objetos.some((o) => o.tipo === "area" && o.area === k && (o.blocos || []).length !== 1)), util = Math.max(sala.area * 0.05, utilTodo - conjuntos.reduce((s, c) => s + c.w * c.d * 1.2, 0));
   const fora = [], novos = [];
   const recusar = (o, r, exigido) => fora.push({ nome: nomeDe(o, catalogo), motivo: r.motivo, codigo: r.codigo, exigido });
   // num salão grande, a área que já está no máximo se repete (até 3) em vez de sobrar chão
-  const vezes = pesos.filter(([k]) => k !== "eletronicos" && !fixos.some((o) => o.tipo === "area" && o.area === k)).flatMap(([k, v]) => {
+  const vezes = pesos.filter(([k]) => k !== "eletronicos" && !jaVem(k) && !fixos.some((o) => o.tipo === "area" && o.area === k)).flatMap(([k, v]) => {
     const a = catalogo.areas[k], alvo = Math.max(0, util) * (v / Math.max(somaPesos, 60)), max = a.max_principal || a.max;
     const n = limitar(Math.round(alvo / (max[0] * max[1] * 1.3)), 1, k === "baby" ? 1 : 3);
     return Array.from({ length: n }, () => [k, alvo / n]);
@@ -724,7 +740,7 @@ function montar(espaco, programa, catalogo, fixos, jeito, semente, f) {
     if (k === "blocos") { const L = Math.max(4.4, q(wm + (w - wm) * f, wm)), P = Math.max(2.2, q(dm + (d - dm) * f, dm)); return { a, alvo, o: novosBlocos(vaoDe(modulosEm(L)), vaoDe(modulosEm(P)), sala.pe, 1 + Math.floor(rnd() * 9999), { itens: op.itens, lojas: op.lojas }, op.texto ? { texto: op.texto } : {}) }; }
     if (k === "parque") return { a, alvo, o: novoParque(vaoDe(modulosEm(q(wm + (w - wm) * f, wm), "parque"), "parque"), vaoDe(modulosEm(q(dm + (d - dm) * f, dm), "parque"), "parque"), sala.pe, 1 + Math.floor(rnd() * 9999), { itens: op.itens }) };
     return { a, alvo, o: novaArea(k, q(wm + (w - wm) * f, wm), q(dm + (d - dm) * f, dm), { semente: 1 + Math.floor(rnd() * 9999), ...(op.porte ? { porte: op.porte } : {}), ...(op.sem && op.sem.length ? { sem: op.sem } : {}), ...(op.lojas && op.lojas.length ? { lojas: op.lojas } : {}), ...(op.texto ? { texto: op.texto } : {}), ...(op.esporte ? { esporte: op.esporte } : {}) }) };
-  }).sort((x, y) => y.o.w * y.o.d - x.o.w * x.o.d);
+  }).concat(conjuntos.map((o) => ({ a: null, alvo: 0, o }))).sort((x, y) => y.o.w * y.o.d - x.o.w * x.o.d);
   // a recepção antes de tudo (é a única que tem de ficar na porta), depois as áreas, o que foi pedido, o sortimento e o resto do apoio
   const apoio = (programa.apoio || []).filter((k) => APOIO[k]);
   const porApoio = (lista) => lista.forEach((k) => { const o = novoApoio(k); const r = planta.por(o, jeito, rnd); if (r.ok) novos.push(o); else recusar(o, r, false); });
@@ -753,11 +769,12 @@ function montar(espaco, programa, catalogo, fixos, jeito, semente, f) {
   }
   porApoio(apoio.filter((k) => k !== "recepcao" && !APOIO[k].alto));
   for (const { a, o, alvo } of areas) {
+    if (!a) continue;
     const posto = planta.postos.find((p) => p.o === o);
     const max = a.max_principal || a.max;
     if (posto && !posto.partes) planta.crescer(posto, max[0], max[1], Math.max(alvo * 1.5, a.min[0] * a.min[1] * 1.2));
   }
-  return { objetos: fixos.concat(novos), fora, cumpriu: meta ? Math.min(1, postas / meta) : 1, grande: sala.area > 500 };
+  return { objetos: fixos.concat(novos.flatMap((o) => (o.tipo === "conjunto" ? desempacotar(o.conteudo, o) : [o]))), fora, cumpriu: meta ? Math.min(1, postas / meta) : 1, grande: sala.area > 500 };
 }
 
 function melhorDe(espaco, programa, catalogo, fixos, jeito, semente) {
@@ -799,11 +816,12 @@ export function projetar(espaco, programa, catalogo, { fixos = [], semente = 1, 
 export function encaixar(doc, objeto, catalogo, semente = 1) {
   const planta = new Planta(doc.espaco, catalogo, doc.objetos.filter((o) => o.id !== objeto.id));
   const o = { ...objeto };
-  delete o.inteiro; const tentativas = objeto.inteiro ? [1] : o.tipo === "area" ? [1, 0.85, 0.7, 0.5, 0.3, 0] : [1];
+  // o que tem medida própria (o modelo pronto, o elemento, a cópia) entra na medida dele ou não entra
+  const inteiro = objeto.inteiro || (o.blocos || []).length === 1; delete o.inteiro; const tentativas = inteiro ? [1] : o.tipo === "area" ? [1, 0.85, 0.7, 0.5, 0.3, 0] : [1];
   const a = o.tipo === "area" ? catalogo.areas[o.area] : null;
   let r = null;
   for (const f of tentativas) {
-    if (a) {
+    if (a && !inteiro) {
       const [wm, dm] = [Math.max(...a.min), Math.min(...a.min)], maior = Math.max(objeto.w, objeto.d), menor = Math.min(objeto.w, objeto.d);
       o.w = arred(Math.max(Math.min(wm, maior), wm + (maior - wm) * f));
       o.d = arred(Math.max(Math.min(dm, menor), dm + (menor - dm) * f));
@@ -815,6 +833,12 @@ export function encaixar(doc, objeto, catalogo, semente = 1) {
     if (r.codigo === "altura") break;
   }
   return { motivo: r.motivo };
+}
+
+/** O conjunto guardado posto em { x, z, r }: objetos novos, com o mesmo grupo se forem vários. */
+export function desempacotar(g, { x = 0, z = 0, r = 0 } = {}) {
+  const grupo = g.objetos.length > 1 ? novoId() : "", s = Math.sin(r * RAD), c = Math.cos(r * RAD), grupos = new Map();
+  return g.objetos.map((o) => { const n = { ...JSON.parse(JSON.stringify(o)), id: novoId(), x: arred(x + o.x * c + o.z * s), z: arred(z - o.x * s + o.z * c), r: ((((o.r || 0) + r) % 360) + 360) % 360, y: o.y || 0 }; if (grupo) { n.grupo = grupo; n.nomeGrupo = g.nome; } else if (n.grupo) { if (!grupos.has(n.grupo)) grupos.set(n.grupo, novoId()); n.grupo = grupos.get(n.grupo); } return n; });
 }
 
 /* ---------------------------------------------------------------- a sala: formatos e ajustes */

@@ -40,7 +40,7 @@ from core.objetos_3d import tabela_pronta
 
 from .arquiteto import ia, regras
 from . import projetos_no_site
-from .models import Cliente, ImagemArquiteto, ObjetoCriado, ProcessoFeito, ProjetoArquiteto, ProjetoPublicado, RevisaoProjeto
+from .models import Cliente, ElementoGuardado, ImagemArquiteto, ObjetoCriado, ProcessoFeito, ProjetoArquiteto, ProjetoPublicado, RevisaoProjeto
 from .permissoes import AMBULANTE, GESTAO, PRODUCAO, VENDAS
 from .utils import ErroDeFormulario, exigir_confirmacao_exclusao
 from .views import EstoqueInternoRequiredMixin, GestorInternoRequiredMixin, InternoRequiredMixin, RespostaJSONMixin
@@ -89,6 +89,15 @@ def _objetos_criados(refs=()):
     if faltam:
         novas += list(ObjetoCriado.objects.filter(pk__in=faltam))
     return {f"c{o.pk}": {**(o.receita or {}), "nome": o.nome, "item": o.item, "pedido": o.pedido, "id": o.pk} for o in novas}
+
+
+def _guardado_json(e, *, inteiro=False):
+    """Um item da coleção; o conteúdo só vai quando a tela pede."""
+    return {"id": e.pk, "nome": e.nome, "w": e.largura, "d": e.fundo, "h": e.altura, "quantos": e.quantos, **({"objetos": e.objetos} if inteiro else {})}
+
+
+def _colecao():
+    return ElementoGuardado.objects.filter(ativo=True).defer("objetos")[:400]
 
 
 def _refs_criadas(doc):
@@ -280,6 +289,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
                 "id": projeto.pk, "nome": projeto.nome, "cliente": projeto.cliente_texto, "local": projeto.local, "situacao": projeto.situacao,
                 "situacoes": ProjetoArquiteto.Situacao.choices, "edicao": projeto.edicao, "revisao": projeto.revisao, "mudou": projeto.mudou,
                 "documento": projeto.dados, "conversa": projeto.conversa, "catalogo": regras.catalogo(), "criados": _objetos_criados(_refs_criadas(projeto.dados)),
+                "colecao": [_guardado_json(e) for e in _colecao()],
                 "imagens": [_imagem_json(i) for i in imagens], "tem_ia": ia.chave_configurada(), "passeio": _passeio_json(projeto),
                 "site": _site_json(ProjetoPublicado.objects.filter(projeto=projeto).defer("dados").first() if tabela_pronta(ProjetoPublicado) else None),
                 "revisoes": [_revisao_json(r) for r in projeto.revisoes.defer("dados").select_related("aprovado_por")],
@@ -513,12 +523,13 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         historico = [h for h in (projeto.conversa or []) if isinstance(h, dict)] + [{"de": "pessoa", "texto": fala}]
         catalogo = regras.catalogo()
         referencias = [i.leitura for i in ImagemArquiteto.objects.filter(Q(projeto_id=self.pk) | Q(projeto=None), tipo=ImagemArquiteto.Tipo.REFERENCIA).exclude(leitura={}).order_by("-id")[:12]]
+        colecao = [_guardado_json(e) for e in _colecao()[:80]]
         try:
-            resposta, modelo = ia.conversar(situacao, historico, catalogo, [t for t in map(ia.texto_do_aprendizado, referencias) if t])
+            resposta, modelo = ia.conversar(situacao, historico, catalogo, [t for t in map(ia.texto_do_aprendizado, referencias) if t], colecao)
         except ia.IAIndisponivel as erro:
             return self._falhou(request, erro, "responder")
-        ids = {str(o.get("id")) for o in situacao.get("objetos", []) if isinstance(o, dict)}
-        operacoes, fora = ia.limpar_operacoes(resposta.get("operacoes"), ids, catalogo)
+        ids, familias, blocos = ia.alvos_da_situacao(situacao)
+        operacoes, fora = ia.limpar_operacoes(resposta.get("operacoes"), ids, catalogo, familias, blocos, [c["id"] for c in colecao])
         if fora:
             log.info("Arquiteto: %s operação(ões) da IA descartadas", fora)
         texto = regras.texto(resposta.get("fala"), 1500)
@@ -589,6 +600,39 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
             objeto.ativo = False
         objeto.save()
         return self.sucesso(request, "Tirado da biblioteca." if not objeto.ativo else "Objeto guardado.", chave=f"c{objeto.pk}", receita=_objetos_criados([f"c{objeto.pk}"])[f"c{objeto.pk}"])
+
+    # ------------------------------------------------------------ a coleção da equipe
+    def acao_colecao(self, request):
+        """O conteúdo dos guardados que a tela vai usar ou mostrar (os criados por IA que eles usam vão junto)."""
+        ids = _json_do_pedido(request, "ids")
+        ids = [int(i) for i in ids[:60] if str(i).isdigit()] if isinstance(ids, list) else []
+        itens = list(ElementoGuardado.objects.filter(pk__in=ids))
+        refs = [r for e in itens for r in _refs_criadas({"objetos": e.objetos})]
+        return self.sucesso(request, "", itens=[_guardado_json(e, inteiro=True) for e in itens], criados=_objetos_criados(refs) if refs else {})
+
+    def acao_guardar_elemento(self, request):
+        nome = regras.texto(request.POST.get("nome"), 80)
+        if not nome:
+            raise ErroDeFormulario("Dê um nome para achar depois.", campo="nome")
+        try:
+            conjunto = regras.limpar_conjunto(_json_do_pedido(request, "conteudo"))
+        except regras.DocumentoInvalido as erro:
+            raise ErroDeFormulario(str(erro)) from erro
+        if not conjunto:
+            raise ErroDeFormulario("Escolha pelo menos uma coisa do projeto para guardar.")
+        guardado = ElementoGuardado.objects.create(nome=nome, quantos=len(conjunto["objetos"]), criado_por=request.user, **conjunto)
+        return self.sucesso(request, f"{guardado.nome} está na coleção.", item=_guardado_json(guardado, inteiro=True))
+
+    def acao_elemento(self, request):
+        """Muda o nome de um guardado ou tira da coleção (os projetos que já usam ficam iguais)."""
+        bruto = str(request.POST.get("elemento") or "")
+        guardado = get_object_or_404(ElementoGuardado.objects.defer("objetos"), pk=int(bruto) if bruto.isdigit() else 0, ativo=True)
+        if request.POST.get("tirar") == "1":
+            guardado.ativo = False
+        else:
+            guardado.nome = regras.texto(request.POST.get("nome"), 80) or guardado.nome
+        guardado.save(update_fields=["nome", "ativo", "atualizado"])
+        return self.sucesso(request, "Tirado da coleção." if not guardado.ativo else "Nome mudado.", item=_guardado_json(guardado))
 
     def acao_ler_fotos(self, request):
         self._exigir_ia()
