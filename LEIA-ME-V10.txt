@@ -16487,15 +16487,15 @@ Gerador 2.2.0. (A 2.1.9 foi preparada e não chegou a ser publicada: a
 2.2.0 leva tudo dela.)
 
 COMO FOI PROVADO. Tudo no Actions do Gerador, com o código real dos jogos.
-  * GERAR (execução 51125171981). O .exe 2.2.0 aberto num Windows limpo,
+  * GERAR (execução 51135973453). O .exe 2.2.0 aberto num Windows limpo,
     com o antivírus ligado, e um robô clicando em GERAR: as 22 versões, de
     quatro jeitos cada (com serial, sem serial, com serial de novo, com
     serial e sem criptografia). 88 gerações, 88 certas. Os nove EXE foram
     abertos nos quatro jeitos: com serial pedem uma vez e, abertos de
     novo, vão direto ao jogo; sem serial abrem direto.
   * ABRIR NO ANDROID 14 (51125171981). Em andamento.
-  * LIGAR O APARELHO (51101641625, 51104019316, 51105292217, 51105947164 e
-    51106319705). Os 13 jogos de Android no 7.1 e no 11: nada perguntado
+  * LIGAR O APARELHO (51135978806 e, para o Speed Kids, em que o emulador
+    caiu no meio, 51142249329). Os 13 jogos de Android no 7.1 e no 11: nada perguntado
     na tela do serial, as perguntas depois dele, o aparelho religado e o
     jogo aberto sozinho e na frente. O Dragon Bowling e o Strike Kids
     também com o jogo escolhido como tela inicial e na TV Box sem a tela
@@ -16504,28 +16504,28 @@ COMO FOI PROVADO. Tudo no Actions do Gerador, com o código real dos jogos.
 
                              1a vez     sem     com     sem    MB
                              c/ser.  serial  serial  cripto
-  aqua-kids-android              67      26      29      25    34
-  aqua-kids-windows              22       8       9       7    40
-  craque-de-botao                71      20      23      19    55
-  dragon-bowling-tvbox           56      15      18      14    39
-  galaxia-x-windows              67      11      12      10   325
-  gol-flash-arena-windows        36       9      10       9   170
-  gol-flash-arena                92      25      31      24   110
-  grid-blast                     51      15      17      14    31
-  hit-music-windows              37      12      12       9    98
-  lazer-shot                     74      19      22      18    60
-  moto-jet-kids-android          56      21      23      21    34
-  moto-jet-kids-windows          21       8       8       8    40
-  sky-kids-android               54      21      23      20    34
-  sky-kids-windows               16       6       7       6    40
-  slam-arena-windows             18       6       7       6    45
-  slam-arena                     52      15      19      15    38
-  speed-kids-android             63      24      27      25    34
-  speed-kids-windows             22       9       9       8    40
-  strike-kids-windows            51      11      10       9   115
-  strike-kids                   297      14      15      12   108
-  super-boxing                   78      16      20      16    49
-  swish-arena                    57      12      12      12    37
+  aqua-kids-android              63      24      27      24    34
+  aqua-kids-windows              20       8       9       8    40
+  craque-de-botao                87      25      30      25    55
+  dragon-bowling-tvbox           40      11      11      11    39
+  galaxia-x-windows              86      16      16      17   325
+  gol-flash-arena-windows        32       9      11       8   170
+  gol-flash-arena                76      21      26      20   110
+  grid-blast                     46      14      17      14    31
+  hit-music-windows              34       7       7       7    98
+  lazer-shot                     63      16      18      15    60
+  moto-jet-kids-android          64      25      27      24    34
+  moto-jet-kids-windows          18       7       7       7    40
+  sky-kids-android               91      19      21      22    34
+  sky-kids-windows               21      10       8       8    40
+  slam-arena-windows             27       7       7       8    45
+  slam-arena                     43      14      14      12    38
+  speed-kids-android             64      25      27      24    34
+  speed-kids-windows             21       8       9       7    40
+  strike-kids-windows            41       8      10       8   115
+  strike-kids                   280      12      14      12   108
+  super-boxing                   54      12      14      11    49
+  swish-arena                    54      13      16      12    37
 
     A primeira vez do Strike Kids (APK) é a conversão das imagens para a
     TV Box. O avanço aparece na tela, e não se repete.
@@ -16546,7 +16546,9 @@ FALHAS ACHADAS NA PROVA E CORRIGIDAS ANTES DE PUBLICAR.
     cortava a energia antes. Daí o cuidado de desligar a primeira vez
     pelo menu.
   * No Craque de Botão, com só "algumas fotos" permitidas, a pergunta do
-    Android voltava a cada ligada e cobria o jogo.
+    Android voltava a cada ligada e cobria o jogo. Corrigido primeiro na
+    trava; no APK sem serial, que não a leva, continuava (Craque de Botão
+    e Super Boxing). Agora ele tem um script só para isso.
 
 O QUE NÃO FOI PROVADO.
   * A placa Arduino, a câmera e a TV Box Aquário de verdade: o emulador
@@ -16558,6 +16560,6 @@ O QUE NÃO FOI PROVADO.
     causa não foi achada. Ao fechar, o próprio jogo tem um defeito que o
     derruba (scripts/jogo.gd, _exit_tree), a corrigir no repositório dele.
 
-TESTES. Gerador: 833 testes, no Linux e no Windows. Site: os seis módulos
+TESTES. Gerador: 835 testes, no Linux e no Windows. Site: os seis módulos
 do Gerador (tests_gerador_*, tests_jogos_descobertos e
 tests_sem_assinatura_representante), 221 testes.
