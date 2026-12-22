@@ -102,7 +102,7 @@ export function modelosPara(m2, pe = 4) {
 /** O programa da ideia `i`: o brinquedo principal dela no lugar de "principal", só entre os que cabem. */
 function daIdeia(programa, i, catalogo, sala) {
   if (!programa.principal || !(programa.pesos || {}).principal) return { programa, principal: "" };
-  const W = Math.max(sala.x1 - sala.x0, sala.z1 - sala.z0), D = Math.min(sala.x1 - sala.x0, sala.z1 - sala.z0), cabem = programa.principal.filter((k) => { const a = (catalogo.areas || {})[k]; return a && Math.max(...a.min) <= W && Math.min(...a.min) <= D && (a.pe_direito_minimo || 0) <= sala.pe; });
+  const W = Math.max(sala.x1 - sala.x0, sala.z1 - sala.z0), D = Math.min(sala.x1 - sala.x0, sala.z1 - sala.z0), cabem = programa.principal.filter((k) => { const a = (catalogo.areas || {})[k]; return a && Math.max(...a.min) <= W && Math.min(...a.min) <= D && peDe(a) <= sala.pe; });
   const k = cabem[i % Math.max(1, cabem.length)] || "", pesos = { ...programa.pesos }; if (k) pesos[k] = (pesos[k] || 0) + pesos.principal; delete pesos.principal;
   const quer = programa.blocos && programa.blocos.length ? programa.blocos[i % programa.blocos.length] : [], op = { ...(programa.opcoes || {}), blocos: { ...((programa.opcoes || {}).blocos || {}), ...(quer.length && !((programa.opcoes || {}).blocos || {}).itens ? { itens: quer } : {}) } };
   return { programa: { ...programa, pesos, opcoes: op }, principal: k };
