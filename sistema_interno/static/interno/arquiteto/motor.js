@@ -11,7 +11,7 @@
                 o lado i vai do ponto i ao i+1), pe_direito,
                 portas: [{ aresta, t (m do começo do lado até o meio do vão), largura, tipo }],
                 obstaculos: [{ id, tipo: "pilar" | "bloqueio", x, z, w, d, r }] }
-     objetos: [{ id, tipo: "area" | "item" | "apoio" | "peca", x, y, z, r, w, d, h, travado, ... }]
+     objetos: [{ id, tipo: "area" | "item" | "apoio" | "peca" | "criado", x, y, z, r, w, d, h, travado, ... }]
 
    DUAS CONTAS:
      * `projetar`  põe tudo sozinho (as áreas, as máquinas e o apoio) em
@@ -73,7 +73,7 @@ export const PROGRAMAS = {
   eletronicos: { nome: "Só eletrônicos", sub: "máquinas nas paredes e em ilhas", pesos: { eletronicos: 85 }, faz: [], apoio: ["recepcao", "totem"] },
   baby: { nome: "Baby", sub: "0 a 3 anos, tudo baixo", pesos: { baby: 70 }, faz: ["mesinha", "cozinha", "painel_sensorial"], apoio: ["recepcao", "sapateira", "banco"] },
   radical: { nome: "Radical", sub: "trampolim, ninja e eletrônicos", pesos: { trampolim: 45, ninja: 20, eletronicos: 22 }, faz: [], apoio: ["recepcao", "sapateira", "armario"] },
-  esportivo: { nome: "Esportivo", sub: "quadra, brinquedão e eletrônicos", pesos: { esportivo: 48, linha: 18, eletronicos: 20 }, faz: [], apoio: ["recepcao", "sapateira"] },
+  esportivo: { nome: "Esportivo", sub: "campo com gols, brinquedão e eletrônicos", pesos: { campo: 44, esportivo: 18, linha: 14, eletronicos: 18 }, faz: [], apoio: ["recepcao", "sapateira"] },
 };
 
 const EPS = 0.012;
@@ -222,6 +222,7 @@ export function usoDe(o, catalogo) {
     return { frente: Math.max(todos, Number(u.frente) || 0), tras: Math.max(todos, Number(u.tras) || 0),
       lados: Math.max(todos, Number(u.lados) || 0, i.parede ? REGRAS.lado : 0) };
   }
+  if (o.tipo === "criado") return { frente: o.frente ?? 1, tras: 0, lados: 0 };
   return { frente: 0, tras: 0, lados: 0 };
 }
 export function itemDe(ref, catalogo) {
@@ -396,7 +397,8 @@ export function nomeDe(o, catalogo) {
   if (o.tipo === "area") return ((catalogo.areas || {})[o.area] || {}).nome || "Área";
   if (o.tipo === "item") return (itemDe(o.ref, catalogo) || {}).nome || "Máquina";
   if (o.tipo === "apoio") return (APOIO[o.apoio] || {}).nome || "Apoio";
-  return o.grupo ? "Conjunto de peças" : "Peça";
+  if (o.tipo === "criado") return "Objeto novo";
+  return o.rotulo || (o.grupo ? "Conjunto de peças" : "Peça");
 }
 
 /* ---------------------------------------------------------------- pôr uma coisa no melhor lugar */
@@ -596,6 +598,8 @@ export function novoApoio(apoio, extra) {
   const a = APOIO[apoio];
   return a ? { id: novoId(), tipo: "apoio", apoio, x: 0, y: 0, z: 0, r: 0, w: a.w, d: a.d, h: a.h, ...(a.y ? { y: a.y } : {}), ...extra } : null;
 }
+/** Um objeto de receita (receitas.js): da biblioteca (`receita`: o id) ou criado na conversa (`receita`: "c12"). */
+export const novoCriado = (receita, r, extra) => ({ id: novoId(), tipo: "criado", receita: String(receita), nome: r.nome, x: 0, y: 0, z: 0, r: 0, w: arred(r.w), d: arred(r.d), h: arred(r.h), frente: r.frente ?? 1, ...extra });
 export function novaArea(area, w, d, extra) {
   return { id: novoId(), tipo: "area", area, x: 0, y: 0, z: 0, r: 0, w: arred(w), d: arred(d), h: 0, semente: 1, ...extra };
 }
@@ -780,14 +784,14 @@ export function caixaDaSala(espaco) {
 export function lista(doc, catalogo) {
   const mapa = new Map();
   for (const o of doc.objetos) {
-    const grupo = { area: "Áreas sob medida", apoio: o.tipo === "apoio" ? { fazdeconta: "Faz de conta", pequenos: "Faz de conta", decoracao: "Decoração" }[(APOIO[o.apoio] || {}).grupo] || "Apoio (sugestão)" : "", peca: "Peças soltas" }[o.tipo] || ((itemDe(o.ref, catalogo) || {}).tipo === "grande" ? "Brinquedos grandes" : "Máquinas");
+    const grupo = { area: "Áreas sob medida", apoio: o.tipo === "apoio" ? { fazdeconta: "Faz de conta", pequenos: "Faz de conta", decoracao: "Decoração" }[(APOIO[o.apoio] || {}).grupo] || "Apoio (sugestão)" : "", peca: "Peças soltas", criado: "Objetos novos (ilustrativos)" }[o.tipo] || ((itemDe(o.ref, catalogo) || {}).tipo === "grande" ? "Brinquedos grandes" : "Máquinas");
     const nome = o.tipo === "peca" ? (o.nome || o.rotulo || o.peca.tipo) : nomeDe(o, catalogo);
     const medida = `${metros(o.w)} × ${metros(o.d)} m${o.h ? ` · ${metros(o.h)} m de altura` : ""}`;
     const k = [grupo, nome, medida].join("|");
     if (!mapa.has(k)) mapa.set(k, { grupo, nome, medida, qtd: 0, novo: !!(o.tipo === "apoio" && (APOIO[o.apoio] || {}).novo) });
     mapa.get(k).qtd++;
   }
-  const ordem = ["Áreas sob medida", "Brinquedos grandes", "Máquinas", "Faz de conta", "Peças soltas", "Decoração", "Apoio (sugestão)"];
+  const ordem = ["Áreas sob medida", "Brinquedos grandes", "Máquinas", "Objetos novos (ilustrativos)", "Faz de conta", "Peças soltas", "Decoração", "Apoio (sugestão)"];
   return [...mapa.values()].sort((a, b) => ordem.indexOf(a.grupo) - ordem.indexOf(b.grupo) || a.nome.localeCompare(b.nome, "pt-BR"));
 }
 

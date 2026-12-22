@@ -414,5 +414,63 @@ export function ilha(W, D, H, semente, op = {}) {
 }
 /** A cama elástica avulsa, com a armação em volta (1,89 x 1,45 m de eixo a eixo no .3ds da casa). */
 export const camaKids = (W, D, H, semente, op = {}) => ({ ...ilha(W, D, Math.min(H, 2.45), semente, { ...op, soCama: true }), titulo: "Cama elástica kids" });
-export const DA_CASA = { linha, brinquedao: torre, kids: ilha, camakids: camaKids };
+
+/* ---------------------------------------------------------------- os campos e as quadras */
+/** Cada esporte: o piso (cor e a segunda cor), as linhas, o que vai nas pontas e no meio. */
+export const ESPORTES = {
+  futebol: { nome: "Campo de futebol", piso: ["#2f9e44", "#38b04f"], linha: "#ffffff", gol: 1, texto: "grama sintética" },
+  futsal: { nome: "Quadra de futsal", piso: ["#1f6fb2", "#e07b39"], linha: "#ffffff", gol: 1, texto: "piso esportivo" },
+  basquete: { nome: "Quadra de basquete", piso: ["#d99a5b", "#b4532a"], linha: "#ffffff", cesta: 1, texto: "piso esportivo" },
+  volei: { nome: "Quadra de vôlei", piso: ["#e8a13a", "#2a7ab8"], linha: "#ffffff", rede: 1, texto: "piso esportivo" },
+  poli: { nome: "Quadra poliesportiva", piso: ["#2b8a5a", "#c2563a"], linha: "#ffffff", gol: 1, cesta: 1, texto: "piso esportivo" },
+  areia: { nome: "Quadra de areia", piso: ["#e9d3a1", "#e2c88f"], linha: "#1d4ed8", rede: 1, texto: "areia tratada" },
+};
+/** As linhas do piso, em metros, com o meio em (0, 0): [{ k: "ret"|"cheio", x, z, w, d }, { k: "arco", x, z, r, de, ate }]. */
+export function linhasDoCampo(esporte, L, P) {
+  const l = [], m = Math.min(0.3, L * 0.03), w = L - 2 * m, d = P - 2 * m, ret = (x, z, a, b) => l.push({ k: "ret", x, z, w: a, d: b }), arco = (x, z, r, de = 0, ate = 360) => l.push({ k: "arco", x, z, r, de, ate });
+  ret(0, 0, w, d); l.push({ k: "ret", x: 0, z: 0, w: 0, d });
+  const R = Math.min(3, d * 0.17);
+  if (esporte === "futebol" || esporte === "futsal" || esporte === "poli") {
+    arco(0, 0, R); arco(0, 0, 0.06);
+    for (const s of [-1, 1]) {
+      if (esporte === "futsal") { const r = Math.min(6, d * 0.33); arco(s * (w / 2), 0, r, s > 0 ? 90 : -90, s > 0 ? 270 : 90); arco(s * (w / 2 - r), 0, 0.05); } else { const a = Math.min(w * 0.16, 5.5), b = Math.min(d * 0.62, 11), c = a * 0.42; ret(s * (w / 2 - a / 2), 0, a, b); ret(s * (w / 2 - c / 2), 0, c, b * 0.55); arco(s * (w / 2 - a * 0.68), 0, 0.05); arco(s * (w / 2 - a), 0, Math.min(R * 0.7, b * 0.24), s > 0 ? 90 : -90, s > 0 ? 270 : 90); }
+      for (const z of [-1, 1]) arco((s * w) / 2, (z * d) / 2, 0.35, s > 0 ? (z > 0 ? 180 : 90) : z > 0 ? 270 : 0, s > 0 ? (z > 0 ? 270 : 180) : z > 0 ? 360 : 90);
+    }
+  }
+  if (esporte === "basquete" || esporte === "poli") {
+    if (esporte === "basquete") arco(0, 0, Math.min(1.8, d * 0.13));
+    for (const s of [-1, 1]) { const a = Math.min(5.8, w * 0.2), b = Math.min(4.9, d * 0.34), r = Math.min(6.75, d * 0.44); if (esporte === "basquete") { ret(s * (w / 2 - a / 2), 0, a, b); arco(s * (w / 2 - a), 0, b * 0.36); } arco(s * (w / 2 - Math.min(1.5, w * 0.05)), 0, r, s > 0 ? 90 : -90, s > 0 ? 270 : 90); }
+  }
+  if (esporte === "volei") for (const s of [-1, 1]) l.push({ k: "ret", x: (s * w) / 6, z: 0, w: 0, d });
+  return l;
+}
+/** Um campo ou uma quadra: o piso com as linhas, os gols (ou as cestas, ou a rede) e a tela em volta, com a entrada na frente. */
+export function campo(W, D, H, semente, op = {}) {
+  const E = ESPORTES[op.esporte] ? op.esporte : "futebol", e = ESPORTES[E], C = op.cores || TEMAS.cidade.casa, sem = op.sem || [], pecas = [], modulos = [];
+  const por = (tipo, p, d, r, cor, extra) => pecas.push({ tipo, p: p.map(a3), r: ((r || 0) % 360 + 360) % 360, d, cor, ...(extra || {}) });
+  const pc = 0.1, tela = !sem.includes("tela"), at = a3(Math.max(1, Math.min(op.tela || 3, H - 0.1))), L = a3(tela ? W - 2 * pc : W), P = a3(tela ? D - 2 * pc : D), giraEmPe = P > L * 1.15;
+  // o campo corre no lado maior
+  const cx = giraEmPe ? P : L, cz = giraEmPe ? L : P, g = giraEmPe ? 90 : 0, pt = (x, z) => (giraEmPe ? [z, 0, -x] : [x, 0, z]);
+  por("campo", [0, 0, 0], { largura: cx, profundidade: cz, linhas: Object.keys(ESPORTES).indexOf(E) }, g, op.piso || e.piso[0], { cor2: op.piso2 || e.piso[1] });
+  const lg = a3(Math.min(3, Math.max(1.2, cz * 0.3))), ag = a3(Math.min(2.1, Math.max(1, lg * 0.66), H - 0.3));
+  if (e.gol && !sem.includes("gol")) for (const s of [-1, 1]) por("gol", pt(s * (cx / 2 - 0.42), 0), { largura: lg, altura: ag }, (s < 0 ? 90 : 270) + g, "#ffffff");
+  const alto = a3(Math.min(3.05, Math.max(1.8, Math.min(H - 0.9, cx > 14 ? 3.05 : 2.6))));
+  if (e.cesta && !sem.includes("cesta")) for (const s of [-1, 1]) por("tabela", pt(s * (cx / 2 - (e.gol ? 0.16 : 0.75)), 0), { altura: alto }, (s < 0 ? 90 : 270) + g, C.travessa);
+  if (e.rede && !sem.includes("rede")) por("rede_volei", [0, 0, 0], { largura: a3(cz - 0.4), altura: a3(Math.min(2.2, H - 0.3)) }, 90 + g, C.coluna, { cor2: C.travessa });
+  const niveis = [0];
+  let vaos = 0;
+  if (tela) {
+    // as colunas e a tela em volta; a entrada (dois vãos do meio, na frente) fica aberta
+    const nx = Math.max(2, Math.round((W - pc) / 2.4)), nz = Math.max(1, Math.round((D - pc) / 2.4)), mx = (W - pc) / nx, mz = (D - pc) / nz, X = (i) => a3(-W / 2 + pc / 2 + i * mx), Z = (k) => a3(-D / 2 + pc / 2 + k * mz), meio = Math.floor((nx - 1) / 2), aba = at > 1.6 && !sem.includes("aba") ? 0.8 : 0;
+    const lado = (x, z, comp, r, aberto) => { por("barra", [x, a3(at - 0.09), z], { comprimento: a3(comp), diametro: 0.08 }, r, C.travessa); if (aberto) return; vaos++; if (aba) por("painel", [x, 0.02, z], { largura: a3(comp - pc), altura: aba, espessura: 0.03 }, r, C.pisos[vaos % 2]); por("rede", [x, a3(aba + 0.02), z], { largura: a3(comp - pc), altura: a3(at - 0.1 - aba) }, r, op.corDaRede || "#1f2937", { cor2: C.travessa }); };
+    for (let i = 0; i <= nx; i++) for (const k of [0, nz]) por("coluna", [X(i), 0, Z(k)], { altura: at, diametro: pc }, 0, C.coluna);
+    for (let k = 1; k < nz; k++) for (const i of [0, nx]) por("coluna", [X(i), 0, Z(k)], { altura: at, diametro: pc }, 0, C.coluna);
+    for (let i = 0; i < nx; i++) { lado(a3((X(i) + X(i + 1)) / 2), Z(0), mx, 0); lado(a3((X(i) + X(i + 1)) / 2), Z(nz), mx, 0, i === meio); }
+    for (let k = 0; k < nz; k++) for (const i of [0, nx]) lado(X(i), a3((Z(k) + Z(k + 1)) / 2), mz, 90);
+  }
+  modulos.push({ nome: e.nome, tipo: "campo", x0: -L / 2, x1: L / 2, z0: -P / 2, z1: P / 2, lv: 0, topo: tela ? at : 0.05 });
+  return { pecas, modulos, niveis, topo: tela ? at : ag, perfil: pc, altura: Math.max(tela ? at : 0, e.cesta && !sem.includes("cesta") ? alto + 0.75 : ag), titulo: `${e.nome} ${cm(W)} × ${cm(D)} m`,
+    regras: [`${e.nome} de ${cm(cx)} × ${cm(cz)} m, em ${e.texto}.`, e.gol && !sem.includes("gol") ? `Dois gols de ${cm(lg)} × ${cm(ag)} m, com rede.` : "", e.cesta && !sem.includes("cesta") ? `Duas tabelas, aro a ${cm(alto)} m.` : "", e.rede && !sem.includes("rede") ? "Rede no meio, com postes estofados." : "", tela ? `Tela de ${cm(at)} m em volta, com a entrada na frente.` : "Sem tela em volta."].filter(Boolean) };
+}
+export const DA_CASA = { linha, brinquedao: torre, kids: ilha, camakids: camaKids, campo };
 export const OPCOES_DA_LINHA = { toboga: "Tobogã", escorregador: "Escorregador", cama: "Cama elástica", rampa: "Rampa de rolos", roda: "Roda", ondas: "Ondas de rede", sacos: "Sacos", rolos: "Rolos", tunel: "Túnel", janela: "Mirante" };

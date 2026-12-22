@@ -1,0 +1,199 @@
+/* ======================================================================
+   O PALCO do Arquiteto 3D: a tela 3D (luz, câmera, dedos, zoom de frente e
+   passeio a pé). O editor, a produção e a página do cliente usam o mesmo.
+
+   O ZOOM DE FRENTE: a câmera para na frente do objeto, na distância em que
+   ele cabe na parte LIVRE da tela (sem os painéis), e o que estiver no
+   meio do caminho some enquanto dura o foco -- com muitas máquinas juntas,
+   era a da frente que tampava a de trás. As paredes só existem por dentro,
+   então nunca tampam.
+
+   Só redesenha quando algo muda (`pedir`): parado, não gasta bateria.
+   ====================================================================== */
+const RAD = Math.PI / 180;
+const limitar = (v, a, b) => Math.min(b, Math.max(a, v));
+const suave = (t) => t * t * (3 - 2 * t);
+
+/** Os módulos de fora, pelos endereços do data-* da página. */
+export async function carregarBibliotecas(dados) {
+  const pasta = dados.three.slice(0, dados.three.lastIndexOf("/") + 1);
+  const [T, leitor, utilidades, ambiente, maquinas, cores3d, gerador] = await Promise.all([import(dados.three), import(pasta + "GLTFLoader.js"), import(pasta + "BufferGeometryUtils.js"), import(pasta + "RoomEnvironment.js"), import(dados.maquinas), import(dados.cores), import(dados.gerador)]);
+  const gltf = new leitor.GLTFLoader(), guardados = new Map();
+  return { T, utilidades, ambiente, cores3d, familias: gerador.familiasDaCor, maquinas: maquinas.criarMaquinas, pasta, carregarGlb: (url) => { if (!guardados.has(url)) guardados.set(url, gltf.loadAsync(url)); return guardados.get(url); } };
+}
+
+export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#1b2942", sombras = true } = {}) {
+  const { T } = libs;
+  const renderer = new T.WebGLRenderer({ canvas: tela, antialias: true, preserveDrawingBuffer: false });
+  const proporcao = () => Math.min(window.devicePixelRatio || 1, matchMedia("(max-width: 800px)").matches ? 1.6 : 2);
+  renderer.setPixelRatio(proporcao()); renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
+  renderer.shadowMap.enabled = sombras; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  const cena = new T.Scene(); cena.background = new T.Color(fundo);
+  const pm = new T.PMREMGenerator(renderer); cena.environment = pm.fromScene(new libs.ambiente.RoomEnvironment(), 0.04).texture; cena.environmentIntensity = 0.42;
+  const ceu = new T.HemisphereLight("#ffffff", "#b8a58c", 1.15), sol = new T.DirectionalLight("#fff6e5", 2.0); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.025; cena.add(ceu, sol, sol.target);
+  const mesa = new T.Mesh(new T.CircleGeometry(300, 48), new T.MeshBasicMaterial({ color: fundo, toneMapped: false })); mesa.rotation.x = -Math.PI / 2; mesa.position.y = -0.03; cena.add(mesa);
+  const mundo = new T.Group(), ajudas = new T.Group(); cena.add(mundo, ajudas);
+
+  /* ------------------------------------------------ a câmera */
+  const camera = new T.PerspectiveCamera(40, 1, 0.06, 600), topo = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
+  const vista = { alvo: new T.Vector3(0, 0.6, 0), giro: 0.6, inclinacao: 0.75, distancia: 24 };
+  let modo = "volta", sujo = true, viagem = null, foco = null, margens = { esq: 0, dir: 0, topo: 0, baixo: 0 }, larg = 800, alt = 500, raioDaSala = 12, escondidos = [];
+  const pe = { x: 0, z: 0, olho: 1.6, giro: 0, inclinacao: 0, eLivre: null, teclas: new Set(), manche: [0, 0], filme: null };
+  const livres = () => ({ w: Math.max(80, larg - margens.esq - margens.dir), h: Math.max(80, alt - margens.topo - margens.baixo) });
+  function posicionar() {
+    if (modo === "pe") { camera.position.set(pe.x, pe.olho, pe.z); const c = Math.cos(pe.inclinacao); camera.lookAt(pe.x + Math.sin(pe.giro) * c, pe.olho + Math.sin(pe.inclinacao), pe.z + Math.cos(pe.giro) * c); return; }
+    vista.inclinacao = limitar(vista.inclinacao, 0.02, 1.54); vista.distancia = limitar(vista.distancia, 0.5, 260);
+    if (modo === "planta") { const l = livres(), m = vista.distancia * 0.36, k = m / l.h; topo.top = (alt / 2) * k; topo.bottom = -topo.top; topo.right = (larg / 2) * k; topo.left = -topo.right; const dx = ((margens.dir - margens.esq) / 2) * k, dz = ((margens.baixo - margens.topo) / 2) * k; topo.position.set(vista.alvo.x + dx, 200, vista.alvo.z + dz); topo.up.set(0, 0, -1); topo.lookAt(vista.alvo.x + dx, 0, vista.alvo.z + dz); topo.updateProjectionMatrix(); return; }
+    const c = Math.cos(vista.inclinacao); camera.position.set(vista.alvo.x + vista.distancia * c * Math.sin(vista.giro), vista.alvo.y + vista.distancia * Math.sin(vista.inclinacao), vista.alvo.z + vista.distancia * c * Math.cos(vista.giro)); camera.lookAt(vista.alvo);
+  }
+  const ativa = () => (modo === "planta" ? topo : camera);
+  function tamanho() {
+    larg = tela.clientWidth || 800; alt = tela.clientHeight || 500; renderer.setPixelRatio(proporcao()); renderer.setSize(larg, alt, false); camera.aspect = larg / alt; camera.fov = modo === "pe" ? (camera.aspect < 0.8 ? 78 : 62) : 40;
+    // o meio do desenho fica no meio da parte livre da tela
+    if (modo !== "pe" && (margens.esq || margens.dir || margens.topo || margens.baixo)) camera.setViewOffset(larg, alt, (margens.dir - margens.esq) / 2, (margens.baixo - margens.topo) / 2, larg, alt); else camera.clearViewOffset();
+    camera.updateProjectionMatrix(); sujo = true;
+  }
+  const vigia = new ResizeObserver(() => { tamanho(); if (foco) focar(foco, true); }); vigia.observe(tela);
+  /** A distância em que todos os `pontos` cabem na parte livre da tela, olhando `alvo` desse ângulo. */
+  function distanciaPara(pontos, alvo, giro, inclinacao, folga = 1.08) {
+    const t = Math.tan(20 * RAD), l = livres(), ty = (t * l.h) / alt / folga, tx = (t * l.w) / alt / folga, sg = Math.sin(giro), cg = Math.cos(giro), si = Math.sin(inclinacao), ci = Math.cos(inclinacao); let D = 0.4;
+    for (const [px, py, pz] of pontos) { const x = px - alvo.x, y = py - alvo.y, z = pz - alvo.z, u = x * cg - z * sg, f = x * sg + z * cg, w = f * ci + y * si, v = y * ci - f * si; D = Math.max(D, Math.abs(u) / tx + w, Math.abs(v) / ty + w); }
+    return D;
+  }
+  function irPara(para, ms = 650) {
+    const de = { alvo: vista.alvo.clone(), giro: vista.giro, inclinacao: vista.inclinacao, distancia: vista.distancia }, fim = { alvo: para.alvo ? new T.Vector3().copy(para.alvo) : de.alvo.clone(), giro: para.giro ?? de.giro, inclinacao: para.inclinacao ?? de.inclinacao, distancia: para.distancia ?? de.distancia };
+    let dg = (fim.giro - de.giro) % (Math.PI * 2); if (dg > Math.PI) dg -= Math.PI * 2; if (dg < -Math.PI) dg += Math.PI * 2;
+    if (!ms || matchMedia("(prefers-reduced-motion: reduce)").matches) { vista.alvo.copy(fim.alvo); vista.giro = de.giro + dg; vista.inclinacao = fim.inclinacao; vista.distancia = fim.distancia; viagem = null; sujo = true; return; }
+    // longe um do outro: a câmera levanta no meio do caminho, para não atravessar as coisas
+    const salto = Math.min(1, de.alvo.distanceTo(fim.alvo) / 9) * 0.45;
+    viagem = { t0: performance.now(), ms, passo(t) { const e = suave(t); vista.alvo.lerpVectors(de.alvo, fim.alvo, e); vista.giro = de.giro + dg * e; vista.inclinacao = de.inclinacao + (fim.inclinacao - de.inclinacao) * e + Math.sin(Math.PI * e) * salto * 0.6; vista.distancia = (de.distancia + (fim.distancia - de.distancia) * e) * (1 + Math.sin(Math.PI * e) * salto); } }; sujo = true;
+  }
+  function mostrarTudo(sala, ms = 700) {
+    desfocar(); const w = sala.x1 - sala.x0, d = sala.z1 - sala.z0, l = livres(), alvo = new T.Vector3((sala.x0 + sala.x1) / 2, 0, (sala.z0 + sala.z1) / 2); raioDaSala = Math.max(w, d);
+    if (modo === "planta") return irPara({ alvo, distancia: (Math.max(d, (w * l.h) / l.w) * 1.12) / 0.36 }, ms);
+    const pontos = []; for (const [x, z] of sala.contorno) pontos.push([x, 0, z], [x, sala.pe * 0.8, z]); const giro = l.w / l.h < 0.9 ? 0.28 : 0.5, inclinacao = 0.72; alvo.y = sala.pe * 0.25;
+    irPara({ alvo, giro, inclinacao, distancia: distanciaPara(pontos, alvo, giro, inclinacao, 1.05) }, ms);
+  }
+
+  /* ------------------------------------------------ o zoom de frente */
+  const caixa = new T.Box3(), v3 = new T.Vector3(), v4 = new T.Vector3(), raio = new T.Raycaster();
+  function soltarEscondidos() { for (const g of escondidos) g.visible = true; escondidos = []; }
+  /** Para na frente de `g` (um grupo da cena com userData.id). `lado`: graus a mais em volta dele. */
+  function focar(g, rapido, lado = 0) {
+    if (!g) return; if (modo === "pe") sairDoPe(); if (modo === "planta") mudarModo("volta"); soltarEscondidos(); foco = g; foco.userData.lado = lado; g.updateMatrixWorld(true);
+    // a medida no referencial do objeto (girado, a caixa do mundo seria maior)
+    const inv = new T.Matrix4().copy(g.matrixWorld).invert(), b = new T.Box3(), tmp = new T.Box3(); g.traverse((m) => { if (!m.isMesh || !m.geometry) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); tmp.copy(m.geometry.boundingBox).applyMatrix4(new T.Matrix4().multiplyMatrices(inv, m.matrixWorld)); b.union(tmp); });
+    if (b.isEmpty()) b.setFromCenterAndSize(new T.Vector3(0, 0.5, 0), new T.Vector3(1, 1, 1)); const s = b.getSize(new T.Vector3()), m = b.getCenter(new T.Vector3()).applyMatrix4(g.matrixWorld), a = lado * RAD, w = Math.abs(Math.cos(a)) * s.x + Math.abs(Math.sin(a)) * s.z, d = Math.abs(Math.sin(a)) * s.x + Math.abs(Math.cos(a)) * s.z, raso = s.y < Math.max(w, d) * 0.22, inclinacao = raso ? 0.62 : Math.min(0.34, 0.1 + d * 0.035), giro = g.rotation.y + a, pontos = [];
+    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) { v3.set(x, y, z).applyMatrix4(g.matrixWorld); pontos.push([v3.x, v3.y, v3.z]); } const dist = distanciaPara(pontos, m, giro, inclinacao, 1.14);
+    irPara({ alvo: m, giro, inclinacao, distancia: dist }, rapido ? 0 : 620); esconderNaFrente(g, m, s, giro, inclinacao, dist);
+  }
+  function esconderNaFrente(g, m, s, giro, inclinacao, dist) {
+    const c = Math.cos(inclinacao), olho = new T.Vector3(m.x + dist * c * Math.sin(giro), m.y + dist * Math.sin(inclinacao), m.z + dist * c * Math.cos(giro)), dir = new T.Vector3(), lado = new T.Vector3(Math.cos(giro), 0, -Math.sin(giro));
+    // some o que tampa: a caixa do vizinho no caminho do olhar, ou à frente do objeto e dentro da tela
+    dir.subVectors(m, olho).normalize(); const frente = dist - s.z / 2 - 0.1, t = Math.tan(20 * RAD) * 1.05, alto = new T.Vector3().crossVectors(dir, lado).negate();
+    const pontos = []; for (const i of [-0.48, 0, 0.48]) for (const j of [-0.45, 0, 0.42]) pontos.push(new T.Vector3().copy(m).addScaledVector(lado, i * Math.max(s.x, 0.4)).add(v4.set(0, j * s.y, 0)));
+    const olhar = dir.clone();
+    for (const q of mundo.children) {
+      if (q === g || !q.userData.id || !q.visible) continue; caixa.setFromObject(q); let bate = caixa.containsPoint(olho);
+      if (!bate) { const c0 = caixa.getCenter(v4).sub(olho), f = c0.dot(olhar), r = caixa.getSize(v3).length() / 2; if (f + r > 0 && f < frente) { let u = 1e9, v = 1e9; for (const x of [caixa.min.x, caixa.max.x]) for (const y of [caixa.min.y, caixa.max.y]) for (const z of [caixa.min.z, caixa.max.z]) { v3.set(x, y, z).sub(olho); const k = Math.max(0.05, v3.dot(olhar)); u = Math.min(u, Math.abs(v3.dot(lado)) / k / camera.aspect); v = Math.min(v, Math.abs(v3.dot(alto)) / k); } bate = u < t && v < t; } }
+      for (const p of pontos) { if (bate) break; const L = dir.subVectors(p, olho).length() - 0.15; raio.ray.set(olho, dir.normalize()); const x = raio.ray.intersectBox(caixa, v3); if (x && x.distanceTo(olho) < L - s.z * 0.45) bate = true; }
+      if (bate) { q.visible = false; escondidos.push(q); }
+    }
+    renderer.shadowMap.needsUpdate = true;
+  }
+  function desfocar() { if (!foco) return; foco = null; soltarEscondidos(); renderer.shadowMap.needsUpdate = true; sujo = true; }
+  /** O ponto de vista de quem gira em volta do foco continua valendo; ao afastar muito, o foco acaba. */
+  function talvezDesfocar() { if (foco && vista.distancia > raioDaSala * 0.9 + 4) desfocar(); }
+
+  /* ------------------------------------------------ a pé */
+  function mudarModo(m) { if (m === modo) return; if (m !== "volta") desfocar(); modo = m; const teto = mundo.getObjectByName("teto"); void teto; ajudas.visible = m !== "pe"; tamanho(); sujo = true; }
+  function entrarAPe({ x, z, giro = 0, eLivre, olho = 1.6 }) { Object.assign(pe, { x, z, giro, inclinacao: -0.05, eLivre, olho, filme: null, manche: [0, 0] }); pe.teclas.clear(); mudarModo("pe"); }
+  function sairDoPe() { pe.filme = null; pe.teclas.clear(); mudarModo("volta"); }
+  /** Toca a rota do passeio (passeio.js). `aoAndar(quadro, total)`, `aoFim()`. */
+  function tocar(rota, { aoAndar, aoFim, de = 0 } = {}) { pe.filme = { rota, i: de, t: performance.now(), aoAndar, aoFim, parado: false }; if (modo !== "pe") mudarModo("pe"); sujo = true; }
+  function quadroDoFilme(q) { pe.x = q.x; pe.z = q.z; const dx = q.alvo[0] - q.x, dz = q.alvo[2] - q.z, h = Math.hypot(dx, dz) || 1; pe.giro = Math.atan2(dx, dz); pe.inclinacao = limitar(Math.atan2(q.alvo[1] - pe.olho, h), -0.6, 0.5); }
+  function passoAPe(dt) {
+    const f = pe.filme;
+    if (f) { if (f.parado) return false; f.i += dt * f.rota.fps; const n = f.rota.quadros.length; if (f.i >= n - 1) { quadroDoFilme(f.rota.quadros[n - 1]); pe.filme = null; if (f.aoFim) f.aoFim(); return true; } const i = Math.floor(f.i), a = f.rota.quadros[i], b = f.rota.quadros[i + 1], t = f.i - i; quadroDoFilme({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, alvo: a.alvo.map((v, k) => v + (b.alvo[k] - v) * t) }); if (f.aoAndar) f.aoAndar(f.i, n, a.parada); return true; }
+    const T0 = pe.teclas, frente = (T0.has("w") || T0.has("arrowup") ? 1 : 0) - (T0.has("s") || T0.has("arrowdown") ? 1 : 0) + pe.manche[1], lado = (T0.has("d") ? 1 : 0) - (T0.has("a") ? 1 : 0), vira = (T0.has("arrowleft") || T0.has("q") ? 1 : 0) - (T0.has("arrowright") || T0.has("e") ? 1 : 0) - pe.manche[0] * 0.9;
+    if (!frente && !lado && !vira) return false;
+    pe.giro += vira * dt * 1.7; const v = (T0.has("shift") ? 3.4 : 1.9) * dt, sx = Math.sin(pe.giro), cx = Math.cos(pe.giro), dx = (sx * frente - cx * lado) * v, dz = (cx * frente + sx * lado) * v, ok = pe.eLivre || (() => true), preso = !ok(pe.x, pe.z);
+    if (preso || ok(pe.x + dx, pe.z + dz)) { pe.x += dx; pe.z += dz; } else if (ok(pe.x + dx, pe.z)) pe.x += dx; else if (ok(pe.x, pe.z + dz)) pe.z += dz;
+    return true;
+  }
+
+  /* ------------------------------------------------ os dedos e o mouse */
+  const ouvir = { inicio: null, mover: null, fim: null, clique: null, duplo: null, sobre: null, camera: null };
+  const dedos = new Map(); let preso = false, andou = 0, ultimo = { t: 0, x: 0, y: 0 };
+  const noQuadro = (e) => { const r = tela.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1]; };
+  /** O que está debaixo do ponteiro: { id, grupo, ponto, parede, obstaculo, piso, extra }. */
+  function acertar(e, { so = null } = {}) {
+    posicionar(); ativa().updateMatrixWorld(true); raio.setFromCamera(new T.Vector2(...noQuadro(e)), ativa());
+    for (const a of raio.intersectObjects(so || (ajudas.visible ? [ajudas, mundo] : [mundo]), true)) {
+      let o = a.object, visivel = true; const r = { ponto: a.point, objeto: a.object }; if (a.object.name === "teto" || a.object.name === "luminarias" || a.object.userData.semToque) continue;
+      for (let p = o; p; p = p.parent) if (!p.visible) visivel = false; if (!visivel) continue;
+      if (a.object.userData.parede !== undefined) r.parede = a.object.userData.parede; if (a.object.userData.piso) r.piso = true; if (a.object.userData.obstaculo) r.obstaculo = a.object.userData.obstaculo;
+      while (o && o !== mundo && o !== ajudas) { if (o.userData.alca) { r.alca = o.userData.alca; return r; } if (o.userData.peca && r.peca === undefined) r.peca = o.userData.peca; if (o.userData.id) { r.id = o.userData.id; r.grupo = o; break; } o = o.parent; }
+      return r;
+    }
+    return null;
+  }
+  const chao = new T.Plane(new T.Vector3(0, 1, 0), 0);
+  /** Onde o ponteiro toca o plano de altura y: [x, z] ou null. */
+  function noChao(e, y = 0) { raio.setFromCamera(new T.Vector2(...noQuadro(e)), ativa()); chao.constant = -y; const p = raio.ray.intersectPlane(chao, v3); return p ? [p.x, p.z] : null; }
+  function deslizar(dx, dy) { if (modo === "planta") { const k = (vista.distancia * 0.36) / livres().h; vista.alvo.x -= dx * k; vista.alvo.z -= dy * k; return; } const k = (vista.distancia * 2 * Math.tan(20 * RAD)) / alt, s = Math.sin(vista.giro), c = Math.cos(vista.giro), f = Math.max(0.35, Math.sin(vista.inclinacao)); vista.alvo.x -= c * dx * k + (s * dy * k) / f; vista.alvo.z -= -s * dx * k + (c * dy * k) / f; }
+  tela.addEventListener("pointerdown", (e) => { tela.setPointerCapture(e.pointerId); dedos.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); andou = 0; viagem = null; if (dedos.size > 1) { if (preso && ouvir.fim) ouvir.fim(e, true); preso = false; return; } preso = modo !== "pe" && e.button === 0 && !e.altKey && !!(ouvir.inicio && ouvir.inicio(e)); });
+  tela.addEventListener("pointermove", (e) => {
+    const d = dedos.get(e.pointerId); if (!d) { if (ouvir.sobre && e.pointerType === "mouse") ouvir.sobre(e); return; } const dx = e.clientX - d.x, dy = e.clientY - d.y; andou += Math.abs(dx) + Math.abs(dy);
+    if (preso) { ouvir.mover(e, andou); d.x = e.clientX; d.y = e.clientY; sujo = true; return; }
+    if (modo === "pe") { if (pe.filme) { if (andou > 8) pe.filme.parado = false; } pe.giro += dx * 0.0042; pe.inclinacao = limitar(pe.inclinacao + dy * 0.0036, -1.1, 0.9); }
+    else if (dedos.size === 2) { const o = [...dedos.entries()].find(([i]) => i !== e.pointerId)[1], a = Math.hypot(d.x - o.x, d.y - o.y), b = Math.hypot(e.clientX - o.x, e.clientY - o.y); if (a > 0 && b > 0) vista.distancia *= a / b; deslizar(dx / 2, dy / 2); }
+    else if (d.b === 2 || d.b === 1 || e.shiftKey || modo === "planta") deslizar(dx, dy); else { vista.giro -= dx * 0.0062; vista.inclinacao += dy * 0.005; }
+    d.x = e.clientX; d.y = e.clientY; talvezDesfocar(); if (ouvir.camera) ouvir.camera(); sujo = true;
+  });
+  const soltar = (e, cancelou) => { if (!dedos.has(e.pointerId)) return; const so = dedos.size === 1; dedos.delete(e.pointerId); if (preso) { preso = false; if (ouvir.fim) ouvir.fim(e, cancelou, andou); } if (!so || cancelou || andou > 7) return; const agora = performance.now(); if (agora - ultimo.t < 340 && Math.hypot(e.clientX - ultimo.x, e.clientY - ultimo.y) < 24) { ultimo.t = 0; if (ouvir.duplo) ouvir.duplo(e); return; } ultimo = { t: agora, x: e.clientX, y: e.clientY }; if (ouvir.clique) ouvir.clique(e); };
+  tela.addEventListener("pointerup", (e) => soltar(e, false)); tela.addEventListener("pointercancel", (e) => soltar(e, true)); tela.addEventListener("contextmenu", (e) => e.preventDefault());
+  tela.addEventListener("wheel", (e) => {
+    e.preventDefault(); viagem = null; if (modo === "pe") return; const k = Math.exp(limitar(e.deltaY, -240, 240) * 0.0013), antes = noChao(e, modo === "planta" ? 0 : vista.alvo.y); vista.distancia = limitar(vista.distancia * k, 0.5, 260);
+    // aproxima para onde o mouse aponta
+    if (antes && !foco) { posicionar(); ativa().updateMatrixWorld(true); const d = noChao(e, modo === "planta" ? 0 : vista.alvo.y); if (d && Math.hypot(antes[0] - d[0], antes[1] - d[1]) < vista.distancia) { vista.alvo.x += antes[0] - d[0]; vista.alvo.z += antes[1] - d[1]; } } talvezDesfocar(); if (ouvir.camera) ouvir.camera(); sujo = true;
+  }, { passive: false });
+  const digita = (e) => /^(input|textarea|select)$/i.test((e.target || {}).tagName || "") || (e.target || {}).isContentEditable;
+  const desce = (e) => { if (modo !== "pe" || digita(e)) return; const k = e.key.toLowerCase(); if (/^(w|a|s|d|q|e|shift|arrow(up|down|left|right))$/.test(k)) { pe.teclas.add(k); if (k !== "shift") pe.filme = null; e.preventDefault(); sujo = true; } }, sobe = (e) => pe.teclas.delete(e.key.toLowerCase());
+  window.addEventListener("keydown", desce); window.addEventListener("keyup", sobe); window.addEventListener("blur", () => pe.teclas.clear());
+
+  /* ------------------------------------------------ os nomes na tela */
+  let nomes = [];
+  /** [{ id, texto, p: Vector3, forte, classe }]: os que se encostam somem (o mais perto da câmera fica). */
+  function porNomes(lista) { if (!camadaNomes) return; camadaNomes.textContent = ""; nomes = lista.map((n) => { const e = document.createElement("span"); e.className = "aq-rotulo" + (n.classe ? " " + n.classe : ""); e.textContent = n.texto; camadaNomes.append(e); return { ...n, e, w: 0, h: 0 }; }); for (const n of nomes) { n.w = n.e.offsetWidth; n.h = n.e.offsetHeight; } sujo = true; }
+  function ajeitarNomes() {
+    if (!camadaNomes || !nomes.length) return; const c = ativa(), postos = [], ordem = []; for (const n of nomes) { v3.copy(n.p).project(c); ordem.push([n.forte ? -1 : n.p.distanceTo(c.position), v3.x, v3.y, v3.z, n]); } ordem.sort((a, b) => a[0] - b[0]);
+    for (const [, x, y, z, n] of ordem) { const px = ((x + 1) / 2) * larg, py = ((1 - y) / 2) * alt, a = { x0: px - n.w / 2 - 3, x1: px + n.w / 2 + 3, y0: py - n.h - 2, y1: py + 2 }, ok = z < 1 && px > 0 && px < larg && py > 0 && py < alt && !(n.id && escondidos.some((g) => g.userData.id === n.id)) && (n.forte || !postos.some((q) => a.x0 < q.x1 && a.x1 > q.x0 && a.y0 < q.y1 && a.y1 > q.y0)); if (ok) postos.push(a); n.e.style.visibility = ok ? "visible" : "hidden"; if (ok) n.e.style.transform = `translate(${Math.round(px - n.w / 2)}px, ${Math.round(py - n.h)}px)`; }
+  }
+
+  /* ------------------------------------------------ a luz e o laço */
+  function iluminar(sala, { escuro = false } = {}) {
+    const w = sala.x1 - sala.x0, d = sala.z1 - sala.z0, r = Math.hypot(w, d) / 2 + 1.5, cx = (sala.x0 + sala.x1) / 2, cz = (sala.z0 + sala.z1) / 2; sol.position.set(cx + r * 0.55, r * 1.5 + 6, cz + r * 0.8); sol.target.position.set(cx, 0, cz); const c = sol.shadow.camera; c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = r * 4 + 20; c.updateProjectionMatrix();
+    ceu.intensity = escuro ? 0.75 : 1.15; sol.intensity = escuro ? 1.3 : 2.0; cena.environmentIntensity = escuro ? 0.3 : 0.42; raioDaSala = Math.max(w, d); renderer.shadowMap.needsUpdate = true; sujo = true;
+  }
+  const aCadaQuadro = new Set(); let antes = performance.now(), vivo = true, sombraEm = 0;
+  function quadro(agora) {
+    if (!vivo) return; requestAnimationFrame(quadro); const dt = Math.min(0.1, (agora - antes) / 1000); antes = agora;
+    if (document.hidden) return; for (const f of aCadaQuadro) if (f(dt, agora)) sujo = true;
+    if (viagem) { const t = limitar((agora - viagem.t0) / viagem.ms, 0, 1); viagem.passo(t); if (t >= 1) viagem = null; sujo = true; } if (modo === "pe" && passoAPe(dt)) sujo = true; if (!sujo) return; sujo = false; desenhar(); void sombraEm;
+  }
+  // os tetos e luminárias só aparecem por dentro
+  function desenhar() { posicionar(); renderer.render(cena, ativa()); ajeitarNomes(); if (ouvir.desenhou) ouvir.desenhou(); }
+  requestAnimationFrame(quadro);
+
+  /** Uma imagem da vista de agora (ou de outra), em w x h: devolve um Blob. */
+  async function foto(w = 1600, h = 1000, { tipo = "image/jpeg", qualidade = 0.9, vista: outra = null, modo: outroModo = null } = {}) {
+    const g = { alvo: vista.alvo.clone(), giro: vista.giro, inclinacao: vista.inclinacao, distancia: vista.distancia }, m = { ...margens }, mo = modo, aj = ajudas.visible, pr = renderer.getPixelRatio(); margens = { esq: 0, dir: 0, topo: 0, baixo: 0 }; if (outroModo) modo = outroModo; ajudas.visible = false; const L = larg, A = alt; larg = w; alt = h; camera.clearViewOffset(); camera.aspect = w / h; camera.updateProjectionMatrix(); if (outra) { const o = typeof outra === "function" ? outra() : outra; Object.assign(vista, { giro: o.giro ?? vista.giro, inclinacao: o.inclinacao ?? vista.inclinacao, distancia: o.distancia ?? vista.distancia }); if (o.alvo) vista.alvo.copy(o.alvo); }
+    renderer.setPixelRatio(1); renderer.setSize(w, h, false); posicionar(); renderer.render(cena, ativa()); const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(tela, 0, 0);
+    larg = L; alt = A; modo = mo; margens = m; ajudas.visible = aj; Object.assign(vista, { giro: g.giro, inclinacao: g.inclinacao, distancia: g.distancia }); vista.alvo.copy(g.alvo); renderer.setPixelRatio(pr); tamanho(); desenhar(); return new Promise((ok) => c.toBlob(ok, tipo, qualidade));
+  }
+  tamanho();
+  return { T, renderer, cena, camera, vista, mundo, ajudas, ouvir, pe, aCadaQuadro, acertar, noChao, focar, desfocar, irPara, mostrarTudo, distanciaPara, mudarModo, entrarAPe, sairDoPe, tocar, porNomes, iluminar, foto, tamanho,
+    get modo() { return modo; }, get foco() { return foco; }, get cameraAtiva() { return ativa(); }, margens(m) { margens = { ...margens, ...m }; tamanho(); if (foco) focar(foco, true, foco.userData.lado || 0); }, pedir(sombra) { if (sombra) renderer.shadowMap.needsUpdate = true; sujo = true; }, fundo(c) { cena.background = new T.Color(c); mesa.material.color.set(c); sujo = true; },
+    destruir() { vivo = false; vigia.disconnect(); window.removeEventListener("keydown", desce); window.removeEventListener("keyup", sobe); renderer.dispose(); } };
+}

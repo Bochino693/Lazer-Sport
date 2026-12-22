@@ -46,6 +46,7 @@ const FABRICA = {
   piscina: ["B", "Piscina de bolinhas", "chao", "un"], piscina_redonda: ["B", "Piscina redonda", "chao", "un"], espuma: ["B", "Piscina de cubos", "chao", "un"], cama: ["L", "Cama elástica", "chao", "un"],
   degraus_espuma: ["D", "Degrau de espuma", "chao", "un"], degraus: ["D", "Degraus ninja", "chao", "un"], escada: ["D", "Escada", "brincadeiras", "un"], piso_eva: ["V", "Piso de EVA", "base", "m2"], colchao: ["V", "Colchão", "chao", "m2"], quadra: ["V", "Piso da quadra", "base", "m2"],
   triangulo: ["O", "Obstáculo de espuma", "brincadeiras", "un"], rolo: ["O", "Rolo de espuma", "brincadeiras", "un"], rolos: ["O", "Conjunto de rolos", "brincadeiras", "un"], sacos: ["O", "Sacos de empurrar", "brincadeiras", "un"], pendulos: ["O", "Bolas penduradas", "brincadeiras", "un"],
+  campo: ["V", "Piso do campo", "base", "m2"], rede_volei: ["Q", "Rede com postes", "brincadeiras", "un"], gol: ["Q", "Gol com rede", "brincadeiras", "un"], tabela: ["Q", "Tabela de basquete", "brincadeiras", "un"], arco: ["Q", "Portal", "brincadeiras", "un"],
   roda: ["W", "Roda de ripas", "brincadeiras", "un"], ondas: ["W", "Ondas de rede", "brincadeiras", "un"], colmeia: ["W", "Colmeia", "brincadeiras", "un"], led: ["X", "Fita de LED", "acabamento", "un"],
 };
 const daFabrica = (tipo) => FABRICA[tipo] || ["Z", tipo.charAt(0).toUpperCase() + tipo.slice(1).replace(/_/g, " "), "brincadeiras", "un"];
@@ -62,7 +63,7 @@ function medidaDaPeca({ tipo, d }) {
   return [l, p, a].filter((v) => v).map(t).join(" × ") + (d.quantidade > 1 ? ` · ${Math.round(d.quantidade)} un` : d.degraus > 1 ? ` · ${d.degraus} degraus` : "");
 }
 const areaDaPeca = ({ tipo, d }) => (tipo === "meio_piso" ? (d.largura * d.profundidade) / 2
-  : (d.largura || d.comprimento || 0) * (["plataforma", "piso_eva", "colchao", "quadra"].includes(tipo) ? d.profundidade || 0 : d.altura || d.profundidade || 0));
+  : (d.largura || d.comprimento || 0) * (["plataforma", "piso_eva", "colchao", "quadra", "campo"].includes(tipo) ? d.profundidade || 0 : d.altura || d.profundidade || 0));
 
 /** O retângulo no chão de uma peça ({ x0, x1, z0, z1 }), com o giro dela. */
 function pegada(pc) {

@@ -9,6 +9,8 @@
    personagem nem marca de ninguém.
    ====================================================================== */
 
+import { ESPORTES, linhasDoCampo } from "./casa.js";
+
 /* ---------------------------------------------------------------- as peças novas dos brinquedos */
 export const CATALOGO_DA_CASA = {
   roda: { nome: "Roda de ripas", d: { diametro: 1.9, profundidade: 1.07 }, cor: "#ffa500", cor2: "#facc15" },
@@ -20,6 +22,8 @@ export const CATALOGO_DA_CASA = {
   meio_piso: { nome: "Meio piso (subida)", d: { largura: 0.95, profundidade: 0.95, espessura: 0.05 }, cor: "#facc15" },
   janela_x: { nome: "Painel com janela em X", d: { largura: 0.95, altura: 0.87 }, cor: "#1e8fff", cor2: "#facc15" },
   friso: { nome: "Testeira", d: { largura: 1.8, altura: 0.34 }, cor: "#1d8fe0" },
+  campo: { nome: "Piso de campo", d: { largura: 12, profundidade: 7, linhas: 0 }, cor: "#2f9e44", cor2: "#38b04f" },
+  rede_volei: { nome: "Rede de vôlei", d: { largura: 6, altura: 2.2 }, cor: "#2563eb", cor2: "#facc15" },
 };
 const CORES_DE_ESPUMA = ["#e9e21b", "#6f7fe8", "#ff2fa3", "#f0862a", "#22c55e"];
 
@@ -28,6 +32,24 @@ export function desenhosDaCasa(T, h) {
   /** Uma chapa que segue uma curva no plano xy (a ripa, a onda), com furos de ripa entre elas. */
   const cilindroZ = (r, c, mat) => { const g = new T.CylinderGeometry(r, r, c, 18); g.rotateX(Math.PI / 2); return malha(g, mat); };
   return {
+    // o piso do campo ou da quadra: a grama em faixas (ou o piso esportivo em duas cores) com as linhas do esporte
+    campo(d, cor, extra) {
+      const nomes = Object.keys(ESPORTES), E = nomes[Math.round(d.linhas || 0)] || "futebol", L = d.largura, P = d.profundidade, k = Math.min(2048 / Math.max(L, P), 110), c = document.createElement("canvas"); c.width = Math.max(16, Math.round(L * k)); c.height = Math.max(16, Math.round(P * k));
+      const g = c.getContext("2d"), cor2 = (extra && extra.cor2) || ESPORTES[E].piso[1], X = (x) => (x + L / 2) * k, Z = (z) => (z + P / 2) * k; g.fillStyle = cor; g.fillRect(0, 0, c.width, c.height);
+      if (E === "futebol") { const n = Math.max(6, Math.round(L / 1.2)); g.fillStyle = cor2; for (let i = 0; i < n; i += 2) g.fillRect((i * c.width) / n, 0, c.width / n + 1, c.height); } else if (E === "areia") { const r = h.aleatorio ? h.aleatorio(7) : Math.random; for (let i = 0; i < 5000; i++) { g.fillStyle = i % 2 ? "rgba(255,255,255,.18)" : "rgba(120,90,40,.12)"; g.fillRect(r() * c.width, r() * c.height, 3, 3); } } else { g.fillStyle = cor2; const m = 0.05 * Math.min(L, P); g.fillRect(m * k, m * k, c.width - 2 * m * k, c.height - 2 * m * k); g.fillStyle = cor; g.fillRect(X(-L * 0.33), Z(-P * 0.36), L * 0.66 * k, P * 0.72 * k); }
+      if (E === "futebol") { const r = h.aleatorio ? h.aleatorio(11) : Math.random; for (let i = 0; i < 9000; i++) { g.fillStyle = i % 2 ? "rgba(255,255,255,.05)" : "rgba(0,40,0,.09)"; g.fillRect(r() * c.width, r() * c.height, 2, 4); } }
+      g.strokeStyle = ESPORTES[E].linha; g.lineWidth = Math.max(2, 0.06 * k);
+      for (const q of linhasDoCampo(E, L, P)) { g.beginPath(); if (q.k === "ret") g.rect(X(q.x - q.w / 2), Z(q.z - q.d / 2), q.w * k, q.d * k); else g.arc(X(q.x), Z(q.z), q.r * k, (q.de * Math.PI) / 180, (q.ate * Math.PI) / 180); g.stroke(); }
+      const t = texturaDe(T, c); t.anisotropy = 8;
+      const lado = material(cor, { roughness: 0.9 }), topo = new T.MeshStandardMaterial({ map: t, roughness: 0.92 }), m = malha(caixa(L, 0.03, P), [lado, lado, topo, lado, lado, lado]); m.position.y = 0.015; m.castShadow = false; return [m];
+    },
+    rede_volei(d, cor, extra) {
+      const g = [], L = d.largura, A = d.altura, y = Math.max(0.5, A - 0.95), poste = material(cor, { roughness: 0.8 }), fita = material((extra && extra.cor2) || "#facc15");
+      for (const x of [-L / 2, L / 2]) { const p = malha(new T.CylinderGeometry(0.09, 0.09, A, 16), poste); p.position.set(x, A / 2, 0); g.push(p); }
+      if (h.redeMat) { const m = malha(new T.PlaneGeometry(L, A - y - 0.05), h.redeMat(L, A - y, "#1f2937")); m.position.set(0, (A + y) / 2 - 0.05, 0); g.push(m); }
+      for (const v of [A - 0.06, y]) { const f = malha(caixa(L, 0.07, 0.015), fita); f.position.set(0, v, 0); g.push(f); }
+      return g;
+    },
     roda(d, cor, extra) {
       const R = d.diametro / 2, P = d.profundidade, g = [], t = 0.05, aro = material(cor, { metalness: 0.15, roughness: 0.4 }), ripa = material((extra && extra.cor2) || "#facc15");
       for (const z of [-P / 2 + t, P / 2 - t]) { const a = malha(new T.TorusGeometry(R - t, t, 12, 56), aro); a.position.set(0, R, z); g.push(a); }

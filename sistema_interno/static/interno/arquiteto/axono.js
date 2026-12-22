@@ -8,6 +8,8 @@
    Só cálculo, sem three.js: a prancha sai igual em qualquer computador,
    nítida em qualquer ampliação.
    ====================================================================== */
+import { ESPORTES, linhasDoCampo } from "./casa.js";
+
 const RAD = Math.PI / 180;
 const misturar = (a, b, f) => { const q = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), x = q(a), y = q(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * f).toString(16).padStart(2, "0")).join(""); };
 export const claro = (c, f) => misturar(c, "#ffffff", f);
@@ -124,6 +126,12 @@ export class Projetor {
       case "escorregador": { const L = d.comprimento / 2, W = d.largura / 2, H = d.altura, n = 8, f = (k, z, m) => { const t = k / n; return w(-L + 2 * L * t, H * (1 - t) ** 1.25 + m, z); }; for (let k = 0; k < n; k++) { this.face([f(k, -W, 0.03), f(k + 1, -W, 0.03), f(k + 1, W, 0.03), f(k, W, 0.03)], cor, { linha: null }); for (const z of [-W, W]) this.face([f(k, z, 0), f(k + 1, z, 0), f(k + 1, z, 0.2), f(k, z, 0.2)], escuro(cor, 0.12), { linha: null }); } for (const z of [-W, W]) for (const m of [0, 0.2]) for (let k = 0; k < n; k++) this.linha3([f(k, z, m), f(k + 1, z, m)], escuro(cor, 0.5), 0.12, { frente: 0.02 }); break; }
       case "tunel": case "tunel_rede": { const r = (d.diametro || 0.7) / 2, n = 6; if (pc.tipo === "tunel") this.tubao(Array.from({ length: n + 1 }, (_, i) => w(-l + (2 * l * i) / n, r, 0)), r, [cor]); else for (let i = 0; i <= n; i++) this.linha3(Array.from({ length: 21 }, (_, k) => w(-l + (2 * l * i) / n, r + Math.sin((k / 10) * Math.PI) * r, Math.cos((k / 10) * Math.PI) * r)), cor, 0.25); break; }
       case "painel": case "friso": bloco(-l, l, -0.015, 0.015, 0, a, cor, { frente: -0.22 }); break;
+      case "campo": {
+        bloco(-l, l, -p, p, 0, 0.03, cor, { frente: -40 }); const E = Object.keys(ESPORTES)[Math.round(d.linhas || 0)] || "futebol", branco = corDe ? "#ffffff" : ESPORTES[E].linha, risco = (pts) => { for (let i = 0; i < pts.length - 1; i++) this.linha3([pts[i], pts[i + 1]].map(([x, z]) => w(x, 0.04, z)), branco, 0.25, { frente: -35 }); };
+        for (const q of linhasDoCampo(E, 2 * l, 2 * p)) if (q.k === "ret") risco([[q.x - q.w / 2, q.z - q.d / 2], [q.x + q.w / 2, q.z - q.d / 2], [q.x + q.w / 2, q.z + q.d / 2], [q.x - q.w / 2, q.z + q.d / 2], [q.x - q.w / 2, q.z - q.d / 2]]); else { const n = Math.max(6, Math.round((q.ate - q.de) / 12)); risco(Array.from({ length: n + 1 }, (_, i) => { const g = ((q.de + ((q.ate - q.de) * i) / n) * Math.PI) / 180; return [q.x + Math.cos(g) * q.r, q.z + Math.sin(g) * q.r]; })); }
+        break;
+      }
+      case "rede_volei": { for (const x of [-l, l]) this.tubo(w(x, 0, 0), w(x, a, 0), 0.14, cor); const y = Math.max(0.5, a - 0.95), n = Math.round((2 * l) / 0.2), k = []; for (let i = 0; i <= n; i++) k.push({ pts: [this.p(w(-l + (2 * l * i) / n, y, 0)), this.p(w(-l + (2 * l * i) / n, a, 0))], cor: "#5b6673", esp: 0.07 }); for (const v of [y, (y + a) / 2, a]) k.push({ pts: [this.p(w(-l, v, 0)), this.p(w(l, v, 0))], cor: v === (y + a) / 2 ? "#5b6673" : cor2, esp: v === (y + a) / 2 ? 0.07 : 0.5 }); this._por(this.fundo(w(0, a, 0)), k); break; }
       case "piso_eva": case "quadra": bloco(-l, l, -p, p, 0, Math.min(a, 0.03), cor, { frente: -30 }); break;
       case "arco": bloco(-l, -l + 0.24, -0.12, 0.12, 0, a, cor); bloco(l - 0.24, l, -0.12, 0.12, 0, a, cor2 === cor ? claro(cor, 0.35) : cor2); { const q = (g, r) => w(Math.cos(g) * r, a - 0.02 + Math.sin(g) * r * 0.55, 0.12); for (let i = 0; i < 12; i++) { const g0 = (i / 12) * Math.PI, g1 = ((i + 1) / 12) * Math.PI; this.face([q(g0, l), q(g1, l), q(g1, l - 0.24), q(g0, l - 0.24)], i % 2 ? cor : claro(cor, 0.35), { frente: 0.1 }); } } break;
       case "escada": { const L = d.largura / 2, n = Math.max(2, Math.round(d.degraus || 5)); for (const x of [-L, L]) this.tubo(w(x, 0, 0), w(x, a, 0), 0.05, cor); for (let i = 1; i <= n; i++) this.tubo(w(-L, (a * i) / (n + 0.5), 0), w(L, (a * i) / (n + 0.5), 0), 0.045, cor); break; }

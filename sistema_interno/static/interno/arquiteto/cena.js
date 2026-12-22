@@ -1,0 +1,207 @@
+/* ======================================================================
+   A CENA do Arquiteto 3D: do documento do projeto para o three.js. Usada
+   pelo editor, pela página da produção, pelo passeio do cliente e pelo
+   pacote do Blender: todos veem o MESMO desenho.
+
+   Regras do desenho:
+     * máquina com objeto 3D no cadastro (.glb) usa o dela, na medida;
+     * sem .glb, vai o desenho ilustrativo na medida do cadastro;
+     * tudo pode mudar de cor: `pintura` ({ "#original": "#nova" }) troca a
+       cor de um material do objeto; as áreas também mudam pelo tema.
+   Cada objeto é um grupo com `userData.id`. As malhas do mesmo material
+   são juntadas (uma sala cheia cai de milhares de desenhos para centenas).
+   ====================================================================== */
+import { pecasDaArea } from "./estruturas.js";
+import { desenhosDaCasa, criarApoio, mural, desenharPiso } from "./desenhos.js";
+import { criarReceitas, BIBLIOTECA, conferirReceita } from "./receitas.js";
+import { TEMAS } from "./casa.js";
+import { prepararSala, itemDe, APOIO } from "./motor.js";
+import { desenhosBase, desenhosExtra } from "../montar3d-pecas.js";
+
+const RAD = Math.PI / 180;
+/** O objeto não tem o 3D de verdade: o desenho é só ilustrativo. */
+export function eIlustrativo(o, catalogo) {
+  if (o.tipo === "item") return !(itemDe(o.ref, catalogo) || {}).modelo;
+  return o.tipo === "criado" || (o.tipo === "apoio" && !!(APOIO[o.apoio] || {}).novo);
+}
+/** A cor de uma máquina sem cor escolhida: sempre a mesma para a mesma máquina, e variada na sala. */
+const VIVAS = ["#2563eb", "#dc2626", "#7c3aed", "#0d9488", "#ea580c", "#db2777", "#15803d", "#1e3a8a", "#b45309", "#0369a1"];
+export const corDaMaquina = (ref) => { let n = 7; for (const c of String(ref)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return VIVAS[n % VIVAS.length]; };
+/** O ambiente (paredes, piso e teto) com o que falta vindo do tema. */
+export function ambienteDo(doc) {
+  const t = TEMAS[doc.tema] || TEMAS.selva, a = doc.ambiente || {};
+  return { paredes: a.paredes || [], corDaParede: (i) => (a.paredes && a.paredes[i] && a.paredes[i].cor) || t.paredes[i % t.paredes.length], muralDa: (i) => (a.paredes && a.paredes[i] && a.paredes[i].mural !== undefined ? a.paredes[i].mural : i < 2 ? t.mural : ""), piso: { cor: t.piso.cor, cor2: t.piso.cor2, ondas: true, tipo: "vinilico", ...(a.piso || {}) }, teto: a.teto || (["espaco", "neon"].includes(doc.tema) ? "#15132c" : "#f3f4f6") };
+}
+
+/**
+ * `extras`: { utilidades (BufferGeometryUtils), maquinas (criarMaquinas), carregarGlb: url -> gltf, cores3d, familias, receitas: Map id -> receita, aoMudar() }
+ */
+export function criarCena(T, extras) {
+  const base = desenhosBase(T, extras.utilidades), h = base.ferramentas, DESENHOS = { ...base.desenhos, ...desenhosExtra(T, h) };
+  Object.assign(DESENHOS, desenhosDaCasa(T, h));
+  const apoio = criarApoio(T, h), receita = criarReceitas(T, h), maquina = extras.maquinas(T, () => extras.aoMudar && extras.aoMudar());
+  const originais = new WeakMap(), guardaTemas = { userData: {} }, pintados = new Map(), redes = new Map();
+
+  /* ------------------------------------------------ uma peça */
+  function desenharPeca(pc) {
+    const g = new T.Group(), f = DESENHOS[pc.tipo] || ((d, cor) => { const m = h.malha(h.caixa(d.largura || 0.4, d.altura || 0.4, d.profundidade || 0.2), h.material(cor)); m.position.y = (d.altura || 0.4) / 2; return [m]; });
+    for (const m of f(pc.d, pc.cor || "#94a3b8", { cor2: pc.cor2 })) g.add(m);
+    if (pc.tipo === "toboga" && pc.cor2) emDuasCores(g, pc.cor, pc.cor2);
+    g.position.set(...pc.p); g.rotation.y = (pc.r || 0) * RAD;
+    if (pc.id) g.userData.peca = pc.id;
+    return g;
+  }
+  /** O tobogã em faixas de duas cores: o tubo é um só, com o índice dividido em grupos. */
+  function emDuasCores(g, c1, c2) {
+    let tubo = null;
+    g.traverse((m) => { if (m.isMesh && m.geometry.type === "TubeGeometry" && (!tubo || m.geometry.index.count > tubo.geometry.index.count)) tubo = m; });
+    if (!tubo) return;
+    const { tubularSegments: seg, radialSegments: rad } = tubo.geometry.parameters, faixa = Math.max(3, Math.round(seg / 7)), mat = tubo.material, a = mat, b = mat.clone(); b.color.set(c2); void c1;
+    tubo.geometry.clearGroups();
+    for (let i = 0, k = 0; i < seg; i += faixa, k++) tubo.geometry.addGroup(i * rad * 6, Math.min(faixa, seg - i) * rad * 6, k % 2);
+    tubo.material = [a, b];
+  }
+
+  /* ------------------------------------------------ juntar as malhas do mesmo material */
+  function materialDaRede(m) {
+    const k = m.color.getHexString() + m.side;
+    if (!redes.has(k)) { const n = m.clone(); n.map = m.map.clone(); n.map.repeat.set(1, 1); n.map.needsUpdate = true; n.alphaMap = n.map; redes.set(k, n); }
+    return redes.get(k);
+  }
+  function juntar(grupo) {
+    grupo.updateMatrixWorld(true);
+    const inv = new T.Matrix4().copy(grupo.matrixWorld).invert(), porMat = new Map(), soltas = [];
+    grupo.traverse((m) => {
+      if (!m.isMesh) return;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      if (m.isInstancedMesh || m.isSkinnedMesh) { soltas.push(m); return; }
+      const matriz = new T.Matrix4().multiplyMatrices(inv, m.matrixWorld);
+      mats.forEach((mat, i) => {
+        let g = m.geometry;
+        if (mats.length > 1) { // só o pedaço deste material
+          const pos = g.index ? g.index.array : null, partes = g.groups.filter((q) => q.materialIndex === i); if (!partes.length || !pos) return;
+          const ind = []; for (const q of partes) for (let k = q.start; k < q.start + q.count; k++) ind.push(pos[k]); g = g.clone(); g.clearGroups(); g.setIndex(ind); g = g.toNonIndexed();
+        } else g = g.index ? g.toNonIndexed() : g.clone();
+        for (const n of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(n)) g.deleteAttribute(n);
+        g.morphAttributes = {}; if (!g.attributes.normal) g.computeVertexNormals();
+        if (!g.attributes.uv) g.setAttribute("uv", new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+        // a rede repete a textura no material: passa a repetir na malha, e todas as redes da cor viram uma
+        if (mat.alphaMap && mat.map && mat.map.repeat.x !== 1) { const uv = g.attributes.uv, rx = mat.map.repeat.x, ry = mat.map.repeat.y; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * rx, uv.getY(k) * ry); mat = materialDaRede(mat); }
+        g.applyMatrix4(matriz);
+        if (matriz.determinant() < 0) { const p = g.attributes.position, tr = (at) => { for (let k = 0; k < at.count; k += 3) for (let c = 0; c < at.itemSize; c++) { const x = at.array[(k + 1) * at.itemSize + c]; at.array[(k + 1) * at.itemSize + c] = at.array[(k + 2) * at.itemSize + c]; at.array[(k + 2) * at.itemSize + c] = x; } }; tr(p); tr(g.attributes.normal); tr(g.attributes.uv); }
+        if (!porMat.has(mat)) porMat.set(mat, { geos: [], sombra: false }); const x = porMat.get(mat); x.geos.push(g); x.sombra = x.sombra || m.castShadow;
+      });
+    });
+    const saida = new T.Group();
+    for (const [mat, { geos, sombra }] of porMat) { const g = geos.length > 1 ? extras.utilidades.mergeGeometries(geos) : geos[0]; if (!g) continue; const m = new T.Mesh(g, mat); m.castShadow = sombra; m.receiveShadow = true; saida.add(m); if (geos.length > 1) geos.forEach((q) => q.dispose()); }
+    for (const m of soltas) { const n = m.clone(); n.matrix.multiplyMatrices(inv, m.matrixWorld); n.matrix.decompose(n.position, n.quaternion, n.scale); saida.add(n); }
+    return saida;
+  }
+
+  /* ------------------------------------------------ as cores */
+  const hexDe = (mat) => "#" + mat.color.getHexString();
+  function pintar(grupo, pintura) {
+    grupo.traverse((m) => {
+      if (!m.isMesh) return;
+      const troca = (mat) => {
+        if (!mat || !mat.color) return mat;
+        const orig = mat.userData.orig || hexDe(mat), nova = pintura && pintura[orig];
+        if (!nova || nova === orig) return mat.userData.fonte || mat;
+        const fonte = mat.userData.fonte || mat, k = fonte.uuid + nova;
+        if (!pintados.has(k)) { const n = fonte.clone(); n.color.set(nova); if (n.emissiveIntensity > 0.3 && !n.emissiveMap) n.emissive.set(nova); n.userData = { orig, fonte }; pintados.set(k, n); }
+        return pintados.get(k);
+      };
+      m.material = Array.isArray(m.material) ? m.material.map(troca) : troca(m.material);
+    });
+  }
+  /** As cores de um objeto desenhado, da que mais aparece para a que menos: [{ orig, cor }]. */
+  function coresDe(grupo) {
+    const soma = new Map(), t = new T.Box3(), v = new T.Vector3();
+    grupo.traverse((m) => { if (!m.isMesh || m.userData.aviso) return; for (const mat of Array.isArray(m.material) ? m.material : [m.material]) { if (!mat.color) continue; const orig = mat.userData.orig || hexDe(mat), x = soma.get(orig) || { orig, cor: hexDe(mat), peso: 0 }; m.geometry.computeBoundingBox(); t.copy(m.geometry.boundingBox).getSize(v); x.peso += v.x * v.y + v.y * v.z + v.x * v.z + m.geometry.attributes.position.count * 0.0005; soma.set(orig, x); } });
+    return [...soma.values()].sort((a, b) => b.peso - a.peso);
+  }
+
+  /* ------------------------------------------------ um objeto do projeto */
+  function daReceita(id) { return (extras.receitas && extras.receitas.get(String(id))) || BIBLIOTECA[id] || null; }
+  /** O grupo do objeto, no lugar. `op.separado`: cada peça num grupo (a produção anima uma a uma). */
+  function desenharObjeto(o, doc, catalogo, op = {}) {
+    const g = new T.Group(); g.userData.id = o.id;
+    let dentro = new T.Group();
+    if (o.tipo === "area") { const e = pecasDaArea(o, doc.espaco, doc.tema); for (const pc of e.pecas) dentro.add(desenharPeca(pc)); o.h = Math.round(e.altura * 1000) / 1000; } else if (o.tipo === "peca") dentro.add(desenharPeca({ ...o.peca, p: [0, 0, 0], r: 0, cor: o.cor || o.peca.cor }));
+    else if (o.tipo === "apoio") for (const m of apoio(o.apoio, o.w, o.h, o.d, { cor: o.cor, texto: o.texto })) dentro.add(m);
+    else if (o.tipo === "criado") { const r = conferirReceita(daReceita(o.receita)); if (r) for (const m of receita(r, o.w, o.h, o.d)) dentro.add(m); else { const m = h.malha(h.caixa(o.w, o.h, o.d), h.material("#94a3b8")); m.position.y = o.h / 2; dentro.add(m); } } else {
+      const i = itemDe(o.ref, catalogo) || {};
+      dentro.add(maquina(i.desenho || "fliperama", o.w, o.h, o.d, { capa: i.capa, cor: o.cor || i.cor || corDaMaquina(o.ref) }));
+      const url = o.modelo || i.modelo;
+      if (url && !op.semGlb) {
+        const espera = extras.carregarGlb(url).then((gltf) => {
+          const c = gltf.scene.clone(true), cx = new T.Box3().setFromObject(c), t = cx.getSize(new T.Vector3());
+          c.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; } });
+          const e = new T.Group(); e.add(c); c.position.x -= (cx.min.x + cx.max.x) / 2; c.position.z -= (cx.min.z + cx.max.z) / 2; c.position.y -= cx.min.y;
+          // na medida do projeto (o .glb vem na do cadastro; muda se a pessoa mudou a medida)
+          e.scale.set(o.w / (t.x || 1), o.h / (t.y || 1), o.d / (t.z || 1));
+          if (o.corTema && extras.cores3d) extras.cores3d.vestirObjeto(c, extras.cores3d.temaDeCores("raiz-" + o.corTema, o.corTema, extras.familias(o.corTema)), originais, guardaTemas);
+          g.clear(); g.add(e); g.userData.glb = true; pintar(g, o.pintura); if (extras.aoMudar) extras.aoMudar(g);
+        }).catch(() => {});
+        g.userData.espera = espera;
+      }
+    }
+    dentro = op.separado ? dentro : juntar(dentro);
+    g.add(dentro); pintar(g, o.pintura); posicionar(g, o);
+    return g;
+  }
+  function posicionar(g, o) { g.position.set(o.x, o.y || 0, o.z); g.rotation.y = (o.r || 0) * RAD; }
+
+  /* ------------------------------------------------ a sala */
+  function desenharSala(doc, op = {}) {
+    const s = prepararSala(doc.espaco), amb = ambienteDo(doc), g = new T.Group(), pe = s.pe; g.name = "sala";
+    // o piso, com a segunda cor em ondas em volta das áreas
+    const manchas = doc.objetos.filter((o) => o.tipo === "area" || o.tipo === "apoio" && (APOIO[o.apoio] || {}).grupo === "fazdeconta").map((o) => ({ x: o.x, z: o.z, w: o.w, d: o.d, r: o.r || 0, folga: 0.75 }));
+    const p = desenharPiso(T, { contorno: s.contorno, piso: amb.piso, manchas }), forma = new T.Shape(s.contorno.map(([x, z]) => new T.Vector2(x, -z))), geo = new T.ShapeGeometry(forma), pos = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - p.x0) / p.L, 1 - (-pos.getY(i) - p.z0) / p.C);
+    geo.rotateX(-Math.PI / 2);
+    const chao = new T.Mesh(geo, new T.MeshStandardMaterial({ map: p.textura, roughness: 0.62, side: T.DoubleSide })); chao.receiveShadow = true; chao.name = "piso"; chao.userData.piso = true; g.add(chao);
+    // as paredes: só o lado de dentro (de fora, vê-se através), com o mural correndo por cima da porta
+    s.lados.forEach((l, i) => {
+      if (l.tipo === "aberto") { const q = new T.Mesh(new T.BoxGeometry(l.L, 0.02, 0.05), h.material("#cbd5e1")); q.position.set((l.a[0] + l.b[0]) / 2, 0.012, (l.a[1] + l.b[1]) / 2); q.rotation.y = l.r * RAD; g.add(q); return; }
+      const vidro = l.tipo === "vidro", mat = vidro ? new T.MeshPhysicalMaterial({ color: "#bfe6f2", transparent: true, opacity: 0.22, roughness: 0.05, side: T.DoubleSide }) : new T.MeshStandardMaterial({ map: mural(T, amb.muralDa(i), l.L, pe, amb.corDaParede(i), i + 3), roughness: 0.85 });
+      const painel = (t0, t1, y0, y1) => {
+        if (t1 - t0 < 0.01 || y1 - y0 < 0.01) return;
+        const q = new T.PlaneGeometry(t1 - t0, y1 - y0), u = q.attributes.uv, m = new T.Mesh(q, mat);
+        // olhando de dentro, o começo do lado fica à direita ou à esquerda conforme o contorno roda
+        const c = (t0 + t1) / 2, dirX = Math.cos(l.r * RAD), dirZ = -Math.sin(l.r * RAD), inv = dirX * l.u[0] + dirZ * l.u[1] < 0;
+        for (let k = 0; k < u.count; k++) { const a = u.getX(k), t = inv ? t1 - a * (t1 - t0) : t0 + a * (t1 - t0); u.setXY(k, inv ? 1 - t / l.L : t / l.L, (y0 + u.getY(k) * (y1 - y0)) / pe); }
+        m.position.set(l.a[0] + l.u[0] * c, (y0 + y1) / 2, l.a[1] + l.u[1] * c); m.rotation.y = l.r * RAD; m.receiveShadow = true; m.userData.parede = i; g.add(m);
+        // a espessura: a faixa em cima e embaixo, por fora
+        for (const y of [y1 >= pe - 0.01 ? pe : null, y0 < 0.01 ? 0.02 : null]) if (y !== null) { const b = new T.Mesh(new T.BoxGeometry(t1 - t0 + 0.01, 0.04, 0.12), h.material(vidro ? "#94a3b8" : ["espaco", "neon"].includes(doc.tema) ? "#3b3a5c" : "#e7e5e4", { roughness: 0.9 })); b.position.set(m.position.x - l.n[0] * 0.06, y - 0.02, m.position.z - l.n[1] * 0.06); b.rotation.y = l.r * RAD; g.add(b); }
+        if (y0 < 0.01 && !vidro) { const r = new T.Mesh(new T.PlaneGeometry(t1 - t0, 0.1), h.material("#ffffff", { roughness: 0.6 })); r.position.set(m.position.x + l.n[0] * 0.012, 0.05, m.position.z + l.n[1] * 0.012); r.rotation.y = l.r * RAD; g.add(r); }
+      };
+      let t = 0;
+      for (const q of s.portas.filter((q) => q.lado === l).sort((a, b) => a.t - b.t)) {
+        const t0 = Math.max(0, q.t - q.largura / 2), t1 = Math.min(l.L, q.t + q.largura / 2), alto = Math.min(q.altura || 2.4, pe - 0.05);
+        painel(t, t0, 0, pe); painel(t0, t1, alto, pe); t = t1;
+        // o batente
+        const cor = h.material(q.tipo === "saida" ? "#16a34a" : "#1f2937", { roughness: 0.5 });
+        for (const [v, y, a, b] of [[t0, alto / 2, 0.08, alto], [t1, alto / 2, 0.08, alto], [(t0 + t1) / 2, alto, t1 - t0, 0.08]]) { const m = new T.Mesh(new T.BoxGeometry(a, b, 0.16), cor); m.position.set(l.a[0] + l.u[0] * v, y, l.a[1] + l.u[1] * v); m.rotation.y = l.r * RAD; m.castShadow = true; g.add(m); }
+      }
+      painel(t, l.L, 0, pe);
+    });
+    for (const { o } of s.obstaculos) { const m = h.malha(new T.BoxGeometry(o.w, o.tipo === "pilar" ? pe : Math.min(pe, o.h || 1), o.d), h.material(o.cor || "#d6d3d1", { roughness: 0.85 })); m.position.set(o.x, m.geometry.parameters.height / 2, o.z); m.rotation.y = (o.r || 0) * RAD; m.userData.obstaculo = o.id; g.add(m); }
+    // o teto: só se vê de baixo (no passeio), com as luminárias
+    if (!op.semTeto) {
+      const ft = new T.ShapeGeometry(forma); ft.rotateX(Math.PI / 2); const pt = ft.attributes.position; for (let i = 0; i < pt.count; i++) pt.setZ(i, -pt.getZ(i)); ft.computeVertexNormals();
+      const teto = new T.Mesh(ft, new T.MeshStandardMaterial({ color: amb.teto, roughness: 0.95, side: T.FrontSide })); teto.position.y = pe; teto.name = "teto";
+      if (teto.geometry.attributes.normal.getY(0) > 0) { const ix = teto.geometry.index.array; for (let k = 0; k < ix.length; k += 3) { const a = ix[k]; ix[k] = ix[k + 1]; ix[k + 1] = a; } teto.geometry.computeVertexNormals(); }
+      g.add(teto);
+      const luz = new T.MeshBasicMaterial({ color: "#fffdf5" }), W = s.x1 - s.x0, D = s.z1 - s.z0, nx = Math.max(1, Math.round(W / 3.2)), nz = Math.max(1, Math.round(D / 3.2)), q = new T.PlaneGeometry(1.2, 0.3); q.rotateX(Math.PI / 2); const pontos = [];
+      for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const x = s.x0 + ((i + 0.5) * W) / nx, z = s.z0 + ((k + 0.5) * D) / nz; if (dentro(x, z, s.contorno)) pontos.push([x, z]); }
+      if (pontos.length) { const m = new T.InstancedMesh(q, luz, pontos.length), M = new T.Matrix4(); pontos.forEach(([x, z], i) => m.setMatrixAt(i, M.makeTranslation(x, pe - 0.03, z))); m.name = "luminarias"; g.add(m); }
+    }
+    g.userData.sala = s;
+    return g;
+  }
+  const dentro = (x, z, c) => { let d = false; for (let i = 0, j = c.length - 1; i < c.length; j = i++) { const [xi, zi] = c[i], [xj, zj] = c[j]; if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) d = !d; } return d; };
+
+  function soltar(g) { g.traverse((m) => { if (m.isMesh && !g.userData.glb) m.geometry.dispose(); }); if (g.parent) g.parent.remove(g); }
+  return { desenharObjeto, desenharPeca, desenharSala, posicionar, pintar, coresDe, soltar, receita, daReceita, ferramentas: h, desenhos: DESENHOS };
+}
