@@ -78,7 +78,7 @@ export async function glbDoProjeto(E, segundos = 60) {
 }
 /** O .zip que a pessoa baixa: abrir, dois cliques, e o Blender faz o resto. */
 export async function pacoteDoBlender(E, aoAndar = () => {}) {
-  const cod = new TextEncoder(), pega = async (n) => { const r = await fetch(new URL("./blender/" + n, import.meta.url)); if (!r.ok) throw new Error("o programa do Blender não veio do servidor"); return new Uint8Array(await r.arrayBuffer()); };
+  const cod = new TextEncoder(), pega = async (n) => { const r = await fetch(new URL("./blender/" + n + new URL(import.meta.url).search, import.meta.url)); if (!r.ok) throw new Error("o programa do Blender não veio do servidor"); return new Uint8Array(await r.arrayBuffer()); };
   aoAndar("Juntando as câmeras e o passeio…"); await new Promise((r) => setTimeout(r, 30)); const cenas = cenasDe(E); aoAndar("Montando o projeto em 3D…"); await new Promise((r) => setTimeout(r, 30)); const glb = await glbDoProjeto(E, Math.max(20, (cenas.passeio.quadros.length * cenas.passeio.passo) / cenas.passeio.fps)); aoAndar("Fechando o pacote…");
   const [py, bat, sh, leia] = await Promise.all(["montar_no_blender.py", "abrir-no-windows.bat", "abrir-no-mac-e-linux.command", "LEIA-ME.txt"].map(pega));
   return { nome: `${nomeDeArquivo(E.dados.nome)}-blender.zip`, bytes: zipar([{ nome: "projeto.glb", bytes: glb }, { nome: "cenas.json", bytes: cod.encode(JSON.stringify(cenas)) }, { nome: "montar_no_blender.py", bytes: py }, { nome: "Abrir no Blender.bat", bytes: bat }, { nome: "abrir-no-mac-e-linux.command", bytes: sh }, { nome: "LEIA-ME.txt", bytes: leia }]), cameras: cenas.cameras.length, quadros: cenas.passeio.quadros.length };

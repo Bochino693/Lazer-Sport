@@ -16687,6 +16687,21 @@ SEGURANÇA DOS BRINQUEDOS, PARA DECIDIR ANTES DE FABRICAR.
     no teto são estimativas. Falta norma de playground (NBR 16071), balanço
     do conjunto, bases, laudo de fogo e distância até o sprinkler.
 
+A CORREÇÃO CHEGA A QUEM JÁ ABRIU A TELA (core/estaticos.py).
+  Todo JS da casa vai ao ar como `immutable`: o navegador guarda e não
+  pergunta mais, porque o `{% estatico %}` põe a versão no endereço. Mas os
+  módulos daqui importam uns aos outros pelo nome (`from "./motor.js"`), e
+  esses iam sem versão. Medido no Chromium: quem tinha aberto a tela antes
+  da correção do tubo continuava com 2,65 mm depois de publicada.
+  * A pasta está em PASTAS_DE_MODULOS. O collectstatic escreve a versão nos
+    endereços de dentro (`"./motor.js?v=..."`), e o `{% estatico %}` das
+    telas usa a mesma ideia: a versão é a da pasta inteira.
+  * Mudou um módulo (ou um arquivo de fora que eles importam, como o
+    montar3d-pecas.js), muda o endereço de todos. Reabrir sem mudança não
+    baixa nada.
+  * Pasta nova com import pelo nome tem de entrar na lista: o teste
+    `test_toda_pasta_que_importa_pelo_nome_esta_na_lista` cobra.
+
 O REPERTÓRIO (sistema_interno/arquiteto/repertorio.py). 73 formatos de sala:
   29 modernos, 17 no padrão da casa e 27 temáticos, tirados das imagens que o
   dono mandou e de pesquisa na web. São ideias de composição; nenhuma arte,

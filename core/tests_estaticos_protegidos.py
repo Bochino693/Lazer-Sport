@@ -136,6 +136,54 @@ class EstaticosProtegidosTests(SimpleTestCase):
                 self.assertNotIn(explicacao, servido)
                 self.assertLess(len(servido), len(fonte))
 
+    def test_o_modulo_pede_o_vizinho_com_a_versao(self):
+        """Sem a versão no endereço de dentro, a correção não chega a quem já abriu a tela: tudo vai como `immutable`."""
+        import re
+
+        for pasta in estaticos.PASTAS_DE_MODULOS:
+            versoes, vizinhos = set(), 0
+            for arquivo in sorted((self.destino / pasta).glob("*.js")):
+                texto = arquivo.read_text(encoding="utf-8")
+                self.assertEqual(re.findall(r"""["']\.\.?/[\w-]+\.js["']""", texto), [], f"{arquivo.name} pede um vizinho sem versão")
+                achadas = re.findall(r"""["']\.\.?/[\w-]+\.js\?v=(\w+)["']""", texto)
+                versoes.update(achadas)
+                vizinhos += len(achadas)
+                comprimido = arquivo.with_name(arquivo.name + ".gz")
+                if comprimido.exists():
+                    self.assertEqual(gzip.decompress(comprimido.read_bytes()).decode("utf-8"), texto)
+            self.assertEqual(len(versoes), 1, versoes)
+            self.assertGreater(vizinhos, 100)
+
+    def test_toda_pasta_que_importa_pelo_nome_esta_na_lista(self):
+        import re
+
+        importa = re.compile(r"""(?:from|import)\s*\(?\s*["']\.\.?/[\w./-]+\.js["']""")
+        fora = set()
+        for raiz in (Path(settings.BASE_DIR) / "core/static", Path(settings.BASE_DIR) / "sistema_interno/static"):
+            for arquivo in raiz.rglob("*.js"):
+                caminho = arquivo.relative_to(raiz).as_posix()
+                if estaticos.e_protegido(caminho) and not estaticos.pasta_de_modulos(caminho) and importa.search(arquivo.read_text(encoding="utf-8")):
+                    fora.add(caminho)
+        self.assertEqual(fora, set(), "ponha a pasta em PASTAS_DE_MODULOS (core/estaticos.py)")
+
+    def test_mudou_um_modulo_muda_a_versao_da_pasta(self):
+        pasta = self.pasta / "modulos"
+        pasta.mkdir()
+        (pasta / "tela.js").write_text('import { conta } from "./conta.js";', encoding="utf-8")
+        (pasta / "conta.js").write_text("export const conta = 24;", encoding="utf-8")
+        antes = estaticos.versao_dos_modulos(pasta)
+        # a versão escrita dentro do módulo não entra na conta: coletar de novo não muda o endereço
+        (pasta / "tela.js").write_text(f'import {{ conta }} from "./conta.js?v={antes}";', encoding="utf-8")
+        self.assertEqual(estaticos.versao_dos_modulos(pasta), antes)
+        (pasta / "conta.js").write_text("export const conta = 30;", encoding="utf-8")
+        self.assertNotEqual(estaticos.versao_dos_modulos(pasta), antes)
+        # o que mora na pasta de cima e é importado daqui também conta
+        (self.pasta / "peca.js").write_text("export const peca = 1;", encoding="utf-8")
+        (pasta / "outra.js").write_text('import { peca } from "../peca.js";', encoding="utf-8")
+        com_a_peca = estaticos.versao_dos_modulos(pasta)
+        (self.pasta / "peca.js").write_text("export const peca = 2;", encoding="utf-8")
+        self.assertNotEqual(estaticos.versao_dos_modulos(pasta), com_a_peca)
+
     def test_o_que_veio_de_fora_fica_byte_a_byte(self):
         """three.js e Bootstrap já chegam minificados, com a licença: não se mexe."""
         for caminho in (BIBLIOTECA, BIBLIOTECA_DO_PAINEL):

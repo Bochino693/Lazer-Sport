@@ -40,6 +40,7 @@ Em desenvolvimento e nos testes (`lazer/settings_test.py`) o storage é o
 padrão do Django, e o `runserver` continua servindo o fonte legível.
 """
 
+import hashlib
 import os
 import re
 from pathlib import Path
@@ -68,6 +69,47 @@ _SOURCE_MAPPING_URL = re.compile(
     r"|/\*[#@][ \t]*sourceMappingURL=[\s\S]*?\*/",
     re.MULTILINE,
 )
+
+
+#: As pastas em que um módulo importa o outro pelo nome (`from "./motor.js"`).
+#: Todo JS da casa vai ao ar como `immutable`: o navegador guarda e não
+#: pergunta mais. Isso só é certo com a versão no endereço, e o `{% estatico %}`
+#: só alcança o arquivo que a página pede: os de dentro iam sem versão, e quem
+#: já tinha aberto a tela ficava com o programa velho depois de uma correção
+#: (aconteceu com o corte dos tubos do Arquiteto 3D, LEIA-ME-V10, seção 192).
+#: A pasta inteira tem uma versão só: mudou um módulo, muda o endereço de todos.
+PASTAS_DE_MODULOS = ("interno/arquiteto/",)
+
+SUFIXOS_DE_PROGRAMA = (".js", ".py", ".bat", ".command", ".txt")
+
+# "./motor.js" ou "../montar3d-pecas.js" entre aspas: o import, o import() e o new URL() do worker.
+_MODULO_VIZINHO = re.compile(r"""(["'])(\.\.?/[\w-]+\.js)(?:\?v=\w+)?\1""")
+
+
+def pasta_de_modulos(caminho):
+    """A pasta de módulos em que este `.js` está ("" quando não está em nenhuma)."""
+    caminho = caminho.replace("\\", "/")
+    for pasta in PASTAS_DE_MODULOS:
+        if caminho.startswith(pasta) and caminho.endswith(".js") and "/" not in caminho[len(pasta):]:
+            return pasta
+    return ""
+
+
+def versao_dos_modulos(pasta_no_disco):
+    """A impressão digital de todos os módulos da pasta juntos, dos que eles buscam na pasta de cima e dos
+    programas que eles baixam (o do Blender)."""
+    conta, de_cima = hashlib.sha256(), set()
+    for arquivo in sorted(a for a in Path(pasta_no_disco).rglob("*") if a.suffix in SUFIXOS_DE_PROGRAMA):
+        texto = arquivo.read_text(encoding="utf-8", errors="replace")
+        if arquivo.suffix == ".js":
+            de_cima.update(m[2] for m in _MODULO_VIZINHO.finditer(texto) if m[2].startswith("../"))
+            texto = _MODULO_VIZINHO.sub(r"\2", texto)
+        conta.update(f"{arquivo.name}\n{texto}\n".encode("utf-8"))
+    for nome in sorted(de_cima):
+        vizinho = Path(pasta_no_disco) / nome
+        if vizinho.is_file():
+            conta.update(nome.encode("utf-8") + vizinho.read_bytes())
+    return conta.hexdigest()[:10]
 
 
 def e_protegido(caminho):
@@ -131,6 +173,7 @@ class EstaticosProtegidosStorage(CompressedStaticFilesStorage):
             para_comprimir[nome] = origem
 
         self._apagar_mapas_antigos()
+        self._versionar_modulos()
 
         # O compressor do WhiteNoise lê o que está no disco agora: o .gz e
         # o .br nascem do minificado.
@@ -140,6 +183,19 @@ class EstaticosProtegidosStorage(CompressedStaticFilesStorage):
         arquivo = Path(self.path(nome))
         fonte = arquivo.read_text(encoding="utf-8")
         arquivo.write_text(minificar(fonte), encoding="utf-8")
+
+    def _versionar_modulos(self):
+        """`"./motor.js"` vira `"./motor.js?v=..."` dentro de cada módulo da pasta."""
+        for pasta in PASTAS_DE_MODULOS:
+            disco = Path(self.path(pasta))
+            if not disco.is_dir():
+                continue
+            versao = versao_dos_modulos(disco)
+            for arquivo in disco.glob("*.js"):
+                texto = arquivo.read_text(encoding="utf-8")
+                novo = _MODULO_VIZINHO.sub(rf"\1\2?v={versao}\1", texto)
+                if novo != texto:
+                    arquivo.write_text(novo, encoding="utf-8")
 
     def _apagar_mapas_antigos(self):
         """Mapas de coletas anteriores (e o .gz/.br deles) também somem.

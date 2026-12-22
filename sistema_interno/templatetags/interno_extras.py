@@ -131,6 +131,8 @@ from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.templatetags.static import static
 
+from core.estaticos import SUFIXOS_DE_PROGRAMA, pasta_de_modulos, versao_dos_modulos
+
 #: Hash por caminho. Em produção os arquivos não mudam enquanto o
 #: processo vive, então calcular uma vez é o certo -- e ler o CSS inteiro
 #: a cada requisição de página seria caro à toa.
@@ -175,6 +177,14 @@ def _impressao_digital(caminho):
     # Em desenvolvimento o arquivo muda debaixo do processo, então a
     # chave carrega o mtime: salvar o CSS e recarregar precisa bastar.
     chave = (caminho, arquivo.stat().st_mtime_ns) if settings.DEBUG else caminho
+    if pasta_de_modulos(caminho):
+        # O módulo carrega os vizinhos pelo nome: a versão é a da pasta toda,
+        # senão a correção num deles não chega a quem já abriu a tela.
+        if settings.DEBUG:
+            chave = (caminho, max(a.stat().st_mtime_ns for a in arquivo.parent.rglob("*") if a.suffix in SUFIXOS_DE_PROGRAMA))
+        if chave not in _IMPRESSOES:
+            _IMPRESSOES[chave] = versao_dos_modulos(arquivo.parent)
+        return _IMPRESSOES[chave]
     if chave not in _IMPRESSOES:
         _IMPRESSOES[chave] = hashlib.sha256(
             arquivo.read_bytes()

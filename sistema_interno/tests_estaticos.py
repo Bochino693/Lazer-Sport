@@ -122,6 +122,16 @@ class VersaoDoEstaticoTests(SimpleTestCase):
             versao, estatico("interno/painel.js").split("?v=")[1],
         )
 
+    def test_as_telas_do_arquiteto_andam_com_a_pasta_toda(self):
+        """Mudou um módulo de dentro, a tela pede tudo de novo: a versão é a da pasta."""
+        from sistema_interno.templatetags.interno_extras import estatico
+
+        versoes = {
+            estatico(f"interno/arquiteto/{tela}.js").split("?v=")[1]
+            for tela in ("arquiteto", "cliente", "fabrica", "lista", "execucao")
+        }
+        self.assertEqual(len(versoes), 1)
+
     def test_estatico_que_nao_existe_nao_derruba_a_pagina(self):
         """Sem versão o navegador ainda carrega; sem página, ninguém trabalha."""
         from sistema_interno.templatetags.interno_extras import estatico
