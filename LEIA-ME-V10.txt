@@ -16435,6 +16435,9 @@ faz duas coisas:
     aplicativo abrir sozinho com "Sobrepor a outros apps" permitido: a
     página dele é aberta uma vez, logo depois da ativação. É permitir e
     apertar VOLTAR.
+  * A PÁGINA SÓ ABRE COM ALGUÉM NA FRENTE DA MÁQUINA. Nunca com o
+    aparelho acabando de ligar, nem se o jogo já é a tela inicial (o
+    quiosque), que abre sem precisar dela.
   * NADA PERGUNTADO ANTES DO SERIAL. Com a tela da ativação aberta, a
     câmera, o Arduino no USB e a tela inicial ficam esperando. As
     perguntas vêm depois do serial certo, com o jogo já na frente.
