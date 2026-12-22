@@ -16493,7 +16493,12 @@ COMO FOI PROVADO. Tudo no Actions do Gerador, com o código real dos jogos.
     serial e sem criptografia). 88 gerações, 88 certas. Os nove EXE foram
     abertos nos quatro jeitos: com serial pedem uma vez e, abertos de
     novo, vão direto ao jogo; sem serial abrem direto.
-  * ABRIR NO ANDROID 14 (51125171981). Em andamento.
+  * ABRIR NO ANDROID 14 (51135973453 e, já com a última correção, os três
+    jogos que pedem permissão em 51144637817). O APK final dos 13 jogos,
+    com serial, sem serial e sem criptografia: pede o serial uma vez,
+    joga, abre de novo direto e, com o aparelho religado, abre sozinho e
+    fica na frente. No APK sem serial o robô nega a permissão: nada cobre
+    o jogo ao ligar e, aberto à mão, o Android volta a perguntar.
   * LIGAR O APARELHO (51135978806 e, para o Speed Kids, em que o emulador
     caiu no meio, 51142249329). Os 13 jogos de Android no 7.1 e no 11:
     nada perguntado na tela do serial, as perguntas depois dele, o
