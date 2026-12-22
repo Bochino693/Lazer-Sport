@@ -16326,3 +16326,62 @@ que o teste lia). Só o teste mudou; o Gerador não.
 TESTES. Gerador: 714 testes, no Linux e no Windows (test_diagramas
 TestCodigo, test_nucleo_diagramas, test_servidor, test_janela,
 test_conteudo_do_exe, test_atualizar).
+
+
+191. GERADOR 2.1.9: O GERAR TERMINA E O APK LEVA AS PEÇAS DO ARDUINO
+==========================================================================
+
+O PEDIDO DO DONO (22/12/2026). "este gerador ainda nao funciona, não é
+possivel gravar nenhum jogo, so fica pensando infinitamente, se for
+assim nao serve de nada, reveja tudo e faça realmente gerar os apks o
+exe wndopws corretamrnte."
+
+COMO FOI PROCURADO. O .exe 2.1.8 publicado foi aberto num Windows limpo
+(Actions do Gerador) e um robô clicou em GERAR para as 22 versões do
+catálogo, com o código real de cada jogo (execução 51048170976). Saíram
+17. As outras cinco:
+  * STRIKE KIDS (APK E EXE): ainda "pensando" depois de 32 minutos, sem
+    nada mudar na tela. É a reclamação do dono, reproduzida.
+  * SUPER BOXING, SWISH ARENA E CRAQUE DE BOTÃO: o Godot recusava.
+
+AS CAUSAS, E O QUE MUDOU.
+  * ESPERA CALADA. O GERAR esperava, sem dizer nada, o download
+    automático de OUTRO jogo terminar. Agora o jogo pedido passa na
+    frente, e download que para de receber é refeito.
+  * CONVERSÃO SEM FIM. As imagens do Strike Kids eram convertidas para o
+    formato da TV Box na qualidade máxima, a mais lenta, sem avanço na
+    tela. Agora a qualidade é a que não muda o que se vê, o avanço
+    aparece, o EXE não converte o que só a TV Box usa, e montagem
+    interrompida só refaz o que falta (antes ela era dada como pronta e
+    o jogo saía sem imagens).
+  * PRESET RECUSADO. O preset dos três jogos pede uma exportação que o
+    Godot não faz por linha de comando. O Gerador arruma o preset na
+    hora de montar; o repositório do jogo não é tocado.
+  * PROGRAMA TRAVADO. Sem escrever nada e sem usar o processador por 6
+    minutos, ele é fechado e a tela diz o motivo. Caixa de aviso do
+    Windows aberta por trás é fechada, e o texto dela vai para a tela.
+  * A TELA CONTA. Mostra a última linha do trabalho, os MB que já
+    chegaram e há quanto tempo foi a última novidade.
+
+AS PEÇAS ANDROID (nova descoberta, mais séria que a demora). Os jogos
+que falam com o Arduino pelo USB ou com a câmera trazem código Android
+próprio. O APK do Gerador saía SEM ele: abria, mas a máquina não
+conversava com a placa. Agora entra tudo sozinho:
+  * SUPER BOXING: Arduino pelo USB, câmera USB, ligar com o aparelho e
+    tela cheia. SWISH ARENA: Arduino pelo USB e tela cheia.
+  * SLAM ARENA, STRIKE KIDS E DRAGON BOWLING: as peças prontas que o
+    jogo guarda em android/modelo_android.
+  * LAZER SHOT: a câmera e a seta do mouse escondida.
+  * GOL FLASH ARENA: Arduino pelo USB (addon do Godot 4).
+A conferência do fim passou a exigir as peças: APK sem elas não é
+entregue. Quem gerou APK destes sete jogos na 2.1.8 ou antes deve gerar
+de novo.
+
+O MOTOR 3.6 PASSOU A SER O 3.6.3, o mesmo dos roteiros de APK dos jogos
+(as peças prontas foram feitas para ele).
+
+NO SITE. Nada muda no programa do site. gerador_apk/ é o espelho do
+Gerador 2.1.9.
+
+COMO FOI PROVADO. RASCUNHO: a rodada final ainda não terminou; esta parte
+será completada antes de publicar.
