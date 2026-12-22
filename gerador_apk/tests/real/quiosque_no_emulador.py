@@ -712,8 +712,14 @@ def provar_um(apk: Path, pacote: str, provas: Path, rotulo: str, titulo: str = "
         limpo = any("saindo sem desmontar o motor" in linha for linha in desde_a_marca(f"passo7b-{espera}"))
         log(f"   {espera} s depois de abrir: " + ("a tela foi fechada e o jogo saiu limpo" if limpo
                                                  else "a tela não chegou a ser fechada"))
-        conferir(a.jogo_na_frente() and a.pid(), f"fechado {espera} s depois de abrir, o jogo volta sozinho",
-                 f"na frente: {a.na_frente()}")
+        voltou = conferir(a.jogo_na_frente() and a.pid(), f"fechado {espera} s depois de abrir, o jogo volta sozinho",
+                          f"na frente: {a.na_frente()}")
+        if not voltou:      # (raro: uma vez em oito no 7.1, com a tela de reserva do Android na frente)
+            log("   o que o Android escreveu:")
+            for linha in [x for x in desde_a_marca(f"passo7b-{espera}") if re.search(
+                    r"ActivityManager|boot_progress|FATAL|SystemServer|Watchdog|has died|referred|user_|FallbackHome|"
+                    r"Quiosque|Zygote|surfaceflinger|DEBUG", x)][:160]:
+                log("      : " + linha[:230])
         sem_queda(f"fechado {espera} s depois de abrir")
         conferir("kids.Inicio" in a.tela_inicial_escolhida(), "…e o Android continua com o jogo como tela inicial",
                  a.tela_inicial_escolhida())
@@ -1217,18 +1223,31 @@ def finais(args) -> int:
 
         def ver_o_jogo(segundos, quando) -> bool:
             """O jogo fica na tela esse tempo todo, sem a trava e sem cair."""
-            fim, viu_a_trava, foto = time.monotonic() + segundos, 0.0, None
-            while time.monotonic() < fim:
+            comeco = time.monotonic()
+            fim, viu_a_trava, foto, vazias = comeco + segundos, 0.0, None, []
+            while time.monotonic() < fim or (vazias and vazias[-1] == "agora" and time.monotonic() < fim + 45):
+                # (uma foto pode cair bem na passagem de uma tela para outra: aí olha mais um pouco, e conta quanto durou)
                 foto = tela() or foto
+                vazias = [x for x in vazias if x != "agora"]
+                if foto is not None and tela_da_trava.cores(foto) <= 20:
+                    vazias += [f"{time.monotonic() - comeco:.0f} s", "agora"]
                 if foto is not None and tela_da_trava.na_trava(foto):
                     viu_a_trava = tela_da_trava.parte_da_trava(foto)
                     break
                 time.sleep(4)
             log(f"   {quando}: na frente {a.na_frente()}; foto: {a.foto(nome + '-' + quando.split()[0])}")
+            if vazias:
+                log(f"   {quando}, tela vazia aos: {', '.join(x for x in vazias if x != 'agora')}")
             certo = conferir(not viu_a_trava, f"{quando}, a tela do serial não aparece", f"{viu_a_trava:.0%} da tela")
             certo &= conferir(not a.mostrar_quedas(quando), f"{quando}, o jogo não caiu")
             certo &= conferir(a.pid(), f"{quando}, o jogo continua aberto")
-            certo &= conferir(foto is not None and tela_da_trava.cores(foto) > 20, f"{quando}, o jogo está desenhando")
+            if not conferir(foto is not None and tela_da_trava.cores(foto) > 20, f"{quando}, o jogo está desenhando"):
+                certo = False
+                log("   o que o Android escreveu:")
+                for linha in [x for x in adb("logcat", "-d", "-v", "time", tempo=180).splitlines() if re.search(
+                        r"godot|EGL|OpenGLRenderer|gralloc|ColorBuffer|TelaCheia|DragonBowling|ActivityTaskManager.*Displayed|"
+                        r"ActivityTaskManager.*START", x, re.I)][-70:]:
+                    log("      : " + linha[:230])
             return certo
 
         if serial:

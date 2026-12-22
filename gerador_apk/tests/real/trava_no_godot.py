@@ -6,6 +6,12 @@ O jogo de mentira faz o que os jogos da casa fazem: gira a tela inteira para a T
 nunca pausa e "come" a tecla 5 (crédito), e desenha na camada 9999. O robô digita o serial tecla por tecla,
 como um teclado, e confere: o serial chega inteiro ao campo, o quadro fica todo dentro da tela (com e sem o
 teclado do Android aberto), o jogo só anda depois do serial, e o que a trava parou volta a andar.
+
+A janela que muda de tamanho (a de Windows abre e só depois vira tela cheia) não pode mostrar o jogo em volta
+da ativação, nem por um quadro: o robô olha as bordas da tela em cada quadro depois da mudança.
+
+Tela limpa: depois do serial, e em toda abertura seguinte, na tela só fica o que o jogo desenha. Nada da
+trava, nem um aviso, nem um número: quem confere são as cores da própria tela.
 """
 from __future__ import annotations
 
@@ -70,9 +76,55 @@ func dentro(controle, area):
 	return area.grow(1).encloses(controle.get_global_rect())
 func foto(nome):
 	@FOTO@
+func cores():
+	# as cores que estão na tela (o jogo de mentira só desenha duas: o fundo e a faixa roxa)
+	var i = @IMAGEM@
+	var achadas = {}
+	for y in range(0, int(i.get_size().y), 4):
+		for x in range(0, int(i.get_size().x), 4):
+			achadas[i.get_pixel(x, y).to_html(false)] = true
+	return achadas.size()
+func do_jogo(cor):
+	# as duas cores do jogo de mentira: a faixa roxa e o fundo dele
+	for c in [Color(0.6, 0, 0.6), Color(0.3, 0.3, 0.3)]:
+		if abs(cor.r - c.r) + abs(cor.g - c.g) + abs(cor.b - c.b) < 0.03:
+			return 1
+	return 0
+func bordas_do_jogo():
+	# quantos pontos das bordas da tela são do jogo
+	var i = @IMAGEM@
+	var w = int(i.get_size().x)
+	var h = int(i.get_size().y)
+	var fora = 0
+	for x in range(0, w, 4):
+		fora += do_jogo(i.get_pixel(x, 0)) + do_jogo(i.get_pixel(x, h - 1))
+	for y in range(0, h, 4):
+		fora += do_jogo(i.get_pixel(0, y)) + do_jogo(i.get_pixel(w - 1, y))
+	return fora
+func a_mostra(no):
+	# as partes da trava que estão sendo desenhadas
+	var quantas = 1 if no is CanvasItem and no.is_visible_in_tree() else 0
+	for filho in no.get_children():
+		quantas += a_mostra(filho)
+	return quantas
+func tela_limpa(quando):
+	dizer(a_mostra(trava) == 0 and cores() == 2, quando + " a tela é só do jogo (" + str(a_mostra(trava)) + " partes da trava, " + str(cores()) + " cores)")
+func reabrir():
+	# aberto de novo: a ativação não pode aparecer nem por um instante
+	var piscou = 0
+	for _n in range(40):
+		piscou += a_mostra(trava)
+		@ESPERA@(0.02)
+	dizer(piscou == 0 and not get_tree().paused, "aberto de novo, a ativação não aparece nem por um instante")
+	tela_limpa("aberto de novo,")
+	print("LSTRAVA FIM")
+	get_tree().quit()
 func andar():
 	trava = get_node("/root/Licenca")
 	jogo = get_node("/root/Jogo")
+	if OS.get_environment("LSVEZ") == "2":
+		reabrir()
+		return
 	@ESPERA@(1.0)
 	var parado = jogo.quadros
 	var toda = trava._area_da_tela(0.0)
@@ -80,7 +132,15 @@ func andar():
 	dizer(toda.size == (Vector2(720, 1280) if @GIRO@ else Vector2(1280, 720)), "a trava usa a tela como o jogo a desenha: " + str(toda))
 	for c in [trava._titulo, trava._msg, trava._linha, trava._botao]:
 		dizer(c.visible and dentro(c, toda), "dentro da tela: " + str(c.get_global_rect()))
-	dizer(trava._fundo.get_global_rect().is_equal_approx(toda), "o fundo cobre a tela toda")
+	dizer(trava._fundo.get_global_rect().encloses(toda), "o fundo cobre a tela toda")
+	for tamanho in [Vector2(800, 450), Vector2(1280, 720)]:
+		@JANELA@
+		var vazou = 0
+		for _n in range(8):
+			@QUADRO@
+			vazou = max(vazou, bordas_do_jogo())
+		dizer(vazou == 0, "a tela mudou para " + str(tamanho) + " e o jogo não apareceu em volta da ativação (" + str(vazou) + " pontos)")
+		@ESPERA@(0.3)
 	foto("aberta")
 	trava.teclado_falso = 400
 	@ESPERA@(0.5)
@@ -112,6 +172,7 @@ func andar():
 	trava._ao_ativar()
 	@ESPERA@(0.5)
 	dizer(not get_tree().paused and jogo.quadros > parado, "com o serial o jogo anda")
+	tela_limpa("depois do serial,")
 	teclar("5")
 	@ESPERA@(0.2)
 	dizer(jogo.creditos == 1, "a tecla 5 voltou a ser do jogo")
@@ -134,6 +195,11 @@ def provar(godot: str, motor: str, giro: bool, fotos: Path | None) -> list:
         trocas["@FOTO@"] = f'get_tree().root.get_texture().get_image().save_png("{fotos}/{rotulo}-" + nome + ".png")'
     else:
         trocas["@FOTO@"] = "pass"
+
+    trocas["@JANELA@"] = "OS.window_size = tamanho" if g3 else "get_tree().root.size = Vector2i(tamanho)"
+    trocas["@QUADRO@"] = ('yield(VisualServer, "frame_post_draw")' if g3 else "await RenderingServer.frame_post_draw")
+    trocas["@IMAGEM@"] = ("get_tree().root.get_texture().get_data()\n\ti.lock()" if g3
+                          else "get_tree().root.get_texture().get_image()")
 
     def pronto(texto: str) -> str:
         for de, para in trocas.items():
@@ -167,14 +233,16 @@ def provar(godot: str, motor: str, giro: bool, fotos: Path | None) -> list:
         comando = [godot, "--path", pasta, "--audio-driver", "Dummy"]
         if not os.environ.get("DISPLAY") and sys.platform.startswith("linux"):
             comando = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", *comando]
-        saida = subprocess.run(comando, capture_output=True, timeout=50, stdin=subprocess.DEVNULL,
-                               env={**os.environ, "HOME": pasta, "XDG_DATA_HOME": pasta + "/dados"})
-        linhas = (saida.stdout + saida.stderr).decode("utf-8", "replace").splitlines()
+        linhas = []
+        for vez in ("1", "2"):      # na 2ª a máquina já está ativada
+            saida = subprocess.run(comando, capture_output=True, timeout=50, stdin=subprocess.DEVNULL,
+                                   env={**os.environ, "HOME": pasta, "XDG_DATA_HOME": pasta + "/dados", "LSVEZ": vez})
+            linhas += (saida.stdout + saida.stderr).decode("utf-8", "replace").splitlines()
     ditas = [linha for linha in linhas if linha.startswith("LSTRAVA ")]
     for linha in ditas:
         print(f"   {rotulo}: {linha[8:]}")
     ruins = [linha for linha in ditas if " FALHOU " in linha]
-    if "LSTRAVA FIM" not in ditas:
+    if ditas.count("LSTRAVA FIM") != 2:
         ruins.append("o roteiro não chegou ao fim")
         print("\n".join(linhas[-25:]))
     ruins += [linha for linha in linhas if "SCRIPT ERROR" in linha]

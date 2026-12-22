@@ -16398,7 +16398,7 @@ entregue. Quem gerou APK destes sete jogos na 2.1.8 ou antes deve gerar
 de novo.
 
 A TELA DO SERIAL (achado digitando o serial num Android, como o
-operador). Cinco defeitos na trava padrão, que vai em todos os jogos:
+operador). Seis defeitos na trava padrão, que vai em todos os jogos:
   * O JOGO PEGAVA AS TECLAS. Partes que "nunca pausam" seguiam vivas
     atrás da trava. No Dragon Bowling o 5 virava crédito e sumia do
     campo: serial certo dava "Serial errado", e cinco erros bloqueiam a
@@ -16414,6 +16414,15 @@ operador). Cinco defeitos na trava padrão, que vai em todos os jogos:
   * ANDROID 7 A 10. Em tela inteira eles não dizem a altura do teclado.
     Agora, sem essa medida, o quadro fica na parte da tela que nenhum
     teclado cobre.
+  * O JOGO EM VOLTA DA ATIVAÇÃO. A janela do Windows abre pequena e vira
+    tela cheia: por um instante o jogo aparecia numa faixa embaixo
+    (visto no Moto Jet Kids). Agora o fundo da trava passa das bordas.
+
+TELA LIMPA (pedido do dono: "nao quero poluição visual durante os jogos,
+eles devem, ser limpos e livres, so vao pedir o ativador"). O Gerador só
+mostra a tela de ATIVAÇÃO, uma vez. Depois do serial a trava some
+inteira: nem aviso, nem número, nem marca. Aberto de novo, o jogo vai
+direto. Textos como "DEMONSTRAÇÃO" e "MODO LIVRE" são do próprio jogo.
 
 O QUIOSQUE AO LIGAR A TV BOX. O Android às vezes fecha a tela do jogo no
 meio da abertura e abre de novo. O Godot caía nessa hora, e o Android
