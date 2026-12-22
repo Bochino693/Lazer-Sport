@@ -124,20 +124,19 @@ def para_emulador(apk: Path, modelo: Path, destino: Path, onde: dict, fer, senha
 
 SONDA = """extends Node
 # So na prova: conta no registro do Android se o jogo esta andando (nao vai em jogo nenhum de verdade).
+# (fala por um relogio da arvore, que anda com o jogo pausado: a trava para todas as partes do jogo)
 var quadros = 0
-var tempo = 0.0
 
 func _ready():
-	set("pause_mode", 2)
-	set("process_mode", 3)
+	contar()
 
-func _process(delta):
+func _process(_delta):
 	quadros += 1
-	tempo += delta
-	if tempo >= 3.0:
-		var cena = get_tree().current_scene
-		print("LSSONDA quadros=", quadros, " parado=", get_tree().paused, " cena=", cena.name if cena != null else "nenhuma")
-		tempo = 0.0
+
+func contar():
+	var cena = get_tree().current_scene
+	print("LSSONDA quadros=", quadros, " parado=", get_tree().paused, " cena=", cena.name if cena != null else "nenhuma")
+	get_tree().create_timer(3.0).connect("timeout", @CONTAR@)
 """
 
 
@@ -160,7 +159,8 @@ def por_a_sonda(fonte: Path, pasta: str) -> None:
         if projeto:
             raise SystemExit(f"FALHOU: não achei {projeto} no código do jogo para pôr a sonda")
         base = "/".join(p for p in (entrada.namelist()[0].split("/")[0], pasta.strip("/")) if p)
-        saida.writestr(f"{base}/ls_sonda.gd", SONDA)
+        godot3 = "config_version=4" in texto
+        saida.writestr(f"{base}/ls_sonda.gd", SONDA.replace("@CONTAR@", 'self, "contar"' if godot3 else "contar"))
     os.replace(novo, fonte)
 
 
@@ -314,6 +314,21 @@ def adb(*args, tempo: int = 60, cru: bool = False):
     return (feito.stdout + feito.stderr).decode("utf-8", "replace").replace("\r", "").strip()
 
 
+def instalar(apk, *opcoes) -> str:
+    """Instala o APK. No emulador antigo a ligação às vezes cai no meio ("device offline"): religa e tenta de novo."""
+    for vez in range(4):
+        disse = adb("install", "-r", *opcoes, apk, tempo=100)
+        if "sem resposta" not in disse and "offline" not in disse and "not found" not in disse:
+            break
+        log(f"   (a ligação com o emulador caiu na instalação; religando, {vez + 1}ª vez)")
+        adb("kill-server", tempo=20)
+        adb("start-server", tempo=20)
+        adb("reconnect", "offline", tempo=20)
+        adb("wait-for-device", tempo=90)
+        time.sleep(5)
+    return disse
+
+
 def sh(*args, tempo: int = 60) -> str:
     return adb("shell", *args, tempo=tempo)
 
@@ -329,11 +344,12 @@ def esperar(condicao, segundos: float, passo: float = 3.0):
 
 
 class Aparelho:
+    _quedas_vistas: set = set()     # de todos os APKs: a queda de um não pode ser contada no seguinte
+
     def __init__(self, pacote: str, provas: Path):
         self.pacote = pacote
         self.provas = provas
         self.inicio = f"{pacote}/{TELA_DE_INICIO}"
-        self._quedas_vistas = set()
         self.foto_no_log = False
         # Android TV: pelas características de fábrica ou pela marca "leanback" (o emulador de TV só tem a marca)
         self.de_tv = ("tv" in sh("getprop", "ro.build.characteristics")
@@ -538,7 +554,7 @@ def provar_um(apk: Path, pacote: str, provas: Path, rotulo: str, titulo: str = "
     log(f"--- {rotulo}: {apk.name} ({apk.stat().st_size / 1e6:.1f} MB)")
     adb("uninstall", pacote)
     adb("logcat", "-c")
-    instalou = adb("install", "-r", apk, tempo=420)
+    instalou = instalar(apk)
     if not conferir("Success" in instalou, "o APK instala", instalou[-300:]):
         return defeitos, limites
 
@@ -786,14 +802,26 @@ def motores_do_apk(apk: Path) -> list:
         return sorted({nome.split("/")[1] for nome in z.namelist() if nome.startswith("lib/") and nome.count("/") == 2})
 
 
-def limite_do_tradutor(linhas: list) -> str:
+# Instruções do conjunto BÁSICO do ARM de 64 bits (todo aparelho tem) que o tradutor do emulador do Android 11
+# não conhece: (máscara, valor, nome). O tradutor deixa a instrução em que parou no registrador r12.
+BASICAS_SEM_TRADUCAO = ((0xFFFFFC00, 0x5EA1B800, "fcvtzs s,s: converter número quebrado em inteiro"),)
+
+
+def limite_do_tradutor(linhas: list, rodou: bool = False) -> str:
     """O jogo caiu DENTRO do tradutor de ARM do emulador? (devolve a explicação; "" se não foi isso)
 
     O emulador é um PC: ele traduz o motor de ARM instrução por instrução, e o tradutor das imagens
     mais antigas não conhece todas (o do Android 11 para no motor de 64 bits do Godot 4, na parte de
     vídeo, antes de qualquer código do jogo). Aparelho de verdade não tem tradutor.
+    Com o jogo já rodando (`rodou`), só vale se a instrução for uma das BASICAS_SEM_TRADUCAO.
     """
     texto = "\n".join(linhas)
+    if rodou:
+        paradas = {int(p, 16) for p in re.findall(r"\br12 ([0-9a-f]{16})\b", texto)}
+        nomes = {nome for p in paradas for mascara, valor, nome in BASICAS_SEM_TRADUCAO if p & mascara == valor}
+        if not nomes or len(paradas) > 1 or "libndk_translation.so" not in texto:
+            return ""
+        return f"o tradutor de ARM deste emulador não conhece uma instrução básica do ARM ({nomes.pop()})"
     if re.search(r"Fatal signal 4 \(SIGILL\)", texto) and re.search(r"libndk_translation\.so|libhoudini", texto):
         return ("o tradutor de ARM deste emulador não conhece uma instrução do motor "
                 "(SIGILL dentro do tradutor, antes de o jogo rodar)")
@@ -893,7 +921,7 @@ def abrir_um(apk: Path, ficha: dict, provas: Path, rotulo: str, abi: str) -> tup
     log(f"--- {rotulo}: {apk.name} ({apk.stat().st_size / 1e6:.1f} MB), motor de {abi}")
     adb("uninstall", pacote)
     adb("logcat", "-c")
-    instalou = adb("install", "-r", "--abi", abi, apk, tempo=420)
+    instalou = instalar(apk, "--abi", abi)
     if not conferir("Success" in instalou, f"o APK instala para rodar o motor de {abi}", instalou[-300:]):
         return defeitos, ""
     usado = re.search(r"primaryCpuAbi=(\S+)", sh("dumpsys", "package", pacote))
@@ -902,7 +930,7 @@ def abrir_um(apk: Path, ficha: dict, provas: Path, rotulo: str, abi: str) -> tup
     time.sleep(ASSENTAR_DEPOIS_DE_INSTALAR)
     viu, pid, girou = abrir_e_esperar(a, marca, rotulo)
     caiu = a.mostrar_quedas("ao abrir")
-    limite = limite_do_tradutor(desde_a_marca(rotulo)) if caiu and not viu else ""
+    limite = limite_do_tradutor(desde_a_marca(rotulo), rodou=bool(viu)) if caiu else ""
     if limite:
         log(f"   LIMITE DO EMULADOR: {limite}. Aqui este motor não foi provado (nem reprovado).")
     else:
@@ -949,7 +977,7 @@ def experimento_da_abertura(apk: Path, ficha: dict, provas: Path, abi: str, nome
         for vez in range(1, vezes + 1):
             if instalar_antes:
                 adb("uninstall", pacote)
-                adb("install", "-r", "--abi", abi, apk, tempo=420)
+                instalar(apk, "--abi", abi)
             else:
                 a.fechar_a_forca()
                 time.sleep(3)
@@ -964,7 +992,7 @@ def experimento_da_abertura(apk: Path, ficha: dict, provas: Path, abi: str, nome
         log(f"    {titulo}: {vezes} aberturas, {fecharam} fecharam (a tela girou em {giros})")
 
     adb("uninstall", pacote)
-    adb("install", "-r", "--abi", abi, apk, tempo=420)
+    instalar(apk, "--abi", abi)
     time.sleep(ASSENTAR_DEPOIS_DE_INSTALAR)
     log(f"    tela solta: {'x'.join(str(n) for n in prender_a_tela(False))} com a lista de aplicativos na frente")
     rodada("solta", "tela SOLTA (gira ao abrir), jogo já instalado", 4, instalar_antes=False)
@@ -1023,6 +1051,11 @@ def criptografados(args) -> int:
     prender_a_tela(False)
     for ficha_do_jogo in sorted(pasta.rglob("jogo.json")):
         log(f"=== O roteiro do quiosque com o jogo criptografado ({ficha_do_jogo.parent.name})")
+        parou = [limite for rotulo, limite in limites if "godot-3" in rotulo and "instrução básica" in limite]
+        if parou:       # (o jogo do quiosque é do mesmo motor: cairia no tradutor a cada abertura)
+            limites.append((f"quiosque-{ficha_do_jogo.parent.name}", parou[0]))
+            log(f"   LIMITE DO EMULADOR: {parou[0]}. Este roteiro é provado no Android 14 e no trabalho “Quiosque”.")
+            continue
         codigo = provar(argparse.Namespace(pasta=str(ficha_do_jogo.parent), saida=str(provas)))
         resultados.append((f"quiosque-{ficha_do_jogo.parent.name}",
                            [] if codigo == 0 else ["o roteiro do quiosque não passou (está contado acima)"]))
@@ -1073,7 +1106,7 @@ def pecas(args) -> int:
             defeitos.append(frase)
         return bool(certo)
 
-    instalou = adb("install", "-r", "-g", pasta / "jogo-emulador.apk", tempo=420)
+    instalou = instalar(pasta / "jogo-emulador.apk", "-g")
     if conferir("Success" in instalou, "o APK instala", instalou[-300:]):
         time.sleep(ASSENTAR_DEPOIS_DE_INSTALAR)
         a.marcar("pecas")
@@ -1113,10 +1146,18 @@ def pecas(args) -> int:
                 if not a.jogo_na_frente():
                     a.abrir_pela_lista()
                     time.sleep(6)
-            sh("input", "text", ficha["serial"])
-            time.sleep(2)
+            livre = lambda: sonda() and not sonda()[-1][1]
+            if vez == 0:
+                sh("input", "text", ficha["serial"])
+                time.sleep(2)
             a.tecla("ENTER")
-            if esperar(lambda: sonda() and not sonda()[-1][1], 20):
+            if esperar(livre, 8):
+                break
+            # com o teclado na tela (Android 7.1) o Enter do robô não chega ao jogo: toca no ✓ dele, como o operador
+            largura, altura = tela_agora()
+            log(f"   tocando no ✓ do teclado ({largura}x{altura})")
+            sh("input", "tap", int(largura * 0.95), int(altura * 0.95))
+            if esperar(livre, 12):
                 break
             log(f"   o serial não entrou ({vez + 1}ª vez): na frente {a.na_frente()}; foto: {a.foto(f'serial{vez}')}")
         liberou = sonda()

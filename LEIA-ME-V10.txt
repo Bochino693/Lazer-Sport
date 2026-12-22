@@ -16383,6 +16383,21 @@ A conferência do fim passou a exigir as peças: APK sem elas não é
 entregue. Quem gerou APK destes sete jogos na 2.1.8 ou antes deve gerar
 de novo.
 
+A TELA DO SERIAL (achado digitando o serial num Android, como o
+operador). Quatro defeitos na trava padrão, que vai em todos os jogos:
+  * O JOGO PEGAVA AS TECLAS. Partes que "nunca pausam" seguiam vivas
+    atrás da trava. No Dragon Bowling o 5 virava crédito e sumia do
+    campo: serial certo dava "Serial errado", e cinco erros bloqueiam a
+    máquina. Agora nada do jogo anda até o serial entrar, e depois tudo
+    volta ao que era.
+  * ATIVAÇÃO ESCONDIDA. No Gol Flash Arena a tela "carregando" do jogo
+    ficava na frente do quadro do serial: parecia jogo travado. Agora a
+    ativação fica por cima de qualquer tela do jogo.
+  * TELA EM PÉ. No jogo que gira a imagem para a TV em pé o quadro saía
+    cortado. Agora ele acompanha o giro.
+  * TECLADO POR CIMA. No Android de tela deitada o teclado cobria o
+    campo. Agora o quadro sobe para a parte livre.
+
 O MOTOR 3.6 PASSOU A SER O 3.6.3, o mesmo dos roteiros de APK dos jogos
 (as peças prontas foram feitas para ele).
 

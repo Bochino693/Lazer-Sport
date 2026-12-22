@@ -695,8 +695,24 @@ O log conta quanto cada etapa demorou. Use antes de publicar.
 **Peças Android num Android de verdade.** O alvo `pecas` do
 `validar-real.yml` monta os sete jogos que trazem peças, instala cada um em
 emuladores do Android 7.1 e 11, abre e confere no registro do Android que o
-Godot carregou cada peça e que o jogo ficou aberto. O emulador não tem
-Arduino nem câmera: a conversa com a placa só se prova no aparelho.
+Godot carregou cada peça. Depois confere que o jogo está **parado na trava**,
+digita o serial como o operador, e exige que o jogo destrave e ande. As fotos
+da tela saem no log (linhas `MINIATURA`). O emulador não tem Arduino nem
+câmera: a conversa com a placa só se prova no aparelho.
+
+**A tela de ativação.** Quatro defeitos vistos no Android, corrigidos na trava
+padrão (vale para todos os jogos):
+
+- partes do jogo que "nunca pausam" seguiam vivas atrás da trava e pegavam as
+  teclas do serial (no Dragon Bowling o 5 virava crédito: serial certo dava
+  errado, e errar demais bloqueia a máquina). Agora **nada do jogo anda** até o
+  serial entrar; depois tudo volta ao que era;
+- no Gol Flash Arena a tela de carregar do jogo ficava na frente da ativação;
+- no jogo que gira a tela para a TV em pé o quadro saía cortado;
+- o teclado do Android cobria o campo.
+
+`python3 tests/real/trava_no_godot.py <godot 3> <godot 4>` prova isso num Godot
+de verdade, com um jogo de mentira que atrapalha a trava de propósito.
 
 **Godot 3.6.** O motor da linha 3.6 é o **3.6.3** (o mesmo dos roteiros de
 APK dos jogos). Os `extras.zip` guardados nos jogos foram feitos para ele: o
