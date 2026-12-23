@@ -283,7 +283,7 @@ BLOCOS_DO_PARQUE = {
     "fosso": ("Piscina de espuma", 3, 1), "rampa": ("Pulo com trampolim inclinado", 3, 1), "pulo": ("Pulo da plataforma", 1, 1), "escalada": ("Escalada", 3, 2),
     "ninja": ("Ninja", 1, 2), "wipeout": ("Wipe Out", 2, 2), "cotonete": ("Luta de cotonete", 2, 1), "equilibrio": ("Equilíbrio", 2, 1), "radical": ("Radical", 2, 1),
     "escorrega": ("Escorregador com bolinhas", 3, 1), "tirolesa": ("Tirolesa", 3, 1), "paredao": ("Paredão de salto", 3, 1),
-    "obstaculo": ("Ponte de espuma", 1, 1), "tobespuma": ("Escorregador na espuma", 3, 1), "trapezio": ("Trapézio na espuma", 2, 1), "entrada": ("Entrada", 1, 1), "vao": ("Vão livre", 1, 1),
+    "obstaculo": ("Ponte de espuma", 1, 1), "tobespuma": ("Escorregador na espuma", 3, 1), "trapezio": ("Trapézio na espuma", 2, 1), "entrada": ("Escada de entrada", 1, 1), "vao": ("Vão livre", 1, 1),
 }
 #: Os blocos do mundo de bolinhas (mundo.js, `BLOCOS_DO_MUNDO`): módulos de 1 m.
 BLOCOS_DO_MUNDO = {

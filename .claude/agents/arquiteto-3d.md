@@ -87,6 +87,11 @@ montagem; o começo de cada arquivo diz o que ele faz.
 - Bloco novo entra em `BLOCOS_DO_MUNDO`, com `VIDA`, desenho 3D, desenho na
   axonometria, material (`materiais.js`), nome no repertório do servidor e no
   montador. Os testes cobram os nomes iguais dos dois lados.
+- Mexer numa peça de um brinquedo passa sempre por `mexer.js` (o plano) e
+  `partes.js` (os botões): 3D, mapa e montador usam a mesma conta. A escada do
+  parque nunca some, e Tirar tira só o que está escolhido (LEIA-ME, seção 211).
+- Os quatro simuladores kids são máquinas soltas. Lista nova de máquinas usa
+  `maquinasSoltas`, nunca `catalogo.itens` direto.
 - `POST` em JSON para algo que sumiu responde 409, não 404.
 - Arquivos do projeto ficam no cofre privado e só saem pelas views.
 

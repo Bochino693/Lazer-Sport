@@ -17829,7 +17829,7 @@ OS QUATRO SIMULADORES KIDS SÃO QUATRO MÁQUINAS SOLTAS. O dono pediu os quatro 
   Quarteto Kids não aparece mais em Pôr, em Trocar, no gerador, no pedido escrito, no
   montador nem para a IA (`maquinasSoltas`, em motor.js, e `ia._linhas_do_catalogo`). O item
   continua no catálogo só para os projetos, decks e links que já o têm. Nesses, o botão
-  "Separar as 4 máquinas" põe cada uma no lugar em que já estava (`separarMaquinas`).
+  "Separar" põe cada máquina no lugar em que já estava (`separarMaquinas`).
   Quando a loja cadastrar um produto "Quarteto Kids", ele é um item comum e aparece.
 
 Testes: tests_arquiteto_foto.py, tests_quarteto_kids.py e, por tests_arquiteto_js.py,
