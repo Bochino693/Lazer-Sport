@@ -16563,8 +16563,9 @@ O QUE NÃO FOI PROVADO.
   * O PC do dono: a velocidade dele e o antivírus que ele usa.
   * No Swish Arena, uma vez, no emulador do Android 11, o jogo fechou logo
     depois do serial. Não se repetiu nas onze tentativas seguintes, e a
-    causa não foi achada. Ao fechar, o próprio jogo tem um defeito que o
-    derruba (scripts/jogo.gd, _exit_tree), a corrigir no repositório dele.
+    causa não foi achada. O defeito que derrubava o jogo ao fechar na tela
+    de abertura (scripts/jogo.gd, _exit_tree) já foi corrigido no
+    repositório dele, em 22/12/2026.
 
 TESTES. Gerador: 835 testes, no Linux e no Windows. Site: os seis módulos
 do Gerador (tests_gerador_*, tests_jogos_descobertos e
@@ -16762,3 +16763,34 @@ NÃO CONFERIDO.
   * A IA com a chave de verdade: os testes usam respostas de mentira.
   * Folha impressa em papel. No A4 a menor letra fica com uns 2,1 mm; o
     tamanho certo é o A3.
+
+
+193. GERADOR 2.2.1: ABRE SEM PERGUNTAR E SE ATUALIZA NO MESMO LUGAR
+==========================================================================
+
+O Gerador perguntava "Executar?" toda vez que era aberto. Não era o
+firewall: o navegador marca o que baixa como "veio da internet", e o
+Windows pergunta a cada abertura enquanto a marca está no arquivo.
+
+  * ABRE DIRETO. Na primeira abertura o Gerador tira a marca do próprio
+    arquivo, o mesmo que Propriedades > Desbloquear. A pergunta da
+    primeira vez continua: o programa não tem assinatura digital, que é
+    paga.
+  * ATUALIZA NO LUGAR. A versão nova já entrava no lugar da antiga, mas
+    quando a troca falhava a tela oferecia "Baixar pelo site", e o
+    navegador deixava outro Gerador na pasta Downloads. No .exe nenhum
+    botão de atualizar abre mais o navegador.
+
+PROVADO, num Windows com tela (app-generator, Actions).
+  * O aviso, pelo duplo clique: a 2.2.0 pergunta nas duas aberturas; a
+    2.2.1, só na primeira (51325259170 e 51325496746). Com a marca posta
+    de volta, o Windows pergunta de novo.
+  * A troca: parte do programa instalado, com a marca, e confere que abriu
+    o mesmo arquivo, sem a marca e sem nada novo em Downloads
+    (51326982629).
+
+NÃO PROVADO. O SmartScreen ("O Windows protegeu o computador") ficou
+desligado na prova: ele consulta a Microsoft, e a resposta varia. Ele só
+olha arquivo com a mesma marca.
+
+TESTES. Gerador: 840 testes, no Linux e no Windows.
