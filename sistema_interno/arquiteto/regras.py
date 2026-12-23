@@ -182,7 +182,7 @@ def catalogo(ensinados=()):
     """
     from . import repertorio
 
-    return {**get_cached_catalog_page("arquiteto", (), _montar_catalogo), "repertorio": repertorio.para_tela(ensinados)}
+    return {**get_cached_catalog_page("arquiteto", ("medidas-do-desenho",), _montar_catalogo), "repertorio": repertorio.para_tela(ensinados)}
 
 
 # ======================================================================

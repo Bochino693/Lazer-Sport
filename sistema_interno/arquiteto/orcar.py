@@ -97,7 +97,8 @@ def _linha(o, catalogo, itens, criados):
     if o["tipo"] == "item":
         item = itens.get(o["ref"]) or {}
         adesivo = next((a["nome"] for a in item.get("adesivos") or () if a.get("slug") == o.get("adesivo")), "") if o.get("adesivo") else ""
-        return {**base, "grupo": "maquina", "nome": item.get("nome") or "Máquina do projeto", "ref": int(o["ref"]) if o["ref"].isdigit() else None, "adesivo": adesivo}
+        estimada = item.get("estimada") or ("medida" if item.get("medidas_reais") is False and not item.get("modelo") else "")
+        return {**base, "grupo": "maquina", "medida": f"{base['medida']} ({estimada} estimada)" if estimada else base["medida"], "nome": item.get("nome") or "Máquina do projeto", "ref": int(o["ref"]) if o["ref"].isdigit() else None, "adesivo": adesivo}
     if o["tipo"] == "peca" and o.get("grupo"):
         return {**base, "grupo": "apoio", "nome": o.get("nomeGrupo") or "Conjunto de peças", "medida": "", "conjunto": o["grupo"]}
     return None

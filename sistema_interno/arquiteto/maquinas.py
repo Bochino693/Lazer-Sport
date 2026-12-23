@@ -25,8 +25,8 @@ _LINHA = re.compile(r'^\s*"?(?P<slug>[a-z0-9][a-z0-9-]*)"?\s*:\s*\{\s*(?:id:\s*"
 
 #: Os tipos de máquina, na ordem em que aparecem: (chave, nome, ícone, famílias do desenho, formas do site).
 TIPOS = (
-    ("eletronicos", "Eletrônicos", "bi-joystick", ("totem", "totem_kids", "retro", "gabinete", "console", "mesa_pac", "mesa_matrix", "parede", "martelo", "tiro", "zumbi", "nervo"), ("fliperama", "tiro", "boxe")),
-    ("air_game", "Air game", "bi-disc", ("ar",), ("hockey",)),
+    ("eletronicos", "Eletrônicos", "bi-joystick", ("totem", "totem_kids", "retro", "gabinete", "console", "mesa_pac", "mesa_matrix", "parede", "martelo", "martelo_neon", "tiro", "tiro_duplo", "zumbi", "nervo"), ("fliperama", "tiro", "boxe")),
+    ("air_game", "Air game", "bi-disc", ("ar", "ar_prancha"), ("hockey",)),
     ("danca", "Dança", "bi-music-note-beamed", (), ("musica",)),
     ("ursinho", "Ursinho", "bi-gift", (), ("garra",)),
     ("basquete", "Basquete e chute", "bi-dribbble", ("basquete", "basquete_kids", "basquete_street", "show", "boliche"), ("basquete", "futebol", "boliche")),
@@ -49,6 +49,8 @@ _MEDIDA_NOSSA = {"touro": (2.0, 4.0, 4.0)}
 
 #: A medida estimada pela foto, na linha da máquina: [altura, largura, fundo].
 _ESTIMADA = re.compile(r"\bmedidas:\s*\[([\d.,\s]+)\]")
+#: A altura da mesa, na máquina que tem arcos por cima dela e cujo cadastro só traz a da mesa.
+_MESA = re.compile(r"\bmedidas:\s*\[[\d.,\s]+\]\s*,\s*mesa:\s*([\d.]+)")
 
 
 def _estimada(linha):
@@ -59,28 +61,41 @@ def _estimada(linha):
 
 @lru_cache(maxsize=1)
 def modelos():
-    """{slug: {"slug", "id", "nome", "familia", "medidas"}} na ordem do arquivo. `medidas` é a estimada pela foto, ou []."""
-    texto = ARQUIVO.read_text(encoding="utf-8")
-    return {m["slug"]: {
-        "slug": m["slug"], "id": int(m["id"]) if (m["id"] or "").isdigit() else None, "nome": m["nome"], "familia": m["familia"],
-        "medidas": _estimada(texto[m.start():].lstrip().split("\n", 1)[0]),
-    } for m in _LINHA.finditer(texto)}
+    """{slug: {"slug", "id", "nome", "familia", "medidas", "mesa"}} na ordem do arquivo.
+
+    `medidas` é a estimada pela foto, ou []; `mesa`, a altura da mesa dentro dela, ou 0.
+    """
+    saida, texto = {}, ARQUIVO.read_text(encoding="utf-8")
+    for m in _LINHA.finditer(texto):
+        linha = texto[m.start():].lstrip().split("\n", 1)[0]
+        mesa = _MESA.search(linha)
+        saida[m["slug"]] = {
+            "slug": m["slug"], "id": int(m["id"]) if (m["id"] or "").isdigit() else None, "nome": m["nome"], "familia": m["familia"],
+            "medidas": _estimada(linha), "mesa": float(mesa[1]) if mesa else 0.0,
+        }
+    return saida
 
 
 def com_medida(item):
     """O item do catálogo com a medida estimada do desenho dele, enquanto o cadastro não tem a de verdade.
 
     Sem isto a máquina entra com a medida típica da forma do site: um simulador
-    dos pequenos ficava do tamanho de um de adulto. Continua `medidas_reais: False`.
+    dos pequenos ficava do tamanho de um de adulto. Continua `medidas_reais: False`
+    e ganha `estimada: "medida"`. A mesa de ar cujo cadastro só traz a altura da
+    mesa ganha a dos arcos, com `estimada: "altura"`. Quem mostra a medida escreve isso.
     """
-    if item.get("medidas_reais") or item.get("modelo"):
+    if item.get("modelo") or len(item.get("medidas") or []) != 3:
         return item
     pk = str(item.get("id") or "")
     m = modelos().get(do_produto(int(pk))) if pk.isdigit() else None
     palavras = {p for p in str(item.get("nome") or "").lower().split() if len(p) > 2}
     if not m or not m["medidas"] or not palavras & set(m["nome"].lower().split()):
         return item
-    return {**item, "medidas": list(m["medidas"])}
+    if not item.get("medidas_reais"):
+        return {**item, "medidas": list(m["medidas"]), "estimada": "medida"}
+    if m["mesa"] and abs(item["medidas"][0] - m["mesa"]) < 0.06:
+        return {**item, "medidas": [m["medidas"][0], *item["medidas"][1:]], "estimada": "altura", "altura_mesa": item["medidas"][0]}
+    return item
 
 
 def existe(modelo):
@@ -120,7 +135,7 @@ def galeria(itens):
     saida = []
     for m in modelos().values():
         item = por_id.get(str(m["id"])) if m["id"] else None
-        real = bool(item and len(item.get("medidas") or []) == 3 and item.get("medidas_reais", True))
+        real = bool(item and len(item.get("medidas") or []) == 3 and item.get("medidas_reais", True) and not item.get("estimada"))
         medidas = (item or {}).get("medidas") or (m["medidas"] or list(arena.MEDIDAS_PADRAO[arena.modelo_3d(m["nome"])]))
         saida.append({"modelo": m["slug"], "nome": m["nome"], "tipo": tipo_do_modelo(m["slug"]), "medidas": [round(float(v), 3) for v in medidas], "estimada": not real, "capa": (item or {}).get("capa") or "", "produto": m["id"] if item else None})
     for chave, (nome, desenho) in SIMPLES.items():

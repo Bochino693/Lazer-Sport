@@ -48,7 +48,7 @@ export function criarInspetor(E, caixa) {
     const i = o.tipo === "item" ? M.itemDe(o.ref, E.catalogo) || {} : null, a = o.tipo === "area" ? E.catalogo.areas[o.area] || {} : null, ilus = E.ilustrativo(o), foto = i && i.capa ? el("img", { src: i.capa, alt: "", loading: "lazy" }) : el("span", { class: "aq-figura" }, icone(a ? a.icone : o.tipo === "apoio" ? "bi-shop" : o.tipo === "peca" ? "bi-bricks" : "bi-box-seam"));
     const corpo = el("div", { class: "aq-inspetor-corpo" });
     corpo.append(acoes([o])); const da = o.tipo === "area" && eDeBlocos(o.area) ? E.blocoDaVez(o) : null; if (da && (o.blocos || []).length > 1) corpo.append(doBloco(o, da));
-    if (ilus) corpo.append(el("p", { class: "aq-nota" }, icone("bi-info-circle"), el("span", { text: o.tipo === "item" ? (temMaquina3d(i) ? "3D feito pela foto do site: o lado que a foto não mostra é ilustrativo. A medida é a do cadastro." : "O desenho 3D é meramente ilustrativo. A medida é a do cadastro do site.") : "Desenho 3D meramente ilustrativo." })));
+    if (ilus) corpo.append(el("p", { class: "aq-nota" }, icone("bi-info-circle"), el("span", { text: o.tipo === "item" ? (temMaquina3d(i) ? "3D feito pela foto do site: o lado que a foto não mostra é ilustrativo. " : "O desenho 3D é meramente ilustrativo. ") + M.sobreAMedida(i) : "Desenho 3D meramente ilustrativo." })));
     corpo.append(secao("Medidas", medidas(o, i)), secao("Lugar", lugar(o), ...emCima([o])));
     if (o.tipo === "area" || o.tipo === "criado") corpo.append(secao("Nome no projeto", campoTexto({ valor: o.nome || "", limite: 60, dica: M.nomeDe({ ...o, nome: "" }, E.catalogo), aoMudar: (t) => { if (t) o.nome = t; else delete o.nome; E.mudou({ tudo: false, ids: [o.id] }); E.avisa("escolha"); } })));
     if (o.tipo === "area") corpo.append(...area(o, a));
@@ -58,13 +58,13 @@ export function criarInspetor(E, caixa) {
     corpo.append(...montagemNoEspaco(E, [o]));
     corpo.append(secao("Cores", cores(o)));
     corpo.append(secao("Anotação", campoTexto({ valor: o.nota || "", limite: 300, linhas: 2, dica: "Sai na lista do projeto (o cliente não vê)", aoMudar: (t) => { if (t) o.nota = t; else delete o.nota; E.mudou({ ids: [o.id], posicao: true }); } })));
-    return [cabeca(E.nome(o), medidaDe(o) + (ilus ? " · ilustrativo" : ""), foto), corpo];
+    return [cabeca(E.nome(o), medidaDe(o) + (i && M.estimativa(i) ? ` · ${M.estimativa(i)} estimada` : "") + (ilus ? " · ilustrativo" : ""), foto), corpo];
   }
   function medidas(o, i) {
     const g = el("div", { class: "aq-grade2" }), fixa = !!i, muda = (c) => (v) => { const de = JSON.parse(JSON.stringify(o)); o[c] = v; E.esticarPeca(o, de); refaz(o); }, lw = E.limites(o, "w"), ld = E.limites(o, "d");
     g.append(campoMedida({ rotulo: "Largura", valor: o.w, min: lw[0], max: lw[1], passo: 0.1, travado: fixa, aoMudar: muda("w") }), campoMedida({ rotulo: "Fundo", valor: o.d, min: ld[0], max: ld[1], passo: 0.1, travado: fixa, aoMudar: muda("d") }));
     if (o.tipo === "area") g.append(campoMedida({ rotulo: "Altura (calculada)", valor: o.h, travado: true, aoMudar: () => {} })); else g.append(campoMedida({ rotulo: "Altura", valor: o.h, min: 0.02, max: 12, passo: 0.05, travado: fixa, aoMudar: muda("h") }));
-    if (o.tipo === "area" && (o.blocos || []).length !== 1) { const a = E.catalogo.areas[o.area], m = a.max_principal || a.max; g.append(el("p", { class: "aq-mini", text: `De ${M.metros(a.min[0])} × ${M.metros(a.min[1])} até ${M.metros(m[0])} × ${M.metros(m[1])} m` })); } else if (fixa) g.append(el("p", { class: "aq-mini", text: "Medida do cadastro do site" }));
+    if (o.tipo === "area" && (o.blocos || []).length !== 1) { const a = E.catalogo.areas[o.area], m = a.max_principal || a.max; g.append(el("p", { class: "aq-mini", text: `De ${M.metros(a.min[0])} × ${M.metros(a.min[1])} até ${M.metros(m[0])} × ${M.metros(m[1])} m` })); } else if (fixa) g.append(el("p", { class: "aq-mini", text: M.estimativa(i) ? M.sobreAMedida(i) : "Medida do cadastro do site" }));
     return g;
   }
   function lugar(o) {

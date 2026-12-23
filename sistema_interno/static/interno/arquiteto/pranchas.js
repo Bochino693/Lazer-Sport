@@ -13,7 +13,7 @@
    ====================================================================== */
 import { C, TONS, br, bolha, cabem, cadeia, chamadas, cm, escalaPara, folha, larguraDo, maior, marcador, nivel, notas, quebrar, regua, seta, tabela } from "./prancha-base.js";
 import { Projetor, projetarModelo, claro, escuro } from "./axono.js";
-import { prepararSala, corpoDe, cantos, itemDe, nomeDe, metros, lista as listaDo, APOIO } from "./motor.js";
+import { prepararSala, corpoDe, cantos, itemDe, nomeDe, metros, lista as listaDo, APOIO, estimativa } from "./motor.js";
 import { estruturasDo } from "./estruturas.js";
 import { mm, porMarca, nomeDoTubo, recuoDe, NOMES_DOS_CRITERIOS, naoConferido, alturasDe } from "./execucao.js";
 import { folhaExplodida, folhaLigacoes, folhaPlantaDoMundo, folhasEsqueleto, folhasFichas, folhasMateriais, folhasMecanismos, folhasNomes } from "./pranchas-mundo.js";
@@ -115,8 +115,8 @@ function folhasLocacao(ctx) {
   const cols = [{ t: "Nº", w: 8, a: "m", b: 1 }, { t: "ITEM", w: 52 }, { t: "L × P × A", w: 30, a: "d" }, { t: "X", w: 15, a: "d" }, { t: "Y", w: 15, a: "d" }, { t: "GIRO", w: 11, a: "d" }];
   const linhas = ctx.estruturas.map((e) => [e.codigo, e.nome, `${cm(e.objeto.w || e.modelo.caixa.x1 - e.modelo.caixa.x0)} × ${cm(e.objeto.d || e.modelo.caixa.z1 - e.modelo.caixa.z0)} × ${cm(e.modelo.caixa.h)}`, cm(e.objeto.x - s.x0), cm(e.objeto.z - s.z0), `${Math.round(e.objeto.r || 0)}°`])
     .concat(ctx.soltos.filter((o) => o.tipo !== "peca").map((o) => [ctx.numeroDe.get(o.id), nomeDe(o, ctx.catalogo) + (ilustrativo(o, ctx) ? " *" : ""), `${cm(o.w)} × ${cm(o.d)} × ${cm(o.h)}`, cm(o.x - s.x0), cm(o.z - s.z0), `${Math.round(o.r || 0)}°`]));
-  const vestidas = ctx.estruturas.filter((e) => e.modelo.alturas.fachada), POR = vestidas.length ? 44 : 45, nota = `X e Y: do ponto 0,0 até o meio do item. * Objeto 3D meramente ilustrativo; a medida é a do cadastro.${vestidas.length ? ` A altura é a do ponto mais alto, com a fachada; só a estrutura: ${vestidas.map((e) => `${e.codigo} ${cm(e.modelo.alturas.estrutura)}`).join(", ")}.` : ""}`;
-  tabela(f, 275, 44, cols, linhas.slice(0, POR)); f.paragrafo(275, vestidas.length ? 275 : 279, 131, nota, { tam: 2.2, cor: C.cinza });
+  const daFoto = ctx.soltos.filter((o) => o.tipo === "item" && estimativa(itemDe(o.ref, ctx.catalogo))).map((o) => ctx.numeroDe.get(o.id)), vestidas = ctx.estruturas.filter((e) => e.modelo.alturas.fachada), sobra = +!!vestidas.length + +!!daFoto.length, POR = 45 - sobra, nota = `X e Y: do ponto 0,0 até o meio do item. * Objeto 3D meramente ilustrativo; a medida é a do cadastro.${daFoto.length ? ` Medida estimada, conferir na máquina: ${daFoto.join(", ")}.` : ""}${vestidas.length ? ` A altura é a do ponto mais alto, com a fachada; só a estrutura: ${vestidas.map((e) => `${e.codigo} ${cm(e.modelo.alturas.estrutura)}`).join(", ")}.` : ""}`;
+  tabela(f, 275, 44, cols, linhas.slice(0, POR)); f.paragrafo(275, 279 - 4 * sobra, 131, nota, { tam: 2.2, cor: C.cinza });
   folhas.push(f);
   for (let i = POR; i < linhas.length; i += 3 * POR) { const g = folha(ctx, "Tabela de locação (continuação)", nota); [0, 1, 2].forEach((c) => { const l = linhas.slice(i + c * POR, i + (c + 1) * POR); if (l.length) tabela(g, 14 + c * 132, 42, cols, l); }); folhas.push(g); }
   return folhas;

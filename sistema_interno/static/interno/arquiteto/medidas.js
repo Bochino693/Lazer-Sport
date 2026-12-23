@@ -4,7 +4,7 @@
    distância até a parede ou o vizinho. O editor, a página do cliente e a
    da produção usam o mesmo desenho.
    ====================================================================== */
-import { prepararSala, corpoDe, metros, nomeDe, APOIO, cantos } from "./motor.js";
+import { prepararSala, corpoDe, metros, nomeDe, APOIO, cantos, itemDe, estimativa } from "./motor.js";
 import { botao } from "./ui.js";
 
 const RAD = Math.PI / 180;
@@ -24,7 +24,7 @@ export function criarMedidas(T, palco, { cor = "#ffb35c", corSala = "#cfd6e4" } 
   let deFrente = null; // no zoom de frente só ficam o nome e a medida de quem se olha
   const estreita = matchMedia("(max-width: 900px)"), daVez = (n) => !deFrente || n.id === deFrente, mandar = () => {
     const com = ligado.medidas; daSala.visible = com && ligado.sala && !deFrente; doObjeto.visible = com;
-    const nome = (n) => (com || !n.medida ? { ...n, sub: [n.medida, n.sub].filter(Boolean).join(estreita.matches ? "\n" : " · ") } : n);
+    const nome = (n) => (com || !n.medida ? { ...n, sub: [n.medida, n.sub].filter(Boolean).join(estreita.matches || (n.sub || "").length > 12 ? "\n" : " · ") } : n);
     palco.porNomes([...(daSala.visible ? nomesDaSala : []), ...(com ? nomesDoEscolhido.filter((n) => !deFrente || !n.livre) : []), ...(ligado.nomes ? nomesDosObjetos.filter(daVez).filter((n) => com || !n.soMedida).map(nome) : [])]); for (const m of doObjeto.children) if (m.material === guia) m.visible = !deFrente;
   };
 
@@ -42,7 +42,7 @@ export function criarMedidas(T, palco, { cor = "#ffb35c", corSala = "#cfd6e4" } 
   /** O nome e a medida de cada coisa. `op.ilustrativo(o)`: o que leva o aviso de desenho ilustrativo. */
   function nomes(doc, catalogo, op = {}) {
     const vistos = new Set(), grandes = new Set([...doc.objetos].filter((o) => o.tipo !== "peca" && o.w * o.d >= 4).sort((a, b) => b.w * b.d - a.w * a.d).slice(0, 6).map((o) => o.id)); // o nome dos maiores não some: procura um lugar livre ao lado
-    nomesDosObjetos = doc.objetos.filter((o) => (o.tipo !== "peca" || !o.grupo || (!vistos.has(o.grupo) && vistos.add(o.grupo))) && !(o.tipo === "apoio" && (APOIO[o.apoio] || {}).grupo === "decoracao")).map((o) => ({ id: o.id, texto: o.tipo === "peca" && o.grupo ? o.nomeGrupo || "Conjunto de peças" : nomeDe(o, catalogo), medida: o.tipo === "peca" && o.grupo ? "" : medidaDe(o), sub: op.ilustrativo && op.ilustrativo(o) ? "ilustrativo" : "", p: V(o.x, (o.y || 0) + (o.h || 1) + 0.12, o.z), foge: grandes.has(o.id), classe: "aq-rotulo--" + o.tipo })); mandar();
+    nomesDosObjetos = doc.objetos.filter((o) => (o.tipo !== "peca" || !o.grupo || (!vistos.has(o.grupo) && vistos.add(o.grupo))) && !(o.tipo === "apoio" && (APOIO[o.apoio] || {}).grupo === "decoracao")).map((o) => ({ id: o.id, texto: o.tipo === "peca" && o.grupo ? o.nomeGrupo || "Conjunto de peças" : nomeDe(o, catalogo), medida: o.tipo === "peca" && o.grupo ? "" : medidaDe(o), sub: op.ilustrativo && op.ilustrativo(o) ? "ilustrativo" + (o.tipo === "item" && estimativa(itemDe(o.ref, catalogo)) ? `, ${estimativa(itemDe(o.ref, catalogo))} estimada` : "") : "", p: V(o.x, (o.y || 0) + (o.h || 1) + 0.12, o.z), foge: grandes.has(o.id), classe: "aq-rotulo--" + o.tipo })); mandar();
   }
   /** (`o.tubo`: a altura só da estrutura, quando a fachada passa dela.) As medidas do que está escolhido e, com `vizinhos`, a distância livre para os quatro lados. */
   function escolhido(o, doc, { vizinhos = true } = {}) {

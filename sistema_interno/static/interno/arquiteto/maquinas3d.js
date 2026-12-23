@@ -18,6 +18,7 @@
 import { kitDeFormas } from "./kit-formas.js";
 import { folego, encolher } from "./folego.js";
 import { insistir, registrar } from "./pinturas.js";
+import { NOVAS } from "./maquinas-novas.js";
 
 const PASTA = new URL("./maquinas/", import.meta.url).href, VERSAO = "1", PI = Math.PI;
 
@@ -57,6 +58,7 @@ export const MAQUINAS = {
   "nervo-teste": { id: "32", nome: "Nervo Teste", familia: "nervo", cor: "#7a1290", led: "#3f7bff", borda: "#14306e" },
   "air-game-home": { id: "2", nome: "Air Game Home", familia: "ar", cor: "#f28a12", borda: "#15161b" },
   "air-game-premium": { id: "1", nome: "Air Game Premium", familia: "ar", cor: "#141a3a", led: "#35e0ff", borda: "#0e0f16", arcos: true },
+  "air-game-prancha": { id: "80", nome: "Air Game Prancha Acrílico", familia: "ar_prancha", medidas: [1.9, 1.2, 2.2], mesa: 0.9, cor: "#141a3a", led: "#2cff6a", borda: "#0d0f17" },
   "pebolim-eletronico": { id: "20", nome: "Pebolim Eletrônico", familia: "pebolim", cor: "#101432", led: "#36b8ff", borda: "#0f1024" },
   "cozinha-infantil": { id: "62", nome: "Cozinha Infantil", familia: "lojinha", cor: "#f2b06c", porta: "#e01208", borda: "#d23a2a", tema: "cozinha", placa: [[0.023, 0.305], [0.127, 0.252], [0.23, 0.219], [0.324, 0.079], [0.455, 0.007], [0.573, 0.033], [0.667, 0.172], [0.784, 0.238], [0.915, 0.285], [0.958, 0.371], [0.944, 0.464], [0.995, 0.583], [0.953, 0.715], [0.981, 0.795], [0.925, 0.901], [0.784, 0.934], [0.643, 0.967], [0.502, 1.0], [0.362, 0.96], [0.221, 0.947], [0.089, 0.927], [0.033, 0.815], [0.052, 0.715], [0.005, 0.609], [0.038, 0.477]] },
   "oficina-de-engenharia": { id: "63", nome: "Oficina de Engenharia", familia: "lojinha", cor: "#eba760", porta: "#0f5a9c", borda: "#123f6e", tema: "oficina", placa: [[0.025, 0.401], [0.122, 0.307], [0.249, 0.255], [0.363, 0.073], [0.511, 0.007], [0.65, 0.095], [0.734, 0.234], [0.882, 0.292], [0.966, 0.35], [0.954, 0.474], [0.996, 0.584], [0.954, 0.715], [0.975, 0.839], [0.903, 0.934], [0.734, 0.964], [0.523, 1.0], [0.312, 0.993], [0.122, 0.964], [0.034, 0.876], [0.051, 0.745], [0.004, 0.613], [0.051, 0.511]] },
@@ -70,6 +72,8 @@ export const MAQUINAS = {
   "simulador-carro": { id: "87", nome: "Simulador de Carro Kids", familia: "simulador_kids", medidas: [1.45, 0.6, 1.25], cor: "#d80d17", led: "#fff3ea", borda: "#f6f7fa", direcao: "volante", banco: "solto" },
   "simulador-lancha": { id: "88", nome: "Simulador de Lancha Kids", familia: "simulador_kids", medidas: [1.45, 0.6, 1.25], cor: "#0d48b8", led: "#35e0ff", borda: "#f6f7fa", direcao: "volante", banco: "inteiro" },
   "simulador-moto": { id: "86", nome: "Simulador de Moto Kids", familia: "simulador_kids", medidas: [1.45, 0.6, 1.25], cor: "#5a18b8", led: "#3fd2ff", borda: "#f6f7fa", direcao: "guidao", banco: "moto", marca: [0.2441, 0.675, 0.4199, 0.9667] },
+  "transformers": { id: "85", nome: "Simulador de Tiro Transformers", familia: "tiro_duplo", medidas: [2.05, 1.1, 1.15], cor: "#1c3a9c", led: "#0a46ff", neon: "#ffe81a", borda: "#0f1530" },
+  "batman-hammer": { id: "83", nome: "Batman Hammer", familia: "martelo_neon", cor: "#1b2550", led: "#0a46ff", neon: "#ffe02a", borda: "#d8b416", cara: [[0, 1], [0, 0.767], [0, 0.69, 0.02], [0.012, 0.657, 0.02], [0.049, 0.627, 0.03], [0.175, 0.576, 0.04], [0.235, 0.545, 0.03], [0.241, 0.5, 0.03], [0.239, 0.38, 0.05], [0.25, 0.243, 0.05], [0.265, 0.169, 0.05], [0.302, 0.048, 0.04], [0.324, 0.014, 0.015], [0.347, 0.0, 0.012], [0.371, 0.01, 0.012], [0.383, 0.05, 0.02], [0.387, 0.131, 0.012], [0.5, 0.131, 0.02], [0.63, 0.124, 0.012], [0.636, 0.05, 0.02], [0.645, 0.006, 0.012], [0.662, 0, 0.012], [0.682, 0.007, 0.012], [0.703, 0.033, 0.02], [0.735, 0.145, 0.05], [0.75, 0.26, 0.05], [0.753, 0.38, 0.05], [0.749, 0.5, 0.04], [0.756, 0.54, 0.03], [0.8, 0.566, 0.03], [0.91, 0.607, 0.04], [0.966, 0.636, 0.03], [0.995, 0.665, 0.02], [1, 0.704, 0.02], [1, 0.782], [0.988, 1]], tv: [0.132, 0.72, 0.87, 0.984], cabecas: [[0.36, 0.165], [0.61, 0.16], [0.218, 0.505], [0.78, 0.505], [0.5, 0.745]], neonFrente: [[0.045, 0.04, 0.004], [0.085, 0.063], [0.128, 0.123], [0.162, 0.116], [0.176, 0.129, 0.006], [0.179, 0.172, 0.006], [0.194, 0.192, 0.008], [0.365, 0.186, 0.03], [0.491, 0.286, 0.012], [0.618, 0.183, 0.03], [0.789, 0.173, 0.006], [0.803, 0.155, 0.006], [0.803, 0.108, 0.006], [0.817, 0.096, 0.006], [0.87, 0.109], [0.924, 0.05], [0.95, 0.04, 0.004]], moedas: [[0.141, 0.19], [0.857, 0.19]] },
   "jipe": { id: "jipe", nome: "Simulador de jipe", familia: "jipe", medidas: [2.2, 1.7, 2.8], cor: "#5b7f3c", led: "#ffb02e" },
   "matrix-one-piece": { id: "36", nome: "Matrix One Piece", familia: "parede", cor: "#1c2a66" },
 };
@@ -667,6 +671,8 @@ Object.assign(FAMILIAS, {
     const fr = base.map(([p, q]) => [p, Y(0.034), -q]).filter(([, , q]) => q > Z(-0.29)); g.push(o.correndo([o.fita(arco.slice(2).map(([p, q]) => [p * 0.93, q - 0.026, zl + 0.004]), m.led, { r: 0.0042, f: 1.7 }), o.fita(fr, m.led, { eixo: "y", r: 0.006, f: 1.5 })])); return g;
   },
 });
+Object.assign(FAMILIAS, NOVAS);
+
 /** A superfície torcida de gomos coloridos (caramelo, creme de sorvete): perfil [[raio, y]] em volta do eixo y. */
 function gomos(o, perf, n, giro, cores, { a0 = 0, a1 = 2 * PI, rug = 0.06, m = 5 } = {}) {
   const N = perf.length, l = cores.map((cor, c) => { const pos = [], uv = [], ind = []; for (let i = c; i < n; i += cores.length) { const b = pos.length / 3; for (let j = 0; j < N; j++) for (let k = 0; k <= m; k++) { const f = k / m, t = a0 + ((i + f) / n) * (a1 - a0) + (giro * j) / (N - 1), r = perf[j][0] * (1 - rug + rug * 1.3 * Math.sin(f * PI)); pos.push(Math.sin(t) * r, perf[j][1], Math.cos(t) * r); uv.push(f, j / (N - 1)); if (j && k) { const p = b + (j - 1) * (m + 1) + k - 1; ind.push(p, p + 1, p + m + 1, p + 1, p + m + 2, p + m + 1); } } } const g = new o.T.BufferGeometry(); g.setAttribute("position", new o.T.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new o.T.Float32BufferAttribute(uv, 2)); g.setIndex(ind); g.computeVertexNormals(); return o.malha(g, o.material(cor, { roughness: 0.22, side: o.T.DoubleSide })); }); return o.grupo(l);
@@ -689,8 +695,8 @@ function cortar(t, c) { const A = [], B = []; t.forEach((p, i) => { const q = t[
  */
 export function maquina3d(T, h, item, op = {}) {
   const c = maquinaDo(item); if (!c) return null;
-  const [a0, w0, d0] = item.medidas || [1.8, 0.7, 0.8], w = op.w || w0, d = op.d || d0, a = op.h || a0, ad = c.adesivos && c.adesivos.some((x) => x.slug === op.adesivo) ? op.adesivo : c.adesivos ? c.adesivos[0].slug : "", o = oficina(T, h), m = { ...c, adesivo: ad, usa: new Set() }; o.pintarTras(m); const g = o.grupo([FAMILIAS[c.familia](o, m, w, a, d)]);
-  // a caixa do objeto bate com a medida do cadastro
+  const [a0, w0, d0] = item.medidas || [1.8, 0.7, 0.8], w = op.w || w0, d = op.d || d0, ah = op.h || a0, a = c.medidas && c.mesa && ah < c.mesa * 1.2 ? (ah * c.medidas[0]) / c.mesa : ah, ad = c.adesivos && c.adesivos.some((x) => x.slug === op.adesivo) ? op.adesivo : c.adesivos ? c.adesivos[0].slug : "", o = oficina(T, h), m = { ...c, adesivo: ad, usa: new Set() }; o.pintarTras(m); const g = o.grupo([FAMILIAS[c.familia](o, m, w, a, d)]);
+  // a caixa do objeto bate com a medida do cadastro (quem só tem a altura da mesa ganha a dos arcos por cima)
   g.updateMatrixWorld(true); const b = new T.Box3().setFromObject(g, true), t = b.getSize(new T.Vector3()), s = [w / t.x, a / t.y, d / t.z], fora = new T.Group(); g.scale.set(...s); g.position.set(-((b.min.x + b.max.x) / 2) * s[0], -b.min.y * s[1], -((b.min.z + b.max.z) / 2) * s[2]); fora.add(g);
   fora.userData.espera = Promise.all([...m.usa].map((x) => x.userData.espera)); fora.userData.ajuste = s; return fora;
 }

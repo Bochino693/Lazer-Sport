@@ -272,6 +272,10 @@ export function usoDe(o, catalogo) {
   if (o.tipo === "criado") return { frente: o.frente ?? 1, tras: 0, lados: 0 };
   return { frente: 0, tras: 0, lados: 0 };
 }
+/** O que da medida de uma máquina é estimado: "" (é a do cadastro), "altura" (o cadastro só traz a da mesa) ou "medida". */
+export const estimativa = (item) => (item && (item.estimada || (item.medidas_reais === false && !item.modelo ? "medida" : ""))) || "";
+/** A mesma coisa em uma frase, para a tela e para as folhas. */
+export const sobreAMedida = (item) => ({ medida: "A medida é estimada: o cadastro ainda não tem a desta máquina.", altura: `A largura e o fundo são os do cadastro. A altura é estimada: o cadastro traz só a da mesa${item && item.altura_mesa ? ` (${metros(item.altura_mesa)} m)` : ""}.` })[estimativa(item)] || "A medida é a do cadastro do site.";
 export function itemDe(ref, catalogo) {
   if (!catalogo._porId) Object.defineProperty(catalogo, "_porId", { value: new Map((catalogo.itens || []).map((i) => [String(i.id), i])), enumerable: false });
   return catalogo._porId.get(String(ref));
@@ -1110,7 +1114,7 @@ export function lista(doc, catalogo) {
   for (const o of doc.objetos) {
     const grupo = { area: "Áreas sob medida", apoio: o.tipo === "apoio" ? { fazdeconta: "Faz de conta", pequenos: "Faz de conta", decoracao: "Decoração" }[(APOIO[o.apoio] || {}).grupo] || "Apoio (sugestão)" : "", peca: "Peças soltas", criado: "Objetos novos (ilustrativos)" }[o.tipo] || ((itemDe(o.ref, catalogo) || {}).tipo === "grande" ? "Brinquedos grandes" : "Máquinas");
     const nome = o.tipo === "peca" ? (o.nome || o.rotulo || o.peca.tipo) : nomeDe(o, catalogo);
-    const medida = `${metros(o.w)} × ${metros(o.d)} m${o.h ? ` · ${metros(o.h)} m de altura` : ""}`;
+    const estimada = o.tipo === "item" ? estimativa(itemDe(o.ref, catalogo)) : "", medida = `${metros(o.w)} × ${metros(o.d)} m${o.h ? ` · ${metros(o.h)} m de altura` : ""}${estimada ? ` (${estimada} estimada)` : ""}`;
     const k = [grupo, nome, medida].join("|");
     if (!mapa.has(k)) mapa.set(k, { grupo, nome, medida, qtd: 0, novo: !!(o.tipo === "apoio" && (APOIO[o.apoio] || {}).novo) });
     mapa.get(k).qtd++;
