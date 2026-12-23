@@ -14,6 +14,9 @@ em português do Brasil.
   a sala e contra os outros e vai para o lugar livre mais perto. Só fica em
   cima de outro o que a pessoa liberou (`livre: true`, "Pode ficar em cima de
   outro").
+- **O montador de objetos 3D é só do superadministrador** (`views_montar_3d.py`),
+  como o acervo: mexe no que vai para o site. O resto da equipe monta espaços e
+  usa os objetos prontos, e não vê botão que não abre (`dados.montador`).
 - **Nada na frente da entrada.** A entrada de cada brinquedo e a chegada do
   tobogã ficam livres (1,20 m e 1,50 m), nunca viradas para a parede, com
   caminho a pé desde a porta. O guarda-sapatos fica AO LADO, os pais de frente
