@@ -17768,8 +17768,9 @@ ONDE MORA CADA UM.
   - brinquedos-novos.js: o Balde e a Xícara, com a casca girando em volta do volante parado
     e a porta de frente na foto.
   - ferramentas/modelos3d/{brinquedao-modelo-1,kid-play}: o .glb, as fotos e o passeio por
-    dentro, com as peças comuns em brinquedao_comum.js. `gerar_glb.cjs <modelo> --fotos`
-    refaz também as fotos.
+    dentro, com as peças comuns em brinquedao_comum.js. As fotos são no showroom, como as
+    dos outros modelos (seção 118: nada de fundo liso): `ferramentas/categorias/gerar.cjs
+    vista:kid-play:frente` e depois compor.py.
 
 O DESENHO DA IA CEDE A VEZ. O .glb ilustrativo que a IA pôs num produto (seção 200) sai da
   frente quando o site passa a trazer o objeto fiel daquele produto

@@ -126,6 +126,7 @@ const glbs = new Map();
 
 /** O produto do catálogo de cada objeto 3D nosso (o nome da máquina na lista da foto). */
 const GLB_DO_PRODUTO = {
+  "brinquedao-modelo-1": "Brinquedão Modelo 1", "kid-play": "Kid Play",
   "brinquedao-modelo-2": "Brinquedão Modelo 2", "brinquedao-modelo-3": "Brinquedão Modelo 3", "brinquedao-modelo-4": "Brinquedão Modelo 4",
   "brinquedao-modelo-5": "Brinquedão Modelo 5",
   "brinquedao-ninja": "Brinquedão Ninja", "espaco-esportivo-modelo-1": "Espaço Esportivo Modelo 1", "strike-kids": "Strike Kids",
@@ -883,6 +884,23 @@ const VISTAS = {
       lado_direito: vista([3.0, 1.0, 2.6], [0, 1.0, 0.3]),
       verso: vista([-3.4, 2.4, -5.4], [0, 1.3, 0]),
       jogador: vista([0.4, 2.1, 6.2], [0, 1.3, -0.4]),
+    },
+  },
+  // os dois da seção 210: o objeto feito pela foto do cadastro
+  "brinquedao-modelo-1": {
+    tamanho: [1600, 1000], cenario: ["plantas", "logo", "fliperama"],
+    vistas: {
+      frente: { giro: 14, altura: 10 },
+      lado_esquerdo: { giro: -44, altura: 14 },
+      lado_direito: { giro: 46, altura: 14 },
+    },
+  },
+  "kid-play": {
+    tamanho: [1600, 1000], cenario: ["plantas", "logo", "fliperama"],
+    vistas: {
+      frente: { giro: 14, altura: 10 },
+      lado_esquerdo: { giro: -42, altura: 14 },
+      lado_direito: { giro: 42, altura: 14 },
     },
   },
   // o Brinquedão Modelo 2: os lados vinham da folha da fábrica, de fundo branco (o recorte para artes); estes são do 3D

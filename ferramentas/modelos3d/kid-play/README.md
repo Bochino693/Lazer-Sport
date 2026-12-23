@@ -31,8 +31,10 @@ do `montar.js`, gerar de novo e tirar o `estimada`.
 
 ## Como refazer
 
-`node ../gerar_glb.cjs kid-play --fotos` (precisa do playwright e do
+`node ../gerar_glb.cjs kid-play` (precisa do playwright e do
 `gltfpack`). As conferências (`v-*.jpg`) saem nesta pasta e não vão para o
-repositório. O tamanho e a montagem são conferidos por
+repositório. As fotos do site são no showroom:
+`node ../../categorias/gerar.cjs vista:kid-play:frente` (e `lado_esquerdo`,
+`lado_direito`) e depois `compor.py`. O tamanho e a montagem são conferidos por
 `core/tests_brinquedao_modelo_1.py`; o passeio, por `core/tests_js/passeio.mjs`
 (os pontos estão em `caminhos.js`, nas coordenadas do `montar.js`: `KP`).

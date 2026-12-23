@@ -112,4 +112,3 @@ toboga(cam, 0.32, [M.toboga, M.toboga, M.toboga], { seg: 66, lados: 22, anel: M.
 /* ---------------------------------------------------------------- o fim */
 const raiz = o.terminar(); void raiz; void almofada; void fio;
 window.vistasDeConferencia = { frente: [[-0.1, 1.62, 4.75], [-0.1, 1.28, 0], 60], esq34: [[-5.6, 3.0, 5.6], [0, 1.1, 0], 44], dir34: [[5.8, 3.0, 5.4], [0.1, 1.1, 0], 44], costas: [[2.5, 3.2, -7.5], [0, 1.1, 0], 44], cima: [[0, 9.5, 0.01], [0, 0, 0], 44], toboga: [[4.6, 2.2, 3.4], [2.6, 1.1, 0], 44], miolo: [[-0.6, 1.6, 3.2], [-0.2, 1.2, 0], 50] };
-window.fotosDoCadastro = { frente: [[-0.4, 2.0, 8.6], [0, 1.15, 0], 44], lado_esquerdo: [[-6.6, 2.7, 5.6], [0, 1.1, 0], 44], lado_direito: [[6.6, 2.7, 5.6], [0.1, 1.1, 0], 44] };

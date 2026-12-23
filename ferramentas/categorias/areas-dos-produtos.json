@@ -443,6 +443,24 @@
   0.685,
   0.925
  ],
+ "vista_brinquedao-modelo-1_frente": [
+  0.099,
+  0.243,
+  0.901,
+  0.798
+ ],
+ "vista_brinquedao-modelo-1_lado_direito": [
+  0.144,
+  0.119,
+  0.857,
+  0.926
+ ],
+ "vista_brinquedao-modelo-1_lado_esquerdo": [
+  0.125,
+  0.118,
+  0.872,
+  0.929
+ ],
  "vista_brinquedao-modelo-2_lado_direito_3d": [
   0.216,
   0.12,
@@ -514,6 +532,24 @@
   0.206,
   0.9,
   0.836
+ ],
+ "vista_kid-play_frente": [
+  0.099,
+  0.278,
+  0.902,
+  0.764
+ ],
+ "vista_kid-play_lado_direito": [
+  0.098,
+  0.154,
+  0.902,
+  0.892
+ ],
+ "vista_kid-play_lado_esquerdo": [
+  0.1,
+  0.171,
+  0.9,
+  0.873
  ],
  "vista_strike-kids_de_cima": [
   0.299,

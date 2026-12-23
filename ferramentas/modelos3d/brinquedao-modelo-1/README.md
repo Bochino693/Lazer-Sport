@@ -29,8 +29,10 @@ frente. O tamanho é o do cadastro: **2,60 m de altura × 7,00 m de comprimento
 
 ## Como refazer
 
-`node ../gerar_glb.cjs brinquedao-modelo-1 --fotos` (precisa do playwright e do
+`node ../gerar_glb.cjs brinquedao-modelo-1` (precisa do playwright e do
 `gltfpack`). As conferências (`v-*.jpg`) saem nesta pasta e não vão para o
-repositório. O tamanho e a montagem são conferidos por
+repositório. As fotos do site são no showroom:
+`node ../../categorias/gerar.cjs vista:brinquedao-modelo-1:frente` (e `lado_esquerdo`,
+`lado_direito`) e depois `compor.py`. O tamanho e a montagem são conferidos por
 `core/tests_brinquedao_modelo_1.py`; o passeio, por `core/tests_js/passeio.mjs`
 (os pontos estão em `caminhos.js`, nas coordenadas do `montar.js`: `M1`).
