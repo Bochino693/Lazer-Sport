@@ -16836,6 +16836,10 @@ CONFERIDO. As 53 telas do menu medidas no navegador em 390, 820, 1180 e 1366
   360 px, nos três temas e com as contas de Vendas, Produção, Criação e
   Financeiro. Testes: sistema_interno/tests_menu_apps.py.
 
+A BUSCA DAS LISTAS vinha sem a borda e os cantos da esquerda: a regra do campo
+  com "R$" na frente pegava também o campo sem nada na frente. Vale para todo
+  `.input-group` do painel (interno_modern.css, "O R$ SOLTO").
+
 
 ======================================================================
 195) AS ESTATÍSTICAS: O GRÁFICO CERTO DE CADA PERGUNTA, TUDO EM PARALELO

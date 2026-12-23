@@ -2459,6 +2459,18 @@ select[multiple] option{padding:7px 10px;border-radius:8px}
   border-left:0!important;
   border-radius:0 11px 11px 0!important;
 }
+/* sem nada na frente (a busca das listas), o campo é a ponta: tem a borda
+   e o canto da esquerda; e, com botão depois, encosta reto nele (seção 194) */
+.input-group>.form-control:first-child,
+.input-group>.form-select:first-child{
+  border-left:1px solid var(--line-forte)!important;
+  border-radius:11px 0 0 11px!important;
+}
+.input-group>.form-control:only-child,
+.input-group>.form-select:only-child{border-radius:11px!important}
+.input-group>.form-control:not(:first-child):not(:last-child){border-radius:0!important}
+.input-group>.form-control:first-child:focus,
+.input-group>.form-select:first-child:focus{border-left-color:var(--acento-linha)!important}
 .input-group:focus-within>.input-group-text{border-color:var(--acento-linha)!important}
 
 /* 4. A COLUNA DA DESCRIÇÃO ESPREMIDA.
