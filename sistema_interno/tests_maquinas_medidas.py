@@ -13,13 +13,13 @@ class MedidaEstimadaTests(SimpleTestCase):
 
     def test_os_simuladores_dos_pequenos_tem_a_medida_deles(self):
         for slug in self.SIMULADORES:
-            self.assertEqual(maquinas.modelos()[slug]["medidas"], [1.45, 0.6, 1.25], slug)
+            self.assertEqual(maquinas.modelos()[slug]["medidas"], [1.5, 0.58, 1.37], slug)
         self.assertEqual(maquinas.modelos()["jipe"]["medidas"], [2.2, 1.7, 2.8])
         self.assertEqual(maquinas.modelos()["sonic-dash"]["medidas"], [])
 
     def test_a_estimada_so_vale_enquanto_o_cadastro_nao_tem_a_medida(self):
         entrou = maquinas.com_medida(self.item())
-        self.assertEqual(entrou["medidas"], [1.45, 0.6, 1.25])
+        self.assertEqual(entrou["medidas"], [1.5, 0.58, 1.37])
         self.assertFalse(entrou["medidas_reais"])
         real = self.item(medidas=[1.5, 0.7, 1.3], medidas_reais=True)
         self.assertEqual(maquinas.com_medida(real)["medidas"], [1.5, 0.7, 1.3])
@@ -32,5 +32,5 @@ class MedidaEstimadaTests(SimpleTestCase):
 
     def test_na_galeria_a_medida_vai_marcada_como_estimada(self):
         g = {m["modelo"]: m for m in maquinas.galeria([maquinas.com_medida(self.item())])}
-        self.assertEqual((g["simulador-aviao"]["medidas"], g["simulador-aviao"]["estimada"]), ([1.45, 0.6, 1.25], True))
-        self.assertEqual((g["simulador-moto"]["medidas"], g["simulador-moto"]["estimada"]), ([1.45, 0.6, 1.25], True))
+        self.assertEqual((g["simulador-aviao"]["medidas"], g["simulador-aviao"]["estimada"]), ([1.5, 0.58, 1.37], True))
+        self.assertEqual((g["simulador-moto"]["medidas"], g["simulador-moto"]["estimada"]), ([1.5, 0.58, 1.37], True))

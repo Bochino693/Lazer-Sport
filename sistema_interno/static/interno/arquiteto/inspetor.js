@@ -14,7 +14,7 @@ import { nomeDoBloco, comoElemento, pintavel, religar, vizinhosDe } from "./elem
 import { doSolto, fichaDaVida, fichaDe, fotosDosFeitios, rotuloDaCor } from "./montador.js";
 import { PELES, vidaDaPele } from "./peles.js";
 import { medidaDe } from "./medidas.js";
-import { temMaquina3d } from "./maquinas3d.js";
+import { adesivosDe, temMaquina3d } from "./maquinas3d.js";
 import { el, icone, botao, fichas, campoMedida, campoTexto, interruptor, paleta, secao, avisar, confirmar } from "./ui.js";
 import { montagemNoEspaco, alinharNoEspaco } from "./montagem-no-espaco.js";
 
@@ -52,7 +52,9 @@ export function criarInspetor(E, caixa) {
     corpo.append(secao("Medidas", medidas(o, i)), secao("Lugar", lugar(o), ...emCima([o])));
     if (o.tipo === "area" || o.tipo === "criado") corpo.append(secao("Nome no projeto", campoTexto({ valor: o.nome || "", limite: 60, dica: M.nomeDe({ ...o, nome: "" }, E.catalogo), aoMudar: (t) => { if (t) o.nome = t; else delete o.nome; E.mudou({ tudo: false, ids: [o.id] }); E.avisa("escolha"); } })));
     if (o.tipo === "area") corpo.append(...area(o, a));
-    if (i && (i.adesivos || []).length) corpo.append(secao("Adesivo", fichas({ opcoes: i.adesivos.map((x) => ({ v: x.slug, nome: x.nome })), valor: o.adesivo || (i.adesivos.find((x) => x.url === i.modelo) || i.adesivos[0]).slug, aoMudar: (v) => { o.adesivo = v; refaz(o); } })));
+    // os adesivos do objeto 3D do site ou, quando o desenho é o da casa, os dele (o Balde Giratório)
+    const ades = i ? ((i.adesivos || []).length ? i.adesivos : i.modelo ? [] : adesivosDe(i)) : [];
+    if (ades.length > 1) corpo.append(secao("Adesivo", fichas({ opcoes: ades.map((x) => ({ v: x.slug, nome: x.nome })), valor: o.adesivo || (ades.find((x) => x.url && x.url === i.modelo) || ades[0]).slug, aoMudar: (v) => { o.adesivo = v; refaz(o); } })));
     if (o.tipo === "apoio" && (M.APOIO[o.apoio].grupo === "fazdeconta" || o.apoio === "letreiro")) corpo.append(secao("Letreiro", campoTexto({ valor: o.texto || "", limite: 24, dica: "O nome na placa", aoMudar: (t) => { if (t) o.texto = t; else delete o.texto; refaz(o); } })));
     if (o.grupo) corpo.append(secao("Conjunto", el("div", { class: "aq-linha" }, botao({ icone: "bi-collection", texto: "Escolher o conjunto todo", aoClicar: () => E.escolher(o.id) }))));
     corpo.append(...montagemNoEspaco(E, [o]));
@@ -64,7 +66,7 @@ export function criarInspetor(E, caixa) {
     const g = el("div", { class: "aq-grade2" }), fixa = !!i, muda = (c) => (v) => { const de = JSON.parse(JSON.stringify(o)); o[c] = v; E.esticarPeca(o, de); refaz(o); }, lw = E.limites(o, "w"), ld = E.limites(o, "d");
     g.append(campoMedida({ rotulo: "Largura", valor: o.w, min: lw[0], max: lw[1], passo: 0.1, travado: fixa, aoMudar: muda("w") }), campoMedida({ rotulo: "Fundo", valor: o.d, min: ld[0], max: ld[1], passo: 0.1, travado: fixa, aoMudar: muda("d") }));
     if (o.tipo === "area") g.append(campoMedida({ rotulo: "Altura (calculada)", valor: o.h, travado: true, aoMudar: () => {} })); else g.append(campoMedida({ rotulo: "Altura", valor: o.h, min: 0.02, max: 12, passo: 0.05, travado: fixa, aoMudar: muda("h") }));
-    if (o.tipo === "area" && (o.blocos || []).length !== 1) { const a = E.catalogo.areas[o.area], m = a.max_principal || a.max; g.append(el("p", { class: "aq-mini", text: `De ${M.metros(a.min[0])} × ${M.metros(a.min[1])} até ${M.metros(m[0])} × ${M.metros(m[1])} m` })); } else if (fixa) g.append(el("p", { class: "aq-mini", text: M.estimativa(i) ? M.sobreAMedida(i) : "Medida do cadastro do site" }));
+    if (o.tipo === "area" && (o.blocos || []).length !== 1) { const a = E.catalogo.areas[o.area], m = a.max_principal || a.max; g.append(el("p", { class: "aq-mini", text: `De ${M.metros(a.min[0])} × ${M.metros(a.min[1])} até ${M.metros(m[0])} × ${M.metros(m[1])} m` })); } else if (fixa) g.append(el("p", { class: "aq-mini", text: M.estimativa(i) ? M.sobreAMedida(i) : i && i.conjunto ? "Cada máquina na medida do cadastro, com a passagem entre elas" : "Medida do cadastro do site" }));
     return g;
   }
   function lugar(o) {

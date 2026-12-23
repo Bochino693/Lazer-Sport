@@ -12,6 +12,7 @@
 //   node gerar_glb.cjs air-game-kids-alienigenas
 //   node gerar_glb.cjs air-game-kids-alienigenas --arte astronautas --saida air-game-kids-astronautas.glb
 //   node gerar_glb.cjs strike-kids
+//   node gerar_glb.cjs brinquedao-modelo-1 --fotos     (refaz também as fotos .webp, quando o montar.js as declara)
 const { chromium } = require("playwright");
 const fs = require("fs");
 const http = require("http");
@@ -62,8 +63,15 @@ const servidor = http.createServer((req, res) => {
   const vistas = await page.evaluate(() => window.vistasDeConferencia || {});
   const prefixo = arte ? `v-${arte}-` : "v-";
   for (const [nome, [p, alvo, fov]] of Object.entries(vistas)) {
-    const url = await page.evaluate(([p, alvo, fov]) => window.ver(...p, alvo, "#0b1a3a", fov), [p, alvo, fov]);
+    const url = await page.evaluate(([p, alvo, fov]) => window.ver(...p, alvo, window.fundoDaVista || "#0b1a3a", fov), [p, alvo, fov]);
     fs.writeFileSync(path.join(AQUI, modelo, `${prefixo}${nome}.jpg`), Buffer.from(url.split(",")[1], "base64"));
+  }
+  // as fotos do objeto (window.fotosDoCadastro): fundo claro, recortadas, na pasta do modelo no static
+  const fotos = args.includes("--fotos") ? await page.evaluate(() => window.fotosDoCadastro || {}) : {};
+  for (const [nome, [p, alvo, fov]] of Object.entries(fotos)) {
+    await page.evaluate(([p, alvo, fov]) => window.ver(...p, alvo, "#f2f5fa", fov), [p, alvo, fov]);
+    fs.mkdirSync(path.join(DESTINO, modelo), { recursive: true });
+    fs.writeFileSync(path.join(DESTINO, modelo, `${nome}.webp`), Buffer.from((await page.evaluate(() => window.recortar())).split(",")[1], "base64"));
   }
   const b64 = await page.evaluate(() => window.exportar());
   const cru = path.join(AQUI, modelo, saida);

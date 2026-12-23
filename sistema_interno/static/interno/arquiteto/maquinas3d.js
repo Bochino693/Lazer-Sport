@@ -18,12 +18,15 @@
 import { kitDeFormas } from "./kit-formas.js";
 import { folego, encolher } from "./folego.js";
 import { insistir, registrar } from "./pinturas.js";
+import { filmar } from "./vida.js";
 import { NOVAS } from "./maquinas-novas.js";
+import { giratorios } from "./brinquedos-novos.js";
 
-const PASTA = new URL("./maquinas/", import.meta.url).href, VERSAO = "1", PI = Math.PI;
+const PASTA = new URL("./maquinas/", import.meta.url).href, VERSAO = "2", PI = Math.PI;
 
 /* ---------------------------------------------------------------- o cadastro: a máquina do site -> a família e os números dela */
 // `id` é o do site; o nome também serve (o mesmo produto cadastrado de novo). `medidas` [altura, largura, fundo] é ESTIMADA pela foto e só vale enquanto o cadastro não tem a medida. `cor` é a cor da face enquanto a imagem não chega.
+// Os quatro simuladores kids têm o nome do JOGO de cada um; `apelidos` são os nomes do cadastro para a mesma máquina. `jogos` é a máquina que junta outras (o Quarteto Kids).
 export const MAQUINAS = {
   "sonic-dash": { id: "22", nome: "Sonic Dash", familia: "totem", cor: "#5fb2cf", led: "#ff1d1d", borda: "#7a1010", tv: [0.048, 0.03, 0.946, 0.907], comando: "manche" },
   "homem-aranha": { id: "21", nome: "Homem Aranha", familia: "totem", cor: "#22468f", led: "#4fd2ff", borda: "#173a77", tv: [0.033, 0.005, 0.933, 0.909], comando: "manche" },
@@ -68,10 +71,13 @@ export const MAQUINAS = {
   "carrossel-sorvetinho": { id: "30", nome: "Carrossel Sorvetinho", familia: "sorvetes", cor: "#5a2f1d" },
   "mini-roda-sorvete": { id: "31", nome: "Mini Roda Sorvete", familia: "roda_doce", cor: "#5a2a24", led: "#7fa8ff" },
   "labamba": { id: "29", nome: "Labamba", familia: "tambor", cor: "#eceef1", nomeUV: [[0.02, 0.228], [0.212, 0.191], [0.224, 0.154], [0.4, 0.11], [0.416, 0.221], [0.56, 0.184], [0.676, 0.184], [0.676, 0.088], [0.82, 0.007], [0.84, 0.154], [0.896, 0.176], [0.976, 0.25], [0.984, 0.426], [0.976, 0.676], [0.832, 0.735], [0.712, 0.794], [0.532, 0.853], [0.432, 0.846], [0.272, 0.919], [0.072, 0.978]] },
-  "simulador-aviao": { id: "89", nome: "Simulador de Avião Kids", familia: "simulador_kids", medidas: [1.45, 0.6, 1.25], cor: "#f4bf0e", led: "#fff1c4", borda: "#f6f7fa", direcao: "manche", banco: "inteiro" },
-  "simulador-carro": { id: "87", nome: "Simulador de Carro Kids", familia: "simulador_kids", medidas: [1.45, 0.6, 1.25], cor: "#d80d17", led: "#fff3ea", borda: "#f6f7fa", direcao: "volante", banco: "solto" },
-  "simulador-lancha": { id: "88", nome: "Simulador de Lancha Kids", familia: "simulador_kids", medidas: [1.45, 0.6, 1.25], cor: "#0d48b8", led: "#35e0ff", borda: "#f6f7fa", direcao: "volante", banco: "inteiro" },
-  "simulador-moto": { id: "86", nome: "Simulador de Moto Kids", familia: "simulador_kids", medidas: [1.45, 0.6, 1.25], cor: "#5a18b8", led: "#3fd2ff", borda: "#f6f7fa", direcao: "guidao", banco: "moto", marca: [0.2441, 0.675, 0.4199, 0.9667] },
+  "balde-giratorio": { id: "77", nome: "Balde Giratório", familia: "balde", cor: "#f6efe9", adesivos: [{ slug: "candy", nome: "Candy" }, { slug: "arco-iris", nome: "Arco-íris" }] },
+  "xicara": { id: "82", nome: "Xícara", familia: "xicara", cor: "#f8f5f2" },
+  "simulador-aviao": { id: "89", nome: "Sky Kids", familia: "simulador_kids", apelidos: ["Simulador de Avião Kids"], medidas: [1.5, 0.58, 1.37], cor: "#f4bf0e", led: "#fff1c4", borda: "#f6f7fa", direcao: "manche", banco: "inteiro" },
+  "simulador-carro": { id: "87", nome: "Speed Kids", familia: "simulador_kids", apelidos: ["Simulador de Carro Kids"], medidas: [1.5, 0.58, 1.37], cor: "#d80d17", led: "#fff3ea", borda: "#f6f7fa", direcao: "volante", banco: "solto" },
+  "simulador-lancha": { id: "88", nome: "Aqua Kids", familia: "simulador_kids", apelidos: ["Simulador de Lancha Kids"], medidas: [1.5, 0.58, 1.37], cor: "#0d48b8", led: "#35e0ff", borda: "#f6f7fa", direcao: "volante", banco: "inteiro" },
+  "simulador-moto": { id: "86", nome: "Moto Jet Kids", familia: "simulador_kids", apelidos: ["Simulador de Moto Kids"], medidas: [1.5, 0.58, 1.37], cor: "#5a18b8", led: "#3fd2ff", borda: "#f6f7fa", direcao: "guidao", banco: "moto", marca: [0.2879, 0.675, 0.4535, 0.9667] },
+  "quarteto-kids": { nome: "Quarteto Kids", familia: "quarteto", medidas: [1.5, 3.52, 1.37], jogos: ["simulador-aviao", "simulador-carro", "simulador-moto", "simulador-lancha"], vao: 0.4, cor: "#1a63dc", led: "#fff1c4", borda: "#f6f7fa" },
   "transformers": { id: "85", nome: "Simulador de Tiro Transformers", familia: "tiro_duplo", medidas: [2.05, 1.1, 1.15], cor: "#1c3a9c", led: "#0a46ff", neon: "#ffe81a", borda: "#0f1530" },
   "batman-hammer": { id: "83", nome: "Batman Hammer", familia: "martelo_neon", cor: "#1b2550", led: "#0a46ff", neon: "#ffe02a", borda: "#d8b416", cara: [[0, 1], [0, 0.767], [0, 0.69, 0.02], [0.012, 0.657, 0.02], [0.049, 0.627, 0.03], [0.175, 0.576, 0.04], [0.235, 0.545, 0.03], [0.241, 0.5, 0.03], [0.239, 0.38, 0.05], [0.25, 0.243, 0.05], [0.265, 0.169, 0.05], [0.302, 0.048, 0.04], [0.324, 0.014, 0.015], [0.347, 0.0, 0.012], [0.371, 0.01, 0.012], [0.383, 0.05, 0.02], [0.387, 0.131, 0.012], [0.5, 0.131, 0.02], [0.63, 0.124, 0.012], [0.636, 0.05, 0.02], [0.645, 0.006, 0.012], [0.662, 0, 0.012], [0.682, 0.007, 0.012], [0.703, 0.033, 0.02], [0.735, 0.145, 0.05], [0.75, 0.26, 0.05], [0.753, 0.38, 0.05], [0.749, 0.5, 0.04], [0.756, 0.54, 0.03], [0.8, 0.566, 0.03], [0.91, 0.607, 0.04], [0.966, 0.636, 0.03], [0.995, 0.665, 0.02], [1, 0.704, 0.02], [1, 0.782], [0.988, 1]], tv: [0.132, 0.72, 0.87, 0.984], cabecas: [[0.36, 0.165], [0.61, 0.16], [0.218, 0.505], [0.78, 0.505], [0.5, 0.745]], neonFrente: [[0.045, 0.04, 0.004], [0.085, 0.063], [0.128, 0.123], [0.162, 0.116], [0.176, 0.129, 0.006], [0.179, 0.172, 0.006], [0.194, 0.192, 0.008], [0.365, 0.186, 0.03], [0.491, 0.286, 0.012], [0.618, 0.183, 0.03], [0.789, 0.173, 0.006], [0.803, 0.155, 0.006], [0.803, 0.108, 0.006], [0.817, 0.096, 0.006], [0.87, 0.109], [0.924, 0.05], [0.95, 0.04, 0.004]], moedas: [[0.141, 0.19], [0.857, 0.19]] },
   "jipe": { id: "jipe", nome: "Simulador de jipe", familia: "jipe", medidas: [2.2, 1.7, 2.8], cor: "#5b7f3c", led: "#ffb02e" },
@@ -79,20 +85,20 @@ export const MAQUINAS = {
 };
 const limpo = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const PELO_ID = new Map(), PELO_NOME = new Map();
-for (const [slug, m] of Object.entries(MAQUINAS)) { m.slug = slug; if (m.id) PELO_ID.set(m.id, m); PELO_NOME.set(limpo(m.nome), m); }
+for (const [slug, m] of Object.entries(MAQUINAS)) { m.slug = slug; if (m.id) PELO_ID.set(m.id, m); for (const n of [m.nome, ...(m.apelidos || [])]) PELO_NOME.set(limpo(n), m); }
 /** A máquina deste item do cadastro (pelo nome; o número confirma quando o nome mudou um pouco). */
-export function maquinaDo(item) { if (!item) return null; const n = limpo(item.nome), m = PELO_NOME.get(n); if (m) return m; const q = PELO_ID.get(String(item.id)); return q && n.split(" ").some((p) => p.length > 2 && limpo(q.nome).includes(p)) ? q : null; }
+export function maquinaDo(item) { if (!item) return null; const n = limpo(item.nome), m = PELO_NOME.get(n); if (m) return m; const q = PELO_ID.get(String(item.id)); return q && n.split(" ").some((p) => p.length > 2 && limpo([q.nome, ...(q.apelidos || [])].join(" ")).includes(p)) ? q : null; }
 export const temMaquina3d = (item) => !!maquinaDo(item);
 export const adesivosDe = (item) => { const m = maquinaDo(item); return m ? m.adesivos || [{ slug: "", nome: "Da foto" }] : []; };
 
 /* ---------------------------------------------------------------- as imagens: uma textura por arquivo, carregada quando a máquina aparece */
 const imagens = new Map();
-function imagem(T, arquivo, cor) {
+function imagem(T, arquivo, cor, inteira = false) {
   if (!imagens.has(arquivo)) {
     const c = document.createElement("canvas"); c.width = c.height = 2; const g = c.getContext("2d"); g.fillStyle = cor; g.fillRect(0, 0, 2, 2);
     const t = registrar(new T.Texture(c)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true;
     // trocar o tamanho da imagem pede outra textura na placa: por isso o dispose antes. A arte que não veio é pedida de novo (pinturas.js)
-    t.userData.espera = insistir(() => new T.ImageLoader().loadAsync(`${PASTA}${arquivo}.webp?v=${VERSAO}`), 5).then((im) => { t.dispose(); t.image = im; if (folego.leve) encolher(t, folego.adesivo); t.needsUpdate = true; t.userData.chegou = true; }).catch(() => {});
+    t.userData.espera = insistir(() => new T.ImageLoader().loadAsync(`${PASTA}${arquivo}.webp?v=${VERSAO}`), 5).then((im) => { t.dispose(); t.image = im; if (folego.leve && !inteira) encolher(t, folego.adesivo); t.needsUpdate = true; t.userData.chegou = true; }).catch(() => {});
     imagens.set(arquivo, t);
   }
   return imagens.get(arquivo);
@@ -100,6 +106,9 @@ function imagem(T, arquivo, cor) {
 
 /** O navegador apagou as pinturas: as artes são buscadas de novo (pinturas.js). */
 export function esquecerArtes() { imagens.clear(); }
+
+/** O filme da tela de um jogo: `tira` e `parada` são [colunas, linhas] das imagens. */
+const FILME = { tira: [5, 8], parada: [1, 1], fps: 10, roteiro: Array.from({ length: 40 }, (_, i) => i) };
 
 /* ---------------------------------------------------------------- a oficina: as peças de que todo gabinete é feito */
 const oficinas = new WeakMap();
@@ -119,6 +128,15 @@ function criarOficina(T, h) {
   const limites = (pts) => { const a = pts.map((p) => p[0]), b = pts.map((p) => p[1]); return [Math.min(...a), Math.min(...b), Math.max(...a), Math.max(...b)]; };
   /** A pintura de uma face: `brilho` acende (tela, letreiro); negativo é fosca (os painéis deitados, que o reflexo do teto deixaria pálidos). */
   const arte = (m, nome, brilho = 0) => { const k = `${m.slug}${m.adesivo ? "/" + m.adesivo : ""}/${nome}`, c = k + "|" + brilho; if (!artes.has(c)) { const t = imagem(T, k, m.cor); const x = new T.MeshStandardMaterial({ map: t, roughness: brilho < 0 ? 0.8 : brilho ? 0.22 : 0.4, envMapIntensity: brilho < 0 ? 0.3 : brilho ? 0.5 : 0.85, side: T.DoubleSide, name: c }); if (brilho > 0) { x.emissive.set("#ffffff"); x.emissiveMap = t; x.emissiveIntensity = brilho; } artes.set(c, x); } m.usa.add(artes.get(c).map); return artes.get(c); };
+  /**
+   * A tela com o jogo da máquina rolando: `tela` é a parada, `jogo` a tira de 40 quadros da partida (`jogo-leve` no aparelho fraco), filmados do próprio
+   * jogo por ferramentas/telas_dos_jogos. A tira só é pedida quando a primeira tela começa a passar; as iguais dividem a mesma.
+   */
+  const jogos = new Map(), noJogo = (m) => {
+    const parada = arte(m, "tela", 0.95);
+    if (!jogos.has(m.slug)) { let filme = null; jogos.set(m.slug, filmar(parada, { ...FILME, roda: () => { if (!filme) { filme = parada.clone(); filme.map = filme.emissiveMap = imagem(T, `${m.slug}/${folego.leve ? "jogo-leve" : "jogo"}`, m.cor, true); } return filme.map.userData.chegou ? filme : null; } })); }
+    return parada;
+  };
   /** Uma face plana de quatro cantos (de baixo à esquerda, em volta); `uv` = [u0, v0, u1, v1] da imagem, com v para baixo. */
   function face(a, b, c, d, mat, uv = [0, 0, 1, 1], n = 1) {
     const pos = [], uvs = [], ind = [], N = n + 1, L = (p, q, t) => p.map((v, i) => v + (q[i] - v) * t);
@@ -213,7 +231,7 @@ function criarOficina(T, h) {
   const costas = (w, y0, y1, z) => [caixa(w, y1 - y0, 0.012, of.tras, 0, y0, z + 0.006), ...[0.78, 0.86].flatMap((f) => Array.from({ length: 5 }, (_, i) => caixa(w * 0.4, 0.006, 0.003, preto, 0, y0 + (y1 - y0) * f + i * 0.014, z - 0.001)))];
   /** A chapa de trás e o tampo, na cor da máquina da vez (maquina3d chama antes de montar): uma pintura por cor. */
   const chapas = new Map(), pintarTras = (m) => { const cor = corDeTras(T, m), k = cor.getHexString(); if (!chapas.has(k)) chapas.set(k, material("#" + k, { roughness: 0.5, side: T.DoubleSide })); of.tras = chapas.get(k); };
-  const of = { T, h, K, material, malha, metal, luz, fibra, lona, em, bola, cano, fio, V, V2, cantos, limites, arte, face, entre, pele, placa, perfil, lateral, escuro, preto, aco, cromo, borracha, caixa, cilindro, grupo, botao, botaoDeBater, manche, pera, volante, volanteVivo, rodizio, rodizios, pes, ficheiro, fita, emZ, vivo, aro, basquete, placar, rede, quadrado, correBola, casco, correndo, emFases, daFita, naChapa, costas, RAD: PI / 180, tras: escuro, pintarTras }; return of;
+  const of = { T, h, K, material, malha, metal, luz, fibra, lona, em, bola, cano, fio, V, V2, cantos, limites, arte, noJogo, face, entre, pele, placa, perfil, lateral, escuro, preto, aco, cromo, borracha, caixa, cilindro, grupo, botao, botaoDeBater, manche, pera, volante, volanteVivo, rodizio, rodizios, pes, ficheiro, fita, emZ, vivo, aro, basquete, placar, rede, quadrado, correBola, casco, correndo, emFases, daFita, naChapa, costas, RAD: PI / 180, tras: escuro, pintarTras }; return of;
 }
 
 /* ---------------------------------------------------------------- as famílias: (o, m, w, a, d) -> as malhas; o = oficina, a = altura */
@@ -651,8 +669,9 @@ Object.assign(FAMILIAS, {
     // o letreiro de topo em arco, o teto e as costas
     const [zl, y0] = P(0.955, 0.225), y1 = Y(yt), ar = a - y1 - 0.004, W = wi + 0.004, arco = [[-W / 2, y0], [W / 2, y0], ...Array.from({ length: 13 }, (_, i) => { const t = 1 - i / 6; return [(t * W) / 2, y1 + ar * (1 - t * t)]; })], pl = o.placa(arco, 0.03, { frente: arte("letreiro", 0.3), costas: o.tras, borda: L, uv: [-W / 2, y0, W / 2, y0 + (y1 - y0) * 1.13], r: 0.006 }); pl.position.z = zl - 0.016;
     const teto = lado.filter(([z, y]) => y > Y(yt - 0.32 * (yt - yb)) && z < P(0.96, 0)[0] - 0.001 && y > P(0, 0.31)[1] - 0.001).filter(([z, y]) => z < P(0.1, 0)[0] || y > P(0, 0.17)[1]).sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(([z, y]) => [z + 0.002, y - 0.006]); g.push(pl, o.pele(teto, wi, o.tras), ...o.costas(wi, Y(yb), P(0, 0.295)[1], Z(z0)));
-    // a tela embutida no nicho preto, o painel e a frente do vão das pernas
-    g.push(E([0.952, 0.228], [0.56, 0.262], o.preto), E([0.62, 0.52], [0.565, 0.26], o.preto), o.entre([P(0.612, 0.503)[0] + 0.006, P(0, 0.503)[1]], [P(0.568, 0.283)[0] + 0.006, P(0, 0.283)[1]], wi * 0.9, arte("tela", 0.95)), E([0.925, 0.655], [0.61, 0.512], arte("painel", -1)), E([0.925, 0.672], [0.925, 0.655], L), E([0.65, 0.86], [0.925, 0.672], arte("vao"), [0, 0, 1, 0.55]), E([0.645, 1], [0.65, 0.855], arte("vao"), [0, 0.55, 1, 1]));
+    // a tela embutida no nicho preto (sempre 16:9, como o jogo), o painel e a frente do vão das pernas
+    const beiras = [[P(0.612, 0.503)[0] + 0.006, P(0, 0.503)[1]], [P(0.568, 0.283)[0] + 0.006, P(0, 0.283)[1]]], alto = Math.hypot(beiras[1][0] - beiras[0][0], beiras[1][1] - beiras[0][1]), larg = Math.min(wi * 0.94, (alto * 16) / 9), sobra = 0.5 - (larg * 9) / 32 / alto, vidro = [sobra, 1 - sobra].map((t) => beiras[0].map((v, i) => v + (beiras[1][i] - v) * t));
+    g.push(E([0.952, 0.228], [0.56, 0.262], o.preto), E([0.62, 0.52], [0.565, 0.26], o.preto), o.vivo({ t: "tela" }, [o.entre(...vidro, larg, o.noJogo(m))]), E([0.925, 0.655], [0.61, 0.512], arte("painel", -1)), E([0.925, 0.672], [0.925, 0.655], L), E([0.65, 0.86], [0.925, 0.672], arte("vao"), [0, 0, 1, 0.55]), E([0.645, 1], [0.65, 0.855], arte("vao"), [0, 0.55, 1, 1]));
     // o tablado de beira branca com o piso emborrachado e os pés
     const base = o.cantos([[-w / 2 + 0.012, Z(-0.3)], [w / 2 - 0.012, Z(-0.3)], [w / 2 - 0.012, Z(0.613), 0.05], [-w / 2 + 0.012, Z(0.613), 0.05]].map(([p, q, r]) => [p, -q, r])), tab = o.placa(base, Y(0.045), { frente: o.material("#23252c", { roughness: 0.75 }), costas: o.escuro, borda: L, r: 0.01 }); tab.rotation.x = -PI / 2; tab.position.y = Y(0.0625); g.push(tab, o.caixa(wi, Y(0.045), Z(0.36), o.escuro, 0, Y(0.04), Z(-0.44)), ...[[-0.38, -0.55], [0.38, -0.55], [-0.38, 0.5], [0.38, 0.5]].map(([p, q]) => o.cilindro(0.026, Y(0.045), o.borracha, p * w, 0, Z(q), 14, 0.022)));
     for (let i = 0; i < 9; i++) for (const s of [-1, 1]) if (m.banco === "solto" || Math.abs(s) > 0) g.push(o.caixa(w * 0.09, 0.002, 0.012, o.material("#3a3d46", { roughness: 0.6 }), s * w * 0.42, Y(0.086), Z(-0.16 + i * 0.085)));
@@ -669,6 +688,11 @@ Object.assign(FAMILIAS, {
     else { const gd = [o.K.macio(0.15, 0.05, 0.06, pr, 0, -0.02, 0, 0.014), o.em(o.cilindro(0.013, w * 0.72, pr, 0, 0, 0, 12), 0, 0, 0, 0, 0, PI / 2), ...[-1, 1].flatMap((s) => [o.em(o.cilindro(0.021, 0.085, o.borracha, 0, 0, 0, 14), s * w * 0.36, 0, 0, 0, 0, PI / 2), o.em(o.cilindro(0.025, 0.008, pr, 0, 0, 0, 14), s * (w * 0.36 - 0.045), 0, 0, 0, 0, PI / 2), o.fio([[s * 0.09, 0.004, 0.02], [s * w * 0.27, 0.006, 0.05], [s * w * 0.4, 0, 0.055]], 0.0045, o.cromo, { seg: 10, lados: 6 })]), o.emFases([o.botao(0.017, "#ff2a30", -0.035, 0.03, 0, 0.8), o.botao(0.017, "#ffd21f", 0.035, 0.03, 0, 0.8)])]; g.push(o.grupo([o.vivo({ t: "balanca", eixo: "y", graus: 8, seg: 3.8 }, gd)], ...no(0.5, 0, 0.085), 0.25), o.cano(no(0.5, 0, 0), no(0.5, 0, 0.08), 0.026, pr, 12)); }
     // a luz: a linha do letreiro e a beira do tablado
     const fr = base.map(([p, q]) => [p, Y(0.034), -q]).filter(([, , q]) => q > Z(-0.29)); g.push(o.correndo([o.fita(arco.slice(2).map(([p, q]) => [p * 0.93, q - 0.026, zl + 0.004]), m.led, { r: 0.0042, f: 1.7 }), o.fita(fr, m.led, { eixo: "y", r: 0.006, f: 1.5 })])); return g;
+  },
+  /** O Quarteto Kids: os quatro simuladores lado a lado, cada um com o jogo dele, e a passagem (`vao`) entre eles. */
+  quarteto(o, m, w, a, d) {
+    const k = w / m.medidas[1], um = (w - m.vao * k * (m.jogos.length - 1)) / m.jogos.length;
+    return m.jogos.map((slug, i) => { const q = { ...MAQUINAS[slug], adesivo: "", usa: m.usa }; o.pintarTras(q); return o.em(o.grupo([FAMILIAS.simulador_kids(o, q, um, a, d)]), -w / 2 + um / 2 + i * (um + m.vao * k), 0, 0); });
   },
 });
 Object.assign(FAMILIAS, NOVAS);
@@ -687,6 +711,8 @@ function taca(o, r, h2, [fundo, claro], leve = false) {
 }
 /** Corta um triângulo [[u, v]] na altura v = c: devolve os pedaços (para a chapa que dobra na cintura). */
 function cortar(t, c) { const A = [], B = []; t.forEach((p, i) => { const q = t[(i + 1) % 3]; (p[1] >= c ? A : B).push(p); if ((p[1] - c) * (q[1] - c) < 0) { const k = (c - p[1]) / (q[1] - p[1]), x = [p[0] + (q[0] - p[0]) * k, c]; A.push(x); B.push(x); } }); return [A, B].filter((l) => l.length > 2); }
+
+Object.assign(FAMILIAS, giratorios()); // o balde e a xícara
 
 /* ---------------------------------------------------------------- a máquina pronta */
 /**

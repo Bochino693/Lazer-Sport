@@ -681,6 +681,104 @@ CAMINHOS["brinquedao-modelo-5"] = () => [
   [...M5(1850, -4200, 0), "andar", { pausa: 2, olhar: M5(1850, 400, 1000) }],
 ];
 
+/* O Brinquedão Modelo 1 (a floresta) e o Kid Play: os pontos nas coordenadas
+   do montar.js de cada um, em METROS (x para a direita, y para cima, z para a
+   frente); M1 e KP são o deslocamento que centraliza o objeto. */
+const M1 = (x, y, z) => [x - 3.33, y, z - 1];
+const KP = (x, y, z) => [x - 4.6, y, z - 1.6];
+
+/** O tobogã do Modelo 1 (a curva `cam` do montar.js, com os olhos no eixo do tubo). */
+function toboganDoModelo1() {
+  const pontos = [];
+  for (let i = 0; i <= 14; i++) {
+    const t = (i / 14) * 1.5 * PI;
+    const s = Math.sin(t);
+    pontos.push([...M1(5.97 - Math.cos(t) * 0.47, 1.915 - 1.06 * (i / 14) ** 1.08 - EIXO / 1000, 0.95 + s * (s > 0 ? 0.325 : 0.47)), "escorregar"]);
+  }
+  pontos.push([...M1(5.7, 0.78 - EIXO / 1000, 0.49), "escorregar"], [...M1(5.42, 0.71 - EIXO / 1000, 0.52), "escorregar"]);
+  return pontos;
+}
+
+CAMINHOS["brinquedao-modelo-1"] = () => [
+  [...M1(1, 0, 5), "ir"],
+  [...M1(1, 0, 2.8), "andar", { pausa: 0.8, olhar: M1(1, 0.8, 1) }],
+  // o degrau laranja e o arco verde: de gatinhas para dentro da cama elástica
+  [...M1(1, 0.25, 2.05), "subir"],
+  [...M1(1, 0.5, 1.72), "rastejar"],
+  [...M1(1, 0.51, 1.4), "agachado"],
+  [...M1(1, 0.51, 1.1), "pular"],
+  [...M1(0.85, 0.51, 0.8), "pular"],
+  [...M1(1.2, 0.51, 0.75), "pular"],
+  // a prancha amarela, por cima do tubo dela, e o vão do 2º andar
+  [...M1(1.6, 0.7, 0.5), "rastejar"],
+  [...M1(2, 0.865, 0.4), "rastejar"],
+  [...M1(2.24, 0.96, 0.31), "rastejar"],
+  [...M1(2.3, 1.15, 0.31), "subir"],
+  [...M1(2.4, 1.4, 0.36), "subir"],
+  // o 2º andar, abaixado, e a passagem entre os dois rolos de espuma
+  [...M1(2.75, 1.47, 0.47), "agachado"],
+  [...M1(3.5, 1.47, 0.47), "agachado", { pausa: 0.8, olhar: M1(4.5, 2, 0.47) }],
+  [...M1(4.2, 1.465, 0.47), "agachado"],
+  [...M1(4.5, 1.465, 0.47), "agachado"],
+  [...M1(4.85, 1.465, 0.46), "agachado"],
+  [...M1(5.35, 1.47, 0.48), "agachado"],
+  [...M1(5.5, 1.48, 0.7), "escorregar"],
+  ...toboganDoModelo1(),
+  // a piscina de bolinhas, e para fora pelo arco e pelo degrau amarelo
+  [...M1(5, 0.3, 0.52), "cair"],
+  [...M1(4.6, 0.3, 0.8), "rastejar"],
+  [...M1(4.5, 0.3, 1.3), "rastejar"],
+  [...M1(4.5, 0.3, 1.75), "rastejar"],
+  [...M1(4.5, 0.1, 2.15), "agachado"],
+  [...M1(4.3, 0, 2.7), "andar"],
+  [...M1(3.2, 0, 2.6), "andar", { pausa: 1, olhar: M1(3.48, 0.9, 0.45) }],
+  [...M1(3.33, 0, 6.6), "andar", { pausa: 2, olhar: M1(3.33, 1.1, 1) }],
+];
+
+/** O tobogã do Kid Play: a volta inteira (a curva `cam` do montar.js, com os olhos no eixo do tubo). */
+function toboganDoKidPlay() {
+  const pontos = [];
+  for (let i = 0; i <= 18; i++) {
+    const t = (i / 18) * 2 * PI;
+    pontos.push([...KP(3.21 + Math.cos(t) * 0.67, 2.11 - 1.52 * (i / 18) - EIXO / 1000, 2.17 + Math.sin(t) * 0.5), "escorregar"]);
+  }
+  pontos.push([...KP(3.88, 0.5 - EIXO / 1000, 2.36), "escorregar"]);
+  return pontos;
+}
+
+CAMINHOS["kid-play"] = () => [
+  [...KP(6, 0, 6.5), "ir"],
+  [...KP(5.75, 0, 3), "andar"],
+  // a rampa da frente, com as quatro pegas, pela ponta de baixo
+  [...KP(5.85, 0, 1.75), "andar", { pausa: 0.8, olhar: KP(7.6, 0.9, 1.56) }],
+  [...KP(6.35, 0.08, 1.58), "subir"],
+  [...KP(7.2, 0.5, 1.56), "subir"],
+  [...KP(8.1, 0.94, 1.54), "subir"],
+  // o piso da ponta, e a volta para a rampa de trás
+  [...KP(8.62, 0.99, 1.35), "agachado"],
+  [...KP(8.45, 0.99, 0.85), "agachado"],
+  [...KP(8.15, 1.02, 0.62), "agachado"],
+  [...KP(7.5, 1.32, 0.57), "subir"],
+  [...KP(6.8, 1.6, 0.57), "subir"],
+  // o 2º andar: ao lado do vão da escada, por dentro do rolo vazado
+  [...KP(6.2, 1.74, 0.78), "agachado"],
+  [...KP(5.8, 1.74, 0.82), "agachado"],
+  [...KP(5.42, 1.72, 0.62), "agachado"],
+  [...KP(5.15, 1.69, 0.55), "tubo"],
+  [...KP(4.85, 1.69, 0.55), "tubo"],
+  [...KP(4.5, 1.69, 0.55), "tubo"],
+  [...KP(4.1, 1.74, 0.6), "agachado", { pausa: 0.8, olhar: KP(1.25, 2.16, 1.32) }],
+  // a varanda do painel laranja e o tobogã
+  [...KP(3.88, 1.74, 1.1), "agachado"],
+  [...KP(3.88, 1.69, 1.7), "escorregar"],
+  [...KP(3.88, 1.68, 2.048), "escorregar"],
+  ...toboganDoKidPlay(),
+  [...KP(3.88, 0.09, 2.75), "escorregar"],
+  [...KP(3.9, 0, 3.6), "andar"],
+  [...KP(4.85, 0, 4.2), "andar", { pausa: 1, olhar: KP(4.85, 0.7, 1.6) }],
+  [...KP(4.8, 0, 8.4), "andar", { pausa: 2, olhar: KP(4.6, 1.2, 1.6) }],
+];
+
 /* ---------------------------------------------------------------- a curva
    A mesma Catmull-Rom centrípeta do three.js (CatmullRomCurve3, aberta):
    o passeio e o teste andam exatamente na mesma curva. */

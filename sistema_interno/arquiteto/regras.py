@@ -172,17 +172,18 @@ def _montar_catalogo():
     areas = _areas()
     for chave, area in areas.items():
         area["portes"] = portes.get(chave, [])
-    return {"areas": areas, "componentes": dados.get("componentes") or {}, "fixos": dados.get("fixos") or [], "itens": [maquinas.com_medida(i) for i in dados["itens"]]}
+    return {"areas": areas, "componentes": dados.get("componentes") or {}, "fixos": dados.get("fixos") or [], "itens": [maquinas.com_nome(maquinas.com_medida(i)) for i in dados["itens"]]}
 
 
 def catalogo(ensinados=()):
     """O catálogo do Arquiteto: as áreas e os produtos do site com a medida (guardado até alguém mexer no catálogo).
 
-    O repertório entra fora do que fica guardado: ele muda com o programa e com o que a equipe ensina (`ensinados`).
+    O repertório e as máquinas que juntam outras entram fora do que fica guardado: mudam com o programa e com o que a equipe ensina (`ensinados`).
     """
-    from . import repertorio
+    from . import maquinas, repertorio
 
-    return {**get_cached_catalog_page("arquiteto", ("medidas-do-desenho",), _montar_catalogo), "repertorio": repertorio.para_tela(ensinados)}
+    guardado = get_cached_catalog_page("arquiteto", ("nomes-dos-jogos",), _montar_catalogo)
+    return {**guardado, "itens": maquinas.com_os_conjuntos(guardado["itens"]), "repertorio": repertorio.para_tela(ensinados)}
 
 
 # ======================================================================

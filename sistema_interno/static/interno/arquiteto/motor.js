@@ -275,9 +275,9 @@ export function usoDe(o, catalogo) {
 /** O que da medida de uma máquina é estimado: "" (é a do cadastro), "altura" (o cadastro só traz a da mesa) ou "medida". */
 export const estimativa = (item) => (item && (item.estimada || (item.medidas_reais === false && !item.modelo ? "medida" : ""))) || "";
 /** A mesma coisa em uma frase, para a tela e para as folhas. */
-export const sobreAMedida = (item) => ({ medida: "A medida é estimada: o cadastro ainda não tem a desta máquina.", altura: `A largura e o fundo são os do cadastro. A altura é estimada: o cadastro traz só a da mesa${item && item.altura_mesa ? ` (${metros(item.altura_mesa)} m)` : ""}.` })[estimativa(item)] || "A medida é a do cadastro do site.";
+export const sobreAMedida = (item) => ({ medida: "A medida é estimada pela foto: o cadastro ainda não tem a dele.", altura: `A largura e o fundo são os do cadastro. A altura é estimada: o cadastro traz só a da mesa${item && item.altura_mesa ? ` (${metros(item.altura_mesa)} m)` : ""}.` })[estimativa(item)] || (item && item.nota) || "A medida é a do cadastro do site.";
 export function itemDe(ref, catalogo) {
-  if (!catalogo._porId) Object.defineProperty(catalogo, "_porId", { value: new Map((catalogo.itens || []).map((i) => [String(i.id), i])), enumerable: false });
+  if (!catalogo._porId) Object.defineProperty(catalogo, "_porId", { value: new Map((catalogo.itens || []).flatMap((i) => [[String(i.id), i], ...(i.casa ? [[i.casa, i]] : [])])), enumerable: false });
   return catalogo._porId.get(String(ref));
 }
 export const corpoDe = (o) => retangulo(o.x, o.z, o.r, -o.w / 2, -o.d / 2, o.w / 2, o.d / 2);
@@ -909,11 +909,11 @@ export function parqueQueCabe(espaco, catalogo, { fixos = [], apoio = [], parte 
   l.sort((p, q) => q[0] * q[1] - p[0] * p[1]); for (const [w, d] of l) { const p = new Planta(espaco, catalogo, naPorta ? [...fixos, r] : fixos); if (p.por(novoParque(w, d, sala.pe, 1, { esforco: 0 }), JEITOS[0], sorteio(7)).ok) return { w, d, nx: modulosEm(w, "parque"), nz: modulosEm(d, "parque") }; } return null;
 }
 
-/** As máquinas do sortimento (só as do site; com `so`, só as escolhidas): um modelo de cada tipo antes de repetir, as com objeto 3D na frente. */
+/** As máquinas do sortimento (só as do site; com `so`, só as escolhidas; o conjunto de máquinas só entra pedido, porque as dele já estão na lista): um modelo de cada tipo antes de repetir, as com objeto 3D na frente. */
 function sortimento(catalogo, sala, rnd, so, gosto = {}, clima = []) {
   const grupos = new Map();
   for (const i of catalogo.itens || []) {
-    if (i.tipo === "grande" || Number(i.medidas[0]) + REGRAS.folgaTeto > sala.pe || (so && !so.has(String(i.id)))) continue;
+    if (i.tipo === "grande" || i.conjunto || Number(i.medidas[0]) + REGRAS.folgaTeto > sala.pe || (so && !so.has(String(i.id)))) continue;
     if (!grupos.has(i.desenho)) grupos.set(i.desenho, []);
     grupos.get(i.desenho).push(i);
   }
@@ -978,7 +978,9 @@ function montar(espaco, programa, catalogo, fixos, jeito, semente, f) {
     meta = Math.max(4, util * (pesoE / Math.max(somaPesos, 60)));
     const jaTem = planta.postos.filter((p) => p.o.tipo === "item");
     postas = jaTem.reduce((s, p) => s + 4 * p.zona.hw * p.zona.hd, 0);
-    const fila = sortimento(catalogo, sala, rnd, programa.so ? new Set(programa.so.map(String)) : null, programa.gosto, programa.clima);
+    // quem já veio dentro de um conjunto pedido (o Quarteto Kids) não vem de novo, avulso, sem ninguém pedir
+    const noConjunto = new Set(jaTem.flatMap((p) => (itemDe(p.o.ref, catalogo) || {}).conjunto || []));
+    const fila = sortimento(catalogo, sala, rnd, programa.so ? new Set(programa.so.map(String)) : null, programa.gosto, programa.clima).filter((i) => !noConjunto.has(String(i.id)));
     let falhas = 0;
     for (let volta = 0; volta < 3 + Math.floor(sala.area / 300) && postas < meta && falhas < 6; volta++) {
       for (const i of fila) {

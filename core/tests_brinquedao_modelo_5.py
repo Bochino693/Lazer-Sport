@@ -72,7 +72,7 @@ def _disco(pasta):
     )
 
 
-def _caixa_do_no(nome):
+def _caixa_do_no(nome, glb=GLB):
     """A caixa (mínimo, máximo) do nó `nome` do .glb do site, no objeto, em metros.
 
     Como `medidas_do_glb`, mas só com as malhas debaixo daquele nó (o
@@ -81,7 +81,7 @@ def _caixa_do_no(nome):
     """
     from .objetos_3d import _MAXIMO_DO_TIPO, _matriz_do_no, _multiplicar, ler_json_do_glb
 
-    with open(finders.find(GLB), "rb") as arquivo:
+    with open(finders.find(glb), "rb") as arquivo:
         dados = ler_json_do_glb(arquivo)
     nos, malhas, acessores = dados["nodes"], dados["meshes"], dados["accessors"]
     baixo, alto = [math.inf] * 3, [-math.inf] * 3

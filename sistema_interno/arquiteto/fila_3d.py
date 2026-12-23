@@ -31,7 +31,7 @@ from . import regras
 #: Mudou o jeito de desenhar as máquinas ou de montar o .glb? Suba este número: os da IA se refazem sozinhos.
 VERSAO = "1"
 #: A mesma `VERSAO` de maquinas3d.js (as imagens dos gabinetes); o teste reprova se só uma mudar.
-VERSAO_DAS_IMAGENS = "1"
+VERSAO_DAS_IMAGENS = "2"
 #: Quem pegou um desenho tem este prazo; depois ele volta para a fila (a pessoa fechou a tela).
 PRAZO = timedelta(minutes=3)
 #: O objeto que ainda está sendo mexido no projeto espera assentar antes de ganhar o .glb.

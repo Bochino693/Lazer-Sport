@@ -35,8 +35,9 @@ const PARTES = {
         ok(Math.abs(c.y - (b.max.y - C.y * (b.max.y - b.min.y))) < 0.01, `${nome}: o aro está fora da altura da cesta desenhada`); ok(lado < 0.01, `${nome}: o aro saiu ${lado.toFixed(2)} m do meio`); ok(d.dot(frente) > p.d.aro / 2, `${nome}: o aro entrou na tela`); ok(p.d.aro > p.d.largura * C.aro && (H < 3.4 || p.d.aro < p.d.largura * C.tabela), `${nome}: o aro de ${p.d.aro} m não casa com a cesta desenhada`);
       }
     }
-    ok(vistas === 288, `${vistas} telões olhados`); // as máquinas do catálogo: cada uma é a dela
-    for (const m of Object.values(MAQUINAS)) { const g = maquina3d(T, h, { id: m.id, nome: m.nome, medidas: [2.6, 1, 2.4] }); if (!g) continue; ok(!telasDe(g).length, `${m.nome}: a máquina do catálogo ganhou o telão do parque`); }
+    ok(vistas === 288, `${vistas} telões olhados`); // as máquinas do catálogo: cada uma é a dela (e o telão se conhece pelo nome do material)
+    { const g = new T.Group(); for (const q of D3.cesta_parque({ largura: 1.6, altura: 0.9 }, 1, {})) g.add(q); ok(telasDe(g).every((q) => vidroDe(q).material.name === "tela do Swish Arena"), "o telão mudou de nome: a conta de baixo não acha mais nada"); }
+    for (const m of Object.values(MAQUINAS)) { const g = maquina3d(T, h, { id: m.id, nome: m.nome, medidas: [2.6, 1, 2.4] }); if (!g) continue; ok(!telasDe(g).some((q) => vidroDe(q).material.name === "tela do Swish Arena"), `${m.nome}: a máquina do catálogo ganhou o telão do parque`); if (m.familia !== "simulador_kids" && m.familia !== "quarteto") ok(!telasDe(g).length, `${m.nome}: a tela viva é dos simuladores kids, cada um com o jogo dele`); }
   },
   async filme() {
     const V = await traz("vida.js"), { SWISH } = await traz("telao-swish.js"), tela = (id) => { const g = new T.Group(), q = new T.Group(); g.userData.id = id; q.userData.vida = { t: "tela" }; q.add(new T.Mesh(new T.PlaneGeometry(1.6, 0.9), parada)); g.add(q); return g; }, vidro = (g) => g.children[0].children[0]; let roda = null; const rodando = new T.MeshStandardMaterial({ name: "roda" }), parada = V.filmar(new T.MeshStandardMaterial({ name: "parada" }), { ...SWISH, roda: () => roda });

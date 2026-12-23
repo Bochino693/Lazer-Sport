@@ -224,7 +224,9 @@ def item_do_catalogo(dados):
             else AREA_DO_DESENHO.get(desenho, "brinquedao" if grande and desenho != "cama_elastica" else "")
         ),
         "medidas": medidas,
-        "medidas_reais": bool(dados.get("medidas_reais")) or len(dados.get("medidas_modelo") or []) == 3,
+        "medidas_reais": (bool(dados.get("medidas_reais")) or len(dados.get("medidas_modelo") or []) == 3) and not dados.get("medida_estimada"),
+        # a medida tirada da foto, sem a da fábrica: quem mostra escreve "estimada"
+        **({"estimada": "medida"} if dados.get("medida_estimada") else {}),
         "modelo": dados.get("modelo") or "",
         # os adesivos (LEIA-ME 72): o mesmo produto com outra arte; o escolhido vai no pedido
         "adesivos": [

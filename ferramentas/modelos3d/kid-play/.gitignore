@@ -1,0 +1,3 @@
+# o .glb antes do gltfpack e as vistas de conferência: só o que refaz o objeto vai para o repositório
+*.glb
+v-*.jpg

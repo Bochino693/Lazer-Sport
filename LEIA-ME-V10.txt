@@ -17711,3 +17711,72 @@ Testes: tests_oficina.py e tests_js/oficina.mjs (as contas), tests_montar_3d.py 
   o que se guarda) e tests_objetos_3d.py (o acervo). Conferido a 1366 e 390 px com
   objetos inventados: base de 6 x 6 m, um poste nos 4 cantos, mudar a altura de todos,
   pôr o teto, guardar e pôr num espaço.
+
+
+================================================================================
+210) OS ONZE OBJETOS 3D NOVOS E O QUARTETO KIDS, COM O NOME E A TELA DE CADA JOGO
+================================================================================
+
+O QUE ENTROU. Onze produtos do site que o Montar espaço kids 3D mostrava na forma genérica
+  do tipo ganharam desenho próprio, feito pelas fotos do site: os quatro simuladores kids,
+  o Simulador de Tiro Transformers, o Batman Hammer, o Air Game Prancha Acrílico, o Balde
+  Giratório (adesivos Candy e Arco-íris), a Xícara, o Brinquedão Modelo 1 e o Kid Play.
+  O lado que a foto não mostra é ilustrativo, e o inspetor diz isso. As máquinas usam a arte
+  da própria foto do cadastro. No Balde, na Xícara, no Modelo 1 e no Kid Play as figuras de
+  outras empresas que aparecem nas fotos não entraram: os desenhos são nossos.
+
+OS QUATRO SIMULADORES KIDS TÊM O NOME DO JOGO.
+      Sky Kids        Simulador de Avião Kids     produto 89
+      Speed Kids      Simulador de Carro Kids     produto 87
+      Moto Jet Kids   Simulador de Moto Kids      produto 86
+      Aqua Kids       Simulador de Lancha Kids    produto 88
+  No Arquiteto aparece o nome do jogo, e a busca acha pelos dois (`tambem`). No orçamento
+  sai "Sky Kids (Simulador de Avião Kids)", que é como a loja e a fábrica conhecem. Quem
+  mudar o nome do produto no cadastro manda: `maquinas.com_nome` só troca o nome que está
+  em `apelidos`. O nome do produto na loja não mudou.
+  A medida é a do Top Racer, dada pela fábrica: 1,50 (altura) × 0,58 (largura) × 1,37 m
+  (comprimento). A core/0251 escreve essa medida no cadastro dos quatro, só onde a altura,
+  a largura e a profundidade estavam vazias e só se o nome confere.
+  O letreiro tem a marca do jogo e a tela passa uma partida de verdade (4 segundos em
+  volta). Como no telão do Swish (seção 207), a foto, a folha, o .glb e quem pediu menos
+  movimento ficam com a imagem parada, e o aparelho fraco pega a tira leve.
+  Para refazer as telas: ferramentas/telas_dos_jogos/LEIA-ME.md.
+
+O QUARTETO KIDS é a máquina "quarteto-kids" do catálogo: as quatro lado a lado, com 0,40 m
+  de passagem, 3,52 × 1,37 m. Não é produto da loja, então não tem preço próprio: no
+  orçamento ele abre quatro linhas, cada uma no preço do cadastro (`orcar._do_conjunto`).
+  - Só existe com os quatro no site (`maquinas.com_os_conjuntos`).
+  - O gerador não o põe sozinho; pedido, as quatro não vêm de novo avulsas.
+  - Quando a loja cadastrar um produto chamado "Quarteto Kids", ele toma o lugar e passa a
+    valer o preço dele. Os projetos já salvos continuam achando a máquina (`casa`).
+  - Outro conjunto: uma linha em maquinas3d.js com `jogos` e `vao`, e a capa.webp.
+
+MEDIDA DO CADASTRO OU MEDIDA ESTIMADA. Quando o produto não tem medida no cadastro, vale a
+  tirada da foto, e ela sai escrita como ESTIMADA no painel, no rótulo do 3D, no inspetor,
+  no link do cliente, na lista, na proposta e na planta de locação.
+  - Máquina: `medidas: [altura, largura, fundo]` na linha de maquinas3d.js.
+  - Brinquedo: `MEDIDAS_ESTIMADAS` e `"estimada": True` em core/arena.py.
+  Quando o cadastro ganha a medida, ela manda sozinha. Só o Kid Play pede mais: refazer o
+  .glb na medida certa e tirar o `estimada`.
+  Estimadas hoje: o Transformers, a Xícara (1,05 × 1,60 × 1,60 m) e o Kid Play
+  (3,00 × 9,90 × 3,20 m). No Air Game Prancha a mesa tem os 0,90 m do cadastro e os arcos
+  passam dela: a altura total, 1,90 m, é que é estimada (`mesa: 0.9`).
+
+ONDE MORA CADA UM.
+  - maquinas3d.js: a linha de cada máquina e as famílias `simulador_kids` e `quarteto`.
+  - maquinas-novas.js: `tiro_duplo`, `martelo_neon` e `ar_prancha`.
+  - brinquedos-novos.js: o Balde e a Xícara, com a casca girando em volta do volante parado
+    e a porta de frente na foto.
+  - ferramentas/modelos3d/{brinquedao-modelo-1,kid-play}: o .glb, as fotos e o passeio por
+    dentro, com as peças comuns em brinquedao_comum.js. `gerar_glb.cjs <modelo> --fotos`
+    refaz também as fotos.
+
+O DESENHO DA IA CEDE A VEZ. O .glb ilustrativo que a IA pôs num produto (seção 200) sai da
+  frente quando o site passa a trazer o objeto fiel daquele produto
+  (`arena.objeto_3d_do_cadastro`). O objeto posto por uma pessoa continua mandando.
+  As imagens das máquinas mudaram: VERSAO em maquinas3d.js e VERSAO_DAS_IMAGENS em
+  fila_3d.py foram para "2", e os objetos da IA se refazem sozinhos.
+
+Testes: tests_quarteto_kids, tests_maquinas_medidas, tests_maquinas_novas,
+  tests_brinquedos_novos, core.tests_brinquedao_modelo_1 e core.tests_brinquedao_modelo_5
+  (e tests_js/quarteto.mjs, maquinas_novas.mjs e brinquedos.mjs).

@@ -101,6 +101,14 @@ MEDIDAS_PADRAO = {
     "fliperama": (1.75, 0.7, 0.85),
 }
 
+#: A medida ESTIMADA pela foto, para o brinquedo que ainda não tem medida no
+#: cadastro e que a do desenho deixaria errado (a Xícara sairia estreita como
+#: um cavalinho). Vale enquanto o cadastro não traz a dele e segue marcada como
+#: não real (`medidas_reais`). Pelo nome inteiro: altura × largura × profundidade.
+MEDIDAS_ESTIMADAS = {
+    "xicara": (1.05, 1.6, 1.6),
+}
+
 #: Acima disto a medida é erro de digitação, e não brinquedo.
 MAIOR_MEDIDA_PLAUSIVEL = Decimal("8")
 
@@ -734,6 +742,48 @@ MODELOS_3D = (
             "de entrada e escorregador amarelo largo saindo da perna da frente."
         ),
     },
+    {
+        # o brinquedão da floresta: a cama elástica à esquerda, o miolo de dois
+        # andares recuado e a piscina de bolinhas com o tobogã à direita. O
+        # objeto sai da foto do produto, nas medidas do cadastro (2,60 × 7 × 2 m,
+        # com o tapete e os degraus); os painéis são desenho nosso
+        "id": "brinquedao-modelo-1",
+        "titulo": "Brinquedão Modelo 1",
+        "nomes": ("Brinquedão Modelo 1",),
+        "arquivo": "site/arena/modelos/brinquedao-modelo-1.glb",
+        "medidas": (2.6, 7.0, 2.0),
+        "grupo": "brinquedoes",
+        "pasta": "site/arena/modelos/brinquedao-modelo-1/",
+        "fotos": (("perfil", "frente.webp"), ("lado_esquerdo", "lado_esquerdo.webp"), ("lado_direito", "lado_direito.webp")),
+        "medidas_texto": "2,60 m × 7 m × 2 m",
+        "categorias": ("Brinquedões",),
+        "descricao": (
+            "Brinquedão da floresta: cama elástica com degrau e arco de entrada, miolo de dois andares com a prancha "
+            "de subir e o saco de pancada, a passagem entre os rolos de espuma e o tobogã laranja em espiral que "
+            "solta na piscina de bolinhas."
+        ),
+    },
+    {
+        # o brinquedão aceso em LED. O cadastro não tem medida: o objeto sai da
+        # foto do produto, com o módulo de 1 m das outras montagens, e a medida
+        # é ESTIMADA ("estimada": o Arquiteto diz isso ao lado dela)
+        "id": "kid-play",
+        "titulo": "Kid Play",
+        "nomes": ("Kid Play",),
+        "arquivo": "site/arena/modelos/kid-play.glb",
+        "medidas": (3.0, 9.9, 3.2),
+        "estimada": True,
+        "grupo": "brinquedoes",
+        "pasta": "site/arena/modelos/kid-play/",
+        "fotos": (("perfil", "frente.webp"), ("lado_esquerdo", "lado_esquerdo.webp"), ("lado_direito", "lado_direito.webp")),
+        "medidas_texto": "3 m × 9,90 m × 3,20 m (estimadas pela foto)",
+        "categorias": ("Brinquedões",),
+        "descricao": (
+            "Brinquedão de colunas claras e travessas verdes com fita de LED: a rampa em dois lances com pegas de "
+            "espuma, o rolo vazado, as rodas de girar, a torre com a bola gigante, o tobogã colorido em espiral e o "
+            "escorregador duplo azul."
+        ),
+    },
     # ---- As máquinas de sempre com os adesivos novos ----
     # A MESMA máquina de um brinquedo do catálogo, só com outra adesivagem. O
     # objeto 3D sai inteiro da folha de adesivos da fábrica (a arte de cada
@@ -834,6 +884,9 @@ def objeto_3d_do_cadastro(brinquedo):
     registro = objeto_do_brinquedo(brinquedo, so_ativo=False)
     if registro is None:
         return None, False
+    if registro.feito_pela_ia and modelo_da_maquina(brinquedo.nome_brinquedo):
+        # o desenho ilustrativo da IA cede a vez ao objeto fiel que chegou com o site
+        return None, False
     if registro.ativo and registro.url and registro.exibir_na_arena:
         return registro, False
     return None, True
@@ -864,7 +917,8 @@ def modelos_fora_do_catalogo(catalogo):
             "reino": modelo.get("reino", False),
             "categorias": list(modelo["categorias"]),
             "medidas": list(modelo["medidas"]),
-            "medidas_reais": True,
+            "medidas_reais": not modelo.get("estimada"),
+            "medida_estimada": bool(modelo.get("estimada")),
             "medidas_texto": modelo["medidas_texto"],
             "voltagem": "",
             "preco": "",
@@ -985,6 +1039,8 @@ def dados_do_brinquedo(brinquedo, url_detalhe):
     medidas, medidas_reais = medidas_para_3d(
         desenho, brinquedo.altura_m, brinquedo.largura_m, brinquedo.profundidade_m,
     )
+    if not medidas_reais:
+        medidas = list(MEDIDAS_ESTIMADAS.get(_normalizar(brinquedo.nome_brinquedo), medidas))
     jogo = jogo_da_maquina(brinquedo.nome_brinquedo)
     # O objeto 3D do CADASTRO (o .glb do painel) vence o ligado pelo nome no
     # código; o código dele (ou o próprio arquivo, quando é um objeto do
@@ -1045,6 +1101,8 @@ def dados_do_brinquedo(brinquedo, url_detalhe):
         "modelo_id": modelo_id,
         "modelo": url_modelo,
         "medidas_modelo": medidas_modelo,
+        # o objeto do site feito só pela foto, sem medida no cadastro (o Kid Play)
+        "medida_estimada": bool((modelo or {}).get("estimada")),
         # o .glb que a IA fez do próprio desenho (LEIA-ME-V10, seção 200): o Montar espaço usa o desenho, mais leve
         "modelo_da_ia": bool(cadastro and cadastro.feito_pela_ia),
         "cores_modelo": cores_modelo,

@@ -76,6 +76,22 @@ def _da_area(o, catalogo):
     return _juntar((nome, "") for nome in nomes)
 
 
+def _nome_do_item(item):
+    """O nome da máquina: a que leva o nome do jogo dela diz também o do cadastro, que é o que a loja e a fábrica usam."""
+    nome, tambem = item.get("nome") or "", "" if item.get("conjunto") else item.get("tambem") or ""
+    return f"{nome} ({tambem})" if tambem else nome
+
+
+def _do_conjunto(o, itens):
+    """O conjunto de máquinas (o Quarteto Kids) abre uma linha para cada uma, com o produto do cadastro; [] se não for um."""
+    partes = [itens.get(ref) for ref in (itens.get(o.get("ref")) or {}).get("conjunto") or ()] if o["tipo"] == "item" else []
+    if not partes or not all(partes):
+        return []
+    return [
+        _linha({"tipo": "item", "ref": str(p["id"]), "w": p["medidas"][1], "d": p["medidas"][2], "h": p["medidas"][0]}, {}, itens, {}) for p in partes
+    ]
+
+
 def _linha(o, catalogo, itens, criados):
     """A linha de um objeto do projeto, ou None (a peça solta sem nome é detalhe de montagem)."""
     base = {"nome": "", "medida": medida(o), "dentro": [], "sobre": "", "ref": None, "adesivo": "", "grupo": "medida"}
@@ -98,7 +114,7 @@ def _linha(o, catalogo, itens, criados):
         item = itens.get(o["ref"]) or {}
         adesivo = next((a["nome"] for a in item.get("adesivos") or () if a.get("slug") == o.get("adesivo")), "") if o.get("adesivo") else ""
         estimada = item.get("estimada") or ("medida" if item.get("medidas_reais") is False and not item.get("modelo") else "")
-        return {**base, "grupo": "maquina", "medida": f"{base['medida']} ({estimada} estimada)" if estimada else base["medida"], "nome": item.get("nome") or "Máquina do projeto", "ref": int(o["ref"]) if o["ref"].isdigit() else None, "adesivo": adesivo}
+        return {**base, "grupo": "maquina", "medida": f"{base['medida']} ({estimada} estimada)" if estimada else base["medida"], "nome": _nome_do_item(item) or "Máquina do projeto", "ref": int(item.get("id") or o["ref"]) if str(item.get("id") or o["ref"]).isdigit() else None, "adesivo": adesivo}
     if o["tipo"] == "peca" and o.get("grupo"):
         return {**base, "grupo": "apoio", "nome": o.get("nomeGrupo") or "Conjunto de peças", "medida": "", "conjunto": o["grupo"]}
     return None
@@ -107,21 +123,23 @@ def _linha(o, catalogo, itens, criados):
 def linhas(doc, catalogo, criados=None):
     """Tudo o que está no projeto, juntando os iguais: as estruturas, as máquinas, o faz de conta e o apoio, do maior para o menor."""
     itens = {str(i["id"]): i for i in catalogo.get("itens") or ()}
+    itens.update({i["casa"]: i for i in itens.values() if i.get("casa")})
     juntas, conjuntos = {}, set()
     for o in doc.get("objetos") or ():
-        linha = _linha(o, catalogo, itens, criados or {})
-        if linha is None:
-            continue
-        conjunto = linha.pop("conjunto", None)
-        if conjunto:
-            if conjunto in conjuntos:
+        abertas = _do_conjunto(o, itens) or [_linha(o, catalogo, itens, criados or {})]
+        for linha in abertas:
+            if linha is None:
                 continue
-            conjuntos.add(conjunto)
-        # a máquina do catálogo é a mesma, girada ou não: quem a identifica é o cadastro
-        quem = (linha["grupo"], linha["ref"], linha["adesivo"]) if linha["ref"] else (linha["grupo"], linha["nome"], linha["medida"], linha["adesivo"], repr(linha["dentro"]))
-        chave = hashlib.sha1(repr(quem).encode()).hexdigest()[:12]
-        atual = juntas.setdefault(chave, {**linha, "chave": chave, "qtd": 0, "chao": o["w"] * o["d"]})
-        atual["qtd"] += 1
+            conjunto = linha.pop("conjunto", None)
+            if conjunto:
+                if conjunto in conjuntos:
+                    continue
+                conjuntos.add(conjunto)
+            # a máquina do catálogo é a mesma, girada ou não: quem a identifica é o cadastro
+            quem = (linha["grupo"], linha["ref"], linha["adesivo"]) if linha["ref"] else (linha["grupo"], linha["nome"], linha["medida"], linha["adesivo"], repr(linha["dentro"]))
+            chave = hashlib.sha1(repr(quem).encode()).hexdigest()[:12]
+            atual = juntas.setdefault(chave, {**linha, "chave": chave, "qtd": 0, "chao": o["w"] * o["d"] / len(abertas)})
+            atual["qtd"] += 1
     prontas = sorted(juntas.values(), key=lambda q: (GRUPOS.index(q["grupo"]), -q["chao"], q["nome"]))
     for q in prontas:
         q.pop("chao")
