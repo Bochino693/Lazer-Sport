@@ -1,0 +1,20 @@
+{% comment %}
+  A régua de períodos das estatísticas. `nome` é o nome dos rádios, um por régua da tela.
+{% endcomment %}
+<div class="lsa-barra" data-lsa-barra>
+  <fieldset class="lsa-periodos" data-lsa-periodos>
+    <legend class="lsa-oculto">Período</legend>
+    <label class="lsa-periodo"><input type="radio" name="{{ nome }}" value="hoje"> Hoje</label>
+    <label class="lsa-periodo"><input type="radio" name="{{ nome }}" value="semana"> Semana</label>
+    <label class="lsa-periodo"><input type="radio" name="{{ nome }}" value="mes" checked> Mês</label>
+    <label class="lsa-periodo"><input type="radio" name="{{ nome }}" value="trimestre"> 3 meses</label>
+    <label class="lsa-periodo"><input type="radio" name="{{ nome }}" value="semestre"> Semestre</label>
+    <label class="lsa-periodo"><input type="radio" name="{{ nome }}" value="ano"> Ano</label>
+    <label class="lsa-periodo"><input type="radio" name="{{ nome }}" value="dias"> Dias</label>
+  </fieldset>
+  <div class="lsa-dias" data-lsa-dias hidden>
+    <label>De <input type="date" data-lsa-de></label>
+    <label>Até <input type="date" data-lsa-ate></label>
+  </div>
+  <p class="lsa-descricao" data-lsa-descricao aria-live="polite"></p>
+</div>

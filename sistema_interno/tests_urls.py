@@ -70,6 +70,7 @@ EXIGEM_PARAMETRO = {
     "campanha_ofertas": "precisa do cliente escolhido",
     "campanha_preparar": "precisa da oferta escolhida",
     "consultar_cep_inner": "precisa do CEP",
+    "analises_comparar_json": "precisa dos itens a comparar (core/tests_quadros.py compara de verdade)",
 }
 # Rotas que abrem um registro que precisa existir: com um id inventado, 404.
 SO_DE_UM_REGISTRO = {
@@ -89,7 +90,6 @@ SO_DE_UM_REGISTRO = {
     "projeto_producao": "uma revisão aprovada",
     # as fichas e as análises sob demanda: o tipo e o id precisam existir
     # (core/tests_analises.py abre cada tipo de verdade)
-    "analises_json": "o tipo de objeto precisa existir",
     "detalhe_json": "a ficha de um objeto cadastrado",
     "detalhe_atividade_json": "a atividade de um objeto cadastrado",
     # as etiquetas por máquina: o tipo (pedido, orçamento, venda) e o número
@@ -155,6 +155,8 @@ class TodasAsTelasAbremTests(TestCase):
         self.client.force_login(self.chefe)
 
     def valor_do_parametro(self, nome_rota, parametro):
+        if parametro == "tipo" and nome_rota.startswith("analises_"):
+            return "brinquedo"
         if parametro == "pk":
             return {
                 "orcamento_previa_inner": self.orcamento.pk,

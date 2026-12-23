@@ -3,6 +3,7 @@
 
   Uso, uma linha por tela:
       {% include "gestao/includes/analises.html" with tipo="promocao" rotulo="as promoções" %}
+  (na tela Estatísticas, com `completo=1`: não recolhe e os quadros já vêm abertos, seção 194)
   e, em cada objeto da lista, os atributos que abrem a ficha:
       data-detalhe-tipo="promocao" data-detalhe-id="{{ promo.id }}"
   O atalho "Gráficos" é posto pelo gestao-analises.js no lugar das ações do
@@ -28,17 +29,19 @@
 {% endcomment %}
 <link rel="stylesheet" href="{% estatico 'site/paginas/gestao-analises.css' %}">
 <section class="lsa" data-lsa-painel data-lsa-tipo="{{ tipo }}" data-lsa-url="{% url 'analises_json' tipo %}"
-         aria-labelledby="lsaTitulo-{{ tipo }}">
+         {% if completo %}data-lsa-completo="1" {% endif %}aria-labelledby="lsaTitulo-{{ tipo }}">
   <header class="lsa-topo">
     <span class="lsa-emblema" aria-hidden="true"><i class="bi bi-graph-up-arrow"></i></span>
     <div class="lsa-topo-texto">
       <span class="lsa-olho">Desempenho</span>
-      <h2 class="lsa-titulo" id="lsaTitulo-{{ tipo }}">Como estão {{ rotulo|default:"os números" }}</h2>
+      <h2 class="lsa-titulo" id="lsaTitulo-{{ tipo }}">{% if titulo %}{{ titulo }}{% else %}Como estão {{ rotulo|default:"os números" }}{% endif %}</h2>
     </div>
+    {% if not completo %}
     <label class="lsa-recolher">
       <input class="lsa-oculto" type="checkbox" data-lsa-recolher>
       <i class="bi bi-chevron-up" aria-hidden="true"></i> <span data-lsa-recolher-texto>Recolher</span>
     </label>
+    {% endif %}
   </header>
 
   {% if tipo == "usuario" %}
@@ -54,23 +57,7 @@
   </section>
   {% endif %}
 
-  <div class="lsa-barra" data-lsa-barra>
-    <fieldset class="lsa-periodos" data-lsa-periodos>
-      <legend class="lsa-oculto">Período</legend>
-      <label class="lsa-periodo"><input type="radio" name="lsa-periodo-{{ tipo }}" value="hoje"> Hoje</label>
-      <label class="lsa-periodo"><input type="radio" name="lsa-periodo-{{ tipo }}" value="semana"> Semana</label>
-      <label class="lsa-periodo"><input type="radio" name="lsa-periodo-{{ tipo }}" value="mes" checked> Mês</label>
-      <label class="lsa-periodo"><input type="radio" name="lsa-periodo-{{ tipo }}" value="trimestre"> 3 meses</label>
-      <label class="lsa-periodo"><input type="radio" name="lsa-periodo-{{ tipo }}" value="semestre"> Semestre</label>
-      <label class="lsa-periodo"><input type="radio" name="lsa-periodo-{{ tipo }}" value="ano"> Ano</label>
-      <label class="lsa-periodo"><input type="radio" name="lsa-periodo-{{ tipo }}" value="dias"> Dias</label>
-    </fieldset>
-    <div class="lsa-dias" data-lsa-dias hidden>
-      <label>De <input type="date" data-lsa-de></label>
-      <label>Até <input type="date" data-lsa-ate></label>
-    </div>
-    <p class="lsa-descricao" data-lsa-descricao aria-live="polite"></p>
-  </div>
+  {% with "lsa-periodo-"|add:tipo as nome_da_regua %}{% include "gestao/includes/analises_periodos.html" with nome=nome_da_regua %}{% endwith %}
 
   <div class="lsa-corpo" data-lsa-corpo aria-busy="true">
     <div class="lsa-esqueleto" role="status">
@@ -105,23 +92,7 @@
   <div class="lsa-ficha-corpo" data-lsa-ficha-corpo>
     <div class="lsa-ficha-parte" data-lsa-parte="resumo"></div>
     <div class="lsa-ficha-parte" data-lsa-parte="graficos" hidden>
-      <div class="lsa-barra" data-lsa-barra>
-        <fieldset class="lsa-periodos" data-lsa-periodos>
-          <legend class="lsa-oculto">Período</legend>
-          <label class="lsa-periodo"><input type="radio" name="lsa-periodo-ficha" value="hoje"> Hoje</label>
-          <label class="lsa-periodo"><input type="radio" name="lsa-periodo-ficha" value="semana"> Semana</label>
-          <label class="lsa-periodo"><input type="radio" name="lsa-periodo-ficha" value="mes" checked> Mês</label>
-          <label class="lsa-periodo"><input type="radio" name="lsa-periodo-ficha" value="trimestre"> 3 meses</label>
-          <label class="lsa-periodo"><input type="radio" name="lsa-periodo-ficha" value="semestre"> Semestre</label>
-          <label class="lsa-periodo"><input type="radio" name="lsa-periodo-ficha" value="ano"> Ano</label>
-          <label class="lsa-periodo"><input type="radio" name="lsa-periodo-ficha" value="dias"> Dias</label>
-        </fieldset>
-        <div class="lsa-dias" data-lsa-dias hidden>
-          <label>De <input type="date" data-lsa-de></label>
-          <label>Até <input type="date" data-lsa-ate></label>
-        </div>
-        <p class="lsa-descricao" data-lsa-descricao aria-live="polite"></p>
-      </div>
+      {% include "gestao/includes/analises_periodos.html" with nome="lsa-periodo-ficha" %}
       <div class="lsa-corpo" data-lsa-corpo></div>
     </div>
     <div class="lsa-ficha-parte" data-lsa-parte="atividade" hidden></div>

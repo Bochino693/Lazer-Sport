@@ -252,6 +252,8 @@ def _fontes_evento(objeto_id):
 # projeto
 # ----------------------------------------------------------------------
 
+ESPACOS = Metrica("espacos", "Espaços projetados", "bi-badge-3d", ajuda="Projetos novos em Montar espaço kids 3D.", so_geral=True)
+ESPACOS_APROVADOS = Metrica("espacos_aprovados", "Espaços aprovados", "bi-patch-check", ajuda="Projetos aprovados pela primeira vez (a revisão R01).", so_geral=True)
 PEDIDOS_3D = Metrica("pedidos_3d", "Pedidos 3D do site (antigos)", "bi-box-seam", ajuda="Espaços que o cliente montava no site; a área saiu do ar em dezembro de 2026.", so_geral=True)
 FECHADOS_3D = Metrica("fechados_3d", "Pedidos 3D fechados", "bi-patch-check", ajuda="Pedidos 3D do site marcados como fechados (pela data do pedido).", so_geral=True)
 NOVOS_PROJETOS = Metrica("novos_projetos", "Projetos cadastrados", "bi-folder-plus", ajuda="Brinquedos projetados cadastrados no painel.", so_geral=True)
@@ -266,8 +268,12 @@ def _fontes_projeto(objeto_id):
         projetado = Projetos.objects.filter(pk=objeto_id).values_list("brinquedo_projetado_id", flat=True).first()
         montagens = montagens.filter(projeto_id=projetado or 0)
         return [Fonte("montagens", montagens, "criacao", {"n": Count("id")}, {(None, "n"): "montagens"})]
+    from sistema_interno.models import ProjetoArquiteto, RevisaoProjeto
+
     mapa = dict(Projetos.objects.exclude(brinquedo_projetado__isnull=True).values_list("brinquedo_projetado_id", "pk"))
     return [
+        Fonte("espacos", ProjetoArquiteto.objects.all(), "criacao", {"n": Count("id")}, {(None, "n"): "espacos"}),
+        Fonte("espacos_aprovados", RevisaoProjeto.objects.filter(numero=1), "criacao", {"n": Count("id")}, {(None, "n"): "espacos_aprovados"}),
         Fonte(
             "pedidos_3d", PedidoProjeto3D.objects.all(), "criacao",
             {"n": Count("id"), "fechados": Count("id", filter=Q(status="fechado"))},
@@ -655,9 +661,9 @@ def _tipos():
             avisos=["O evento não guarda data própria: os números são dos brinquedos ligados a cada evento.", AVISO_REGISTRO],
         ),
         "projeto": Tipo(
-            "projeto", "Projetos", "projeto", (CRIACAO,), [PEDIDOS_3D, FECHADOS_3D, NOVOS_PROJETOS, MONTAGENS], _fontes_projeto, Projetos,
-            "pedidos_3d", _nomes(Projetos, "titulo"),
-            avisos=["A página do projeto no site não tem contador de visitas: aqui entram os pedidos 3D antigos do site e as montagens 3D."],
+            "projeto", "Projetos", "projeto", (CRIACAO,), [ESPACOS, ESPACOS_APROVADOS, NOVOS_PROJETOS, MONTAGENS, PEDIDOS_3D, FECHADOS_3D], _fontes_projeto, Projetos,
+            "espacos", _nomes(Projetos, "titulo"),
+            avisos=["A página do projeto no site não tem contador de visitas: aqui entram os espaços feitos no painel, as montagens 3D e os pedidos 3D antigos do site."],
         ),
         "cliente": Tipo(
             "cliente", "Clientes", "cliente", (VENDAS, GESTAO),
@@ -692,7 +698,9 @@ _CACHE_TIPOS = {}
 
 def tipos():
     if not _CACHE_TIPOS:
-        _CACHE_TIPOS.update(_tipos())
+        from .analises_operacao import tipos_da_operacao
+
+        _CACHE_TIPOS.update({**_tipos(), **tipos_da_operacao()})
     return _CACHE_TIPOS
 
 

@@ -74,7 +74,10 @@ class AoVivoTests(TestCase):
         self.assertNotIn("/site/objetos-3d/", jogos)
         estudio = menu[menu.index('data-bloco="estudio-3d"'):menu.index("</div>")]
         self.assertIn("/site/objetos-3d/", estudio)
-        self.assertIn("/site/objetos-3d/montar/", estudio)
+        # "Montar objeto 3D" é ferramenta: fica no quadro dos aplicativos, em cima, e não se repete aqui (seção 193)
+        self.assertNotIn("/site/objetos-3d/montar/", estudio)
+        aplicativos = html[html.index('class="ls-apps"'):]
+        self.assertIn("/site/objetos-3d/montar/", aplicativos[:aplicativos.index("</section>")])
 
     def test_a_tela_do_3d_nao_tem_a_marca_dos_jogos(self):
         self.client.force_login(self.super)

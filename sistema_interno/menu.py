@@ -77,7 +77,9 @@ class Item:
 BLOCOS = {
     "Painel": (
         Item("Visão geral", "home_inner", "bi-grid-fill", "gestao"),
-        Item("Indicadores", "dashboard_estoque", "bi-activity", "gestao"),
+        # todos os assuntos num lugar só (seção 194); os dois painéis antigos abrem por dentro dela.
+        # A chave de cada bloco é a da função dona dele: assim a tela não aparece duas vezes na mesma função.
+        Item("Estatísticas", "estatisticas", "bi-bar-chart-line-fill", "gestao", ativo=("dashboard_estoque", "dashboards")),
         Item("Segurança das contas", "seguranca_contas", "bi-shield-check", "gestao", curto="Segurança"),
         Item("Anúncios e presentes dos jogos", "recompensas_jogos", "bi-gift-fill", "recompensas_jogos", curto="Presentes",
              rotulo="Anúncios e presentes"),
@@ -101,6 +103,7 @@ BLOCOS = {
         Item("Produtos e ficha técnica", "produtos_producao", "bi-diagram-3-fill", "producao", curto="Fichas"),
         Item("Guias das etapas", "guias_producao", "bi-journal-richtext", "producao", curto="Guias"),
         Item("Ordens de produção", "ordens_producao", "bi-hammer", "producao", curto="Ordens"),
+        Item("Estatísticas", "estatisticas", "bi-bar-chart-line-fill", "producao", ativo=("dashboard_estoque",)),
     ),
     "Comercial": (
         Item("Clientes", "clientes_inner", "bi-people-fill", "clientes", selo="count_clientes_incompletos"),
@@ -112,6 +115,7 @@ BLOCOS = {
              curto="Espaço kids", app=True, frase="Projeto, medidas, passeio e PDF"),
         # as assinaturas dos clientes num lugar só, por orçamento e por O.S. (seção 137)
         Item("Assinaturas", "assinaturas_inner", "bi-pen-fill", "assinaturas_menu_comercial"),
+        Item("Estatísticas", "estatisticas", "bi-bar-chart-line-fill", "vendas"),
         Item("Clientes no mapa", "clientes_admin", "bi-geo-alt-fill", "gestao", curto="Mapa"),
         Item("Dados do contrato", "dados_contrato_inner", "bi-file-earmark-ruled-fill", "dados_contrato", curto="Contrato"),
     ),
@@ -120,6 +124,7 @@ BLOCOS = {
         Item("Vendas", "vendas_inner", "bi-receipt-cutoff", "vendas_financeiro", selo="count_vendas"),
         Item("Pedidos", "pedidos_inner", "bi-box2-heart-fill", "pedidos",
              selo="count_pedidos", selo_zero=True, selo_titulo="Pedidos em aberto"),
+        Item("Estatísticas", "estatisticas", "bi-bar-chart-line-fill", "financeiro_funcao"),
     ),
     "Operação": (
         Item("Ordens de Serviço", "ordens_servico_inner", "bi-clipboard2-check-fill", "ordens_servico", curto="O.S.",
@@ -191,7 +196,7 @@ BLOCOS = {
         Item("Campanhas", "campanhas_inner", "bi-megaphone-fill", "site", ativo=("campanha_detalhe",)),
         Item("Curtidas e desejos", "engajamento_admin", "bi-heart-fill", "site", curto="Curtidas"),
         Item("Avisos do aplicativo", "avisos_app", "bi-bell-fill", "site", curto="Avisos"),
-        Item("Indicadores do site", "dashboards", "bi-bar-chart-fill", "site", curto="Indicadores"),
+        Item("Estatísticas", "estatisticas", "bi-bar-chart-line-fill", "site", ativo=("dashboards",)),
     ),
 }
 

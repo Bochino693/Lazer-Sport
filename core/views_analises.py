@@ -1,6 +1,9 @@
 """Os endereços JSON das análises e das fichas das telas de gestão.
 
     GET /analises/<tipo>/?periodo=mes[&id=7][&de=2026-01-01&ate=2026-01-31]
+    GET /analises/<tipo>/quadros/?periodo=mes          (funil, partes, calor... seção 194)
+    GET /analises/<tipo>/comparar/?ids=3,8&periodo=mes (2 a 4 itens lado a lado)
+    GET /analises/<tipo>/itens/?q=mesa                 (de onde se escolhe o que comparar)
     GET /detalhes/<tipo>/<id>/
     GET /detalhes/<tipo>/<id>/atividade/?pagina=2
     GET /presenca/agora/[?contas=1]
@@ -24,7 +27,7 @@ import logging
 from django.http import JsonResponse
 from django.views import View
 
-from . import analises, detalhes, presenca
+from . import analises, analises_quadros, detalhes, presenca
 from .analises_tipos import tipo as tipo_por_codigo
 
 
@@ -72,6 +75,18 @@ class _JsonDaEquipe(View):
         return tipo, None
 
     @staticmethod
+    def janela(request):
+        """(a janela pedida, None) ou (None, a resposta de erro)."""
+        try:
+            return analises.janela(
+                request.GET.get("periodo") or analises.PERIODO_PADRAO,
+                de=request.GET.get("de"),
+                ate=request.GET.get("ate"),
+            ), None
+        except analises.PeriodoInvalido as erro_periodo:
+            return None, _erro(str(erro_periodo), 400)
+
+    @staticmethod
     def responder(dados):
         resposta = JsonResponse(dados, json_dumps_params={"ensure_ascii": False})
         # o servidor já guarda as análises por dois minutos; o navegador não guarda nada
@@ -92,16 +107,14 @@ class AnalisesView(_JsonDaEquipe):
             objeto_id = int(bruto)
             if not tipo.modelo.objects.filter(pk=objeto_id).exists():
                 return _erro("Não encontrado.", 404)
-        try:
-            janela = analises.janela(
-                request.GET.get("periodo") or analises.PERIODO_PADRAO,
-                de=request.GET.get("de"),
-                ate=request.GET.get("ate"),
-            )
-        except analises.PeriodoInvalido as erro_periodo:
-            return _erro(str(erro_periodo), 400)
+        janela, erro = self.janela(request)
+        if erro:
+            return erro
         try:
             dados = analises.calcular(tipo, janela, objeto_id=objeto_id)
+            if objeto_id is None:
+                # a tela só oferece "Comparar" para o que se compara item a item
+                dados = {**dados, "comparavel": tipo.codigo in analises_quadros.CAMPO_DO_NOME}
             if objeto_id is not None:
                 nome = (tipo.nomes({objeto_id}) if tipo.nomes else {}).get(objeto_id)
                 if isinstance(nome, dict):
@@ -111,6 +124,60 @@ class AnalisesView(_JsonDaEquipe):
             log.exception("analises: falhou (tipo=%s objeto=%s periodo=%s)", tipo.codigo, objeto_id, janela.codigo)
             return _erro(FALHA_INESPERADA, 500)
         return self.responder(dados)
+
+
+class QuadrosView(_JsonDaEquipe):
+    """O melhor gráfico de cada pergunta do assunto (core/analises_quadros.py)."""
+
+    def get(self, request, tipo):
+        tipo, erro = self.autorizar(request, tipo)
+        if erro:
+            return erro
+        janela, erro = self.janela(request)
+        if erro:
+            return erro
+        try:
+            return self.responder(analises_quadros.montar(tipo, janela))
+        except Exception:  # noqa: BLE001 -- a última rede
+            log.exception("quadros: falhou (tipo=%s periodo=%s)", tipo.codigo, janela.codigo)
+            return _erro(FALHA_INESPERADA, 500)
+
+
+class CompararView(_JsonDaEquipe):
+    """2 a 4 itens do mesmo assunto, lado a lado, na mesma permissão da tela deles."""
+
+    def get(self, request, tipo):
+        tipo, erro = self.autorizar(request, tipo)
+        if erro:
+            return erro
+        if tipo.codigo not in analises_quadros.CAMPO_DO_NOME:
+            return _erro("Este assunto não se compara item a item.", 400)
+        pedacos = [p.strip() for p in (request.GET.get("ids") or "").split(",") if p.strip()]
+        if not all(p.isdigit() and len(p) <= 12 for p in pedacos):
+            return _erro("Itens inválidos.", 400)
+        ids = list(dict.fromkeys(int(p) for p in pedacos))
+        if not 2 <= len(ids) <= analises_quadros.MAXIMO_PARA_COMPARAR:
+            return _erro(f"Escolha de 2 a {analises_quadros.MAXIMO_PARA_COMPARAR} itens.", 400)
+        janela, erro = self.janela(request)
+        if erro:
+            return erro
+        if tipo.modelo.objects.filter(pk__in=ids).count() != len(ids):
+            return _erro("Um dos itens não existe mais.", 404)
+        try:
+            return self.responder(analises_quadros.comparar(tipo, janela, ids))
+        except Exception:  # noqa: BLE001 -- a última rede
+            log.exception("comparar: falhou (tipo=%s ids=%s periodo=%s)", tipo.codigo, ids, janela.codigo)
+            return _erro(FALHA_INESPERADA, 500)
+
+
+class ItensParaCompararView(_JsonDaEquipe):
+    def get(self, request, tipo):
+        tipo, erro = self.autorizar(request, tipo)
+        if erro:
+            return erro
+        if tipo.codigo not in analises_quadros.CAMPO_DO_NOME:
+            return _erro("Este assunto não se compara item a item.", 400)
+        return self.responder(analises_quadros.itens_para_comparar(tipo, (request.GET.get("q") or "")[:80]))
 
 
 class DetalheView(_JsonDaEquipe):

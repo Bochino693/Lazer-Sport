@@ -332,6 +332,32 @@ def janela(codigo=PERIODO_PADRAO, agora=None, de=None, ate=None):
     return Janela(codigo, rotulo, unidade, inicio, agora, dt.timedelta(days=dias), agora)
 
 
+def fim_do_balde(balde, unidade):
+    """Quando o balde acaba (local, sem fuso)."""
+    if unidade == "mes":
+        return _somar_meses(balde, 1)
+    return balde + {"hora": dt.timedelta(hours=1), "dia": dt.timedelta(days=1), "semana": dt.timedelta(days=7)}[unidade]
+
+
+def rotulos_da_janela(jan):
+    """[{curto, longo, futuro, parcial}] de cada balde da janela.
+
+    `parcial`: a janela só pega um pedaço dele (a semana que ainda está
+    correndo, o mês em que o período começou pela metade). A tela desenha esse
+    trecho tracejado: ele está baixo porque está incompleto, e não porque caiu.
+    """
+    inicio, fim, agora = _local_ingenuo(jan.inicio), _local_ingenuo(jan.fim), _local_ingenuo(jan.agora)
+    rotulos = []
+    for balde in jan.baldes():
+        curto, longo = rotulo_do_balde(balde, jan.unidade, inicio)
+        futuro = balde > agora
+        rotulos.append({
+            "curto": curto, "longo": longo, "futuro": futuro,
+            "parcial": not futuro and (balde < inicio or fim_do_balde(balde, jan.unidade) > fim),
+        })
+    return rotulos
+
+
 def rotulo_do_balde(balde, unidade, inicio_janela=None):
     """(curto, longo) para o eixo e para a dica do gráfico."""
     if unidade == "hora":
@@ -739,16 +765,7 @@ def calcular(tipo, jan, objeto_id=None, usar_cache=True):
     principal = tipo.principal if tipo.principal in com_dados else (com_dados[0] if com_dados else tipo.principal)
     textos = jan.textos()
 
-    rotulos = []
-    inicio_janela = _local_ingenuo(jan.inicio)
-    for balde in baldes:
-        curto, longo = rotulo_do_balde(balde, jan.unidade, inicio_janela)
-        rotulos.append({
-            "chave": balde.isoformat(),
-            "curto": curto,
-            "longo": longo,
-            "futuro": balde > agora_local,
-        })
+    rotulos = [{"chave": balde.isoformat(), **rotulo} for balde, rotulo in zip(baldes, rotulos_da_janela(jan))]
 
     resposta = {
         "tipo": tipo.codigo,

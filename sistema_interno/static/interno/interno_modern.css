@@ -215,6 +215,9 @@
      toque, e nada mais. */
   --sidebar-rail:92px;
   --topbar-h:60px;
+
+  /* As cores de série dos gráficos (seção 194), em ordem fixa e conferidas neste tema. */
+  --serie-1:#E07A1C;--serie-2:#4095EF;--serie-3:#01AA93;--serie-4:#BB2C77;--serie-5:#9869DA;
 }
 
 /* ----------------------------------------------------------------------
@@ -352,6 +355,9 @@
      cada card com uma poça marrom embaixo. */
   --shadow:0 18px 44px rgba(72,36,60,.12);
   --shadow-soft:0 8px 20px rgba(72,36,60,.08);
+
+  /* As cores de série dos gráficos (seção 194), em ordem fixa e conferidas neste tema. */
+  --serie-1:#E66D10;--serie-2:#4095EF;--serie-3:#01AA93;--serie-4:#A60F66;--serie-5:#8C5DCD;
 }
 
 /* ----------------------------------------------------------------------
@@ -491,6 +497,9 @@
   --sombra-rgb:14,6,26;
   --shadow:0 20px 52px rgba(14,6,26,.34);
   --shadow-soft:0 10px 26px rgba(14,6,26,.24);
+
+  /* As cores de série dos gráficos (seção 194), em ordem fixa e conferidas neste tema. */
+  --serie-1:#FFA556;--serie-2:#479BF6;--serie-3:#33E9CC;--serie-4:#EC5CA1;--serie-5:#CAACFF;
 }
 
 
@@ -7891,3 +7900,24 @@ body.modal-open .ls-folha-veu{display:none!important}
 .ls-content .ls-visao-alvo[data-visao="cards"] .ls-visao-tabela tbody td .ls-funil-venda{display:flex!important;justify-content:center}
 .ls-content .ls-visao-alvo[data-visao="cards"] .ls-visao-tabela tbody td .ls-prazo-nota{text-align:center}
 .ls-content .ls-visao-alvo[data-visao="cards"] .ls-visao-tabela tbody tr:hover td:nth-child(n){background:transparent!important;box-shadow:none!important}
+
+
+/* ======================================================================
+   194. ESTATÍSTICAS: o quadro por origem do Financeiro
+   As classes já estavam no HTML e nunca tiveram desenho: rótulo e número
+   saíam colados ("Aprovadas3Valor aprovadoR$").
+   ====================================================================== */
+.ls-origin-finance-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.ls-origin-finance-card{display:grid;gap:14px;min-width:0;padding:18px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--panel)}
+.ls-origin-finance-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
+.ls-origin-finance-head>strong{color:var(--text);font-weight:900}
+.ls-origin-badge{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:0 13px;border-radius:999px;background:rgba(var(--violet-rgb),.2);color:var(--violet-texto);font-size:.82rem;font-weight:900}
+.ls-origin-badge.ambulante{background:rgba(var(--info-rgb),.2);color:var(--info-texto)}
+.ls-origin-finance-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ls-origin-finance-values>span{display:grid;gap:3px;min-width:0}
+.ls-origin-finance-values small{color:var(--muted);font-size:.76rem;font-weight:700}
+.ls-origin-finance-values strong{color:var(--text);font-size:1.12rem;font-weight:900;overflow-wrap:anywhere}
+
+/* O menu fechado: o nome curto quebra ENTRE palavras, nunca no meio de uma
+   ("Lança|mentos") nem com reticências ("Andame…"), mesmo no instante em que a letra da casa ainda não chegou. */
+.ls-sidebar:not(.expandida) .ls-nav-curto{overflow:visible!important;text-overflow:clip!important;overflow-wrap:normal!important;word-break:keep-all}

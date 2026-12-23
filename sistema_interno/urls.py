@@ -18,7 +18,9 @@ from core.views import (
 )
 from core.arquivos_no_banco import midia_no_banco
 from core.views_gestao_produtos import EngajamentoAdminView, PecaAdminView
-from core.views_analises import AnalisesView, AtividadeView, DetalheView, PresencaAgoraView
+from core.views_analises import (
+    AnalisesView, AtividadeView, CompararView, DetalheView, ItensParaCompararView, PresencaAgoraView, QuadrosView,
+)
 from contas.views import SegurancaContasView
 
 from .permissoes import CRIACAO, GESTAO, VENDAS
@@ -44,6 +46,7 @@ from .views_avisos import EstadoAvisosView, InscricaoPushView
 from .views_avisos_app import AvisosDoAplicativoView
 from .views_resolver_avisos import ResolverAvisoView
 from .views_acessos import AvaliacaoSetoresInnerView, UsuariosEquipeInnerView
+from .views_estatisticas import EstatisticasView
 from .views_etiquetas import EtiquetasInnerView
 from .views_funil import (
     AndamentoPedidoView,
@@ -251,6 +254,11 @@ urlpatterns = [
     # seção 76): JSON sob demanda, cada tipo com a permissão da sua tela
     # (core/analises_tipos.py).
     path('analises/<str:tipo>/', AnalisesView.as_view(), name='analises_json'),
+    path('analises/<str:tipo>/quadros/', QuadrosView.as_view(), name='analises_quadros_json'),
+    path('analises/<str:tipo>/comparar/', CompararView.as_view(), name='analises_comparar_json'),
+    path('analises/<str:tipo>/itens/', ItensParaCompararView.as_view(), name='analises_itens_json'),
+    # a tela que junta todos os assuntos (seção 194)
+    path('estatisticas/', EstatisticasView.as_view(), name='estatisticas'),
     path('detalhes/<str:tipo>/<int:pk>/', DetalheView.as_view(), name='detalhe_json'),
     path('detalhes/<str:tipo>/<int:pk>/atividade/', AtividadeView.as_view(), name='detalhe_atividade_json'),
     # Quem está online agora (core/presenca.py): a equipe, para a barra de

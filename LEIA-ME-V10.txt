@@ -16803,3 +16803,74 @@ CONFERIDO. As 53 telas do menu medidas no navegador em 390, 820, 1180 e 1366
   px: nenhuma rola de lado, nenhum texto fora do eixo da ficha. Menu visto em
   360 px, nos três temas e com as contas de Vendas, Produção, Criação e
   Financeiro. Testes: sistema_interno/tests_menu_apps.py.
+
+
+======================================================================
+194) AS ESTATÍSTICAS: O GRÁFICO CERTO DE CADA PERGUNTA, TUDO EM PARALELO
+======================================================================
+Pedido: "reveja bem essas estatísticas, faça de tudo que der, analise os
+dados, faça um paralelo nas opções para poder medir e visualizar graficamente,
+com os melhores gráficos para cada tópico".
+
+ONDE. Menu > Estatísticas (/estatisticas/), em Painel, Site, Produção,
+  Comercial e Financeiro. Entrou no lugar de "Indicadores" e "Indicadores do
+  site"; aquelas duas telas seguem no ar, ligadas nos assuntos Estoque e
+  Brinquedos. São 16 assuntos em quatro grupos: Dinheiro (vendas, orçamentos,
+  pedidos do site), Fábrica (produção, estoque, serviços, manutenções),
+  Catálogo (brinquedos, peças, combos, promoções, cupons, eventos, espaços
+  3D) e Pessoas (contas, jogos). Cada função vê só os assuntos que já abria:
+  a permissão é a do endereço dos números, e não outra. Quem tem um assunto
+  só cai direto nele.
+
+OS QUATRO JEITOS DE VER (dentro de cada assunto).
+  * EVOLUÇÃO: uma métrica por vez, contra o período anterior.
+  * EM PARALELO: todas as métricas lado a lado, cada uma na sua escala e no
+    mesmo eixo de tempo; ao passar o dedo numa, todas mostram o mesmo dia.
+  * COMPARAR: de 2 a 4 itens (brinquedo x brinquedo, cliente x cliente) na
+    mesma escala, com busca. A cor é do item: tirar um não repinta os outros.
+    Nos assuntos sem item (vendas, produção...) a opção não aparece.
+  * POR DENTRO: o gráfico de cada pergunta (abaixo). Na tela Estatísticas ele
+    já vem aberto; nas telas de trabalho é uma aba, e só busca se tocar.
+  A tela "Tudo" põe os 16 assuntos em paralelo, no mesmo período.
+
+O GRÁFICO DE CADA PERGUNTA (core/analises_quadros.py, `QUADROS`).
+  funil .......... o que se perde de uma etapa para a outra (visita >
+                   carrinho > pedido > pago; orçamento > enviado > aprovado >
+                   pago; pedido > entrega).
+  mapa de calor .. dia da semana x hora; a cor é a MÉDIA por dia, porque em 30
+                   dias há cinco terças e quatro quartas.
+  pontos ......... visto x pedido, item a item: aponta o que é pouco visto e
+                   bem pedido, e o muito visto que ninguém pede.
+  faixas ......... tamanho das vendas, dias para responder, para montar,
+                   quantas vezes cada pessoa joga.
+  linhas juntas .. só quando a unidade é a mesma (entrou x saiu). NUNCA dois
+                   eixos no mesmo gráfico.
+  barra partida .. poucas partes de um total. Se a parte é uma situação (no
+                   prazo, atrasada), a cor é a do estado.
+  barras ......... muitas categorias, da maior para a menor.
+  Não há pizza: o ângulo engana, e a lista ao lado já diz nome, número e %.
+
+A LEITURA DOS NÚMEROS. Até cinco frases no topo, e uma em cada gráfico que
+  tenha o que dizer. Com menos de 12 casos (`MINIMO`) não se conclui nada: a
+  frase não aparece. Não é IA: é conta, e está em `leituras`.
+
+O QUE AINDA NÃO FECHOU SAI TRACEJADO. A semana corrente (e o mês em que o
+  período começou pela metade) vinha sempre lá embaixo e parecia queda.
+  `analises.rotulos_da_janela` marca o balde `parcial`.
+
+VENDAS É A MESMA CONTA DA TELA "MÉTRICAS DE VENDA" (seção 147), canal a canal
+  e sem contar duas vezes. Há teste que compara as duas: se a regra mudar num
+  lugar só, ele cai.
+
+PARA ACRESCENTAR UM ASSUNTO: métricas e fontes em core/analises_operacao.py
+  (ou analises_tipos.py), os quadros em `QUADROS` e a linha em `GRUPOS`
+  (sistema_interno/views_estatisticas.py). Há teste que cobra os três juntos.
+
+TAMBÉM. O menu fechado não corta mais o nome ("Andame…"). As cinco cores de
+  série (--serie-1..5) existem nos três temas e foram conferidas para quem
+  não distingue vermelho de verde.
+
+CONFERIDO no navegador em 390, 820, 1180 e 1366 px e nos três temas, com dados
+  inventados: nada rola de lado, nada se sobrepõe, nenhum erro de script; toque,
+  teclado, busca, escolha guardada, item apagado e servidor fora do ar. Testes:
+  core/tests_quadros.py e sistema_interno/tests_estatisticas.py.
