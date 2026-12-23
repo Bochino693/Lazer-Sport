@@ -123,6 +123,16 @@ const PARTES = {
     const emL = { contorno: [[-5, -4], [1, -4], [1, 0], [5, 0], [5, 4], [-5, 4]], arestas: Array(6).fill("parede"), portas: [], obstaculos: [], pe_direito: 4 }, so = peca("so", 0, 0, 2, 0.2, 2, 0.2), l = N.planoNaBase({ espaco: emL, objetos: [so] }, [so], { recuo: 0.05 }), ficam = [{ ...so, ...l.mover.so }, ...l.novas]; ok(ficam.length === 3 && !ficam.some((o) => o.x > 1 && o.z < 0), `na sala em L: ${JSON.stringify(ficam.map((o) => [o.x, o.z]))}`);
     // um conjunto anda inteiro: as peças de cada cópia mantêm a distância entre elas e ganham um grupo só delas
     const g = [{ ...peca("a", 0, 0, 0, 0.4, 1, 0.4), grupo: "g" }, { ...peca("b", 0.5, 1, 0.1, 0.2, 0.5, 0.2), grupo: "g" }], c = N.planoNaBase({ espaco: M.salaRetangular(8, 8, 4), objetos: g }, g, { onde: "sala" }); ok(c.novas.length === 6 && new Set(c.novas.map((o) => o.grupo)).size === 3 && !c.novas.some((o) => o.grupo === "g"), "o conjunto se misturou"); for (let i = 0; i < 6; i += 2) ok(perto(Math.hypot(c.novas[i].x - c.novas[i + 1].x, c.novas[i].z - c.novas[i + 1].z), Math.hypot(0.5, 0.1), 2e-3), "o conjunto abriu");
+    // tocar de novo não põe uma em cima da outra: o lugar que já tem coisa fica como está, e o que está livre recebe
+    const cheios = { ...sala, objetos: copia(na) }, dois = N.planoNaBase(cheios, [cheios.objetos[0]], {}); ok(dois.novas.length === 0 && dois.ocupados === 3 && dois.lugares.length === 1, `repetiu em cima: ${dois.novas.length} novas, ${dois.ocupados} ocupados`);
+    const tres = { ...sala, objetos: copia(na).slice(0, 3) }, um = N.planoNaBase(tres, [tres.objetos[0]], {}); ok(um.novas.length === 1 && um.ocupados === 2, `o canto livre não recebeu: ${um.novas.length}`);
+    const extra = { ...maq, id: "x", x: 0, z: 0 }, lotada = { ...sala, objetos: [...copia(na), extra] }, nada = N.planoNaBase(lotada, [extra], {}); ok(!nada.lugares.length && !nada.novas.length && !Object.keys(nada.mover).length && nada.ocupados === 4, "com os quatro cantos cheios, a quinta foi para cima de alguém");
+    // coisa grande demais para quatro: só as que cabem sem se cruzar, e a própria nunca some
+    const larga = peca("b6", 0, 0, 0, 6, 0.12, 6), s10 = { espaco: M.salaRetangular(10, 10, 4), objetos: [larga] }, um6 = N.planoNaBase(s10, [larga], {}); ok(um6.lugares.length === 1 && !um6.novas.length && um6.apertados === 3 && um6.mover.b6, `bases cruzadas: ${um6.lugares.length}`);
+    const s13 = { espaco: M.salaRetangular(13, 7, 4), objetos: [larga] }, dois6 = N.planoNaBase(s13, [larga], {}); ok(dois6.lugares.length === 2 && dois6.novas.length === 1 && dois6.apertados === 2, `na sala comprida: ${dois6.lugares.length}`);
+    // o poste de novo no mesmo canto também não; já a viga atravessada no canto é montagem e não atrapalha
+    const armado = { ...doc, objetos: [base, ...copia(todos)] }, outra = N.planoNaBase(armado, [armado.objetos[1]], {}); ok(outra.novas.length === 0 && outra.ocupados === 3, "o poste repetiu em cima do outro");
+    const comViga = { ...doc, objetos: [base, poste, { ...peca("v", 1.2, 3.4, -0.7, 6, 0.12, 4, 30), peca: { tipo: "viga", d: {}, cor: "#2563eb" } }] }; ok(N.planoNaBase(comViga, [poste], {}).novas.length === 3, "a viga em cima impediu o poste");
     void P;
   },
   async queda() {

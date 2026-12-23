@@ -17690,6 +17690,10 @@ QUEM ENTRA. O montador e o acervo continuam só do superadministrador, porque me
 PARA QUEM MEXER.
   - alinhar.js é conta pura, sem tela: "Nos 4 cantos" e "Alinhar" dão o mesmo número,
     no milímetro. Ferramenta nova começa por ali, com a conta no teste.
+  - "Repetir" no espaço pula o lugar que já tem coisa (montagem-no-espaco.js, `ocupado`):
+    tocar duas vezes em "Nos 4 cantos" não põe uma máquina em cima da outra.
+    Também só entra a cópia que cabe sem cruzar com as outras: uma base de 6 m numa sala de
+    10 m fica uma só, e o aviso diz por quê.
   - A peça do montador é a do espaço (mesma forma, `regras._objeto`), mais os dois tipos
     só de lá: "arquivo" (um .glb) e "maquina". No espaço a máquina vira a peça
     "mq_<modelo>", com cores e artes em números (maquina-nossa.js, paraNumeros).
