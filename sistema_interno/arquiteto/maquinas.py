@@ -47,11 +47,40 @@ SIMPLES = {
 _MEDIDA_NOSSA = {"touro": (2.0, 4.0, 4.0)}
 
 
+#: A medida estimada pela foto, na linha da máquina: [altura, largura, fundo].
+_ESTIMADA = re.compile(r"\bmedidas:\s*\[([\d.,\s]+)\]")
+
+
+def _estimada(linha):
+    achou = _ESTIMADA.search(linha)
+    valores = [float(v) for v in achou[1].split(",")] if achou else []
+    return valores if len(valores) == 3 else []
+
+
 @lru_cache(maxsize=1)
 def modelos():
-    """{slug: {"slug", "id", "nome", "familia"}} na ordem do arquivo."""
+    """{slug: {"slug", "id", "nome", "familia", "medidas"}} na ordem do arquivo. `medidas` é a estimada pela foto, ou []."""
     texto = ARQUIVO.read_text(encoding="utf-8")
-    return {m["slug"]: {"slug": m["slug"], "id": int(m["id"]) if (m["id"] or "").isdigit() else None, "nome": m["nome"], "familia": m["familia"]} for m in _LINHA.finditer(texto)}
+    return {m["slug"]: {
+        "slug": m["slug"], "id": int(m["id"]) if (m["id"] or "").isdigit() else None, "nome": m["nome"], "familia": m["familia"],
+        "medidas": _estimada(texto[m.start():].lstrip().split("\n", 1)[0]),
+    } for m in _LINHA.finditer(texto)}
+
+
+def com_medida(item):
+    """O item do catálogo com a medida estimada do desenho dele, enquanto o cadastro não tem a de verdade.
+
+    Sem isto a máquina entra com a medida típica da forma do site: um simulador
+    dos pequenos ficava do tamanho de um de adulto. Continua `medidas_reais: False`.
+    """
+    if item.get("medidas_reais") or item.get("modelo"):
+        return item
+    pk = str(item.get("id") or "")
+    m = modelos().get(do_produto(int(pk))) if pk.isdigit() else None
+    palavras = {p for p in str(item.get("nome") or "").lower().split() if len(p) > 2}
+    if not m or not m["medidas"] or not palavras & set(m["nome"].lower().split()):
+        return item
+    return {**item, "medidas": list(m["medidas"])}
 
 
 def existe(modelo):
@@ -92,7 +121,7 @@ def galeria(itens):
     for m in modelos().values():
         item = por_id.get(str(m["id"])) if m["id"] else None
         real = bool(item and len(item.get("medidas") or []) == 3 and item.get("medidas_reais", True))
-        medidas = (item or {}).get("medidas") or ([2.2, 1.7, 2.8] if m["familia"] == "jipe" else list(arena.MEDIDAS_PADRAO[arena.modelo_3d(m["nome"])]))
+        medidas = (item or {}).get("medidas") or (m["medidas"] or list(arena.MEDIDAS_PADRAO[arena.modelo_3d(m["nome"])]))
         saida.append({"modelo": m["slug"], "nome": m["nome"], "tipo": tipo_do_modelo(m["slug"]), "medidas": [round(float(v), 3) for v in medidas], "estimada": not real, "capa": (item or {}).get("capa") or "", "produto": m["id"] if item else None})
     for chave, (nome, desenho) in SIMPLES.items():
         saida.append({"modelo": chave, "nome": nome, "tipo": _DO_DESENHO[desenho], "medidas": [float(v) for v in _MEDIDA_NOSSA.get(desenho) or arena.MEDIDAS_PADRAO[desenho]], "estimada": True, "capa": "", "produto": None, "desenho": desenho})

@@ -22,7 +22,7 @@ import { insistir, registrar } from "./pinturas.js";
 const PASTA = new URL("./maquinas/", import.meta.url).href, VERSAO = "1", PI = Math.PI;
 
 /* ---------------------------------------------------------------- o cadastro: a máquina do site -> a família e os números dela */
-// `id` é o do site; o nome também serve (o mesmo produto cadastrado de novo). `cor` é a cor da face enquanto a imagem não chega.
+// `id` é o do site; o nome também serve (o mesmo produto cadastrado de novo). `medidas` [altura, largura, fundo] é ESTIMADA pela foto e só vale enquanto o cadastro não tem a medida. `cor` é a cor da face enquanto a imagem não chega.
 export const MAQUINAS = {
   "sonic-dash": { id: "22", nome: "Sonic Dash", familia: "totem", cor: "#5fb2cf", led: "#ff1d1d", borda: "#7a1010", tv: [0.048, 0.03, 0.946, 0.907], comando: "manche" },
   "homem-aranha": { id: "21", nome: "Homem Aranha", familia: "totem", cor: "#22468f", led: "#4fd2ff", borda: "#173a77", tv: [0.033, 0.005, 0.933, 0.909], comando: "manche" },
@@ -66,10 +66,10 @@ export const MAQUINAS = {
   "carrossel-sorvetinho": { id: "30", nome: "Carrossel Sorvetinho", familia: "sorvetes", cor: "#5a2f1d" },
   "mini-roda-sorvete": { id: "31", nome: "Mini Roda Sorvete", familia: "roda_doce", cor: "#5a2a24", led: "#7fa8ff" },
   "labamba": { id: "29", nome: "Labamba", familia: "tambor", cor: "#eceef1", nomeUV: [[0.02, 0.228], [0.212, 0.191], [0.224, 0.154], [0.4, 0.11], [0.416, 0.221], [0.56, 0.184], [0.676, 0.184], [0.676, 0.088], [0.82, 0.007], [0.84, 0.154], [0.896, 0.176], [0.976, 0.25], [0.984, 0.426], [0.976, 0.676], [0.832, 0.735], [0.712, 0.794], [0.532, 0.853], [0.432, 0.846], [0.272, 0.919], [0.072, 0.978]] },
-  "simulador-aviao": { id: "89", nome: "Simulador de Avião Kids", familia: "simulador_kids", cor: "#f4bf0e", led: "#fff1c4", borda: "#f6f7fa", direcao: "manche", banco: "inteiro" },
-  "simulador-carro": { id: "87", nome: "Simulador de Carro Kids", familia: "simulador_kids", cor: "#d80d17", led: "#fff3ea", borda: "#f6f7fa", direcao: "volante", banco: "solto" },
-  "simulador-lancha": { id: "88", nome: "Simulador de Lancha Kids", familia: "simulador_kids", cor: "#0d48b8", led: "#35e0ff", borda: "#f6f7fa", direcao: "volante", banco: "inteiro" },
-  "simulador-moto": { id: "86", nome: "Simulador de Moto Kids", familia: "simulador_kids", cor: "#5a18b8", led: "#3fd2ff", borda: "#f6f7fa", direcao: "guidao", banco: "moto" },
+  "simulador-aviao": { id: "89", nome: "Simulador de Avião Kids", familia: "simulador_kids", medidas: [1.45, 0.6, 1.25], cor: "#f4bf0e", led: "#fff1c4", borda: "#f6f7fa", direcao: "manche", banco: "inteiro" },
+  "simulador-carro": { id: "87", nome: "Simulador de Carro Kids", familia: "simulador_kids", medidas: [1.45, 0.6, 1.25], cor: "#d80d17", led: "#fff3ea", borda: "#f6f7fa", direcao: "volante", banco: "solto" },
+  "simulador-lancha": { id: "88", nome: "Simulador de Lancha Kids", familia: "simulador_kids", medidas: [1.45, 0.6, 1.25], cor: "#0d48b8", led: "#35e0ff", borda: "#f6f7fa", direcao: "volante", banco: "inteiro" },
+  "simulador-moto": { id: "86", nome: "Simulador de Moto Kids", familia: "simulador_kids", medidas: [1.45, 0.6, 1.25], cor: "#5a18b8", led: "#3fd2ff", borda: "#f6f7fa", direcao: "guidao", banco: "moto" },
   "jipe": { id: "jipe", nome: "Simulador de jipe", familia: "jipe", medidas: [2.2, 1.7, 2.8], cor: "#5b7f3c", led: "#ffb02e" },
   "matrix-one-piece": { id: "36", nome: "Matrix One Piece", familia: "parede", cor: "#1c2a66" },
 };

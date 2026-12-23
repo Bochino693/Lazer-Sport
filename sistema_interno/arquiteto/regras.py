@@ -165,12 +165,14 @@ def _areas():
 
 
 def _montar_catalogo():
+    from . import maquinas
+
     dados = projeto3d.catalogo()
     portes = {k: v.get("portes") or [] for k, v in dados["areas"].items()}
     areas = _areas()
     for chave, area in areas.items():
         area["portes"] = portes.get(chave, [])
-    return {"areas": areas, "componentes": dados.get("componentes") or {}, "fixos": dados.get("fixos") or [], "itens": dados["itens"]}
+    return {"areas": areas, "componentes": dados.get("componentes") or {}, "fixos": dados.get("fixos") or [], "itens": [maquinas.com_medida(i) for i in dados["itens"]]}
 
 
 def catalogo(ensinados=()):
