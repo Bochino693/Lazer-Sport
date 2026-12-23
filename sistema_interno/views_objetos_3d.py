@@ -25,6 +25,8 @@ from django.core.files import File
 from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
+from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils.text import slugify
 from django.views import View
 
@@ -42,6 +44,8 @@ from core.models import (
 )
 from core.objetos_3d import ler_glb_do_site, tabela_pronta, validar_glb
 
+from .arquiteto import alimentar, fila_3d, regras
+from .models import ElementoGuardado
 from .templatetags.interno_extras import estatico
 from .utils import ErroDeFormulario, endereco_do_site, exigir_confirmacao_exclusao
 from .views import RespostaJSONMixin, SuperusuarioInternoRequiredMixin
@@ -56,6 +60,8 @@ MODELOS_DO_SITE = {modelo["arquivo"]: modelo for modelo in arena.MODELOS_3D}
 #: O maior arquivo 3D que se converte (o .zip com as texturas) e a maior foto.
 TETO_DO_ARQUIVO_3D = 80 * 1024 * 1024
 TETO_DA_FOTO = 20 * 1024 * 1024
+#: Os brinquedos dos projetos que a tela mostra, dos mais novos para os mais antigos.
+MAXIMO_DE_GUARDADOS = 300
 
 
 def _titulo_e_texto_do_projeto(projeto):
@@ -127,6 +133,48 @@ def _foto_do_modelo_do_site(modelo):
     return estatico(modelo["pasta"] + fotos[0][1])
 
 
+# ======================================================================
+# O QUE A IA DESENHOU (LEIA-ME-V10, seção 200): o cartão é o mesmo na tela
+# inteira e na resposta de cada ação (a fila põe um por um, sem recarregar).
+# ======================================================================
+def _produto_da_ia(brinquedo, objeto, site):
+    return {
+        "alvo": f"produto-{brinquedo.pk}", "id": brinquedo.pk, "nome": brinquedo.nome_brinquedo, "capa": Objetos3DInnerView._capa(brinquedo),
+        "url": objeto.url, "medidas": _medidas_texto(objeto.medidas or []), "no_site": objeto.ativo, "simples": objeto.desenho_ia.endswith(fila_3d.SIMPLES), "url_site": f"{site}/brinquedo/{brinquedo.pk}/#ver-3d",
+        "busca": _texto_de_busca(brinquedo.nome_brinquedo, "feito pela ia ilustrativo", "no site" if objeto.ativo else "so no painel"),
+    }
+
+
+def _guardado_da_ia(e):
+    """O brinquedo que ficou de um projeto. O nome do projeto é lido na hora, da ligação: apagado o projeto, ele some daqui."""
+    versao = f"?v={e.desenho_ia[-12:]}" if e.arquivo else ""
+    tema = regras.TEMAS.get(e.tema, "")
+    return {
+        "alvo": f"guardado-{e.pk}", "id": e.pk, "nome": e.nome, "guardado": True, "tema": tema,
+        "url": reverse("arquiteto_guardado", args=(e.pk, "objeto.glb")) + versao if e.arquivo else "",
+        "foto": reverse("arquiteto_guardado", args=(e.pk, "foto.jpg")) + versao if e.foto else "",
+        "medidas": _medidas_texto(e.medidas or [e.altura, e.largura, e.fundo]),
+        "projeto": e.projeto.nome if e.projeto else "", "url_projeto": reverse("arquiteto_projeto", args=(e.projeto_id,)) if e.projeto_id else "",
+        "produto": e.produto.nome_brinquedo if e.produto else "",
+        "busca": _texto_de_busca(e.nome, tema, e.projeto.nome if e.projeto else "", e.produto.nome_brinquedo if e.produto else "", "feito pela ia projeto"),
+    }
+
+
+def _guardados():
+    return ElementoGuardado.objects.filter(origem=ElementoGuardado.Origem.PROJETO, ativo=True).select_related("projeto", "produto").defer("objetos", "projeto__dados", "projeto__passeio_dados")
+
+
+def cartao_da_ia(request, tipo, pk):
+    """O HTML de um cartão, pronto para a tela trocar; "" se ele não tem mais o que mostrar."""
+    if tipo == "guardado":
+        e = _guardados().filter(pk=pk).first()
+        o = _guardado_da_ia(e) if e else None
+    else:
+        objeto = ObjetoTresD.objects.select_related("brinquedo").filter(brinquedo_id=pk, feito_pela_ia=True).first()
+        o = _produto_da_ia(objeto.brinquedo, objeto, endereco_do_site(request).rstrip("/")) if objeto and objeto.arquivo else None
+    return render_to_string("includes/objeto_3d_da_ia.html", {"o": o}, request=request) if o else ""
+
+
 class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
     """Lista os brinquedos com o seu objeto 3D; sobe, liga, mostra/esconde e remove."""
 
@@ -154,10 +202,17 @@ class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, Vi
                 fora.setdefault(c.item_id, []).append({"id": c.conjunto_id, "nome": nomes.get(c.conjunto_id, "")})
         catalogo = list(nomes.items())
         linhas = []
+        feitos_pela_ia = []
         usados = {}
         usados_ligados = set()
         for brinquedo in brinquedos:
             objeto = getattr(brinquedo, "objeto_3d", None) if Brinquedos.objeto_3d.is_cached(brinquedo) else None
+            # o da IA tem seção própria; sem arquivo (na fila, ou tirado por uma pessoa), o brinquedo está sem objeto
+            da_ia = objeto if objeto is not None and objeto.feito_pela_ia else None
+            if da_ia is not None:
+                objeto = None
+                if da_ia.arquivo:
+                    feitos_pela_ia.append(_produto_da_ia(brinquedo, da_ia, site))
             slug_jogo = arena.jogo_da_maquina(brinquedo.nome_brinquedo)
             jogo = arena.JOGOS_POR_SLUG.get(slug_jogo)
             sugestao = arena.modelo_da_maquina(brinquedo.nome_brinquedo) if objeto is None else None
@@ -168,6 +223,8 @@ class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, Vi
                 "url_site": f"{site}/brinquedo/{brinquedo.pk}/#ver-3d",
                 "jogo": {"slug": slug_jogo, "titulo": jogo["titulo"], "url": f"{site}/jogos/{slug_jogo}/"} if jogo else None,
                 "objeto": None,
+                "com_ia": bool(da_ia and da_ia.arquivo),
+                "ia_recusada": bool(da_ia and da_ia.desenho_ia == ObjetoTresD.RECUSADO),
                 "sugestao": {"arquivo": sugestao["arquivo"], "titulo": sugestao["titulo"]} if sugestao else None,
                 "componentes": dentro.get(brinquedo.pk, []),
                 "faz_parte_de": fora.get(brinquedo.pk, []),
@@ -230,8 +287,10 @@ class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, Vi
         # sem objeto -- estes com os que o site já tem pronto na frente.
         com_objeto = [l for l in linhas if l["objeto"] and l["objeto"]["no_ar"]]
         desligados = [l for l in linhas if l["objeto"] and not l["objeto"]["no_ar"]]
-        sem_objeto_sugeridos = [l for l in linhas if not l["objeto"] and l["sugestao"]]
-        sem_objeto_outros = [l for l in linhas if not l["objeto"] and not l["sugestao"]]
+        sem_objeto_sugeridos = [l for l in linhas if not l["objeto"] and not l["com_ia"] and l["sugestao"]]
+        sem_objeto_outros = [l for l in linhas if not l["objeto"] and not l["com_ia"] and not l["sugestao"]]
+        ia_no_site = sum(1 for o in feitos_pela_ia if o["no_site"])
+        guardados = [_guardado_da_ia(e) for e in _guardados()[:MAXIMO_DE_GUARDADOS]]
         modulos = [self._serializar_modulo(modulo) for modulo in ModuloTresD.objects.all()] if tabela_pronta(ModuloTresD) else []
         projetos = self._projetos()
         return render(request, self.template_name, {
@@ -254,7 +313,10 @@ class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, Vi
             "categorias_modulo": ModuloTresD.Categoria.choices,
             "tabela_modulos": tabela_pronta(ModuloTresD),
             "total": len(linhas),
-            "total_com_objeto": len(com_objeto),
+            "total_com_objeto": len(com_objeto) + ia_no_site,
+            "feitos_pela_ia": feitos_pela_ia,
+            "ia_no_site": ia_no_site,
+            "guardados": guardados,
             "total_na_arena": sum(1 for l in com_objeto if l["objeto"]["exibir_na_arena"]),
             "total_com_jogo": sum(1 for l in linhas if l["jogo"]),
             "three": "vendor/three/three.module.min.js",
@@ -367,6 +429,7 @@ class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, Vi
                 objeto.medidas = lido["medidas"]
                 objeto.exibir_na_arena = exibir
                 objeto.ativo = True
+                objeto.de_pessoa()
                 objeto.save()
         except Exception:
             # o banco não gravou: o arquivo que acabou de subir não pode ficar órfão
@@ -417,6 +480,67 @@ class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, Vi
             request,
             f"\"{brinquedo.nome_brinquedo}\" {'aparece' if objeto.exibir_na_arena else 'não aparece mais'} na Arena 3D.",
         )
+
+    # ------------------------------------------------- o que a IA desenhou
+
+    def acao_ia_mostrar(self, request):
+        """Um ou vários objetos da IA vão para o site, ou saem dele. É sempre uma pessoa que liga."""
+        ids = [int(i) for i in request.POST.getlist("ids")[:300] if i.isdigit()]
+        mostrar = request.POST.get("mostrar") == "1"
+        objetos = list(ObjetoTresD.objects.filter(brinquedo_id__in=ids, feito_pela_ia=True).exclude(arquivo="").select_related("brinquedo"))
+        if not objetos:
+            raise ErroDeFormulario("Escolha pelo menos um objeto que já esteja pronto.")
+        for objeto in objetos:
+            if objeto.ativo != mostrar:
+                objeto.ativo = mostrar
+                objeto.save(update_fields=["ativo", "atualizado"])
+        log.info("objetos 3D da IA %s o site por %s: %d", "ligados em" if mostrar else "tirados d", request.user.username, len(objetos))
+        quem = objetos[0].brinquedo.nome_brinquedo if len(objetos) == 1 else f"{len(objetos)} objetos"
+        verbo = ("aparece" if len(objetos) == 1 else "aparecem") if mostrar else ("saiu" if len(objetos) == 1 else "saíram")
+        return self.sucesso(
+            request, f"{quem} {verbo} {'no' if mostrar else 'do'} site.",
+            cartoes={f"produto-{o.brinquedo_id}": cartao_da_ia(request, "produto", o.brinquedo_id) for o in objetos},
+        )
+
+    def _guardado_do_pedido(self, request):
+        pk = request.POST.get("guardado") or ""
+        e = _guardados().filter(pk=int(pk)).first() if pk.isdigit() else None
+        if e is None:
+            raise ErroDeFormulario("Este objeto saiu da lista.", status=404)
+        return e
+
+    def acao_ia_ligar(self, request):
+        """O brinquedo de um projeto vira o Objeto 3D de um produto (guardado no painel até alguém mostrar no site)."""
+        e, brinquedo = self._guardado_do_pedido(request), self._brinquedo_do_pedido(request)
+        try:
+            fila_3d.ligar_ao_produto(e, brinquedo)
+        except fila_3d.NaoServe as erro:
+            raise ErroDeFormulario(str(erro), status=409) from erro
+        log.info("objeto do projeto %s ligado a %s por %s", e.pk, brinquedo.nome_brinquedo, request.user.username)
+        return self.sucesso(
+            request, f"{e.nome} é agora o 3D de {brinquedo.nome_brinquedo}, guardado no painel. Toque em Mostrar no site quando quiser.",
+            cartoes={f"guardado-{e.pk}": cartao_da_ia(request, "guardado", e.pk), f"produto-{brinquedo.pk}": cartao_da_ia(request, "produto", brinquedo.pk)},
+        )
+
+    def acao_ia_nome(self, request):
+        e = self._guardado_do_pedido(request)
+        nome = regras.texto(request.POST.get("nome"), 80)
+        if not nome:
+            raise ErroDeFormulario("Dê um nome ao objeto.", campo="nome")
+        # update: `atualizado` é de quando a forma mudou
+        ElementoGuardado.objects.filter(pk=e.pk).update(nome=nome)
+        return self.sucesso(request, "Nome trocado.", cartoes={f"guardado-{e.pk}": cartao_da_ia(request, "guardado", e.pk)})
+
+    def _tirar_guardado(self, request, pk):
+        """Sai da lista e perde os arquivos; a linha fica, para a mesma forma não voltar sozinha no próximo projeto salvo."""
+        e = get_object_or_404(_guardados(), pk=pk)
+        exigir_confirmacao_exclusao(request)
+        arquivos = [a for a in (e.arquivo, e.foto) if a]
+        # firme: o projeto que ainda está sendo montado não apaga (nem refaz) a linha que segura a forma fora da lista
+        ElementoGuardado.objects.filter(pk=pk).update(ativo=False, firme=True, arquivo="", foto="", desenho_ia="", ia_ate=None)
+        transaction.on_commit(lambda: alimentar.soltar_arquivos(arquivos))
+        log.warning("objeto guardado %s (%s) tirado por %s", pk, e.nome, request.user.username)
+        return self.sucesso(request, f"“{e.nome}” saiu da lista.")
 
     def acao_religar(self, request):
         """Um objeto do site que foi tirado do brinquedo volta."""
@@ -507,9 +631,15 @@ class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, Vi
             return self._apagar_modulo(request, int(bruto[7:]))
         if bruto.startswith("projeto3d-") and bruto[10:].isdigit():
             return self._apagar_do_projeto(request, int(bruto[10:]))
+        if bruto.startswith("guardado-") and bruto[9:].isdigit():
+            return self._tirar_guardado(request, int(bruto[9:]))
         brinquedo = self._brinquedo_do_pedido(request)
         objeto = get_object_or_404(ObjetoTresD, brinquedo=brinquedo)
         exigir_confirmacao_exclusao(request)
+        if objeto.feito_pela_ia:
+            objeto.recusar_o_da_ia()
+            log.warning("objeto 3D da IA de %s tirado por %s", brinquedo.nome_brinquedo, request.user.username)
+            return self.sucesso(request, f"O objeto 3D da IA de \"{brinquedo.nome_brinquedo}\" foi apagado. Ela não faz outro sozinha.")
         if objeto.arquivo_estatico and not objeto.arquivo:
             # o objeto que veio com o site não se apaga: só sai do brinquedo
             # (e desligado, o nome não o traz de volta: ver arena.objeto_3d_do_cadastro)
@@ -717,6 +847,7 @@ class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, Vi
                     objeto.medidas = lido["medidas"]
                     objeto.exibir_na_arena = exibir
                     objeto.ativo = True
+                    objeto.de_pessoa()
                     objeto.save()
                 if projeto is not None:
                     titulo, _texto = _titulo_e_texto_do_projeto(projeto)

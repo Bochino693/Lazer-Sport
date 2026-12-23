@@ -1,5 +1,6 @@
 /* A lista do Arquiteto 3D: o projeto novo (com a sala desenhada enquanto se digita) e as ações de cada um. */
 import { criarPedido, avisar, confirmar } from "./ui.js";
+import { camposDoCliente } from "./campo-cliente.js";
 import { noPrograma, programaAberto, programaVelho, blenderChegando } from "./programa.js";
 
 const numero = (v) => parseFloat(String(v).replace(",", ".")) || 0;
@@ -23,9 +24,10 @@ export function iniciar(raiz) {
     t([w / 2, 0, c], br(w) + " m", -34, 30); t([w, 0, c / 2], br(c) + " m", 40, 22); t([0, h / 2, c], br(h) + " m", -42, 0); const [mx, my] = Q(w / 2, 0, c / 2); s += `<text class="area" x="${mx.toFixed(1)}" y="${(my + 8).toFixed(1)}">${(w * c).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} m²</text>`; svg.innerHTML = s;
   }
   form.addEventListener("input", desenhar); desenhar();
+  const quem = camposDoCliente({ dados: JSON.parse(document.getElementById("aqlCampoCliente").textContent), csrf: form.closest("#arquitetoLista").querySelector("[name=csrfmiddlewaretoken]").value }); form.querySelector("#aqlQuem").replaceWith(quem.raiz);
   form.addEventListener("submit", async (e) => {
     e.preventDefault(); const b = form.querySelector(".aql-criar"); if (!form.nome.value.trim()) { form.nome.focus(); avisar("aviso", "Falta o nome", "Dê um nome ao projeto para achar depois."); return; } b.disabled = true; b.querySelector("span").textContent = "Abrindo a sala…";
-    try { const r = await pedir("criar", { ...Object.fromEntries(new FormData(form)), ...(pedido ? { pedido } : {}) }); location.href = r.url; } catch (x) { avisar("erro", "Não criou o projeto", x.message); b.disabled = false; b.querySelector("span").textContent = "Projetar este espaço"; const c = x.dados && x.dados.campo && form[x.dados.campo]; if (c) c.focus(); }
+    try { const r = await pedir("criar", { ...Object.fromEntries(new FormData(form)), ...quem.valores(), ...(pedido ? { pedido } : {}) }); location.href = r.url; } catch (x) { avisar("erro", "Não criou o projeto", x.message); b.disabled = false; b.querySelector("span").textContent = "Projetar este espaço"; const campo = x.dados && x.dados.campo, c = campo && !quem.focar(campo) && form[campo]; if (c) c.focus(); }
   });
   raiz.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-fazer]"); if (!b) return; const id = b.closest("[data-id]").dataset.id, fazer = b.dataset.fazer, dados = { id };

@@ -170,7 +170,9 @@ async function espera(f,msg){for(let i=0;i<150;i++){if(f())return;await pausa(20
  /* A REDE CAINDO NO MEIO NÃO PODE ASSUSTAR NEM APAGAR NADA. */
  w.__falharPost=true;
  d.getElementById('formOrcamento').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
- await espera(()=>!d.getElementById('orcamentoErro').classList.contains('d-none'),'o erro apareceu');
+ /* A caixa do erro já nasce sem `d-none` (é a do leitor de tela): o que diz
+    que o erro chegou é o TEXTO dela, e não a classe. */
+ await espera(()=>d.getElementById('orcamentoErro').textContent.trim(),'o erro apareceu');
  const recado=d.getElementById('orcamentoErro').textContent;
  assert.match(recado,/conexão caiu/i,'o recado diz o que houve');
  assert.match(recado,/Nada foi perdido/i,'e diz que nada foi perdido');
@@ -194,9 +196,16 @@ async function espera(f,msg){for(let i=0;i<150;i++){if(f())return;await pausa(20
  d.getElementById('orcamentoNome').value='Escola Girassol';
  d.querySelector('#itensCorpo .ls-item-descricao').value='Tobogã inflável';
  d.querySelector('#itensCorpo .ls-item-valor').value='300,00';
+ /* A janela fica em `hide` por uns 16 ms no jsdom: olhar de 20 em 20 ms
+    perdia o instante e o teste reprovava sozinho. Quem avisa é o evento, e a
+    troca de tela entra ali mesmo, com a janela ainda se fechando. */
+ let aoFechar='';
+ d.getElementById('modalOrcamento').addEventListener('hide.bs.modal',()=>w.queueMicrotask(()=>{
+   aoFechar=d.getElementById('modalOrcamento').dataset.lsModalEstado; w.Painel.prepararNavegacao();
+ }),{once:true});
  d.getElementById('formOrcamento').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
- await espera(()=>d.getElementById('modalOrcamento').dataset.lsModalEstado==='hide','gravação mandou fechar');
- w.Painel.prepararNavegacao();
+ await espera(()=>aoFechar,'gravação mandou fechar');
+ assert.equal(aoFechar,'hide','a troca de tela veio com a janela ainda se fechando');
  await pausa(700);
  assert.equal(fabsFim().length,1,'gravar não ressuscita o rascunho do que foi salvo');
 

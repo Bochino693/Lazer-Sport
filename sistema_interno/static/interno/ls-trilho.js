@@ -25,6 +25,8 @@
   var FOLGA = 10;                // distância entre o ícone e o balão
   var dica = null;
   var alvo = null;
+  var espera = 0;
+  var DEMORA = 380;              // ms parado em cima antes de o balão abrir
 
   function menuEmTrilho() {
     var lateral = doc.querySelector(".ls-sidebar");
@@ -68,16 +70,22 @@
      onde ele encurtou: "Contrato" é "Dados do contrato". */
   function nomeJaEscrito(item) {
     var curto = item.querySelector(".ls-nav-curto");
-    return !!curto && curto.textContent.trim() === (item.getAttribute("data-titulo") || "").trim();
+    var titulo = (item.getAttribute("data-titulo") || "").trim();
+    // "Jogos" já diz "Jogos do portal": o balão só tapava o formulário.
+    return !!curto && !!curto.textContent.trim() && titulo.indexOf(curto.textContent.trim()) === 0;
   }
 
   function mostrar(item) {
     if (!menuEmTrilho() || nomeJaEscrito(item)) return;
     alvo = item;
-    posicionar(item);
+    // Só quem PARA em cima quer o nome. Quem atravessa o menu a caminho da
+    // tela não pode ver balões piscando sobre o que vai ler (seção 199).
+    clearTimeout(espera);
+    espera = setTimeout(function () { if (alvo === item && item.isConnected) posicionar(item); }, DEMORA);
   }
 
   function esconder() {
+    clearTimeout(espera);
     alvo = null;
     if (dica) dica.classList.remove("visivel");
   }

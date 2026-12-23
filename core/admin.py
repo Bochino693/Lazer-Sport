@@ -508,20 +508,20 @@ class ObjetoTresDInline(admin.StackedInline):
     model = ObjetoTresD
     extra = 0
     max_num = 1
-    fields = ("arquivo", "arquivo_estatico", "codigo", "cores", "medidas", "exibir_na_arena", "ativo")
-    readonly_fields = ("cores", "medidas")
+    fields = ("arquivo", "arquivo_estatico", "codigo", "cores", "medidas", "exibir_na_arena", "ativo", "feito_pela_ia")
+    readonly_fields = ("cores", "medidas", "feito_pela_ia")
     verbose_name = "Objeto 3D"
     verbose_name_plural = "Objeto 3D (.glb, com as cores dele)"
 
 
 @admin.register(ObjetoTresD)
 class ObjetoTresDAdmin(admin.ModelAdmin):
-    list_display = ("brinquedo", "codigo", "lista_de_cores", "exibir_na_arena", "ativo", "atualizado")
-    list_filter = ("ativo", "exibir_na_arena")
+    list_display = ("brinquedo", "codigo", "lista_de_cores", "exibir_na_arena", "ativo", "feito_pela_ia", "atualizado")
+    list_filter = ("ativo", "exibir_na_arena", "feito_pela_ia")
     search_fields = ("brinquedo__nome_brinquedo", "codigo")
     list_select_related = ("brinquedo",)
     autocomplete_fields = ("brinquedo",)
-    readonly_fields = ("cores", "medidas", "criacao", "atualizado")
+    readonly_fields = ("cores", "medidas", "feito_pela_ia", "desenho_ia", "ia_ate", "criacao", "atualizado")
 
     @admin.display(description="Cores")
     def lista_de_cores(self, obj):

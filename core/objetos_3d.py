@@ -93,6 +93,10 @@ def objeto_do_brinquedo(brinquedo, so_ativo=True):
     objeto = getattr(brinquedo, "objeto_3d", None)
     if objeto is None or (so_ativo and not (objeto.ativo and objeto.url)):
         return None
+    if objeto.guardado:
+        # desenhado pela IA e ainda só no painel: para o site é como se não houvesse registro (o objeto que o
+        # site já mostra pelo nome continua lá; "tirado no painel" é outra coisa) -- LEIA-ME-V10, seção 200
+        return None
     return objeto
 
 
@@ -299,3 +303,38 @@ def validar_glb(arquivo):
     if not arquivo.name.lower().endswith(".glb"):
         raise ValidationError("O objeto 3D precisa ser um arquivo .glb.")
     return ler_glb(arquivo)
+
+
+#: O que o exportador do three.js usa e o visor sabe ler; outra extensão obrigatória é recusada.
+EXTENSOES_DO_DESENHO = {
+    "KHR_materials_emissive_strength", "KHR_materials_unlit", "KHR_materials_transmission", "KHR_materials_volume", "KHR_materials_ior",
+    "KHR_materials_specular", "KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_materials_iridescence", "KHR_materials_anisotropy",
+    "KHR_materials_dispersion", "KHR_texture_transform", "KHR_lights_punctual", "KHR_mesh_quantization", "EXT_materials_bump", "EXT_mesh_gpu_instancing",
+}
+
+
+def validar_glb_do_desenho(arquivo):
+    """Confere o .glb que o navegador montou sozinho: além do de sempre, tudo tem de vir DENTRO dele.
+
+    Um glTF pode apontar para arquivos de fora (`uri` nas imagens e nos
+    blocos): quem abrisse o objeto baixaria de um endereço que ninguém
+    conferiu. Aqui nenhum endereço passa, nem embutido em texto.
+    """
+    if arquivo.size > TAMANHO_MAXIMO:
+        raise ValidationError(f"O objeto ficou maior que {TAMANHO_MAXIMO // (1024 * 1024)} MB.")
+    arquivo.seek(0)
+    cabecalho = arquivo.read(12)
+    dados = ler_json_do_glb(arquivo)
+    if struct.unpack("<I", cabecalho[8:12])[0] != arquivo.size:
+        raise ValidationError("O arquivo chegou incompleto.")
+    if not isinstance(dados, dict):
+        raise ValidationError("O .glb está corrompido.")
+    for lista in ("buffers", "images"):
+        if any(isinstance(x, dict) and "uri" in x for x in dados.get(lista) or []):
+            raise ValidationError("O objeto aponta para um arquivo de fora dele.")
+    if set(dados.get("extensionsUsed") or []) - EXTENSOES_DO_DESENHO:
+        raise ValidationError("O objeto usa um recurso que o site não abre.")
+    medidas = medidas_do_glb(dados)
+    if len(medidas) != 3 or not all(0 < m <= 60 for m in medidas):
+        raise ValidationError("O objeto chegou sem forma ou fora de medida.")
+    return {"cores": cores_do_glb(dados), "medidas": medidas}

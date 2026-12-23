@@ -22,7 +22,7 @@
   --canal:var(--acento-texto);--canal-rgb:var(--acento-rgb);
   display:grid;gap:12px;align-content:start;min-width:0;padding:16px;
   border:1px solid var(--line);border-radius:20px;
-  background:linear-gradient(180deg,var(--acento-fundo-2),var(--acento-fundo));box-shadow:var(--shadow-soft);
+  background:var(--panel);box-shadow:var(--shadow-soft);
 }
 .ls-mv-canal.green{--canal:var(--green-texto);--canal-rgb:var(--green-rgb)}
 .ls-mv-canal.violet{--canal:var(--violet-claro);--canal-rgb:var(--violet-rgb)}

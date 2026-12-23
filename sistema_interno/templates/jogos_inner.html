@@ -165,7 +165,7 @@
         <div class="dropdown ls-game-mais">
           <button class="ls-game-mais-botao" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mais ações de {{ jogo.nome }}" title="Mais ações"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
           <ul class="dropdown-menu dropdown-menu-end ls-game-menu">
-            {% if not jogo.so_versao_pc and not jogo.aguardando_arquivos %}<li><a class="dropdown-item{% if not jogo.ativo %} disabled{% endif %}" data-so-ligado href="{{ jogo.url_publica }}" target="_blank" rel="noopener" data-no-soft-nav="true"{% if not jogo.ativo %} aria-disabled="true" tabindex="-1"{% endif %}><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span>Ver a página no site</span></a></li>{% endif %}
+            {% if not jogo.so_versao_pc and not jogo.aguardando_arquivos %}<li><a class="dropdown-item{% if not jogo.ativo %} disabled{% endif %}" data-so-ligado href="{{ jogo.url_publica }}" target="_blank" rel="noopener" data-no-soft-nav="true"{% if not jogo.ativo %} aria-disabled="true" tabindex="-1"{% endif %} data-porque="Ligue o jogo para abrir a página"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span>Ver a página no site</span></a></li>{% endif %}
             <li><button class="dropdown-item" type="button" data-copiar="{{ jogo.url_publica }}"><i class="bi bi-link-45deg" aria-hidden="true"></i><span>Copiar o link do jogo</span></button></li>
             <li><hr class="dropdown-divider"></li>
             <li><button class="dropdown-item ls-game-menu-perigo" type="button" data-excluir="{{ jogo.id }}" data-nome="{{ jogo.nome }}"><i class="bi bi-trash3" aria-hidden="true"></i><span>Apagar o jogo…</span></button></li>

@@ -217,6 +217,9 @@ o ponto de partida, nunca cópia.
 solta as bolinhas"). O que fica no alto entra ligado a outro alto, com subida e descida.
 - Misture as áreas quando fizer sentido (brinquedão, kids, baby, faz de conta e eletrônicos), com os pequenos perto da \
 entrada e as máquinas barulhentas longe do baby.
+- Quem fica perto de quem: nada na frente da entrada de um brinquedo nem onde a criança chega do tobogã; o guarda-sapatos fica ao \
+LADO da entrada, encostado; o banco e o sofá dos pais, virados para o baby; a recepção e o guarda-volumes, perto da porta. Deixe a \
+entrada de cada brinquedo virada para o corredor, nunca para a parede. Quando a `conferencia` disser que algo tapa uma entrada, conserte isso primeiro.
 - Só cite produto que está no catálogo abaixo. Produto sem 3D é desenhado pela medida, e o desenho é ilustrativo: diga isso \
 quando usar um.
 - Nunca copie personagem, logotipo ou marca de terceiros; proponha um tema próprio parecido. Vale também para o que se escreve em adesivo.
@@ -287,6 +290,8 @@ COMO SÃO OS BONS CONCEITOS
 de bolinhas), um lugar (rua de lojinhas, estádio) ou uma turma (dois contra dois, irmãos de idades diferentes).
 - Os brinquedos conversam: um leva ao outro, o som e a idade combinam, os pais enxergam os pequenos.
 - Não faça o comum: "um brinquedo no fundo e máquinas nas paredes" não é conceito. Também não repita o que foi recusado.
+- Quem chega entende a planta: a entrada de cada brinquedo olha para o corredor, com o guarda-sapatos ao lado (nunca na frente), e o \
+banco dos pais olha para os pequenos.
 - Usa bem o espaço. Sala comprida pede circuito; sala alta pede dois andares; canto pequeno pede uma coisa só, bem feita.
 
 O QUE NÃO PODE

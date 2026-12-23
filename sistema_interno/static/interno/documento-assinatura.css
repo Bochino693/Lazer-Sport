@@ -153,7 +153,7 @@
 /* ----------------------------------------- a folha que sobe de baixo */
 .ls-doc-folha{position:fixed;inset:0;z-index:1080;display:flex;align-items:flex-end;justify-content:center}
 .ls-doc-folha[hidden]{display:none}
-.ls-doc-folha-fundo{position:absolute;inset:0;background:rgba(var(--sombra-rgb),.6);opacity:0;transition:opacity .2s ease;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.ls-doc-folha-fundo{position:absolute;inset:0;background:rgba(var(--sombra-rgb),.74);opacity:0;transition:opacity .2s ease;}
 .ls-doc-folha-caixa{
   position:relative;width:100%;max-width:520px;padding:12px 22px calc(22px + env(safe-area-inset-bottom,0px));
   background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:26px 26px 0 0;

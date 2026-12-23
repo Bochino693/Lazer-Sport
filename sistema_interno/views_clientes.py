@@ -21,8 +21,10 @@ from django.db.models import (
     DecimalField,
     ExpressionWrapper,
     F,
+    OuterRef,
     Prefetch,
     Q,
+    Subquery,
     Sum,
     Value,
 )
@@ -107,15 +109,15 @@ class ClientesInnerView(RespostaJSONMixin, GestorInternoRequiredMixin, View):
         # O índice cobre o filtro inteiro; a página é só o que se desenha.
         # É por ele que o navegador filtra sem ir ao servidor, e é ele que
         # sabe dizer quando o cliente procurado está em outra página.
+        # A cidade entra pelo mesmo motivo que entrou em `svc.buscar`: o que o
+        # servidor acha por ela não pode sumir na conferência do navegador.
+        onde = EnderecoCliente.objects.filter(cliente=OuterRef("pk")).order_by("id")
         indice_busca = montar_indice(
-            (
-                pk,
-                [nome, telefone, telefone_digitos, email, documento, parceiro, negocio, cnpj],
-            )
-            for pk, nome, telefone, telefone_digitos, email, documento, parceiro, negocio, cnpj
-            in consulta.values_list(
+            (pk, pedacos)
+            for pk, *pedacos in consulta.values_list(
                 "pk", "nome_cliente", "telefone", "telefone_digitos", "email",
                 "documento", "parceiro__nome_cliente", "nome_estabelecimento", "cnpj_estabelecimento",
+                Subquery(onde.values("cidade")[:1]), Subquery(onde.values("estado")[:1]),
             )
         )
 

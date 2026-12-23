@@ -9,6 +9,7 @@ por aqui.
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
@@ -16,9 +17,11 @@ from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Q, Exists, OuterRef
 
+from core.mapa_estados import UFS, uf_de
 from core.models import Estabelecimentos
-from core.utils import buscar_coordenadas_cep_rapido, buscar_dados_cep
+from core.utils import buscar_coordenadas_cep_rapido, buscar_dados_cep, separar_cidade_uf
 
+from .busca_local import sem_acento
 from .models import Cliente, EnderecoCliente
 from .utils import ErroDeFormulario, texto
 from .validacoes import (
@@ -460,6 +463,7 @@ def opcao_de_busca(cliente: Cliente) -> dict:
         detalhe += f" · {cliente.nome_estabelecimento}"
 
     endereco = cliente.endereco_principal
+    cidade, uf = separar_cidade_uf(endereco.cidade, endereco.estado) if endereco else ("", "")
 
     return {
         "valor": str(cliente.id),
@@ -480,6 +484,10 @@ def opcao_de_busca(cliente: Cliente) -> dict:
         "email": cliente.email or "",
         "documento": cliente.documento or "",
         "tipo": cliente.tipo,
+        # a cidade sem a sigla grudada e a UF em sigla, venha como vier no cadastro
+        "cidade": cidade,
+        "uf": uf_de(uf),
+        "estabelecimento": cliente.nome_estabelecimento or "",
         "endereco": (
             {
                 "cep": endereco.cep or "",
@@ -496,29 +504,61 @@ def opcao_de_busca(cliente: Cliente) -> dict:
     }
 
 
+#: Mais palavras que isso ninguém digita; segura um texto grande colado no campo.
+MAX_PALAVRAS = 6
+
+
+def _casa(pedaco: str) -> Q:
+    """Um pedaço da busca em qualquer lugar do cadastro."""
+    limpo = sem_acento(pedaco)
+    filtro = (
+        Q(nome_cliente__sem_acento__contains=limpo)
+        | Q(nome_estabelecimento__sem_acento__contains=limpo)
+        | Q(cnpj_estabelecimento__icontains=pedaco)
+        | Q(telefone__icontains=pedaco)
+        | Q(email__icontains=pedaco)
+        | Q(documento__icontains=pedaco)
+        | Q(parceiro__nome_cliente__sem_acento__contains=limpo)
+    )
+
+    onde = Q(cidade__sem_acento__contains=limpo)
+    uf = uf_de(pedaco)
+    if uf:
+        # o cadastro guarda "SP" ou "São Paulo", conforme quem digitou
+        onde |= Q(estado__sem_acento__in=[uf.lower(), sem_acento(UFS[uf])])
+    filtro |= Exists(EnderecoCliente.objects.filter(onde, cliente=OuterRef("pk")))
+
+    # A busca por número casa com a cópia sem máscara: "11977776655",
+    # "977776655" e "(11) 97777-6655" chegam ao mesmo cadastro. Com letra no
+    # meio não é número: "Buffet 10" não é todo telefone que tem um 10.
+    digitos = "" if re.search(r"[^\W\d_]", pedaco) else so_digitos(pedaco)
+    if digitos:
+        filtro |= Q(telefone_digitos__contains=digitos)
+    # O documento também: "12.345.678/0001-95" ou só um trecho dele.
+    if len(digitos) >= 3:
+        filtro |= Q(documento_chave__contains=digitos) | Q(cnpj_estabelecimento__contains=digitos)
+    return filtro
+
+
 def buscar(consulta, termo: str):
-    """Filtro de lista: nome, contato e documento, tudo em um campo só."""
-    termo = (termo or "").strip()
+    """Filtro de lista: nome, contato, documento e cidade, tudo em um campo só.
+
+    Acento e maiúscula não contam ("sao" acha "São"). Vale o que foi
+    digitado inteiro ou todas as palavras, em qualquer ordem e em campos
+    diferentes: "alegria campinas" acha o Buffet Alegria de Campinas.
+    """
+    termo = " ".join((termo or "").split())
     if not termo:
         return consulta
 
-    filtro = (
-        Q(nome_cliente__icontains=termo)
-        | Q(nome_estabelecimento__icontains=termo)
-        | Q(cnpj_estabelecimento__icontains=termo)
-        | Q(telefone__icontains=termo)
-        | Q(email__icontains=termo)
-        | Q(documento__icontains=termo)
-        | Q(parceiro__nome_cliente__icontains=termo)
-    )
-
-    # A busca por número casa com a cópia sem máscara: "11977776655",
-    # "977776655" e "(11) 97777-6655" chegam ao mesmo cadastro.
-    digitos = so_digitos(termo)
-    if digitos:
-        filtro |= Q(telefone_digitos__contains=digitos)
-
-    return consulta.filter(filtro).distinct()
+    filtro = _casa(termo)
+    palavras = termo.split()[:MAX_PALAVRAS]
+    if len(palavras) > 1:
+        todas = Q()
+        for palavra in palavras:
+            todas &= _casa(palavra)
+        filtro |= todas
+    return consulta.filter(filtro)
 
 
 def com_publicacao_mapa(consulta=None):

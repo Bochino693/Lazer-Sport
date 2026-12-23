@@ -137,7 +137,7 @@
    "Aparecer no mapa do site" são chaves (checkbox com cara de switch),
    grandes o bastante para o polegar. */
 .ls-imp-pergunta{display:flex;align-items:center;gap:8px;font-size:1.05rem;font-weight:900;margin:0 0 4px;color:var(--text)}
-.ls-imp-pergunta i{color:var(--acento)}
+.ls-imp-pergunta i{color:var(--acento-texto)}
 .ls-imp-modo-nota{margin:0 0 12px}
 .ls-imp-tambem,.ls-imp-mapa{
   position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start;
@@ -161,7 +161,7 @@
 .ls-imp-mapa input:focus-visible ~ .ls-imp-interruptor{outline:2px solid var(--acento);outline-offset:2px}
 .ls-imp-tambem-texto{display:grid;gap:2px;min-width:0}
 .ls-imp-tambem-texto strong{font-size:.92rem;font-weight:900;color:var(--text)}
-.ls-imp-tambem-texto strong i{color:var(--acento)}
+.ls-imp-tambem-texto strong i{color:var(--acento-texto)}
 .ls-imp-tambem-texto small{font-size:.8rem;line-height:1.4;color:var(--muted)}
 .ls-imp-tambem-texto small b{color:var(--text);font-weight:900}
 .ls-imp-tambem.tem-oferta{border-color:var(--acento)}
@@ -278,7 +278,7 @@
   .ls-imp-lateral{
     position:sticky;top:auto;bottom:12px;z-index:30;max-height:none;overflow:visible;order:99;
   }
-  .ls-imp-progresso{box-shadow:0 -10px 30px rgba(var(--sombra-rgb),.28)}
+  .ls-imp-progresso{border:1px solid var(--line-forte);box-shadow:none}
   .ls-imp-progresso-detalhe,.ls-imp-progresso-nota{display:none}
   .ls-imp-item-campos{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ls-imp-item-campos .ls-imp-campo-largo{grid-column:1 / -1}
@@ -309,7 +309,7 @@
   border:1px solid var(--line);background:var(--panel-2);color:var(--text-2);
 }
 .ls-imp-pronto-selo.novo{border-color:var(--green-texto);color:var(--green-texto)}
-.ls-imp-pronto-selo.ligado{border-color:var(--acento);color:var(--acento)}
+.ls-imp-pronto-selo.ligado{border-color:var(--acento);color:var(--acento-texto)}
 .ls-imp-pronto-dados{display:grid;gap:6px;margin:0 0 14px}
 .ls-imp-pronto-dados div{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;font-size:.88rem}
 .ls-imp-pronto-dados dt{color:var(--muted);font-weight:900}
@@ -472,7 +472,7 @@ html.ls-imp-modal-aberto{overflow:hidden}
    do celular saem (senão cobrem o pé da folha e o "Revisar antes"). */
 html.ls-imp-modal-aberto .ls-abas{display:none!important}
 .ls-imp-decisao{position:fixed;inset:0;z-index:1080;display:grid;place-items:center;padding:24px 16px}
-.ls-imp-decisao-fundo{position:absolute;inset:0;background:rgba(var(--sombra-rgb),.58);backdrop-filter:blur(3px);opacity:0;transition:opacity .2s ease}
+.ls-imp-decisao-fundo{position:absolute;inset:0;background:rgba(var(--sombra-rgb),.74);opacity:0;transition:opacity .2s ease}
 .ls-imp-decisao-cartao{
   position:relative;width:min(760px,100%);max-height:calc(100vh - 48px);overflow:auto;overscroll-behavior:contain;
   padding:20px 22px 22px;border-radius:22px;background:var(--panel);color:var(--text);
@@ -532,9 +532,12 @@ li.obrigatorio .ls-imp-chip-falta{color:var(--red-texto);background:rgba(var(--r
 .ls-imp-caminho-revisar{align-self:center;border:0;background:none;padding:2px 6px;font-size:.84rem;font-weight:900;color:var(--acento-texto);cursor:pointer}
 .ls-imp-caminho-revisar:hover{text-decoration:underline}
 
-/* ============================================ AJUSTE 4: o modal em passos */
-.ls-imp-passos{list-style:none;margin:0 0 14px;padding:0;display:flex;gap:6px;flex-wrap:wrap}
-.ls-imp-passos li{
+/* ============================================ AJUSTE 4: o modal em passos
+   Só os passos do modal são pílulas (seção 199): a lista "Ler. Conferir.
+   Cadastrar." da tela de importar usa o mesmo nome e virava um texto de
+   três linhas espremido dentro de uma pílula. */
+.ls-imp-passos:has(.ls-imp-passo-numero){list-style:none;margin:0 0 14px;padding:0;display:flex;gap:6px;flex-wrap:wrap}
+.ls-imp-passos:has(.ls-imp-passo-numero) li{
   display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:999px;
   font-size:.76rem;font-weight:900;color:var(--muted);background:var(--panel-2);border:1px solid var(--line-soft);
 }

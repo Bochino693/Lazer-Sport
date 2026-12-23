@@ -23,6 +23,7 @@ import { ESPORTES, LOJAS_DA_VILA, NOMES_DAS_LOJAS } from "./casa.js";
 import { novoId, novaArea, corpoDe, usoDe, cabeNaSala, sobrepoe, prepararSala } from "./motor.js";
 export { desempacotar } from "./motor.js";
 import { pecasDaArea } from "./estruturas.js";
+import { acessosLocais, faixasDe, naParede, naSala as faixaNaSala } from "./acessos.js";
 
 const a3 = (v) => Math.round(v * 1000) / 1000, RAD = Math.PI / 180, copiar = (o) => JSON.parse(JSON.stringify(o)), giro360 = (r) => ((r % 360) + 360) % 360;
 const FRENTE = { frente: 0, dir: 90, tras: 180, esq: 270 }, colunaDe = (o) => medidasDe(o.area).coluna;
@@ -226,10 +227,10 @@ export function usoDoConjunto(g, catalogo) {
 }
 /** O conjunto como uma coisa só, para o motor achar o lugar. */
 export const blocoDoConjunto = (g, catalogo) => ({ id: novoId(), tipo: "conjunto", ref: g.id, nome: g.nome, w: g.w, d: g.d, h: g.h, uso: usoDoConjunto(g, catalogo), conteudo: { nome: g.nome, objetos: g.objetos } });
-/** O lugar mais perto de `perto` (ou do meio) onde a coisa cabe pela medida, mesmo sem a faixa livre em volta: { x, z, r } ou null. */
+/** O lugar mais perto de `perto` (ou do meio) onde a coisa cabe pela medida, mesmo sem a faixa livre em volta: { x, z, r } ou null. A frente de cada entrada fica livre também aqui. */
 export function lugarPelaMedida(doc, o, perto = null) {
-  const s = prepararSala(doc.espaco), outros = doc.objetos.filter((q) => q.id !== o.id && (q.y || 0) < 1.9).map(corpoDe), cx = perto ? perto[0] : (s.x0 + s.x1) / 2, cz = perto ? perto[1] : (s.z0 + s.z1) / 2; let melhor = null;
-  for (const r of [o.r || 0, (o.r || 0) + 90]) { const m = corpoDe({ ...o, x: 0, z: 0, r }), hx = (m.x1 - m.x0) / 2, hz = (m.z1 - m.z0) / 2, eixo = (a, b, h) => { const l = [], n = b - a - 2 * h; if (n < -0.001) return l; const p = Math.max(1, Math.min(60, Math.ceil(n / 0.2))); for (let i = 0; i <= p; i++) l.push(a + h + (n * i) / p); return l; };
-    for (const x of eixo(s.x0 + 0.02, s.x1 - 0.02, hx)) for (const z of eixo(s.z0 + 0.02, s.z1 - 0.02, hz)) { const d = Math.hypot(x - cx, z - cz) + (r === (o.r || 0) ? 0 : 0.5); if (melhor && d >= melhor.d) continue; const q = corpoDe({ ...o, x, z, r }); if (!cabeNaSala(q, s) || outros.some((k) => sobrepoe(q, k)) || s.obstaculos.some((b) => sobrepoe(q, b.q))) continue; melhor = { x: a3(x), z: a3(z), r: giro360(r), d }; } if (melhor) break; }
+  const s = prepararSala(doc.espaco), outros = doc.objetos.filter((q) => q.id !== o.id && (q.y || 0) < 1.9).map(corpoDe), tapadas = doc.objetos.filter((q) => q.id !== o.id && q.tipo === "area" && !q.livre).flatMap((q) => faixasDe(q, {}, s.pe).map((f) => f.q)), minhas = acessosLocais(o, s.pe), cx = perto ? perto[0] : (s.x0 + s.x1) / 2, cz = perto ? perto[1] : (s.z0 + s.z1) / 2; let melhor = null;
+  for (const r of minhas.length ? [0, 90, 180, 270].map((g) => (o.r || 0) + g) : [o.r || 0, (o.r || 0) + 90]) { const m = corpoDe({ ...o, x: 0, z: 0, r }), hx = (m.x1 - m.x0) / 2, hz = (m.z1 - m.z0) / 2, eixo = (a, b, h) => { const l = [], n = b - a - 2 * h; if (n < -0.001) return l; const p = Math.max(1, Math.min(60, Math.ceil(n / 0.2))); for (let i = 0; i <= p; i++) l.push(a + h + (n * i) / p); return l; };
+    for (const x of eixo(s.x0 + 0.02, s.x1 - 0.02, hx)) for (const z of eixo(s.z0 + 0.02, s.z1 - 0.02, hz)) { const d = Math.hypot(x - cx, z - cz) + (r === (o.r || 0) ? 0 : 0.5); if (melhor && d >= melhor.d) continue; const q = corpoDe({ ...o, x, z, r }); if (!cabeNaSala(q, s) || outros.some((k) => sobrepoe(q, k)) || s.obstaculos.some((b) => sobrepoe(q, b.q)) || tapadas.some((k) => sobrepoe(q, k)) || minhas.some((a) => { const f = faixaNaSala(a, { x, z, r }); return naParede(f, s) || outros.some((k) => sobrepoe(f.q, k)); })) continue; melhor = { x: a3(x), z: a3(z), r: giro360(r), d }; } if (melhor) break; }
   return melhor && { x: melhor.x, z: melhor.z, r: melhor.r };
 }

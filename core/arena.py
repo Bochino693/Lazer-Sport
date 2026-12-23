@@ -1045,6 +1045,8 @@ def dados_do_brinquedo(brinquedo, url_detalhe):
         "modelo_id": modelo_id,
         "modelo": url_modelo,
         "medidas_modelo": medidas_modelo,
+        # o .glb que a IA fez do próprio desenho (LEIA-ME-V10, seção 200): o Montar espaço usa o desenho, mais leve
+        "modelo_da_ia": bool(cadastro and cadastro.feito_pela_ia),
         "cores_modelo": cores_modelo,
         "jogos_no_espaco": jogos_do_modelo(modelo),
         "medidas_texto": (

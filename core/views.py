@@ -3992,6 +3992,7 @@ class BrinquedoAdmin(AdminOnlyMixin, View):
             objeto = ObjetoTresD.objects.filter(brinquedo=variante.brinquedo).first() or ObjetoTresD(brinquedo=variante.brinquedo)
             objeto.arquivo = variante.arquivo_3d.name
             objeto.arquivo_estatico = ""
+            objeto.de_pessoa()
             objeto.cores, objeto.medidas, objeto.ativo = lido["cores"], lido["medidas"], True
             objeto.save()
 
@@ -4443,6 +4444,9 @@ class BrinquedoAdmin(AdminOnlyMixin, View):
         if not arquivo and not remover:
             return
         atual = ObjetoTresD.objects.filter(brinquedo=brinquedo).first()
+        if remover and atual and atual.feito_pela_ia:
+            atual.recusar_o_da_ia()
+            return
         if remover and atual:
             if atual.arquivo:
                 atual.arquivo.delete(save=False)
@@ -4459,6 +4463,7 @@ class BrinquedoAdmin(AdminOnlyMixin, View):
         if objeto.arquivo:
             objeto.arquivo.delete(save=False)
         objeto.arquivo.save(arquivo.name, arquivo, save=False)
+        objeto.de_pessoa()
         objeto.cores = lido["cores"]
         objeto.medidas = lido["medidas"]
         objeto.ativo = True

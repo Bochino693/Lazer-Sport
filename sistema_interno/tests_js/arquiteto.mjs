@@ -4,18 +4,20 @@
 //   completo    sala pedida "completa" sai com brinquedo E eletrônicos em toda linha, do teto de 2,45 m para cima
 //   fotos       a câmera de cada foto fica num lugar livre da sala, nunca dentro de uma máquina
 //   mexer       empurrar, girar e jogar longe: a sala continua certa; o que foi liberado para ficar em cima fica onde foi posto
+//   entradas    a entrada lida do desenho; nada na frente dela, nem parede, em todo caminho que põe coisa na sala; o guarda-sapatos ao lado
 //   ligacoes    no mundo de bolinhas: o que fica no alto tem por onde subir e descer, e as bocas de uma ligação se encostam
 //   elementos   cada elemento solto na medida dele, e todo brinquedo desmonta e monta igual
 //   nomes       toda peça do mundo tem nome próprio, o que faz, como se brinca, o mecanismo e desenho nas pranchas
 //   tubo        o tubo padrão da fábrica, o primeiro que passa onde ele não basta, e o corte até a face da coluna
 //   vida        as bolinhas que caem saem de cima, caem dentro da área e voltam; o relógio parado não mexe em nada
 //   adesivos    adesivo nunca sai da parede nem cai em cima de outro, a não ser o que foi liberado
+//   deck        as folhas das opções guardadas para o cliente: capa, uma por opção e a comparação; nada fora da folha, nenhum texto em cima de outro
 import { readFileSync } from "node:fs";
 const D = new URL("../static/interno/arquiteto/", import.meta.url), traz = (f) => import(new URL(f, D));
 const [parte, arquivo] = process.argv.slice(2), cat = arquivo ? JSON.parse(readFileSync(arquivo, "utf8")) : null, copia = (v) => JSON.parse(JSON.stringify(v));
 let mal = 0, feitas = 0; const ok = (c, t) => { feitas++; if (c) return; mal++; if (mal <= 20) console.log("FALHOU", t); };
 const M = await traz("motor.js"), sorte = (a) => () => ((a = (a * 16807) % 2147483647) / 2147483647);
-const duros = (doc) => M.conferir(doc, cat).problemas.filter((p) => p.nivel === "erro" && ["batida", "fora", "pilar", "porta"].includes(p.codigo)), frases = (l) => l.map((p) => p.texto).join(" / ");
+const duros = (doc) => M.conferir(doc, cat).problemas.filter((p) => p.nivel === "erro" && (["batida", "fora", "pilar", "porta"].includes(p.codigo) || (p.codigo === "acesso" && !/a pé/.test(p.texto)))), frases = (l) => l.map((p) => p.texto).join(" / ");
 const emCima = (doc, vale = () => true) => { const q = M.corpos(doc.objetos.filter((o) => o.tipo !== "peca"), cat, doc.espaco.pe_direito), l = []; for (let i = 0; i < q.length; i++) for (let j = i + 1; j < q.length; j++) if (M.batem(q[i], q[j], true) === "batida" && vale(q[i].o, q[j].o)) l.push(M.nomeDe(q[i].o, cat) + " em cima de " + M.nomeDe(q[j].o, cat)); return l; };
 
 const PARTES = {
@@ -72,6 +74,40 @@ const PARTES = {
       }
     }
   },
+  async entradas() {
+    const A = await traz("acessos.js"), S = await traz("espaco.js"), E = await traz("estruturas.js"), L = await traz("elementos.js"), P = await traz("pensar.js"), RAD = Math.PI / 180;
+    // a régua daqui não usa a do programa: vai de ponto em ponto na frente da entrada e vê se cai dentro de alguma coisa ou fora da sala
+    const dentro = (o, x, z, f = 0.02) => { const c = Math.cos((o.r || 0) * RAD), s = Math.sin((o.r || 0) * RAD), dx = x - o.x, dz = z - o.z; return Math.abs(dx * c - dz * s) < o.w / 2 - f && Math.abs(dx * s + dz * c) < o.d / 2 - f; };
+    const tapam = (doc) => { const l = [], pe = doc.espaco.pe_direito; for (const o of doc.objetos) if (o.tipo === "area" && !o.livre) for (const a of A.acessosDe(o, cat, pe)) { const s = Math.sin(a.dir * RAD), c = Math.cos(a.dir * RAD); let quem = ""; for (let i = 0; i < 5 && !quem; i++) for (let k = 0; k < 5 && !quem; k++) { const u = ((i - 2) / 4) * a.largura * 0.9, v = 0.08 + (k / 4) * (a.fundo - 0.16), x = a.x + u * c + v * s, z = a.z - u * s + v * c; if (!M.dentroDoContorno(x, z, doc.espaco.contorno)) { const porta = M.prepararSala(doc.espaco).portas.some((p) => Math.hypot(p.meio[0] - x, p.meio[1] - z) < 2); if (!porta) quem = "a parede"; } else for (const q of doc.objetos) if (q !== o && q.tipo !== "peca" && !q.livre && !(q.blocos || []).length && dentro(q, x, z)) { quem = M.nomeDe(q, cat); break; } } if (quem) l.push(`${quem} na frente de ${a.nome} de ${a.de}`); } return l; };
+    const longe = (doc) => { const q = doc.objetos.filter((o) => o.apoio === "sapateira"); return q.filter((s) => !doc.objetos.some((o) => o.tipo === "area" && A.acessosDe(o, cat, 4).some((a) => Math.hypot(a.x - s.x, a.z - s.z) < 3.6))).length; };
+    // o arco da área baby, girado de qualquer jeito, está onde o desenho o põe, e a faixa sai para fora dela
+    for (const r of [0, 90, 200, 37]) { const o = { ...M.novaArea("baby", 5, 4), id: "b", x: 1, z: -2, r }, e = E.pecasDaArea(o, { pe_direito: 4 }, "selva").pecas.find((p) => p.tipo === "arco"), c = Math.cos(r * RAD), s = Math.sin(r * RAD), x = 1 + e.p[0] * c + e.p[2] * s, z = -2 - e.p[0] * s + e.p[2] * c, [a] = A.acessosDe(o, cat); ok(Math.hypot(a.x - x, a.z - z) < 0.35 && a.largura >= e.d.largura, `baby a ${r}°: a entrada lida está a ${Math.hypot(a.x - x, a.z - z).toFixed(2)} m do arco`); ok(!dentro(o, a.x + Math.sin(a.dir * RAD) * 0.4, a.z + Math.cos(a.dir * RAD) * 0.4), `baby a ${r}°: a entrada olha para dentro`); }
+    for (const [area, w, d] of [["kids", 6, 3.5], ["vila", 8, 4], ["linha", 9, 3], ["brinquedao", 8, 6], ["trampolim", 8, 6], ["ninja", 9, 4], ["campo", 8, 5]]) if (cat.areas[area]) { const l = A.acessosDe({ ...M.novaArea(area, w, d), id: "a", x: 0, z: 0 }, cat); ok(l.some((a) => a.tipo === "entrada"), `${area} sem entrada`); for (const a of l) ok(a.largura >= 0.9 && a.fundo >= (a.tipo === "saida" ? 1.5 : 1.2) - 1e-6, `${area}: faixa de ${a.largura} × ${a.fundo}`); }
+    // o caso da foto: o guarda-sapatos em pé na frente do arco. Antes passava na conferência
+    const baby = { ...M.novaArea("baby", 5, 4), id: "b", x: 0, z: -1.5 }, sap = M.novoApoio("sapateira", { id: "s", x: 0, z: 1 }), foto = { espaco: M.salaRetangular(10, 8, 3), tema: "selva", objetos: [baby, sap] }, dela = (c) => c.problemas.filter((p) => p.codigo === "acesso");
+    ok(tapam(foto).length === 1, "a régua do teste não viu o guarda-sapatos na frente da entrada"); ok(dela(M.conferir(foto, cat)).some((p) => p.nivel === "erro" && /^Guarda-sapatos tapa a entrada de /.test(p.texto) && p.ids.join() === "s,b"), `Conferir disse: ${frases(M.conferir(foto, cat).problemas)}`);
+    ok(/taparia a entrada de /.test((S.conflito(foto, cat, ["s"]) || {}).frase || ""), "pôr o guarda-sapatos ali não acusou a entrada");
+    { const r = S.acertarTudo(foto, cat), n = r.doc.objetos.find((o) => o.id === "s"), a = A.acessosDe(baby, cat)[0]; ok(r.mexeu.join() === "s" && !dela(M.conferir(r.doc, cat)).length && !tapam(r.doc).length, `arrumar mexeu em ${r.mexeu} e sobrou ${frases(r.restam)}`); ok(Math.abs(n.x - a.x) > a.largura / 2 && Math.hypot(n.x - a.x, n.z - a.z) < 2.5, `o guarda-sapatos foi para ${n.x}, ${n.z}, e não para o lado da entrada`); ok(foto.objetos[1].z === 1, "conferir mexeu no projeto sozinho"); }
+    { const l = copia(foto); l.objetos[1].livre = true; ok(!dela(M.conferir(l, cat)).length && !S.conflito(l, cat, ["s"]), "Pôr aqui mesmo assim deixou de valer na entrada"); }
+    { const d = copia(foto), antes = copia(foto); antes.objetos[1].x = 4; antes.objetos[1].z = 3; S.acertar(d, antes, cat); ok(!tapam(d).length, `empurrar para a frente da entrada deixou ${tapam(d)}`); }
+    ok(M.conferir({ ...foto, objetos: [{ ...baby, z: -1.3, r: 180 }] }, cat).problemas.some((p) => p.codigo === "acesso" && /dá na parede/.test(p.texto)), "a entrada virada para a parede passou");
+    // pôr uma coisa a mais, por qualquer caminho, com a frente da entrada como o maior vão da sala
+    { const d = { espaco: M.salaRetangular(6, 7.4, 3), tema: "selva", objetos: [{ ...M.novaArea("baby", 5.2, 4), id: "b", x: 0, z: -1.6 }] }, com = (o) => tapam({ ...d, objetos: [...d.objetos, o] }); for (const k of ["sapateira", "banco", "vaso", "mercadinho", "mesinha"]) { const o = M.novoApoio(k, { id: "n" }), e = M.encaixar(d, o, cat).objeto, m = L.lugarPelaMedida(d, o, [0, 1]); ok(!e || !com(e).length, `encaixar: ${e && com(e)}`); ok(!m || !com({ ...o, ...m }).length, `pela medida: ${m && com({ ...o, ...m })}`); } for (const x of S.sugerir(d, cat).opcoes || []) if (x.objeto) ok(!com(x.objeto).length, `o que cabe: ${com(x.objeto)}`); }
+    // duas coisas em fila fecham a sala e deixam o brinquedo ilhado: arrumar tira da fila quem fechou, e não o brinquedo
+    { const d = { espaco: M.salaRetangular(5, 9, 3), tema: "", objetos: [{ ...M.novaArea("baby", 4.2, 3.5), id: "b", x: 0, z: -2.3 }, M.novoApoio("recepcao", { id: "r", x: -0.9, z: 2 }), M.novoApoio("sapateira", { id: "s", x: 1.4, z: 2 })] }, ruim = (q) => M.conferir(q, cat).problemas.filter((p) => p.nivel === "erro"); ok(ruim(d).some((p) => p.codigo === "passagem" && p.ids[0] === "b"), "a área ilhada passou"); const r = S.acertarTudo(d, cat); ok(!ruim(r.doc).length && !r.mexeu.includes("b"), `arrumar mexeu em ${r.mexeu} e sobrou ${frases(ruim(r.doc))}`); }
+    // 1,20 m livres entre duas áreas bastam para chegar à porta da ilha, mesmo com a faixa de segurança das duas ali; com 80 cm, não
+    { const sala = (x) => ({ espaco: { ...M.salaRetangular(22, 16, 5), portas: [{ aresta: 2, t: 11, largura: 1.8, tipo: "entrada" }] }, tema: "", objetos: [{ ...M.novaArea("baby", 5, 4), id: "b", x, z: 5.1, r: 270, semente: 8526 }, { ...M.novaArea("kids", 6.5, 3.25), id: "k", x: 8.575, z: 3.95, r: 270, semente: 1593 }] }), ruim = (q) => dela(M.conferir(q, cat)).filter((p) => p.nivel === "erro" && p.ids.includes("k")); ok(!ruim(sala(3.75)).length, `com 1,20 m livres: ${frases(ruim(sala(3.75)))}`); ok(ruim(sala(4.15)).length, "80 cm entre as duas passaram como caminho"); }
+    // ao lado da entrada de um brinquedo que tem um metro de frente livre, o guarda-sapatos está na área de andar: não falta corredor até ele
+    if (cat.areas.vila) { const d = { espaco: M.salaRetangular(14, 11, 4), tema: "", objetos: [{ ...M.novaArea("vila", 8, 4), id: "v", x: 0, z: -3 }] }, q = S.aoLado(d, cat, M.novoApoio("sapateira", { id: "s" }), "v"), com = q && { ...d, objetos: [...d.objetos, { ...M.novoApoio("sapateira", { id: "s" }), x: q.x, z: q.z, r: q.r }] }; ok(com && !longe(com) && !tapam(com).length && !M.conferir(com, cat).problemas.length, `ao lado da entrada da vila: ${com ? frases(M.conferir(com, cat).problemas) : "não achou lugar"}`); }
+    // o gerador, com e sem canto, e o que a cabeça escolhe
+    let areas = 0, sapatos = 0; const conferir = (doc, onde) => { areas += doc.objetos.filter((o) => o.tipo === "area").length; sapatos += doc.objetos.filter((o) => o.apoio === "sapateira").length; const l = tapam(doc), c = dela(M.conferir(doc, cat)).filter((p) => p.nivel === "erro"); ok(!l.length, `${onde}: ${l.join(" / ")}`); ok(!c.length, `${onde}: ${frases(c)}`); ok(!longe(doc), `${onde}: guarda-sapatos longe de toda entrada`); };
+    for (const [w, d] of [[8, 6], [10, 9], [14, 11]]) for (const programa of ["completo", "brinquedos", "buffet", "baby"]) for (const espaco of [M.salaRetangular(w, d, 4), ...(w > 9 ? [M.salaEmL(w, d, w * 0.35, d * 0.35, 4)] : [])]) for (const x of M.projetar(espaco, M.PROGRAMAS[programa], cat, { semente: w + d, ideias: 2 })) conferir({ espaco, tema: "", objetos: x.objetos }, `${w} × ${d} ${programa}, ${x.jeito}`);
+    for (const [w, d, programa] of [[10, 6, "completo"], [12, 10, "buffet"]]) { const espaco = M.salaRetangular(w, d, 4); for (const i of P.pensar({ espaco, programa: { ...M.PROGRAMAS[programa] }, licoes: [], rodada: 0 }, cat).ideias) conferir({ espaco, tema: i.tema, objetos: i.objetos }, `${w} × ${d}, ${i.nome}`); }
+    ok(areas > 60 && sapatos > 25, `só ${areas} áreas e ${sapatos} guarda-sapatos conferidos`);
+    // a reclamação de quem viu a sapateira na frente vira a lição certa, e não outra
+    for (const [fala, quer] of [["a entrada da área baby ficou com a sapateira na frente", "lugar"], ["tem um banco na frente da porta", "lugar"], ["não dá para entrar no brinquedão", "lugar"], ["a saída do tobogã ficou virada para a parede", "lugar"], ["faltou coisa para os bebês", "pequenos"], ["quero um portal de entrada mais bonito", ""]]) ok(P.entenderQueixa(fala).join() === quer, `“${fala}” virou “${P.entenderQueixa(fala).join()}”`);
+    ok(P.aprender([{ tipo: "recusada", area: 80, dados: { motivos: ["lugar"] } }], 80).lugar > 0.3 && !P.aprender([{ tipo: "recusada", area: 80, dados: { motivos: ["cores"] } }], 80).lugar, "a lição do lugar errado não ficou");
+  },
   async ligacoes() {
     const B = await traz("blocos.js"), W = await traz("mundo.js"), C = await traz("casa.js"), cores = C.TEMAS.galaxia.casa; let circuitos = 0;
     const casos = Object.entries(W.MODELOS_DO_MUNDO).map(([k, m]) => [k, m.w, m.d, m.nx, m.nz, m.blocos]); for (let nx = 6; nx <= 18; nx += 2) for (let nz = 6; nz <= 12; nz += 2) for (let s = 1; s <= 3; s++) casos.push([`${nx} × ${nz} nº ${s}`, nx, nz, nx, nz, B.comporArea("mundo", nx, nz, 3.95, {}, s)]);
@@ -124,6 +160,27 @@ const PARTES = {
       const a = l[0]; if (a) { const sup = A.superficieDe(doc, a.alvo, cat); a.a.x = (rnd() - 0.5) * 40; A.prender(a.a, sup); A.revisarAdesivos(doc, cat); for (const q of A.todosOs(doc)) ok(!A.batidas(q.a, A.superficieDe(doc, q.alvo, cat)).length, `${tema}: depois de empurrar, ${q.a.arte} ficou em cima de outro`); }
     }
     ok(postos > 20, `só ${postos} adesivos postos`); console.log(postos, "adesivos");
+  },
+  async deck() {
+    const O = await traz("opcoes-papel.js"), Q = await traz("papel.js"), P = await traz("pensar.js"), foto = { bytes: new Uint8Array([255, 216, 255]), w: 1600, h: 1066 }, logo = { bytes: new Uint8Array([255, 216, 255]), w: 500, h: 330 };
+    // onde cada texto da folha fica (sem os girados)
+    const caixas = (f) => f.ops.filter((o) => o.k === "t" && !o.gira).map((o) => { const w = Q.larguraDo(o.s, o.tam, o.fonte), x = o.alinha === "m" ? o.x - w / 2 : o.alinha === "d" ? o.x - w : o.x; return { s: o.s, x0: x, x1: x + w, y0: o.y - o.tam * 0.7, y1: o.y + o.tam * 0.2 }; });
+    const defeitos = (f) => { const c = caixas(f), l = c.filter((t) => t.x0 < 5 || t.x1 > f.largura - 5 || t.y0 < 5 || t.y1 > f.altura).map((t) => `“${t.s}” sai da folha`); for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) if (Math.min(c[i].x1, c[j].x1) - Math.max(c[i].x0, c[j].x0) > 0.4 && Math.min(c[i].y1, c[j].y1) - Math.max(c[i].y0, c[j].y0) > 0.4) l.push(`“${c[i].s}” em cima de “${c[j].s}”`); return l; };
+    for (const [w, d, programa] of [[14, 10, "completo"], [6, 5, "compacto"], [10, 8, "eletronicos"], [30, 9, "completo"]]) {
+      const espaco = M.salaRetangular(w, d, 4), ideias = P.pensar({ espaco, programa: { ...M.PROGRAMAS[programa] }, licoes: [], rodada: 0 }, cat).ideias;
+      const opcoes = ideias.map((i, k) => { const doc = { espaco, tema: i.tema, objetos: i.objetos }, a = doc.objetos.filter((o) => o.tipo === "area" && o.w * o.d >= 2), r = { ...O.resumoDe(doc, cat, i.linha), largura: w, comprimento: d, area: w * d, pe: 4, tema: "Moderno preto e laranja", brinquedos: a.length, maquinas: doc.objetos.filter((o) => o.tipo === "item").length, brincar: a.reduce((s, o) => s + o.w * o.d, 0) };
+        return { n: k + 1, nome: k ? i.nome : "Um nome comprido que a equipe escreveu para a primeira ideia", resumo: r, doc, fotos: { chega: foto, alto: foto, fundo: foto } }; });
+      const folhas = O.folhasDoDeck({ projeto: "Projeto de teste", opcoes, logo, catalogo: cat }), onde = `${w} × ${d} ${programa}`; ok(folhas.length === 5, `${onde}: ${folhas.length} folhas`);
+      for (const [i, f] of folhas.entries()) { const m = defeitos(f); ok(!m.length, `${onde}, folha ${i + 1}: ${m.slice(0, 4).join("; ")}`); }
+      for (const [i, o] of opcoes.entries()) { const t = folhas[i + 1].ops.filter((q) => q.k === "t").map((q) => q.s).join(" "); ok(t.includes(`${M.metros(w)} × ${M.metros(d)} m`), `${onde}, opção ${i + 1}: sem a medida da sala`); ok(!/\b0 (m²|máquinas|brinquedos)|undefined|NaN/.test(t), `${onde}, opção ${i + 1}: ${t.slice(0, 200)}`); ok(o.resumo.itens.length > 0, `${onde}: opção sem nada`); }
+      ok(O.folhasDoDeck({ opcoes: opcoes.slice(0, 1), logo, catalogo: cat }).length === 2, `${onde}: uma opção só não tem o que comparar`);
+      const pdf = await Q.pdfDe(folhas, { titulo: "x" }); ok(pdf && (pdf.size || pdf.length) > 2000, `${onde}: o PDF saiu vazio`);
+    }
+    // o caso que reprova: a conferência pega texto em cima de texto e fora da folha; sem opção não há deck
+    const f = new Q.Folha(420, 297); f.texto(20, 50, "um texto", { tam: 8 }).texto(22, 51, "outro em cima", { tam: 8 }).texto(410, 100, "saindo da folha", { tam: 8 }); ok(defeitos(f).length === 2, "a conferência deixou passar texto encavalado ou cortado");
+    let erro = ""; try { O.folhasDoDeck({ opcoes: [], logo, catalogo: cat }); } catch (e) { erro = e.message; } ok(/opção guardada/.test(erro), "fez um deck sem opção nenhuma");
+    // elemento solto (uma palmeira) não é brinquedo sob medida
+    const area = M.novaArea("mundo", 1, 1, { nx: 1, nz: 1 }), itens = O.itensDe({ tema: "mar", objetos: [{ ...area, id: "p", w: 1, d: 1 }, { ...area, id: "m", w: 5, d: 4 }] }, cat); ok(itens.map((i) => i.grupo).sort().join() === "apoio,brinquedo", "o enfeite entrou na conta dos brinquedos");
   },
 };
 if (!PARTES[parte]) { console.log("partes:", Object.keys(PARTES).join(", ")); process.exit(2); }

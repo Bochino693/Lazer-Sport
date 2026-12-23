@@ -1,0 +1,52 @@
+{# O cartão de um objeto que a IA desenhou (LEIA-ME-V10, seção 200): o de um produto ou o de um brinquedo que ficou de um projeto. Os botões são ligados por delegação em objetos3d-ia.js. #}
+<article class="ls-game ls-3d-card ls-ia-card{% if o.no_site %} no-site{% endif %}" data-ia="{{ o.alvo }}" data-busca3d="{{ o.busca }}" data-url="{{ o.url }}" data-nome="{{ o.nome }}" data-medidas="{{ o.medidas }}"{% if o.no_site %} data-no-site="1" data-url-site="{{ o.url_site }}"{% endif %}{% if o.simples %} data-simples="1"{% endif %}>
+  <div class="ls-game-arte ls-3d-arte" data-ia-ver>
+    {% if o.guardado %}
+      {% if o.foto %}<img class="ls-3d-foto ls-ia-foto" src="{{ o.foto }}" alt="" loading="lazy" decoding="async">{% else %}<span class="ls-3d-previa cheia carregando" aria-hidden="true"><i class="bi bi-box"></i></span>{% endif %}
+    {% else %}
+      <span class="ls-3d-previa cheia" data-previa3d="{{ o.url }}" aria-hidden="true"><i class="bi bi-box"></i></span>
+      {% if o.capa %}<span class="ls-ia-capa" title="A foto do site, para comparar"><img src="{{ o.capa }}" alt="" loading="lazy" decoding="async"></span>{% endif %}
+    {% endif %}
+    {# no brinquedo de um projeto o título da parte já diz que é da IA: sem selo por cima do desenho #}
+    {% if not o.guardado %}
+      <span class="ls-game-selo"><i class="bi bi-magic" aria-hidden="true"></i> Feito pela IA</span>
+      <span class="ls-game-selo direita{% if not o.no_site %} cinza{% endif %}">{% if o.no_site %}No site{% else %}Só no painel{% endif %}</span>
+      <button class="ls-ia-marca" type="button" data-ia-marcar aria-pressed="false" aria-label="Escolher {{ o.nome }}"><i class="bi bi-check-lg" aria-hidden="true"></i></button>
+    {% endif %}
+  </div>
+  <div class="ls-game-corpo ls-3d-corpo">
+    <strong title="{{ o.nome }}">{{ o.nome }}</strong>
+    <div class="ls-3d-fatos">
+      <span class="ls-3d-fato"><i class="bi bi-rulers" aria-hidden="true"></i><span>{{ o.medidas }}</span></span>
+      {% if o.guardado %}
+        <span class="ls-3d-fato"><i class="bi bi-palette" aria-hidden="true"></i><span>{{ o.tema|default:"Cores próprias" }}</span></span>
+        <span class="ls-3d-fato"{% if o.projeto %} title="{{ o.projeto }}"{% endif %}><i class="bi bi-boxes" aria-hidden="true"></i><span>{% if o.projeto %}Projeto <a href="{{ o.url_projeto }}" data-no-soft-nav="true">{{ o.projeto }}</a>{% else %}O projeto foi apagado; o objeto ficou{% endif %}</span></span>
+        {% if o.produto %}<span class="ls-3d-fato ligado"><i class="bi bi-link-45deg" aria-hidden="true"></i><span>É o 3D de <b>{{ o.produto }}</b></span></span>{% endif %}
+      {% else %}
+        <span class="ls-3d-fato"><i class="bi bi-info-circle" aria-hidden="true"></i><span{% if o.simples %} title="Este produto ainda não tem desenho próprio: é a forma do tipo dele com a foto do site"{% endif %}>{% if o.simples %}Forma simples, com a foto do site{% else %}Ilustrativo, na medida do cadastro{% endif %}</span></span>
+      {% endif %}
+    </div>
+  </div>
+  <div class="ls-3d-acoes">
+    <div class="ls-3d-acoes-linha">
+      {% if o.guardado %}
+        <button class="btn btn-sm ls-3d-ver" type="button" data-ia-ver{% if not o.url %} disabled{% endif %}><i class="bi bi-badge-3d" aria-hidden="true"></i> {% if o.url %}Ver em 3D{% else %}Na fila{% endif %}</button>
+        <button class="btn btn-sm btn-outline-primary" type="button" data-ia-ligar title="Ligar a um produto" aria-label="Ligar {{ o.nome }} a um produto"{% if not o.url %} disabled{% endif %}><i class="bi bi-link-45deg" aria-hidden="true"></i> Ligar</button>
+      {% else %}
+        <button class="btn btn-sm ls-3d-ver" type="button" data-ia-ver><i class="bi bi-badge-3d" aria-hidden="true"></i> Ver em 3D</button>
+        {% if o.no_site %}<button class="btn btn-sm btn-outline-secondary" type="button" data-ia-mostrar="0"><i class="bi bi-eye-slash" aria-hidden="true"></i> Tirar do site</button>{% else %}<button class="btn btn-sm btn-success" type="button" data-ia-mostrar="1"><i class="bi bi-eye" aria-hidden="true"></i> Mostrar no site</button>{% endif %}
+      {% endif %}
+    </div>
+    <div class="ls-3d-acoes-ajuste">
+      {% if o.guardado %}
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-ia-nome><i class="bi bi-pencil" aria-hidden="true"></i> Nome</button>
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-ia-fazer="{{ o.alvo }}"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Refazer</button>
+        <button class="btn btn-sm btn-outline-danger" type="button" data-excluir="{{ o.alvo }}" data-nome="{{ o.nome }}" title="Tirar da lista" aria-label="Tirar {{ o.nome }} da lista"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+      {% else %}
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-ia-fazer="{{ o.alvo }}"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Refazer</button>
+        <button class="btn btn-sm btn-outline-primary" type="button" data-ia-enviar="{{ o.id }}"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Trocar</button>
+        <button class="btn btn-sm btn-outline-danger" type="button" data-excluir="{{ o.id }}" data-nome="Objeto 3D da IA de {{ o.nome }}" title="Tirar o objeto" aria-label="Tirar o objeto 3D de {{ o.nome }}"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+      {% endif %}
+    </div>
+  </div>
+</article>

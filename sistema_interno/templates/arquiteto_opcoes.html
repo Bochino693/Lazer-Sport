@@ -1,0 +1,112 @@
+{% load static interno_extras %}<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="same-origin">
+<meta name="theme-color" content="#ffe3c6">
+<title>{{ titulo }} | Lazer &amp; Sport</title>
+{# AS OPÇÕES DO CLIENTE (LEIA-ME-V10, seção 201): as ideias lado a lado, só o que a equipe mandou. O 3D abre um de cada vez (opcoes-cliente.js). #}
+{% include "partials/icones_da_aba.html" %}
+<link rel="stylesheet" href="{% estatico 'vendor/fontes.css' %}">
+<link rel="stylesheet" href="{% static 'interno/vendor/bootstrap-icons.min.css' %}">
+<link rel="stylesheet" href="{% estatico 'interno/arquiteto/arquiteto.css' %}">
+<link rel="stylesheet" href="{% estatico 'interno/arquiteto/cliente.css' %}">
+<link rel="stylesheet" href="{% estatico 'interno/arquiteto/opcoes.css' %}">
+</head>
+<body class="cli op">
+<header class="op-topo">
+  <img src="{% static 'images/logoofi-512.webp' %}" alt="Lazer &amp; Sport" width="92" height="61">
+  <a class="cli-falar" href="https://wa.me/{{ whatsapp }}?text=Ol%C3%A1!%20Vi%20as%20op%C3%A7%C3%B5es%20do%20meu%20espa%C3%A7o." target="_blank" rel="noopener" aria-label="Falar pelo WhatsApp"><i class="bi bi-whatsapp" aria-hidden="true"></i><span>Falar com a gente</span></a>
+</header>
+<main class="op-pagina" id="opcoes"
+      data-gostei="{{ gostei_url }}" data-whatsapp="{{ whatsapp }}"
+      data-tela="{% estatico 'interno/arquiteto/opcoes-cliente.js' %}"
+      data-motor="{% estatico 'interno/arquiteto/cliente.js' %}"
+      data-planta="{% estatico 'interno/arquiteto/planta.js' %}">
+  {% csrf_token %}
+  <section class="op-abre">
+    <h1>{{ titulo }}</h1>
+    <p class="op-sala"><strong>{{ sala.largura|floatformat:2 }} × {{ sala.comprimento|floatformat:2 }} m</strong><span>{{ sala.area|floatformat:"-1" }} m²</span><span>pé-direito {{ sala.pe|floatformat:2 }} m</span></p>
+  </section>
+
+  <section class="op-grade" data-n="{{ opcoes|length }}" aria-label="As opções">
+    {% for o in opcoes %}
+    <article class="op-cartao" id="opcao-{{ o.n }}" data-opcao="{{ o.id }}" data-n="{{ o.n }}" data-nome="{{ o.nome }}" data-url="{{ o.url_3d }}">
+      <div class="op-foto">
+        <button type="button" class="op-abrir" aria-label="Abrir em 3D: {{ o.nome }}">
+          {# Uma foto vem com a página; as outras entram em fila (opcoes-cliente.js), para não pedir dez de uma vez. #}
+          {% for f in o.fotos %}{% if forloop.first %}<img {% if forloop.parentloop.first %}src{% else %}data-src{% endif %}="{{ f.url }}" width="{{ f.largura }}" height="{{ f.altura }}" alt="{{ o.nome }}, {{ f.nome|lower }}">{% endif %}{% endfor %}
+          <span class="op-toque"><i class="bi bi-box" aria-hidden="true"></i>3D</span>
+        </button>
+        <b class="op-n">{{ o.n }}</b>
+      </div>
+      <div class="op-vistas" role="group" aria-label="De onde ver">
+        {% for f in o.fotos %}<button type="button" data-foto="{{ f.url }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}" aria-label="{{ f.nome }}"><img data-src="{{ f.url }}?mini=1" width="{{ f.largura }}" height="{{ f.altura }}" alt=""></button>{% endfor %}
+        <button type="button" class="op-ver-planta" aria-pressed="false"><i class="bi bi-grid-1x2" aria-hidden="true"></i><span>Planta</span></button>
+      </div>
+      <div class="op-texto">
+        <h2>{{ o.nome }}</h2>
+        <p class="op-estilo">{% if o.linha %}<span>{{ o.linha }}</span>{% endif %}<span class="op-cores" aria-hidden="true">{% for c in o.resumo.cores %}<i style="background:{{ c }}"></i>{% endfor %}</span><span>{{ o.resumo.tema }}</span></p>
+        <dl class="op-numeros">
+          {% if o.resumo.brincar %}<div><dt>de brinquedos</dt><dd>{{ o.resumo.brincar|floatformat:"-1" }} m²</dd></div>{% endif %}
+          {% if o.resumo.maquinas %}<div><dt>máquina{{ o.resumo.maquinas|pluralize }}</dt><dd>{{ o.resumo.maquinas }}</dd></div>{% endif %}
+          <div><dt>em uso</dt><dd>{{ o.resumo.uso }}%</dd></div>
+        </dl>
+        {% if o.principais %}<h3>O que tem</h3>
+        <ul class="op-itens">{% for i in o.principais|slice:":5" %}<li><strong>{% if i.qtd > 1 %}{{ i.qtd }} × {% endif %}{{ i.nome }}</strong><span>{{ i.medida }}</span></li>{% endfor %}</ul>{% endif %}
+        {% if o.mais %}<details class="op-mais"><summary><span>Ver tudo o que tem</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><ul class="op-itens">{% for i in o.mais %}<li><strong>{% if i.qtd > 1 %}{{ i.qtd }} × {% endif %}{{ i.nome }}</strong><span>{{ i.medida }}</span></li>{% endfor %}</ul></details>{% endif %}
+      </div>
+      <div class="op-da">{% if o.resumo.brinca %}<h3>Dá para</h3>
+        <ul class="op-brinca">{% for b in o.resumo.brinca|slice:":8" %}<li>{{ b }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      <div class="op-acoes">
+        <button type="button" class="op-botao op-botao--cheio op-abrir"><i class="bi bi-box" aria-hidden="true"></i><span>Abrir em 3D</span></button>
+        <button type="button" class="op-botao op-gostei" aria-pressed="{{ o.gostei|yesno:'true,false' }}"><i class="bi {{ o.gostei|yesno:'bi-heart-fill,bi-heart' }}" aria-hidden="true"></i><span>Gostei desta</span></button>
+        <p class="op-marcou" role="status" hidden><span>A equipe já sabe que você gostou desta.</span><a href="https://wa.me/{{ whatsapp }}?text={{ o.recado|urlencode }}" target="_blank" rel="noopener">Contar no WhatsApp</a></p>
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+
+  {% if opcoes|length > 1 %}
+  <section class="op-compara" style="--n:{{ opcoes|length }}" aria-label="Lado a lado">
+    <h2>Lado a lado</h2>
+    <div class="op-tabela" role="table">
+      <div role="row"><span role="columnheader">Opção</span>{% for o in opcoes %}<a role="columnheader" href="#opcao-{{ o.n }}" data-n="{{ o.n }}"><b class="op-n">{{ o.n }}</b><strong>{{ o.nome }}</strong></a>{% endfor %}</div>
+      {% if tem_brinquedos %}<div role="row"><span role="rowheader">Tamanho dos brinquedos</span>{% for o in opcoes %}<b role="cell">{% if o.resumo.brincar %}{{ o.resumo.brincar|floatformat:"-1" }} m²{% else %}–{% endif %}</b>{% endfor %}</div>
+      <div role="row"><span role="rowheader">Brinquedos sob medida</span>{% for o in opcoes %}<b role="cell">{{ o.resumo.brinquedos|default:"–" }}</b>{% endfor %}</div>{% endif %}
+      {% if tem_maquinas %}<div role="row"><span role="rowheader">Máquinas</span>{% for o in opcoes %}<b role="cell">{{ o.resumo.maquinas|default:"–" }}</b>{% endfor %}</div>{% endif %}
+      <div role="row"><span role="rowheader">Espaço em uso</span>{% for o in opcoes %}<b role="cell" data-n="{{ o.n }}" class="op-uso">{{ o.resumo.uso }}%<i style="--v:{{ o.resumo.uso }}%"></i></b>{% endfor %}</div>
+    </div>
+  </section>
+  {% endif %}
+  <p class="op-nota">Projeto ilustrativo: cores, peças e acabamentos podem mudar conforme o ajuste ou os materiais disponíveis. As medidas são as do seu espaço.</p>
+</main>
+
+{# O 3D de uma opção: montado a cada vez que uma abre, desmontado antes da próxima. #}
+<template id="palcoDaOpcao">
+  <main class="aq-app op-palco"
+       data-three="{% static 'vendor/three/three.module.min.js' %}"
+       data-maquinas="{% estatico 'site/projeto3d/maquinas3d.js' %}"
+       data-cores="{% estatico 'site/arena/cores3d.js' %}">
+    <canvas class="aq-tela" tabindex="0"></canvas>
+    <div class="aq-nomes" aria-hidden="true"></div>
+    <header class="cli-topo">
+      <button type="button" class="cli-volta op-voltar" aria-label="Voltar às opções"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+      <div class="cli-marca"><div><h1></h1><p></p></div></div>
+      <nav class="op-troca" aria-label="Trocar de opção"></nav>
+      <button type="button" class="op-botao op-gostei" aria-pressed="false"><i class="bi bi-heart" aria-hidden="true"></i><span>Gostei desta</span></button>
+    </header>
+    <div class="cli-quem" aria-live="polite" hidden></div>
+    <div class="cli-pe"><div class="cli-acoes"></div><div class="cli-barra" role="toolbar" aria-label="Ver o projeto"></div></div>
+    <div class="aq-abrindo"><img src="{% static 'images/logoofi-512.webp' %}" alt="" width="118" height="78"><p>Abrindo em 3D…</p></div>
+  </main>
+</template>
+<script type="module">
+const raiz = document.getElementById("opcoes");
+import(raiz.dataset.tela).then((m) => m.iniciar(raiz)).catch((erro) => console.error(erro));
+</script>
+</body>
+</html>

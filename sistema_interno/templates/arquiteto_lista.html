@@ -4,7 +4,7 @@
 {% block title %}Montar espaço kids 3D | Lazer & Sport{% endblock %}
 {% block top_title %}Montar espaço kids 3D{% endblock %}
 {% block manifesto %}<link rel="manifest" href="{% url 'arquiteto_manifesto' %}">{% endblock %}
-{% block extra_css %}<link rel="stylesheet" data-ls-tela="1" href="{% estatico 'interno/arquiteto/lista.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" data-ls-tela="1" href="{% estatico 'interno/arquiteto/lista.css' %}"><link rel="stylesheet" data-ls-tela="1" href="{% estatico 'interno/arquiteto/campo-cliente.css' %}">{% endblock %}
 
 {% block content %}
 {% if tabela_ausente %}
@@ -14,7 +14,7 @@
 </section>
 {% else %}
 <div class="aql" id="arquitetoLista" data-motor="{% estatico 'interno/arquiteto/lista.js' %}" data-url="{% url 'arquiteto' %}">
-  {% csrf_token %}
+  {% csrf_token %}{{ campo_cliente|json_script:"aqlCampoCliente" }}
   <section class="aql-novo">
     <form class="aql-form" id="aqlNovo" novalidate autocomplete="off">
       <div class="aql-form-cabeca"><h1>Novo projeto</h1><p>Diga a medida: o Arquiteto monta três ideias com as máquinas do site.</p></div>
@@ -25,10 +25,8 @@
       </div>
       <div class="aql-quem">
         <label><span>Nome do projeto</span><input name="nome" maxlength="140" placeholder="Ex.: Shopping, piso 2" required></label>
-        <label><span>Cliente (se já tiver)</span><input name="cliente" maxlength="140" list="aqlClientes"></label>
-        <label><span>Cidade</span><input name="local" maxlength="200"></label>
+        <div class="aqc" id="aqlQuem"></div>
       </div>
-      <datalist id="aqlClientes">{% for c in clientes %}<option value="{{ c }}"></option>{% endfor %}</datalist>
       <input type="hidden" name="programa" value=""><input type="hidden" name="tema" value="moderno">
       <button class="aql-criar" type="submit"><i class="bi bi-stars" aria-hidden="true"></i><span>Projetar este espaço</span></button>
     </form>
@@ -54,17 +52,19 @@
           {% if p.revisao %}<span class="aql-revisao" title="{% if p.mudou %}Mudou depois do último OK{% else %}Última revisão aprovada{% endif %}">R{{ p.revisao|stringformat:"02d" }}{% if p.mudou %} · mudou{% endif %}</span>{% endif %}
         </a>
         <div class="aql-texto">
-          <h3><a href="{% url 'arquiteto_projeto' p.pk %}" data-no-soft-nav="true">{{ p.nome }}</a></h3>
-          <p>{% if p.cliente_texto %}{{ p.cliente_texto }}{% if p.local %} · {% endif %}{% endif %}{{ p.local }}</p>
-          <p class="aql-dados">{{ p.resumo.largura|floatformat:"-2" }} × {{ p.resumo.comprimento|floatformat:"-2" }} m · {{ p.resumo.area|floatformat:"-1" }} m²{% if p.resumo.areas %} · {{ p.resumo.areas }} brinquedo{{ p.resumo.areas|pluralize }}{% endif %}{% if p.resumo.maquinas %} · {{ p.resumo.maquinas }} máquina{{ p.resumo.maquinas|pluralize }}{% endif %}</p>
-          {% if p.site %}<button type="button" class="aql-no-site" role="switch" aria-checked="{% if p.site == 'sim' %}true{% else %}false{% endif %}" data-fazer="site"><i class="bi bi-globe2" aria-hidden="true"></i><span>{% if p.site == "sim" %}Aparece no site{% else %}Fora do site{% endif %}</span></button>{% endif %}
-          <div class="aql-pe"><small>{{ p.atualizado|date:"d/m/Y H:i" }}</small>
+          <div class="aql-topo">
+            <h3><a href="{% url 'arquiteto_projeto' p.pk %}" data-no-soft-nav="true">{{ p.nome }}</a></h3>
             <div class="dropdown"><button type="button" class="aql-mais" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mais opções de {{ p.nome }}"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
-              <ul class="dropdown-menu dropdown-menu-end">
-                <li><button type="button" class="dropdown-item" data-fazer="duplicar"><i class="bi bi-copy me-2"></i>Fazer uma cópia</button></li>
-                {% if p.situacao == "arquivado" %}<li><button type="button" class="dropdown-item" data-fazer="situacao" data-valor="rascunho"><i class="bi bi-archive me-2"></i>Tirar do arquivo</button></li>{% else %}<li><button type="button" class="dropdown-item" data-fazer="situacao" data-valor="arquivado"><i class="bi bi-archive me-2"></i>Arquivar</button></li>{% endif %}
-                <li><button type="button" class="dropdown-item text-danger" data-fazer="excluir" data-nome="{{ p.nome }}"><i class="bi bi-trash3 me-2"></i>Excluir</button></li>
-              </ul></div></div>
+              <ul class="dropdown-menu dropdown-menu-end" data-titulo="{{ p.nome }}">
+                <li><button type="button" class="dropdown-item" data-fazer="duplicar"><i class="bi bi-copy" aria-hidden="true"></i><span>Fazer uma cópia</span></button></li>
+                {% if p.situacao == "arquivado" %}<li><button type="button" class="dropdown-item" data-fazer="situacao" data-valor="rascunho"><i class="bi bi-archive" aria-hidden="true"></i><span>Tirar do arquivo</span></button></li>{% else %}<li><button type="button" class="dropdown-item" data-fazer="situacao" data-valor="arquivado"><i class="bi bi-archive" aria-hidden="true"></i><span>Arquivar</span></button></li>{% endif %}
+                <li><hr class="dropdown-divider"></li>
+                <li><button type="button" class="dropdown-item text-danger" data-fazer="excluir" data-nome="{{ p.nome }}"><i class="bi bi-trash3" aria-hidden="true"></i><span>Excluir</span></button></li>
+              </ul></div>
+          </div>
+          {% if p.cliente_texto or p.local_texto %}<p class="aql-dono">{% if p.cliente_texto %}{{ p.cliente_texto }}{% if p.local_texto %} · {% endif %}{% endif %}{{ p.local_texto }}</p>{% endif %}
+          <p class="aql-dados">{{ p.resumo.largura|floatformat:"-2" }} × {{ p.resumo.comprimento|floatformat:"-2" }} m · {{ p.resumo.area|floatformat:"-1" }} m²{% if p.resumo.areas %} · {{ p.resumo.areas }} brinquedo{{ p.resumo.areas|pluralize }}{% endif %}{% if p.resumo.maquinas %} · {{ p.resumo.maquinas }} máquina{{ p.resumo.maquinas|pluralize }}{% endif %}</p>
+          <div class="aql-pe"><small>{{ p.atualizado|date:"d/m/Y H:i" }}</small>{% if p.site %}<button type="button" class="aql-no-site" role="switch" aria-checked="{% if p.site == 'sim' %}true{% else %}false{% endif %}" data-fazer="site"><span>{% if p.site == "sim" %}Aparece no site{% else %}Fora do site{% endif %}</span></button>{% endif %}</div>
         </div>
       </article>
       {% empty %}

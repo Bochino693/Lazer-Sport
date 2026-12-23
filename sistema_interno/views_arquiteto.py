@@ -7,7 +7,9 @@
   /producao/projetos/             os projetos aprovados, para a fábrica;
   /producao/projetos/<id>/        o 3D, os processos animados, as pranchas e o que já foi feito.
 
-O passeio do cliente, por link, está em views_arquiteto_publico.py.
+O passeio do cliente, por link, está em views_arquiteto_publico.py; as opções
+guardadas para ele escolher (e o editor aberto numa delas), em
+views_arquiteto_opcoes.py.
 
 QUEM ENTRA. Projetar é da equipe comercial (Vendas, Ambulante, Gestão), como
 as outras telas de cliente; a parte da fábrica é da Produção e da Gestão. O
@@ -39,12 +41,13 @@ from core import fotos_do_espaco
 from core.models import PedidoProjeto3D
 from core.objetos_3d import tabela_pronta
 
-from .arquiteto import ia, regras, repertorio
+from .arquiteto import alimentar, fila_3d, ia, regras, repertorio
 from . import projetos_no_site
-from .models import Cliente, ElementoGuardado, ImagemArquiteto, LicaoDoGerador, ObjetoCriado, ProcessoFeito, ProjetoArquiteto, ProjetoPublicado, RevisaoProjeto
+from .models import ElementoGuardado, FotoDaOpcao, ImagemArquiteto, LicaoDoGerador, ObjetoCriado, ProcessoFeito, ProjetoArquiteto, ProjetoPublicado, RevisaoProjeto
 from .permissoes import AMBULANTE, GESTAO, PRODUCAO, VENDAS
 from .utils import ErroDeFormulario, exigir_confirmacao_exclusao
 from .views import EstoqueInternoRequiredMixin, GestorInternoRequiredMixin, InternoRequiredMixin, RespostaJSONMixin
+from .views_arquiteto_cliente import dados_do_campo, filtro_da_busca, ligado, por_cliente, por_lugar
 
 log = logging.getLogger("sistema_interno.arquiteto")
 
@@ -52,7 +55,7 @@ POR_PAGINA = 12
 MAX_PDF = 40 * 1024 * 1024
 MAX_VIDEO = 40 * 1024 * 1024
 MAX_CONVERSA = 80
-MIMES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".pdf": "application/pdf", ".mp4": "video/mp4", ".webm": "video/webm"}
+MIMES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".pdf": "application/pdf", ".mp4": "video/mp4", ".webm": "video/webm", ".glb": "model/gltf-binary"}
 #: As colunas pesadas: a lista nunca as lê.
 PESADAS = ("dados", "conversa", "passeio_dados")
 
@@ -93,12 +96,15 @@ def _objetos_criados(refs=()):
 
 
 def _guardado_json(e, *, inteiro=False):
-    """Um item da coleção; o conteúdo só vai quando a tela pede."""
-    return {"id": e.pk, "nome": e.nome, "w": e.largura, "d": e.fundo, "h": e.altura, "quantos": e.quantos, **({"objetos": e.objetos} if inteiro else {})}
+    """Um item da coleção; o conteúdo só vai quando a tela pede. `projeto`: entrou sozinho, de um projeto salvo."""
+    return {"id": e.pk, "nome": e.nome, "w": e.largura, "d": e.fundo, "h": e.altura, "quantos": e.quantos, "projeto": e.origem == ElementoGuardado.Origem.PROJETO, "tema": regras.TEMAS.get(e.tema, ""), **({"objetos": e.objetos} if inteiro else {})}
 
 
 def _colecao():
-    return ElementoGuardado.objects.filter(ativo=True).defer("objetos")[:400]
+    """O que a equipe guardou e os brinquedos que ficaram dos projetos (as lojas, os móveis e os criados já têm aba própria em Pôr)."""
+    todos = ElementoGuardado.objects.filter(ativo=True).defer("objetos")
+    dos_projetos = todos.filter(origem=ElementoGuardado.Origem.PROJETO, especie="area", firme=True)
+    return [*todos.filter(origem=ElementoGuardado.Origem.EQUIPE)[:400], *dos_projetos[:300]]
 
 
 #: Quantas decisões da equipe o gerador lê: as mais novas valem mais (pensar.js, aprender).
@@ -178,7 +184,7 @@ class ArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredMixin, V
         situacao = request.GET.get("situacao") or ""
         projetos = ProjetoArquiteto.objects.select_related("cliente").defer(*PESADAS)
         if q:
-            projetos = projetos.filter(Q(nome__icontains=q) | Q(cliente_nome__icontains=q) | Q(cliente__nome_cliente__icontains=q) | Q(local__icontains=q))
+            projetos = projetos.filter(filtro_da_busca(q))
         contagem = dict(ProjetoArquiteto.objects.order_by().values_list("situacao").annotate(n=Count("id")))
         no_site = {}
         if tabela_pronta(ProjetoPublicado):
@@ -200,7 +206,7 @@ class ArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredMixin, V
             "situacoes": [(v, r, contagem.get(v, 0)) for v, r in ProjetoArquiteto.Situacao.choices],
             "total": sum(contagem.values()), "no_site": no_site, "total_no_site": len(no_site),
             "programas": list(regras.PROGRAMAS.items()), "temas": list(regras.TEMAS.items()),
-            "clientes": list(Cliente.objects.order_by("nome_cliente").values_list("nome_cliente", flat=True)[:2000]),
+            "campo_cliente": dados_do_campo(),
             "pedidos_antigos": PedidoProjeto3D.objects.count() if tabela_pronta(PedidoProjeto3D) else 0,
         })
 
@@ -211,8 +217,9 @@ class ArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredMixin, V
         largura, comprimento, pe = (regras.numero(str(request.POST.get(c) or "").replace(",", "."), 0, 200) for c in ("largura", "comprimento", "pe_direito"))
         if not (2 <= largura <= 100 and 2 <= comprimento <= 100):
             raise ErroDeFormulario("Diga a largura e o comprimento do espaço, em metros (de 2 a 100).", campo="largura")
-        projeto = ProjetoArquiteto(nome=nome, criado_por=request.user, atualizado_por=request.user, local=regras.texto(request.POST.get("local"), 200))
-        _por_cliente(projeto, request.POST.get("cliente"))
+        projeto = ProjetoArquiteto(nome=nome, criado_por=request.user, atualizado_por=request.user)
+        por_lugar(projeto, request.POST)
+        por_cliente(projeto, request.POST)
         tema = request.POST.get("tema") if request.POST.get("tema") in regras.TEMAS else "selva"
         programa = request.POST.get("programa") if request.POST.get("programa") in regras.PROGRAMAS else ""
         doc = {
@@ -239,7 +246,7 @@ class ArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredMixin, V
     def acao_duplicar(self, request):
         p = self._projeto(request)
         novo = ProjetoArquiteto.objects.create(
-            nome=f"{p.nome} (cópia)"[:140], cliente=p.cliente, cliente_nome=p.cliente_nome, local=p.local, dados=p.dados, resumo=p.resumo,
+            nome=f"{p.nome} (cópia)"[:140], cliente=p.cliente, cliente_nome=p.cliente_nome, local=p.local, uf=p.uf, dados=p.dados, resumo=p.resumo,
             criado_por=request.user, atualizado_por=request.user,
         )
         self._copiar_imagens(p, novo, request.user)
@@ -270,6 +277,7 @@ class ArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredMixin, V
         if nova not in ProjetoArquiteto.Situacao.values:
             raise ErroDeFormulario("Escolha uma situação da lista.")
         ProjetoArquiteto.objects.filter(pk=p.pk).update(situacao=nova)
+        alimentar.firmes(p.pk)
         return self.sucesso(request, f"Situação: {ProjetoArquiteto.Situacao(nova).label}.", situacao=nova)
 
     def acao_site(self, request):
@@ -286,8 +294,11 @@ class ArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredMixin, V
         p = self._projeto(request)
         if p.revisoes.exists():
             raise ErroDeFormulario("Este projeto já foi aprovado e a fábrica pode estar usando. Arquive em vez de excluir.")
+        # o projeto sai; os brinquedos que ele criou ficam na coleção (LEIA-ME-V10, seção 200)
+        alimentar.sem_atrapalhar(p.pk, p.dados or {}, request.user, firmar=True)
         publicado = ProjetoPublicado.objects.filter(projeto=p).first() if tabela_pronta(ProjetoPublicado) else None
-        arquivos = [i.arquivo for i in p.imagens.all()] + [p.capa] + ([publicado.capa] if publicado else [])
+        fotos = [a for f in FotoDaOpcao.objects.filter(opcao__projeto=p) for a in (f.arquivo, f.mini)] if tabela_pronta(FotoDaOpcao) else []
+        arquivos = [i.arquivo for i in p.imagens.all()] + [p.capa] + ([publicado.capa] if publicado else []) + fotos
         p.delete()
         if publicado:
             projetos_no_site.avisar_o_site()
@@ -301,16 +312,6 @@ def _apagar(arquivo):
             arquivo.delete(save=False)
     except Exception:  # noqa: BLE001 -- sobra no cofre é só espaço; não pode desfazer o que a pessoa pediu
         log.warning("arquivo do Arquiteto não foi apagado do cofre", exc_info=True)
-
-
-def _por_cliente(projeto, texto):
-    """O cliente digitado: liga ao cadastro quando o nome é de um só; senão fica só o texto."""
-    nome = regras.texto(texto, 140)
-    projeto.cliente, projeto.cliente_nome = None, nome
-    if nome:
-        achados = list(Cliente.objects.filter(nome_cliente__iexact=nome)[:2])
-        if len(achados) == 1:
-            projeto.cliente = achados[0]
 
 
 # ======================================================================
@@ -334,21 +335,22 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
 
     def get(self, request, pk):
         projeto = self._projeto()
+        return render(request, "arquiteto_editor.html", {"projeto": projeto, "dados": self._dados(request, projeto)})
+
+    def _dados(self, request, projeto):
+        """O que o editor lê ao abrir. As opções do cliente entram aqui por cima (views_arquiteto_opcoes.py)."""
         imagens = ImagemArquiteto.objects.filter(Q(projeto=projeto) | Q(projeto=None, tipo=ImagemArquiteto.Tipo.REFERENCIA)).order_by("id")
-        return render(request, "arquiteto_editor.html", {
-            "projeto": projeto,
-            "dados": {
-                "id": projeto.pk, "nome": projeto.nome, "cliente": projeto.cliente_texto, "local": projeto.local, "situacao": projeto.situacao,
-                "situacoes": ProjetoArquiteto.Situacao.choices, "edicao": projeto.edicao, "revisao": projeto.revisao, "mudou": projeto.mudou,
-                "documento": projeto.dados, "conversa": projeto.conversa, "catalogo": regras.catalogo(repertorio.aprendidos(self._leituras())), "criados": _objetos_criados(_refs_criadas(projeto.dados)),
-                "colecao": [_guardado_json(e) for e in _colecao()],
-                "imagens": [_imagem_json(i) for i in imagens], "tem_ia": ia.chave_configurada(), "passeio": _passeio_json(projeto),
-                "site": _site_json(ProjetoPublicado.objects.filter(projeto=projeto).defer("dados").first() if tabela_pronta(ProjetoPublicado) else None),
-                "revisoes": [_revisao_json(r) for r in projeto.revisoes.defer("dados").select_related("aprovado_por")],
-                "clientes": list(Cliente.objects.order_by("nome_cliente").values_list("nome_cliente", flat=True)[:2000]),
-                "pode_producao": request.user.is_superuser or _tem(request.user, PRODUCAO, GESTAO),
-            },
-        })
+        return {
+            "id": projeto.pk, "nome": projeto.nome, "cliente": projeto.cliente_texto, "local": projeto.local_texto, "cidade": projeto.cidade_e_uf[0], "uf": projeto.cidade_e_uf[1], "situacao": projeto.situacao,
+            "situacoes": ProjetoArquiteto.Situacao.choices, "edicao": projeto.edicao, "revisao": projeto.revisao, "mudou": projeto.mudou,
+            "documento": projeto.dados, "conversa": projeto.conversa, "catalogo": regras.catalogo(repertorio.aprendidos(self._leituras())), "criados": _objetos_criados(_refs_criadas(projeto.dados)),
+            "colecao": [_guardado_json(e) for e in _colecao()],
+            "imagens": [_imagem_json(i) for i in imagens], "tem_ia": ia.chave_configurada(), "fila_3d": reverse("arquiteto_fila_3d"), "passeio": _passeio_json(projeto),
+            "site": _site_json(ProjetoPublicado.objects.filter(projeto=projeto).defer("dados").first() if tabela_pronta(ProjetoPublicado) else None),
+            "revisoes": [_revisao_json(r) for r in projeto.revisoes.defer("dados").select_related("aprovado_por")],
+            "campo_cliente": dados_do_campo(projeto),
+            "pode_producao": request.user.is_superuser or _tem(request.user, PRODUCAO, GESTAO),
+        }
 
     # ------------------------------------------------------------ guardar
     def acao_salvar(self, request):
@@ -361,6 +363,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
             get_object_or_404(ProjetoArquiteto.objects.only("pk"), pk=self.pk)
             return self.erro(request, "Este projeto foi mudado em outra janela ou por outra pessoa. Abra de novo para ver a versão nova.", status=409, conflito=True)
         ProjetoArquiteto.objects.filter(pk=self.pk, revisao__gt=0).update(mudou=True)
+        alimentar.sem_atrapalhar(self.pk, doc, request.user)
         capa = request.FILES.get("capa")
         if capa is not None:
             self._capa(capa)
@@ -384,10 +387,14 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         nome = regras.texto(request.POST.get("nome"), 140)
         if not nome:
             raise ErroDeFormulario("O projeto precisa de um nome.", campo="nome")
-        projeto.nome, projeto.local = nome, regras.texto(request.POST.get("local"), 200)
-        _por_cliente(projeto, request.POST.get("cliente"))
-        projeto.save(update_fields=["nome", "local", "cliente", "cliente_nome", "atualizado"])
-        return self.sucesso(request, "Dados do projeto guardados.", nome=projeto.nome, cliente=projeto.cliente_texto, local=projeto.local)
+        projeto.nome = nome
+        por_lugar(projeto, request.POST)
+        por_cliente(projeto, request.POST)
+        projeto.save(update_fields=["nome", "local", "uf", "cliente", "cliente_nome", "atualizado"])
+        return self.sucesso(
+            request, "Dados do projeto guardados.", nome=projeto.nome, cliente=projeto.cliente_texto,
+            local=projeto.local_texto, cidade=projeto.local, uf=projeto.uf, ligado=ligado(projeto),
+        )
 
     def acao_situacao(self, request):
         nova = request.POST.get("situacao")
@@ -396,6 +403,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         if nova in ("aprovado", "producao", "pronto") and not self._projeto(*PESADAS).revisao:
             raise ErroDeFormulario("Dê o OK no projeto primeiro: é ele que gera o projeto de execução para a fábrica.")
         ProjetoArquiteto.objects.filter(pk=self.pk).update(situacao=nova)
+        alimentar.firmes(self.pk)
         return self.sucesso(request, f"Situação: {ProjetoArquiteto.Situacao(nova).label}.", situacao=nova)
 
     # ------------------------------------------------------------ o OK: a revisão aprovada
@@ -424,6 +432,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
             projeto.situacao = ProjetoArquiteto.Situacao.APROVADO
         projeto.save()
         self._aprender_com(doc)
+        alimentar.sem_atrapalhar(self.pk, doc, request.user, firmar=True)
         return self.sucesso(request, f"Projeto aprovado: {revisao.codigo}. O projeto de execução já está na Produção.", revisao=_revisao_json(revisao), edicao=projeto.edicao, situacao=projeto.situacao)
 
     def _aprender_com(self, doc):
@@ -466,6 +475,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         elif fazer in ("ligar", "atualizar"):
             doc = _para_o_publico(_documento(request)[0])
             projeto.passeio_dados, projeto.passeio_em, projeto.passeio_ligado = doc, timezone.now(), True
+            alimentar.sem_atrapalhar(self.pk, doc, request.user, firmar=True)
             if projeto.situacao == "rascunho":
                 projeto.situacao = ProjetoArquiteto.Situacao.CLIENTE
         elif fazer == "trocar":
@@ -526,6 +536,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
             guarda = publicado.capa.storage
             transaction.on_commit(lambda: guarda.delete(antiga))
         projetos_no_site.avisar_o_site()
+        alimentar.sem_atrapalhar(self.pk, doc, request.user, firmar=True)
         return self.sucesso(request, "Publicado: já está na página Projetos do site.", site=_site_json(publicado))
 
     # ------------------------------------------------------------ as imagens
@@ -606,7 +617,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         situacao = situacao if isinstance(situacao, dict) else {}
         historico = [h for h in (projeto.conversa or []) if isinstance(h, dict)] + [{"de": "pessoa", "texto": fala}]
         catalogo, leituras = regras.catalogo(), self._leituras()
-        colecao = [_guardado_json(e) for e in _colecao()[:80]]
+        colecao = [_guardado_json(e) for e in _colecao() if e.origem == ElementoGuardado.Origem.EQUIPE][:80]
         try:
             resposta, modelo = ia.conversar(situacao, historico, catalogo, [t for t in (ia.texto_do_aprendizado(leitura) for _pk, leitura in leituras[:12]) if t], colecao, repertorio.aprendidos(leituras))
         except ia.IAIndisponivel as erro:
@@ -674,6 +685,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
             objeto = anterior
         else:
             objeto = ObjetoCriado.objects.create(nome=receita["nome"], pedido=pedido, receita=receita, criado_por=request.user)
+        alimentar.da_receita(objeto, request.user)
         return self.sucesso(request, f"{objeto.nome} criado. O 3D é meramente ilustrativo.", chave=f"c{objeto.pk}", receita=_objetos_criados([f"c{objeto.pk}"])[f"c{objeto.pk}"], explicacao=explicacao)
 
     def acao_objeto(self, request):
@@ -698,6 +710,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         if request.POST.get("tirar") == "1":
             objeto.ativo = False
         objeto.save()
+        alimentar.da_receita(objeto, request.user)
         return self.sucesso(request, "Tirado da biblioteca." if not objeto.ativo else "Objeto guardado.", chave=f"c{objeto.pk}", receita=_objetos_criados([f"c{objeto.pk}"])[f"c{objeto.pk}"])
 
     # ------------------------------------------------------------ a coleção da equipe
@@ -832,6 +845,64 @@ class ArquivoArquitetoView(_EquipeDoProjeto, View):
         return entregar(get_object_or_404(ImagemArquiteto, pk=pk).arquivo)
 
 
+class ObjetoGuardadoView(_EquipeDoProjeto, View):
+    """O .glb ou a foto de um brinquedo que ficou de um projeto (a coleção; só no painel)."""
+
+    def get(self, request, pk, parte):
+        e = get_object_or_404(ElementoGuardado.objects.only("arquivo", "foto"), pk=pk)
+        return entregar(e.arquivo if parte == "objeto.glb" else e.foto if parte == "foto.jpg" else None)
+
+
+class FilaDoObjeto3DView(RespostaJSONMixin, GestorInternoRequiredMixin, View):
+    """O navegador de alguém da equipe pergunta o que falta virar 3D, desenha e devolve (arquiteto/fila_3d.py).
+
+    O produto do cadastro segue a regra da tela Objetos 3D: só o superadministrador. O brinquedo de um projeto é de quem projeta.
+    """
+
+    rota_padrao = "arquiteto"
+
+    def acao_proximo(self, request):
+        if request.POST.get("comeco") == "1":
+            alimentar.os_antigos()
+        so = request.POST.get("so") or ""
+        if request.POST.get("refazer") == "1":
+            tipo, pk = self._alvo(request, so)
+            self._serve(lambda: fila_3d.pedir_de_novo(tipo, pk))
+        tarefa, faltam = fila_3d.proximo(com_produtos=request.user.is_superuser, preferir=request.POST.getlist("preferir")[:60], pular=set(request.POST.getlist("pular")[:200]), so=so)
+        return self.sucesso(request, "", tarefa=tarefa, faltam=faltam)
+
+    def _alvo(self, request, bruto):
+        tipo, _, pk = str(bruto).partition("-")
+        if tipo not in ("produto", "guardado") or not pk.isdigit():
+            raise ErroDeFormulario("Escolha o objeto.")
+        if tipo == "produto" and not request.user.is_superuser:
+            raise ErroDeFormulario("Só o superadministrador mexe no objeto 3D dos produtos.", status=403)
+        return tipo, int(pk)
+
+    @staticmethod
+    def _serve(f):
+        try:
+            return f()
+        except fila_3d.NaoServe as erro:
+            raise ErroDeFormulario(str(erro), status=409) from erro
+
+    def acao_guardar(self, request):
+        tipo, pk = self._alvo(request, request.POST.get("alvo"))
+        arquivo = request.FILES.get("arquivo")
+        if tipo == "produto":
+            objeto = self._serve(lambda: fila_3d.guardar_produto(pk, arquivo, simples=request.POST.get("simples") == "1"))
+            log.info("objeto 3D da IA guardado: %s (%s KB)", objeto.brinquedo, arquivo.size // 1024)
+            entrou = True
+        else:
+            entrou = self._serve(lambda: fila_3d.guardar_guardado(pk, arquivo, request.FILES.get("foto"), request.POST.get("impressao") or "")) is not None
+        cartao = ""
+        if entrou and request.POST.get("cartao") == "1" and request.user.is_superuser:
+            from .views_objetos_3d import cartao_da_ia
+
+            cartao = cartao_da_ia(request, tipo, pk)
+        return self.sucesso(request, "Objeto 3D guardado." if entrou else "O objeto mudou; faço de novo.", entrou=entrou, cartao=cartao)
+
+
 class CapaArquitetoView(_EquipeDoProjeto, View):
     def get(self, request, pk):
         return entregar(get_object_or_404(ProjetoArquiteto.objects.only("capa"), pk=pk).capa)
@@ -902,7 +973,7 @@ class ProjetoProducaoView(RespostaJSONMixin, _SemTabela, EstoqueInternoRequiredM
         return render(request, "arquiteto_fabrica.html", {
             "revisao": r, "projeto": r.projeto,
             "dados": {
-                "nome": r.projeto.nome, "cliente": r.projeto.cliente_texto, "local": r.projeto.local, "revisao": _revisao_json(r), "ultima": r.projeto.revisao, "situacao": r.projeto.situacao,
+                "nome": r.projeto.nome, "cliente": r.projeto.cliente_texto, "local": r.projeto.local_texto, "revisao": _revisao_json(r), "ultima": r.projeto.revisao, "situacao": r.projeto.situacao,
                 "documento": r.dados, "catalogo": {**catalogo, "repertorio": [], "itens": [i for i in catalogo["itens"] if str(i["id"]) in usados]},
                 "criados": _objetos_criados(_refs_criadas(r.dados)), "feitos": [_feito_json(f) for f in r.processos.select_related("feito_por")],
                 "imagens_da_sala": imagens_da_sala(r.projeto_id, r.dados, lambda i: reverse("arquiteto_arquivo", args=[i])),

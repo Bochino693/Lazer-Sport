@@ -272,6 +272,7 @@ LSTela.pronto(function () {
       placeholder: "Buscar cliente cadastrado...",
       rotuloAcessivel: "Cliente cadastrado",
       minimoBusca: 2,
+      jaFiltrado: true,
       carregar: function (termo) {
         return fetch(dados.buscaClientes + "?q=" + encodeURIComponent(termo || ""), {
           credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }

@@ -14,6 +14,12 @@ em português do Brasil.
   a sala e contra os outros e vai para o lugar livre mais perto. Só fica em
   cima de outro o que a pessoa liberou (`livre: true`, "Pode ficar em cima de
   outro").
+- **Nada na frente da entrada.** A entrada de cada brinquedo e a chegada do
+  tobogã ficam livres (1,20 m e 1,50 m), nunca viradas para a parede, com
+  caminho a pé desde a porta. O guarda-sapatos fica AO LADO, os pais de frente
+  para os pequenos, os bebês longe do pulo: a tabela com o motivo de cada um é
+  `RELACOES`, em `acessos.js`. A entrada é lida do desenho: quem muda o arco ou
+  a escada confere com a parte `entradas` dos testes.
 - **Nada solto e nada parado.** Peça alta se liga à outra (ponte ou túnel),
   todo circuito no alto tem subida e descida, o mar de bolinhas tem borda e
   rede fechadas. Cada peça tem nome próprio, o que faz, como se brinca e o
@@ -34,7 +40,8 @@ em português do Brasil.
 JavaScript em `sistema_interno/static/interno/arquiteto/`, módulos ES sem
 montagem; o começo de cada arquivo diz o que ele faz.
 - Contas, sem tela (rodam também no Worker, então nada de `document` no topo):
-  `motor.js` (sala, colisão, passagem, projetar), `espaco.js` (acertar,
+  `motor.js` (sala, colisão, passagem, projetar), `acessos.js` (as entradas e
+  quem fica perto de quem), `espaco.js` (acertar,
   acomodar, sugerir o que cabe), `pensar.js` + `repertorio.js` (as ideias),
   `blocos.js` / `mundo.js` / `parque.js` / `formas.js` / `peles.js`,
   `elementos.js` (tirar, juntar, ligar), `adesivos-lugar.js`. `motor.js` não

@@ -19,8 +19,9 @@
 .p3d-pagina, .p3d-chamada {
   --p3d-fundo: var(--ls-fundo, #050b1f);
   --p3d-cartao: var(--ls-superficie, rgba(255, 255, 255, .055));
-  --p3d-borda: var(--ls-borda, rgba(255, 255, 255, .1));
-  --p3d-borda-forte: var(--ls-borda-forte, rgba(255, 255, 255, .18));
+  /* mais viva que a do site: aqui ela separa botões e painéis sobre a noite azul */
+  --p3d-borda: rgba(196, 214, 255, .26);
+  --p3d-borda-forte: rgba(196, 214, 255, .46);
   --p3d-texto: var(--ls-texto, #eaf2ff);
   --p3d-suave: var(--ls-texto-suave, #a9bcd9);
   --p3d-azul: var(--ls-azul-neon, #2f8bff);
@@ -1378,4 +1379,10 @@ html.p3dl-so-app body > :not(.p3dl) { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .p3d-botao, .p3d-aba, .p3d-aba-icone, .p3d-progresso-barra span, .p3d-chamada-previa { transition: none; }
   .p3d-chamada-previa { transform: none; }
+}
+
+/* No toque, todo botão tem o tamanho do dedo. */
+@media (pointer: coarse) {
+  .p3d-botao, .p3d-pilula, .p3d-chip { min-height: 44px; }
+  .p3d-botao--vidro, .p3d-voltar { min-width: 44px; }
 }

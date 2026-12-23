@@ -2,15 +2,18 @@
 
    Roda o agrupador de ações do painel (painel.js) e o módulo da lista ou
    cards inteiro sobre uma tabela de mentira, e confere:
-     * na LISTA nada é montado: quem não usa cards não paga pela barra;
+     * na LISTA a barra não é montada, e todo "⋮" -- com ou sem a barra, com
+       ou sem o seletor -- abre a mesma folha: o nome no topo, "Cancelar" no
+       pé, o que apaga separado e nenhuma ação escondida;
      * em CARDS as ações marcadas viram botões, na ordem pedida, e acionam
        a ação de verdade -- nenhuma é clonada;
      * "Mais" é o próprio "⋮", com o nome, e a folha esconde o que já está
        na barra, separa o que apaga e leva o nome do registro;
      * a linha de uma ação só, a linha sem resto e a tela que não marcou
        nenhuma ação;
-     * a escolha volta para a lista, e a logo que não carrega dá lugar às
-       iniciais.
+     * ir e voltar entre lista e cards não perde ação: o que a barra esconde
+       da folha aparece de novo na lista, onde não há barra;
+     * a logo que não carrega dá lugar às iniciais.
    O jsdom não calcula layout: o foco na folha e as setas são conferidos
    no navegador (ver LEIA-ME-V10.txt, seção 75). */
 const fs = require('fs');
@@ -65,6 +68,9 @@ const dom = new JSDOM(
   '<label><input type="radio" name="v-quieta" value="cards"></label></div>' +
   '<div class="ls-visao-alvo" id="quieta" data-visao="lista"><table class="ls-visao-tabela"><tbody>' +
   linha(5, 'Quieta', completa.replace(/7/g, '5')) + '</tbody></table></div>' +
+  // uma tabela antiga, sem seletor Lista/Cards e sem dizer o nome do registro
+  '<table id="antiga"><tbody><tr><td data-rotulo="Material"><strong>Espuma de  teste</strong><small>D33</small></td>' +
+  '<td class="ls-actions"><div class="ls-row-actions">' + semMarca.replace(/"3"/g, '"4"') + '</div></td></tr></tbody></table>' +
   '<span data-v="avatar"><span class="ls-perfil-iniciais">BA</span><img id="logo" src="/nao-existe.png" alt=""></span>' +
   '</main>',
   { runScripts: 'outside-only', url: 'http://interno.localhost/clientes/' }
@@ -83,10 +89,53 @@ function escolher(chave, modo) {
   radio.dispatchEvent(new w.Event('change', { bubbles: true }));
 }
 
-/* ---- na lista, nada é montado ---- */
+/* As ações que quem abre a folha de fato alcança (o CSS esconde só o que
+   está marcado como "na barra"). */
+function alcancaveis(menu) {
+  return Array.from(menu.children)
+    .filter((no) => !no.hasAttribute('data-na-barra'))
+    .map((no) => no.matches('a,button') ? no : no.querySelector('a,button'))
+    .filter((acao) => acao && !acao.classList.contains('ls-folha-cancelar'))
+    .map((acao) => acao.querySelector('.ls-action-label').textContent);
+}
+/* A roupa de folha, igual em todo "⋮" do painel. */
+function confereFolhaDeLista(menu, nome, acoes, divisores) {
+  assert.equal(menu.getAttribute('data-folha'), '1', nome + ': o "⋮" abre a folha');
+  assert.equal(menu.getAttribute('data-folha-modo'), 'lista');
+  assert.equal(menu.querySelectorAll('.ls-folha-nome').length, 1);
+  assert.equal(menu.querySelector('.ls-folha-nome').textContent, nome, 'o registro no topo da folha');
+  assert.equal(menu.querySelectorAll('.ls-folha-cancelar').length, 1);
+  assert.equal(menu.querySelectorAll('.ls-folha-divisor').length, divisores);
+  assert.equal(menu.querySelectorAll('[data-na-barra]').length, 0, nome + ': na lista não há barra, nada pode ficar escondido');
+  assert.deepEqual(alcancaveis(menu), acoes);
+}
+const TODAS = ['Prévia do documento', 'Editar', 'Situação', 'Excluir'];
+
+/* ---- na lista: sem barra, e todo "⋮" abre a mesma folha ---- */
 assert.equal(alvo.getAttribute('data-visao'), 'lista');
 assert.equal(d.querySelectorAll('.ls-cartao-acoes').length, 0, 'a barra não pode nascer na lista');
-assert.equal(d.querySelectorAll('.ls-action-fab-menu[data-folha]').length, 0);
+const menuDe = (seletor) => d.querySelector(seletor + ' .ls-action-fab')._lsMenu;
+function confereAsCinco() {
+  assert.equal(d.querySelectorAll('.ls-action-fab-menu').length, 5);
+  assert.equal(d.querySelectorAll('.ls-action-fab-menu[data-folha="1"]').length, 5, 'nenhum "⋮" fica com o menu antigo');
+  confereFolhaDeLista(menuDe('#lista [data-registro="7"]'), 'Buffet Alegria', TODAS, 1);
+  confereFolhaDeLista(menuDe('#outra'), 'Sem marca', ['Excluir', 'Ver', 'Editar', 'Copiar'], 1);
+  confereFolhaDeLista(menuDe('#quieta'), 'Quieta', TODAS, 1);
+  // quem não declarou o nome empresta o primeiro título da linha
+  confereFolhaDeLista(menuDe('#antiga'), 'Espuma de teste', ['Excluir', 'Ver', 'Editar', 'Copiar'], 1);
+  // folha sem o que apagar não tem o que separar
+  assert.equal(menuDe('#lista [data-registro="9"]').querySelectorAll('.ls-folha-divisor').length, 0);
+}
+confereAsCinco();
+// montar duas vezes (a tela é montada a cada navegação) não duplica a roupa
+w.Painel.organizarAcoesTabelas(d);
+w.LSVisao.montar(d);
+w.LSVisao.vestirAcoes(d);
+confereAsCinco();
+// nada foi clonado: cada ação existe uma vez só
+['[data-editar="7"]', '[data-excluir="7"]', '[data-editar="5"]', '[data-excluir="4"]'].forEach(function (acao) {
+  assert.equal(d.querySelectorAll(acao).length, 1, acao);
+});
 
 /* ---- em cards ---- */
 let cliques = [];
@@ -215,21 +264,30 @@ assert.equal(folhaLivre.querySelectorAll('.ls-folha-divisor').length, 1);
 assert.ok(folhaLivre.querySelector(':scope > .ls-folha-perigo[data-excluir="3"]'));
 assert.equal(folhaLivre.querySelector('.ls-folha-nome').textContent, 'Sem marca');
 
-/* ---- a lista que não pediu a barra fica como estava ---- */
+/* ---- a lista que não pediu a barra: cards sem barra, e a folha inteira ---- */
 escolher('quieta', 'cards');
 const quieta = d.getElementById('quieta');
 assert.equal(quieta.getAttribute('data-visao'), 'cards');
 assert.equal(quieta.querySelectorAll('.ls-cartao-acoes').length, 0);
 const fabQuieto = quieta.querySelector('.ls-action-fab');
-assert.equal(fabQuieto._lsMenu.hasAttribute('data-folha'), false);
+confereFolhaDeLista(fabQuieto._lsMenu, 'Quieta', TODAS, 1);
 assert.equal(fabQuieto.querySelector('.ls-action-fab-trigger').textContent, '');
 assert.equal(fabQuieto.querySelector('.ls-action-fab-trigger').getAttribute('aria-label'), 'Abrir ações deste registro');
 
-/* ---- de volta à lista: o menu volta a ser o de sempre ---- */
+/* ---- de volta à lista: a folha continua, e com TODAS as ações ----
+   Na lista não há barra: o que os cards escondem da folha (`data-na-barra`)
+   tem de reaparecer, senão "Editar" some da tela. */
+assert.deepEqual(alcancaveis(menu), ['Situação', 'Excluir'], 'nos cards, o que está na barra não se repete');
 escolher('teste', 'lista');
 assert.equal(alvo.getAttribute('data-visao'), 'lista');
-assert.equal(menu.hasAttribute('data-folha'), false);
+confereFolhaDeLista(menu, 'Buffet Alegria', TODAS, 1);
 assert.equal(w.localStorage.getItem('ls-visao:teste'), 'lista');
+// a ida e a volta de novo: cards esconde os dois outra vez, lista devolve
+escolher('teste', 'cards');
+assert.equal(menu.getAttribute('data-folha-modo'), 'cards');
+assert.deepEqual(alcancaveis(menu), ['Situação', 'Excluir']);
+escolher('teste', 'lista');
+confereFolhaDeLista(menu, 'Buffet Alegria', TODAS, 1);
 
 /* ---- quatro na barra: a lista inteira empilha ícone e nome ---- */
 const quatro = d.createElement('tr');
@@ -285,15 +343,26 @@ const umInstante = () => new Promise((resolve) => setTimeout(resolve, 0));
   await umInstante();
   assert.equal(d.querySelectorAll('.ls-folha-veu').length, 1);
   assert.ok(veu.classList.contains('is-open'));
-  // e na lista (menu sem roupa de folha) o véu não aparece
   quatro.querySelector('.ls-action-fab')._lsFechar(false);
+  await umInstante();
+  assert.equal(veu.classList.contains('is-open'), false);
+  // na lista é a mesma folha: o véu acompanha, e "Cancelar" fecha os dois
   escolher('teste', 'lista');
   gatilho.click();
   await umInstante();
+  assert.ok(veu.classList.contains('is-open'), 'na lista a folha também escurece o resto');
+  menu.querySelector('.ls-folha-cancelar').click();
+  await umInstante();
+  assert.ok(!fab.classList.contains('is-open'));
   assert.equal(veu.classList.contains('is-open'), false);
+  // e na tabela antiga, que nunca teve seletor
+  d.querySelector('#antiga .ls-action-fab-trigger').click();
+  await umInstante();
+  assert.equal(d.querySelectorAll('.ls-folha-veu').length, 1);
+  assert.ok(veu.classList.contains('is-open'));
 
   w.close();
-  console.log('OK: barra só em cards, atalhos sem clone, Mais com folha e véu, ação única, sem resto, sem marca, lista quieta, quatro botões, link com pergunta e logo quebrada.');
+  console.log('OK: barra só em cards, folha em todo menu, ida e volta sem perder ação, atalhos sem clone, Mais com folha e véu, ação única, sem resto, sem marca, lista quieta, tabela antiga, quatro botões, link com pergunta e logo quebrada.');
 })().catch(function (erro) {
   console.error(erro);
   process.exit(1);

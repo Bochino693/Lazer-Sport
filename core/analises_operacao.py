@@ -197,8 +197,7 @@ def tipos_da_operacao():
     from .models import Brinquedos, Manutencao, Venda
 
     def nomes_manutencao(ids):
-        nomes = {pk: {"id": None, "nome": nome} for pk, nome in _nomes(Brinquedos, "nome_brinquedo")(ids).items()}
-        return nomes
+        return {pk: {"id": None, **item} for pk, item in _nomes(Brinquedos, "nome_brinquedo", "brinquedo")(ids).items()}
 
     # as mesmas funções de cada tela: vendas_financeiro, lista_montagem_tudo,
     # estoque, ordens_servico e manutencoes (sistema_interno/permissoes.py)

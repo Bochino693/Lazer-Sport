@@ -62,12 +62,12 @@
   --lsa-t-shadow:var(--shadow);--lsa-t-shadow-soft:var(--shadow-soft);
   --lsa-t-topo:var(--topbar-h);
 }
-/* @@tokens@@ */
+/* A linha laranja no papel claro usa o passo mais fechado do acento (3:1 no branco). */
+:root{--lsa-t-traco-acento:var(--acento)}
+:root[data-tema="sol"]{--lsa-t-traco-acento:var(--acento-2)}
 
 .lsa,
 .lsa-ficha{
-  --lsa-serie:var(--lsa-t-acento);
-  --lsa-serie-rgb:var(--lsa-t-acento-rgb);
   --lsa-anterior:rgba(var(--lsa-t-muted-rgb),.62);
   --lsa-grade:var(--lsa-t-line-soft);
   --lsa-eixo:var(--lsa-t-line);
@@ -80,18 +80,56 @@
 }
 :root[data-tema="sol"] .lsa,
 :root[data-tema="sol"] .lsa-ficha{
-  --lsa-serie:var(--lsa-t-acento-2);
   /* no papel o cinza a 62% fica abaixo de 3:1; a 85% passa (validate_palette.js) */
   --lsa-anterior:rgba(var(--lsa-t-muted-rgb),.85);
 }
 
-/* Os tons dos quadrados de ícone e dos avatares: identidade, não medida. A cor
-   de cada um sai da ordem das métricas (ou do número da conta), nunca do valor. */
-.lsa-tom-magenta,.lsa-avatar.is-c0{--lsa-tom-rgb:var(--lsa-t-magenta-rgb);--lsa-tom-texto:var(--lsa-t-magenta-texto)}
-.lsa-tom-violet,.lsa-avatar.is-c1{--lsa-tom-rgb:var(--lsa-t-violet-rgb);--lsa-tom-texto:var(--lsa-t-violet-texto)}
-.lsa-tom-info,.lsa-avatar.is-c2{--lsa-tom-rgb:var(--lsa-t-info-rgb);--lsa-tom-texto:var(--lsa-t-info-texto)}
-.lsa-tom-apoio,.lsa-avatar.is-c3{--lsa-tom-rgb:var(--lsa-t-apoio-rgb);--lsa-tom-texto:var(--lsa-t-apoio-texto)}
-.lsa-tom-acento,.lsa-avatar.is-c4{--lsa-tom-rgb:var(--lsa-t-muted-rgb);--lsa-tom-texto:var(--lsa-t-text-2)}
+/* O TOM (seção 196): a cor de uma área (dinheiro, fábrica, catálogo, pessoas) e a de
+   cada indicador. Uma classe só veste tudo o que está dentro dela: a linha do gráfico, o
+   brilho por baixo, o degradê aceso e a tinta que se lê nele. Quem escolhe o tom é o
+   servidor (core/analises_tipos.TOM_DO_ASSUNTO), pela área ou pela ordem da métrica,
+   nunca pelo valor. O brilho do laranja é magenta: laranja transparente vira marrom. */
+.lsa,.lsa-ficha,.lsa-tom-acento{
+  --lsa-serie:var(--lsa-t-traco-acento);--lsa-brilho-rgb:var(--lsa-t-magenta-rgb);
+  --lsa-f1:var(--festa-acento-1);--lsa-f2:var(--festa-acento-2);--lsa-f3:var(--festa-acento-3);--lsa-ftinta-rgb:var(--festa-acento-tinta-rgb);
+}
+.lsa-tom-info{
+  --lsa-serie:rgb(var(--lsa-t-info-rgb));--lsa-brilho-rgb:var(--lsa-t-apoio-rgb);
+  --lsa-f1:var(--festa-info-1);--lsa-f2:var(--festa-info-2);--lsa-f3:var(--festa-info-3);--lsa-ftinta-rgb:var(--festa-info-tinta-rgb);
+}
+.lsa-tom-magenta{
+  --lsa-serie:rgb(var(--lsa-t-magenta-rgb));--lsa-brilho-rgb:var(--lsa-t-violet-rgb);
+  --lsa-f1:var(--festa-magenta-1);--lsa-f2:var(--festa-magenta-2);--lsa-f3:var(--festa-magenta-3);--lsa-ftinta-rgb:var(--festa-magenta-tinta-rgb);
+}
+.lsa-tom-violet{
+  --lsa-serie:rgb(var(--lsa-t-violet-rgb));--lsa-brilho-rgb:var(--lsa-t-info-rgb);
+  --lsa-f1:var(--festa-violet-1);--lsa-f2:var(--festa-violet-2);--lsa-f3:var(--festa-violet-3);--lsa-ftinta-rgb:var(--festa-violet-tinta-rgb);
+}
+.lsa-tom-apoio{
+  --lsa-serie:rgb(var(--lsa-t-apoio-rgb));--lsa-brilho-rgb:var(--lsa-t-info-rgb);
+  --lsa-f1:var(--festa-apoio-1);--lsa-f2:var(--festa-apoio-2);--lsa-f3:var(--festa-apoio-3);--lsa-ftinta-rgb:var(--festa-apoio-tinta-rgb);
+}
+.lsa,.lsa-ficha,[class*="lsa-tom-"]{
+  --lsa-ftinta:rgb(var(--lsa-ftinta-rgb));
+  --lsa-traco-b:rgb(var(--lsa-brilho-rgb));
+  --lsa-festa:linear-gradient(120deg,var(--lsa-f1),var(--lsa-f2) 52%,var(--lsa-f3));
+  --lsa-barra-viva:linear-gradient(90deg,var(--lsa-serie),var(--lsa-traco-b));
+  --lsa-torre-viva:linear-gradient(0deg,var(--lsa-serie),var(--lsa-traco-b));
+}
+/* CHEIO: a peça pintada com o degradê inteiro. Tudo o que é texto, traço e grade dentro dela passa a ser a tinta. */
+.lsa-cheio{
+  --lsa-t-text:var(--lsa-ftinta);--lsa-t-text-2:var(--lsa-ftinta);--lsa-t-muted:var(--lsa-ftinta);
+  --lsa-serie:var(--lsa-ftinta);--lsa-traco-b:var(--lsa-ftinta);--lsa-brilho-rgb:var(--lsa-ftinta-rgb);
+  --lsa-anterior:rgba(var(--lsa-ftinta-rgb),.55);--lsa-grade:rgba(var(--lsa-ftinta-rgb),.16);--lsa-eixo:rgba(var(--lsa-ftinta-rgb),.42);
+  --lsa-superficie:var(--lsa-f2);
+}
+
+/* os avatares: a cor sai do número da conta */
+.lsa-avatar.is-c0{--lsa-tom-rgb:var(--lsa-t-magenta-rgb);--lsa-tom-texto:var(--lsa-t-magenta-texto)}
+.lsa-avatar.is-c1{--lsa-tom-rgb:var(--lsa-t-violet-rgb);--lsa-tom-texto:var(--lsa-t-violet-texto)}
+.lsa-avatar.is-c2{--lsa-tom-rgb:var(--lsa-t-info-rgb);--lsa-tom-texto:var(--lsa-t-info-texto)}
+.lsa-avatar.is-c3{--lsa-tom-rgb:var(--lsa-t-apoio-rgb);--lsa-tom-texto:var(--lsa-t-apoio-texto)}
+.lsa-avatar.is-c4{--lsa-tom-rgb:var(--lsa-t-muted-rgb);--lsa-tom-texto:var(--lsa-t-text-2)}
 
 .lsa-oculto{
   position:absolute!important;width:1px!important;height:1px!important;
@@ -118,7 +156,7 @@
 .lsa-topo{display:flex;align-items:center;gap:12px;margin-bottom:16px}
 .lsa-emblema{
   flex:0 0 auto;display:grid;place-items:center;width:44px;height:44px;border-radius:14px;
-  background:var(--lsa-t-acento);color:var(--lsa-t-acento-tinta);font-size:1.25rem;
+  background:var(--lsa-festa);color:var(--lsa-ftinta);font-size:1.25rem;
   box-shadow:0 8px 18px rgba(var(--lsa-t-sombra-rgb),calc(.28 * var(--lsa-t-sombra-forca)));
 }
 .lsa-topo-texto{min-width:0;flex:1 1 auto}
@@ -243,7 +281,7 @@
 .lsa-filtro i{color:var(--lsa-t-muted);font-size:.9rem}
 .lsa-filtro strong{color:var(--lsa-t-text);font-size:.92rem;font-weight:900;font-variant-numeric:tabular-nums}
 .ls-content a.lsa-filtro:hover{border-color:var(--lsa-t-line-forte);color:var(--lsa-t-text)}
-.ls-content a.lsa-filtro[aria-current="true"]{border-color:var(--lsa-t-acento);background:var(--lsa-t-acento);color:var(--lsa-t-acento-tinta)}
+.ls-content a.lsa-filtro[aria-current="true"]{border-color:transparent;background:var(--lsa-festa);color:var(--lsa-ftinta)}
 .lsa-filtro[aria-current="true"] strong,.lsa-filtro[aria-current="true"] i{color:inherit}
 .lsa-filtro[aria-current="true"] .lsa-ponto-vivo,.lsa-filtro[aria-current="true"] .lsa-ponto-vivo::after{background:currentColor}
 .lsa-filtro:focus-visible{outline:2px solid rgba(var(--lsa-t-acento-rgb),.75);outline-offset:2px}
@@ -293,8 +331,8 @@
 }
 .lsa-periodo input{position:absolute;inset:0;width:100%!important;height:100%!important;margin:0;opacity:0;cursor:pointer}
 .lsa-periodo:hover{background:rgba(var(--lsa-t-verniz-rgb),.07)}
-/* aceso como o filtro de Promoções: acento cheio e tinta escura */
-.lsa-periodo:has(input:checked){background:var(--lsa-t-acento);color:var(--lsa-t-acento-tinta);box-shadow:0 4px 12px rgba(var(--lsa-t-sombra-rgb),calc(.3 * var(--lsa-t-sombra-forca)))}
+/* aceso na cor da área, com a tinta escura dela */
+.lsa-periodo:has(input:checked){background:var(--lsa-festa);color:var(--lsa-ftinta);box-shadow:0 4px 12px rgba(var(--lsa-t-sombra-rgb),calc(.3 * var(--lsa-t-sombra-forca)))}
 .lsa-periodo:has(input:focus-visible){outline:2px solid rgba(var(--lsa-t-acento-rgb),.75);outline-offset:2px}
 .lsa-dias{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .lsa-dias[hidden]{display:none}
@@ -357,24 +395,25 @@
   /* as linhas saem equilibradas: o gestao-analises.js diz quantos cartões vão em cada uma */
   flex:1 1 calc((100% - (var(--lsa-por-linha) - 1) * 12px) / var(--lsa-por-linha));
   position:relative;display:grid;grid-template-rows:auto auto auto auto 1fr;gap:2px;min-width:0;min-height:158px;margin:0;padding:14px 14px 12px;
-  border:1px solid var(--lsa-t-line-soft);border-radius:var(--lsa-raio);background:var(--lsa-superficie);
+  border:1px solid var(--lsa-t-line-soft);border-radius:20px;overflow:hidden;
+  background:radial-gradient(130% 100% at 100% 100%,rgba(var(--lsa-brilho-rgb),.2),rgba(var(--lsa-brilho-rgb),0) 62%),var(--lsa-superficie);
   color:var(--lsa-t-text-2);font-weight:600;cursor:pointer;
   transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease;
 }
-.lsa-indicadores.is-poucos .lsa-indicador{max-width:320px}
+.lsa:not(.is-solta) .lsa-indicadores.is-poucos .lsa-indicador{max-width:320px}
 .lsa-indicador input{position:absolute;inset:0;width:100%!important;height:100%!important;margin:0;opacity:0;cursor:pointer}
-.lsa-indicador:hover{border-color:var(--lsa-t-line-forte);transform:translateY(-1px)}
-.lsa-indicador:has(input:checked){border-color:var(--lsa-serie);box-shadow:inset 0 0 0 1px var(--lsa-serie),0 10px 24px rgba(var(--lsa-t-sombra-rgb),calc(.22 * var(--lsa-t-sombra-forca)))}
+.lsa-indicador:hover{border-color:var(--lsa-serie);transform:translateY(-2px)}
+.ls-content .lsa-indicador.lsa-cheio,.lsa-ficha .lsa-indicador.lsa-cheio{border-color:transparent;background:var(--lsa-festa);box-shadow:0 14px 28px rgba(var(--lsa-t-sombra-rgb),calc(.34 * var(--lsa-t-sombra-forca)))}
 .lsa-indicador:has(input:focus-visible){outline:2px solid rgba(var(--lsa-t-acento-rgb),.75);outline-offset:2px}
 .lsa-indicador-topo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .lsa-indicador-icone{
   flex:0 0 auto;display:grid;place-items:center;width:36px;height:36px;border-radius:12px;
-  background:rgba(var(--lsa-tom-rgb),.2);color:var(--lsa-tom-texto);font-size:1.02rem;
+  background:var(--lsa-festa);color:var(--lsa-ftinta);font-size:1.02rem;
 }
-.lsa-indicador:has(input:checked) .lsa-indicador-icone{background:var(--lsa-t-acento);color:var(--lsa-t-acento-tinta)}
+.lsa-cheio .lsa-indicador-icone{background:var(--lsa-ftinta);color:var(--lsa-f1)}
 .lsa-indicador-rotulo{color:var(--lsa-t-muted);font-size:.76rem;font-weight:800;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* "R$ 303,4 mil" numa linha só: o número encolhe com o cartão, e nunca se parte em "mi|l" */
-.lsa-indicador-valor{color:var(--lsa-t-text);font-size:clamp(1.18rem,2.1vw,1.38rem);font-weight:900;letter-spacing:-.03em;line-height:1.2;white-space:nowrap}
+.lsa-indicador-valor{color:var(--lsa-t-text);font-size:clamp(1.24rem,2.2vw,1.5rem);font-weight:900;letter-spacing:-.03em;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
 .lsa-antes{min-height:1.05rem;color:var(--lsa-t-muted);font-size:.72rem;font-weight:700;line-height:1.4}
 /* a pílula da variação: seta + número; verde ou vermelho só quando subir ou cair quer dizer bom ou ruim */
 .lsa-variacao{
@@ -384,10 +423,14 @@
 .lsa-variacao i{font-size:.66rem}
 .lsa-variacao.is-bom{background:rgba(var(--lsa-t-green-rgb),.17);color:var(--lsa-sobe)}
 .lsa-variacao.is-ruim{background:rgba(var(--lsa-t-red-rgb),.17);color:var(--lsa-desce)}
-.lsa-faisca-caixa{position:relative;align-self:end;display:block;height:30px;margin:6px 5px 0 0}
+/* em cima do degradê a pílula é a própria tinta, e a cor do estado vem clara sobre ela */
+.lsa-cheio .lsa-variacao{background:var(--lsa-ftinta);color:var(--lsa-f1)}
+.lsa-cheio .lsa-variacao.is-bom{color:var(--festa-bom)}
+.lsa-cheio .lsa-variacao.is-ruim{color:var(--festa-ruim)}
+/* a faísca encosta nas bordas do cartão: é o chão dele */
+.lsa-faisca-caixa{position:relative;align-self:end;display:block;height:36px;margin:8px -14px -12px}
 .lsa-faisca-caixa.is-vazia{visibility:hidden}
-.lsa .lsa-faisca,.lsa-ficha .lsa-faisca{display:block;width:100%!important;height:30px!important;overflow:visible}
-.lsa-faisca-ponto{position:absolute;right:-4px;width:8px;height:8px;margin-top:-2px;border-radius:50%;background:var(--lsa-serie);box-shadow:0 0 0 2px var(--lsa-superficie)}
+.lsa .lsa-faisca,.lsa-ficha .lsa-faisca{display:block;width:100%!important;height:36px!important;overflow:visible}
 
 /* a métrica cuja consulta falhou no servidor: uma linha calma, nunca uma parede de erro */
 .lsa-fora-do-ar{
@@ -416,8 +459,8 @@
 /* ---- grade dos gráficos ----
    Quem decide a arrumação é a largura do PAINEL (e não a da janela): o
    mesmo componente mora na tela, com o menu aberto ou fechado, e dentro do
-   modal. No largo, uma linha só: o gráfico, o dia da semana e o ranking, da
-   mesma altura. No médio, o gráfico em cima e os dois embaixo. No estreito,
+   modal. No largo, o gráfico com o dia da semana embaixo e o pódio de cima a
+   baixo ao lado. No médio, o gráfico em cima e os dois embaixo. No estreito,
    um embaixo do outro. */
 .lsa-corpo{container-type:inline-size;container-name:lsa}
 .lsa-graficos{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"linha" "semana" "ranking";gap:12px;min-width:0}
@@ -431,12 +474,13 @@
   .lsa-graficos.sem-ranking.sem-semana{grid-template-areas:"linha linha"}
 }
 @container lsa (min-width:820px){
-  .lsa-graficos.sem-semana{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);grid-template-areas:"linha ranking"}
+  .lsa-graficos{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"linha ranking" "semana ranking"}
+  .lsa-graficos.sem-semana{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-areas:"linha ranking"}
   .lsa-graficos.sem-ranking{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);grid-template-areas:"linha semana"}
   .lsa-graficos.sem-ranking.sem-semana{grid-template-columns:minmax(0,1fr);grid-template-areas:"linha"}
 }
 @container lsa (min-width:1040px){
-  .lsa-graficos{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"linha semana ranking"}
+  .lsa-graficos,.lsa-graficos.sem-semana{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}
 }
 .lsa-bloco{
   min-width:0;padding:16px;border:1px solid var(--lsa-t-line-soft);border-radius:var(--lsa-raio);
@@ -464,7 +508,7 @@
 .lsa-metrica input{position:absolute;inset:0;width:100%!important;height:100%!important;margin:0;opacity:0;cursor:pointer}
 .lsa-metrica i{font-size:.84rem}
 .lsa-metrica:hover{border-color:var(--lsa-t-line-forte);color:var(--lsa-t-text-2)}
-.lsa-metrica:has(input:checked){border-color:var(--lsa-t-text);background:var(--lsa-t-text);color:var(--lsa-t-panel)}
+.ls-content .lsa-metrica:has(input:checked),.lsa-ficha .lsa-metrica:has(input:checked){border-color:transparent;background:var(--lsa-festa);color:var(--lsa-ftinta)}
 .lsa-metrica:has(input:focus-visible){outline:2px solid rgba(var(--lsa-t-acento-rgb),.75);outline-offset:2px}
 
 /* os três números da série: total, média, pico */
@@ -499,17 +543,23 @@
 .lsa-svg-texto{fill:var(--lsa-t-muted);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
 .lsa-svg-grade{stroke:var(--lsa-grade);stroke-width:1;shape-rendering:crispEdges}
 .lsa-svg-base{stroke:var(--lsa-eixo);stroke-width:1;shape-rendering:crispEdges}
-.lsa-svg-serie{fill:none;stroke:var(--lsa-serie);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.lsa-svg-serie{fill:none;stroke:var(--lsa-serie);stroke-width:2.75;stroke-linejoin:round;stroke-linecap:round}
+/* o brilho: um segundo traço, largo e apagado, por baixo. Nada de filtro: o celular simples desenha do mesmo jeito */
+.lsa-svg-brilho{fill:none;stroke:var(--lsa-traco-b);stroke-width:11;stroke-linejoin:round;stroke-linecap:round;opacity:.2}
 .lsa-svg-serie.is-parcial{stroke-dasharray:3 5}
 .lsa-svg-anterior{fill:none;stroke:var(--lsa-anterior);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
 .lsa-svg-ponto{fill:var(--lsa-serie);stroke:var(--lsa-superficie);stroke-width:2}
+.lsa-svg-foto-fundo{fill:var(--lsa-t-panel-2)}
+.lsa-svg-foto-anel{fill:none;stroke-width:3}
+.lsa-svg-halo{fill:var(--lsa-traco-b);opacity:.32;transform-box:fill-box;transform-origin:50% 50%}
+.lsa-svg-pico{fill:var(--lsa-superficie);stroke:var(--lsa-traco-b);stroke-width:2.5}
 .lsa-svg-ponto-anterior{fill:var(--lsa-anterior);stroke:var(--lsa-superficie);stroke-width:2}
 .lsa-svg-mira{stroke:var(--lsa-eixo);stroke-width:1}
 .lsa-svg-barra{fill:var(--lsa-serie);transition:opacity .12s ease}
 .lsa-svg-barra-zero{stroke:var(--lsa-eixo);stroke-width:2;stroke-linecap:round;transition:opacity .12s ease}
 .lsa-svg-barra.is-apagada,.lsa-svg-barra-zero.is-apagada{opacity:.42}
 .lsa-svg-alvo{fill:transparent;cursor:crosshair}
-.lsa-svg-valor{fill:var(--lsa-t-text);font-size:11px;font-weight:800}
+.lsa-svg-valor{fill:var(--lsa-t-text);font-size:12px;font-weight:900;font-variant-numeric:tabular-nums;paint-order:stroke;stroke:var(--lsa-superficie);stroke-width:4;stroke-linejoin:round}
 
 .lsa-dica{
   position:absolute;z-index:5;top:0;left:0;min-width:150px;max-width:240px;padding:9px 11px;pointer-events:none;
@@ -539,7 +589,7 @@
 .lsa-dia-nome{grid-column:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lsa-t-text-2);font-size:.8rem;font-weight:700}
 .lsa-dia-horas{grid-column:4;color:var(--lsa-t-muted);font-size:.74rem;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .lsa-dia-trilho{grid-column:3;position:relative;height:10px;border-radius:999px;background:rgba(var(--lsa-t-muted-rgb),.15)}
-.lsa-dia-faixa{position:absolute;top:0;bottom:0;min-width:10px;max-width:100%;border-radius:999px;background:var(--lsa-serie)}
+.lsa-dia-faixa{position:absolute;top:0;bottom:0;min-width:10px;max-width:100%;border-radius:999px;background:var(--lsa-barra-viva)}
 .lsa-dia.tem-agora .lsa-dia-trilho::after{content:"";position:absolute;left:var(--lsa-dia-agora);top:-7px;bottom:-7px;width:2px;margin-left:-1px;border-radius:1px;background:var(--lsa-t-text-2);opacity:.55}
 
 /* "mostrar mais": checkbox dentro de label */
@@ -550,7 +600,9 @@
 /* ---- ranking: barras deitadas, uma cor só, maior primeiro ---- */
 .lsa-ranking{display:grid;gap:10px;margin:0;padding:0;list-style:none}
 .lsa-ranking-item{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:4px 8px;min-width:0}
-.lsa-ranking-item.tem-avatar{grid-template-columns:20px 28px minmax(0,1fr) auto}
+.lsa-ranking-item.tem-avatar{grid-template-columns:20px 32px minmax(0,1fr) auto}
+.lsa-ranking-item>.lsa-retrato{width:32px;border-radius:10px;font-size:.9rem;grid-row:span 2}
+.lsa-ranking-item>.lsa-avatar{grid-row:span 2}
 .lsa-ranking-pos{color:var(--lsa-t-muted);font-size:.74rem;font-weight:900;text-align:right;font-variant-numeric:tabular-nums}
 .lsa-ranking-nome{display:grid;min-width:0;color:var(--lsa-t-text-2);font-size:.8rem;font-weight:700;line-height:1.3}
 .lsa-ranking-nome>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -559,18 +611,30 @@
 .lsa-ranking-nome a{color:inherit;text-decoration:none}
 .lsa-ranking-nome a:hover,.lsa-ranking-nome a:focus-visible{color:var(--lsa-t-text);text-decoration:underline;text-underline-offset:3px}
 .lsa-ranking-valor{color:var(--lsa-t-text);font-size:.8rem;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
-.lsa-ranking-trilho{grid-column:2 / -1;height:8px;border-radius:999px;background:rgba(var(--lsa-t-muted-rgb),.15);overflow:hidden}
+.lsa-ranking-trilho{grid-column:2 / -1;height:10px;border-radius:999px;background:rgba(var(--lsa-t-muted-rgb),.15);overflow:hidden}
 .lsa-ranking-item.tem-avatar .lsa-ranking-trilho{grid-column:3 / -1}
-.lsa-ranking-barra{display:block;height:100%;min-width:3px;border-radius:999px;background:var(--lsa-serie)}
+/* a barra: `--lsa-v` é a parte (0 a 1) que o gestao-analises.js escreve */
+.lsa-ranking-barra{display:block;width:calc(var(--lsa-v,0) * 100%);height:100%;min-width:3px;border-radius:999px;background:var(--lsa-barra-viva);transform-origin:0 50%}
 
 /* por dia da semana: o nome, a barra e o número de cada dia */
 /* ao lado de um gráfico alto, os sete dias se espalham na altura em vez de deixar um vazio embaixo */
 .lsa-semana{display:grid;flex:1 1 auto;gap:12px;align-content:space-between;margin:0;padding:2px 0 0;list-style:none}
 .lsa-semana-dia{display:grid;grid-template-columns:30px minmax(0,1fr) minmax(34px,auto);align-items:center;gap:10px;min-width:0}
-.lsa-semana-dia .lsa-ranking-trilho{grid-column:auto;height:10px}
+.lsa-semana-dia .lsa-ranking-trilho{grid-column:auto;height:12px}
 .lsa-semana-nome{color:var(--lsa-t-muted);font-size:.76rem;font-weight:800}
 .lsa-semana-valor{color:var(--lsa-t-text-2);font-size:.8rem;font-weight:800;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .lsa-semana-dia.is-melhor .lsa-semana-nome,.lsa-semana-dia.is-melhor .lsa-semana-valor{color:var(--lsa-t-text);font-weight:900}
+.lsa-semana-dia:not(.is-melhor) .lsa-ranking-barra{background:rgba(var(--lsa-brilho-rgb),.72)}
+/* com largura, os sete dias ficam de pé: sete tubos que se enchem */
+@container lsa (min-width:820px){
+  .lsa-graficos:not(.sem-ranking) .lsa-semana{grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;align-content:stretch}
+  .lsa-graficos:not(.sem-ranking) .lsa-semana-dia{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(104px,1fr) auto;justify-items:center;gap:8px}
+  .lsa-graficos:not(.sem-ranking) .lsa-semana-valor{grid-row:1;text-align:center}
+  .lsa-graficos:not(.sem-ranking) .lsa-semana-dia .lsa-ranking-trilho{grid-row:2;display:flex;align-items:flex-end;width:100%;max-width:58px;height:100%;border-radius:14px}
+  .lsa-graficos:not(.sem-ranking) .lsa-semana-dia .lsa-ranking-barra{width:100%;min-width:0;height:calc(var(--lsa-v,0) * 100%);border-radius:14px;transform-origin:50% 100%}
+  .lsa-graficos:not(.sem-ranking) .lsa-semana-dia.is-melhor .lsa-ranking-barra{background:var(--lsa-torre-viva)}
+  .lsa-graficos:not(.sem-ranking) .lsa-semana-nome{grid-row:3}
+}
 .ls-content .lsa-semana-nota,.lsa-ficha .lsa-semana-nota{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--lsa-t-line-soft);color:var(--lsa-t-muted);font-size:.76rem;line-height:1.45}
 .lsa-semana-nota strong{color:var(--lsa-t-text-2);font-weight:800}
 
@@ -606,7 +670,7 @@
   font:inherit;font-size:.82rem;font-weight:800;line-height:1;cursor:pointer;
 }
 .lsa button:hover,.lsa-ficha button:hover,button.lsa-atalho:hover{border-color:var(--lsa-t-line-forte);color:var(--lsa-t-text);background:rgba(var(--lsa-t-verniz-rgb),.09)}
-.lsa button:disabled,.lsa-ficha button:disabled{opacity:.55;cursor:wait}
+.lsa button:disabled,.lsa-ficha button:disabled{color:var(--lsa-t-muted);border-style:dashed;cursor:wait}
 .lsa-voltar{min-height:30px!important;padding:0 10px!important;font-size:.74rem!important}
 
 /* ---- o atalho "Gráficos" injetado em cada objeto da lista ---- */
@@ -623,7 +687,7 @@
   margin:auto;padding:0;border:1px solid var(--lsa-t-line);border-radius:22px;
   background:var(--lsa-t-bg-1);color:var(--lsa-t-text-2);box-shadow:var(--lsa-t-shadow);overflow:hidden;
 }
-.lsa-ficha::backdrop{background:rgba(var(--lsa-t-sombra-rgb),.62);backdrop-filter:blur(3px)}
+.lsa-ficha::backdrop{background:rgba(var(--lsa-t-sombra-rgb),.7)}
 .lsa-ficha[open]{display:flex;flex-direction:column}
 .lsa-ficha-topo{flex:0 0 auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px 14px;align-items:center;padding:16px 18px 12px;border-bottom:1px solid var(--lsa-t-line-soft);background:var(--lsa-t-panel)}
 .lsa-ficha-capa{width:56px;height:56px;border-radius:14px;overflow:hidden;display:grid;place-items:center;background:rgba(var(--lsa-t-verniz-rgb),.07);border:1px solid var(--lsa-t-line-soft);color:var(--lsa-t-text-2);font-size:1.5rem}
@@ -719,7 +783,7 @@
 .lsa-modo:has(input:focus-visible){outline:2px solid rgba(var(--lsa-t-acento-rgb),.75);outline-offset:2px}
 .lsa-cor{flex:0 0 auto;display:inline-block;width:11px;height:11px;border-radius:4px}
 .lsa-legenda strong{color:var(--lsa-t-text);font-weight:900;font-variant-numeric:tabular-nums}
-.lsa-svg-nome{fill:var(--lsa-t-text-2);font-size:11px;font-weight:800}
+.lsa-svg-nome{fill:var(--lsa-t-text-2);font-size:11px;font-weight:800;paint-order:stroke;stroke:var(--lsa-superficie);stroke-width:4;stroke-linejoin:round}
 .lsa-svg-marca{stroke:var(--lsa-superficie);stroke-width:2;transition:stroke .12s ease}
 .lsa-svg-marca.is-acesa{stroke:var(--lsa-t-text)}
 .lsa-svg-meio{stroke:var(--lsa-eixo);stroke-width:1;stroke-dasharray:2 5}
@@ -764,10 +828,15 @@
 .lsa-comparado{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;transition:opacity .2s ease}
 .lsa-comparado.is-carregando{opacity:.5}
 .lsa-placar .lsa-bloco-titulo{margin-bottom:12px!important}
-.lsa-barras{gap:12px}
+/* num bloco mais alto que ela a lista se espalha, até um passo confortável (`--lsa-n` é o número de barras) */
+.lsa-barras{flex:1 1 auto;gap:12px;max-height:calc(var(--lsa-n,1) * 72px);align-content:space-between}
+/* as escolhas de "Em paralelo": acesa na cor do gráfico dela, sem encher a fila de degradês */
+.ls-content .lsa-metricas-varias .lsa-metrica:has(input:checked),.lsa-ficha .lsa-metricas-varias .lsa-metrica:has(input:checked){
+  background:rgba(var(--lsa-brilho-rgb),.2);box-shadow:inset 0 0 0 1.5px var(--lsa-serie);color:var(--lsa-t-text);
+}
+.lsa-metricas-varias .lsa-metrica:has(input:checked) i{color:var(--lsa-serie)}
 .lsa-barras-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:5px 10px;min-width:0}
-.lsa-barras-item .lsa-ranking-trilho{grid-column:1 / -1;height:12px;border-radius:4px;background:rgba(var(--lsa-t-muted-rgb),.12)}
-.lsa-barras-item .lsa-ranking-barra{border-radius:0 4px 4px 0}
+.lsa-barras-item .lsa-ranking-trilho{grid-column:1 / -1;height:14px;background:rgba(var(--lsa-t-muted-rgb),.12)}
 .lsa-barras-nome{min-width:0;color:var(--lsa-t-text-2);font-size:.82rem;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
 .lsa-barras-nome a{color:inherit;text-decoration:none}
 .lsa-barras-nome a:hover,.lsa-barras-nome a:focus-visible{color:var(--lsa-t-text);text-decoration:underline;text-underline-offset:3px}
@@ -775,14 +844,20 @@
 .lsa-barras-item.is-melhor .lsa-barras-nome{color:var(--lsa-t-text);font-weight:900}
 .lsa-barras-item .lsa-ranking-valor small{display:inline-block;min-width:44px;margin-left:8px;color:var(--lsa-t-muted);font-size:.74rem;font-weight:700;text-align:right}
 
-/* ---- a leitura dos números: a frase manda, a seta e a cor ajudam ---- */
-.lsa-leituras{margin:0 0 14px;padding:16px;border:1px solid var(--lsa-t-line);border-radius:var(--lsa-raio);background:var(--lsa-t-panel-2)}
-.lsa-leituras ul{display:grid;grid-template-columns:minmax(0,1fr);gap:10px 22px;margin:12px 0 0;padding:0;list-style:none}
-@container lsa (min-width:820px){.lsa-leituras ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.ls-content .lsa-leituras li{display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;gap:10px;margin:0;color:var(--lsa-t-text);font-size:.9rem;font-weight:700;line-height:1.4}
-.lsa-leituras-selo{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:rgba(var(--lsa-t-muted-rgb),.18);color:var(--lsa-t-text-2);font-size:.96rem}
-.lsa-leituras .is-bom .lsa-leituras-selo{background:rgba(var(--lsa-t-green-rgb),.18);color:var(--lsa-sobe)}
-.lsa-leituras .is-ruim .lsa-leituras-selo{background:rgba(var(--lsa-t-red-rgb),.18);color:var(--lsa-desce)}
+/* ---- a leitura dos números: um cartão por frase. A frase manda, a seta e a cor ajudam ---- */
+.lsa-leituras{margin:0 0 16px}
+.lsa-leituras ul{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0 0;padding:0;list-style:none}
+.ls-content .lsa-leituras li{
+  --lsa-estado-rgb:var(--lsa-brilho-rgb);
+  flex:1 1 250px;display:grid;grid-template-columns:46px minmax(0,1fr);align-items:center;gap:12px;min-width:0;margin:0;padding:14px;border:1px solid var(--lsa-t-line-soft);border-radius:20px;
+  background:radial-gradient(120% 140% at 0 0,rgba(var(--lsa-estado-rgb),.2),rgba(var(--lsa-estado-rgb),0) 58%),var(--lsa-superficie);
+  color:var(--lsa-t-text);font-size:.88rem;font-weight:800;line-height:1.4;
+}
+.ls-content .lsa-leituras li.is-bom{--lsa-estado-rgb:var(--lsa-t-green-rgb)}
+.ls-content .lsa-leituras li.is-ruim{--lsa-estado-rgb:var(--lsa-t-red-rgb)}
+.lsa-leituras-selo{display:grid;place-items:center;width:46px;height:46px;border-radius:15px;background:var(--lsa-festa);color:var(--lsa-ftinta);font-size:1.3rem}
+.lsa-leituras .is-bom .lsa-leituras-selo{background:rgba(var(--lsa-t-green-rgb),.22);color:var(--lsa-sobe)}
+.lsa-leituras .is-ruim .lsa-leituras-selo{background:rgba(var(--lsa-t-red-rgb),.2);color:var(--lsa-desce)}
 
 /* ---- os quadros ---- */
 .lsa-embaixo{margin-top:12px}
@@ -790,26 +865,29 @@
 .lsa-quadro{display:flex;flex-direction:column;min-width:0}
 .ls-content .lsa-quadro>.lsa-bloco-sub{margin:1px 0 0}
 .ls-content .lsa-quadro-leitura{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;margin:10px 0 0;color:var(--lsa-t-text);font-size:.84rem;font-weight:800;line-height:1.4}
-.lsa-quadro-leitura i{color:var(--lsa-serie);font-size:.9rem}
-.lsa-quadro>:is(.lsa-funil,.lsa-partes,.lsa-ranking,.lsa-faixas,.lsa-tela,.lsa-legenda){margin-top:16px}
+.lsa-quadro-leitura i{color:var(--lsa-serie);font-size:.95rem}
+.lsa-quadro>:is(.lsa-funil,.lsa-bolinhas,.lsa-ranking,.lsa-faixas,.lsa-tela,.lsa-legenda){margin-top:16px}
 .lsa-quadro>.lsa-legenda+.lsa-tela{margin-top:10px}
 
 .lsa-funil{display:grid;gap:0;margin:0;padding:0;list-style:none}
 .lsa-funil-linha{display:grid;grid-template-columns:minmax(84px,30%) minmax(0,1fr) minmax(44px,auto);align-items:center;gap:12px}
 .lsa-funil-nome{color:var(--lsa-t-text-2);font-size:.84rem;font-weight:800;line-height:1.25}
-.lsa-funil-trilho{display:flex;height:24px;border-radius:6px;background:rgba(var(--lsa-t-muted-rgb),.1)}
-.lsa-funil-barra{display:block;margin:0 auto;min-width:0;border-radius:6px;background:var(--lsa-serie)}
+.lsa-funil-trilho{display:flex;height:34px}
+.lsa-funil-barra{display:block;width:calc(var(--lsa-v,0) * 100%);margin:0 auto;min-width:0;border-radius:10px;background:var(--lsa-barra-viva)}
 .lsa-funil-valor{color:var(--lsa-t-text);font-size:1rem;font-weight:900;font-variant-numeric:tabular-nums;text-align:right}
-.lsa-funil-passagem{display:flex;align-items:center;justify-content:center;gap:4px;height:28px;margin-left:30%;padding-right:44px;color:var(--lsa-t-muted);font-size:.74rem;font-weight:700}
-.lsa-funil-passagem strong{color:var(--lsa-t-text-2);font-weight:900}
-.lsa-funil-passagem i{font-size:1rem}
+/* entre duas etapas, a água que passa: do tamanho da de cima ao da de baixo */
+.lsa-funil-passagem{grid-column:2;position:relative;display:grid;place-items:center;height:38px}
+.lsa-funil-agua{position:absolute;inset:0;background:rgba(var(--lsa-brilho-rgb),.26)}
+.lsa-funil-parte{position:relative;display:inline-flex;align-items:center;gap:4px;padding:3px 10px 3px 6px;border-radius:999px;background:var(--lsa-t-panel-2);color:var(--lsa-t-text-2);font-size:.74rem;font-weight:700;line-height:1.2;white-space:nowrap}
+.lsa-funil-parte strong{color:var(--lsa-t-text);font-weight:900}
+.lsa-funil-parte i{font-size:1rem}
 
 .lsa-partes-total{margin:14px 0 -4px;color:var(--lsa-t-text);font-size:1.5rem;font-weight:900;letter-spacing:-.02em;line-height:1.15}
-.lsa-partes{display:flex;gap:2px;height:18px;overflow:hidden;border-radius:6px}
-.lsa-partes-fatia{flex:1 1 0;min-width:4px}
-.lsa-partes-fatia:first-child{border-radius:6px 0 0 6px}
-.lsa-partes-fatia:last-child{border-radius:0 6px 6px 0}
-.lsa-partes-fatia:only-child{border-radius:6px}
+/* cem bolinhas, uma por 1%: o total é a piscina, e cada parte enche o pedaço dela */
+.lsa-bolinhas{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:3px;max-width:560px;padding:10px;border-radius:18px;background:rgba(var(--lsa-t-muted-rgb),.13)}
+.lsa-bolinhas-coluna{display:grid;gap:3px;min-width:0}
+.lsa-bolinhas i{display:block;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 34% 28%,var(--bolinha-luz),transparent 42%),var(--lsa-bola)}
+.ls-content .lsa-bolinhas-nota{margin:8px 0 0;color:var(--lsa-t-muted);font-size:.72rem;font-weight:700}
 .lsa-partes-lista{display:flex;flex:1 1 auto;flex-direction:column;margin:8px 0 0;padding:0;list-style:none}
 .ls-content .lsa-partes-lista li{display:grid;grid-template-columns:11px minmax(0,1fr) auto 50px;flex:1 1 40px;align-items:center;gap:10px;min-height:40px;max-height:62px;margin:0;font-size:.84rem;line-height:1.3}
 .lsa-partes-lista li+li{border-top:1px solid var(--lsa-t-line-soft)}
@@ -817,26 +895,29 @@
 .lsa-partes-lista strong{color:var(--lsa-t-text);font-weight:900;font-variant-numeric:tabular-nums}
 .lsa-partes-pct{color:var(--lsa-t-muted);font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
 
-.lsa-faixas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;margin:0;padding:0;list-style:none}
-.ls-content .lsa-faixas li{display:grid;grid-template-rows:170px auto;gap:7px;min-width:0;margin:0;text-align:center}
+.lsa-faixas{flex:1 1 auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;margin:0;padding:0;list-style:none}
+.ls-content .lsa-faixas li{display:grid;grid-template-rows:minmax(170px,1fr) auto;gap:7px;min-width:0;margin:0;text-align:center}
 .lsa-faixas-pe{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;min-height:0;border-bottom:1px solid var(--lsa-eixo)}
 .lsa-faixas-pe strong{flex:0 0 auto;color:var(--lsa-t-text-2);font-size:.8rem;font-weight:800;font-variant-numeric:tabular-nums}
 .lsa-faixas .is-maior strong{color:var(--lsa-t-text);font-weight:900}
-.lsa-faixas-barra{flex:0 1 auto;display:block;width:calc(100% - 6px);max-width:64px;min-height:0;border-radius:4px 4px 0 0;background:var(--lsa-serie)}
+/* a altura desconta o número escrito em cima: sem isso as mais altas empatavam */
+.lsa-faixas-barra{flex:0 0 auto;display:block;width:calc(100% - 6px);max-width:64px;height:calc(var(--lsa-v,0) * (100% - 24px));border-radius:10px 10px 0 0;background:rgba(var(--lsa-brilho-rgb),.72);transform-origin:50% 100%}
+.lsa-faixas .is-maior .lsa-faixas-barra{background:var(--lsa-torre-viva)}
 .lsa-faixas-nome{min-width:0;padding:0 1px;color:var(--lsa-t-muted);font-size:.7rem;font-weight:700;line-height:1.25}
 
 .lsa-calor{display:grid;grid-template-columns:34px repeat(24,minmax(0,1fr));gap:2px;min-width:0;cursor:crosshair}
 .lsa-calor-dia{align-self:center;color:var(--lsa-t-muted);font-size:.72rem;font-weight:800;line-height:1}
-.lsa-calor-hora{display:block;height:24px;border-radius:4px;background:rgba(var(--lsa-t-muted-rgb),.1)}
-.lsa-calor-hora.is-n1{background:rgba(var(--lsa-t-magenta-rgb),.22)}
-.lsa-calor-hora.is-n2{background:rgba(var(--lsa-t-magenta-rgb),.4)}
-.lsa-calor-hora.is-n3{background:rgba(var(--lsa-t-magenta-rgb),.6)}
-.lsa-calor-hora.is-n4{background:rgba(var(--lsa-t-magenta-rgb),.8)}
-.lsa-calor-hora.is-n5{background:rgb(var(--lsa-t-magenta-rgb))}
+.lsa-calor-hora{display:block;height:28px;border-radius:7px;background:rgba(var(--lsa-t-muted-rgb),.1)}
+.lsa-calor-hora.is-n1{background:var(--calor-1)}
+.lsa-calor-hora.is-n2{background:var(--calor-2)}
+.lsa-calor-hora.is-n3{background:var(--calor-3)}
+.lsa-calor-hora.is-n4{background:var(--calor-4)}
+.lsa-calor-hora.is-n5{background:var(--calor-5)}
+.lsa-calor-hora.is-pico{outline:2px solid var(--lsa-t-text);outline-offset:1px}
 .lsa-calor-hora.is-acesa{outline:2px solid var(--lsa-t-text);outline-offset:0}
 .lsa-calor-relogio{grid-column:span 6;padding-top:4px;color:var(--lsa-t-muted);font-size:.7rem;font-weight:700;line-height:1}
 .ls-content .lsa-calor-legenda{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:12px 0 0;color:var(--lsa-t-muted);font-size:.72rem;font-weight:700}
-.lsa-calor-legenda .lsa-calor-hora{width:18px;height:12px}
+.lsa-calor-legenda .lsa-calor-hora{width:22px;height:12px;border-radius:4px}
 .lsa-calor-legenda .lsa-calor-hora:first-of-type{margin-left:4px}
 .lsa-calor-legenda .lsa-calor-hora:last-of-type{margin-right:4px}
 
@@ -848,40 +929,274 @@
   display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:1px solid var(--lsa-t-line-soft);border-radius:14px;background:var(--lsa-t-panel);
   color:var(--lsa-t-text-2);font-size:.84rem;font-weight:800;line-height:1;white-space:nowrap;text-decoration:none;transition:border-color .15s ease,color .15s ease;
 }
-.lsa-assunto i{color:var(--lsa-t-muted);font-size:1rem}
-.ls-content a.lsa-assunto:hover{border-color:var(--lsa-t-line-forte);color:var(--lsa-t-text)}
-.ls-content a.lsa-assunto[aria-current="page"]{border-color:var(--lsa-t-acento);background:var(--lsa-t-acento);color:var(--lsa-t-acento-tinta)}
+.lsa-assunto i{color:var(--lsa-serie);font-size:1.05rem}
+.ls-content a.lsa-assunto:hover{border-color:var(--lsa-serie);color:var(--lsa-t-text)}
+.ls-content a.lsa-assunto[aria-current="page"]{border-color:transparent;background:var(--lsa-festa);color:var(--lsa-ftinta)}
 .lsa-assunto[aria-current="page"] i{color:inherit}
 .lsa-assunto:focus-visible,.lsa-tudo-item:focus-visible{outline:2px solid rgba(var(--lsa-t-acento-rgb),.75);outline-offset:2px}
-.ls-content .lsa-tudo-grupo{margin:20px 0 10px!important;color:var(--lsa-t-text)!important;font-size:1rem!important;font-weight:900}
-.lsa-tudo{--lsa-por-linha:4;display:flex;flex-wrap:wrap;gap:12px}
-@media (max-width:720px){.lsa-tudo{--lsa-por-linha:1}}
-.ls-content a.lsa-tudo-item{
-  flex:1 1 calc((100% - (var(--lsa-por-linha) - 1) * 12px) / var(--lsa-por-linha));display:flex;flex-direction:column;min-width:0;padding:14px;border:1px solid var(--lsa-t-line-soft);border-radius:var(--lsa-raio);background:var(--lsa-superficie);
-  color:var(--lsa-t-text-2);text-decoration:none;transition:border-color .15s ease,opacity .2s ease;
+/* na tela Estatísticas o conteúdo fica solto na página: sem a caixa em volta, sobra largura (e cor) */
+.lsa.is-solta{margin:0 0 22px;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+/* a régua solta é uma peça só, cheia, que fica por cima do que rola */
+.lsa.is-solta .lsa-barra{margin-left:0;margin-right:0;padding:6px 14px 6px 6px;border-radius:18px;background:var(--lsa-t-panel-2);box-shadow:0 10px 24px rgba(var(--lsa-t-sombra-rgb),calc(.28 * var(--lsa-t-sombra-forca)))}
+.lsa.is-solta .lsa-periodos{padding:0;background:none}
+.ls-content .lsa.is-solta .lsa-descricao{padding:0 0 4px 10px}
+@container lsa (min-width:940px){.ls-content .lsa.is-solta .lsa-descricao{padding:0 0 0 4px}}
+
+/* ----------------------------------------------------------------------
+   O PALCO (seção 196): o topo das Estatísticas. Em "Tudo", noite com as luzes
+   das quatro áreas; no assunto, o degradê inteiro da área dele. Na borda de
+   baixo, as bolinhas da piscina -- numa faixa só delas, nunca embaixo de texto.
+   ---------------------------------------------------------------------- */
+.lsa-palco{
+  position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);gap:14px 28px;margin:0 0 14px;padding:24px 26px 66px;overflow:hidden;border-radius:30px;
+  box-shadow:0 20px 44px rgba(var(--lsa-t-sombra-rgb),calc(.34 * var(--lsa-t-sombra-forca)));
 }
-.ls-content a.lsa-tudo-item:hover{border-color:var(--lsa-t-line-forte)}
+.lsa-palco.is-tudo{
+  --lsa-t-text:var(--palco-texto);--lsa-t-text-2:var(--palco-texto-2);--lsa-t-muted:var(--palco-texto-2);
+  --lsa-serie:var(--lsa-f2);--lsa-traco-b:var(--lsa-f3);--lsa-superficie:var(--palco-2);
+  background:
+    radial-gradient(46% 90% at 100% 0,rgba(var(--lsa-t-magenta-rgb),.62),rgba(var(--lsa-t-magenta-rgb),0)),
+    radial-gradient(52% 90% at 58% 112%,rgba(var(--lsa-t-info-rgb),.55),rgba(var(--lsa-t-info-rgb),0)),
+    radial-gradient(44% 90% at 0 100%,rgba(var(--lsa-t-violet-rgb),.42),rgba(var(--lsa-t-violet-rgb),0)),
+    linear-gradient(135deg,var(--palco-1),var(--palco-2));
+}
+.lsa-palco.lsa-cheio{background:radial-gradient(60% 130% at 100% 0,var(--bolinha-luz),transparent 62%),var(--lsa-festa)}
+.lsa-palco-texto{position:relative;z-index:2;min-width:0}
+.lsa-palco-olho{display:block;color:var(--lsa-t-text-2);font-size:.74rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase}
+.ls-content .lsa-palco-titulo,.lsa .lsa-palco-titulo{margin:2px 0 0!important;color:var(--lsa-t-text)!important;font-size:clamp(1.5rem,3vw,2.1rem)!important;font-weight:900!important;letter-spacing:-.03em;line-height:1.12}
+.lsa-palco-numero{display:grid;gap:2px;min-height:112px;margin-top:14px;align-content:start}
+.lsa-palco-numero small{color:var(--lsa-t-text-2);font-size:.86rem;font-weight:800}
+.lsa-palco-numero strong{color:var(--lsa-t-text);font-size:clamp(2.5rem,6.4vw,4.1rem);font-weight:900;letter-spacing:-.045em;line-height:1.04;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lsa-palco-antes{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px}
+.lsa-palco .lsa-antes{color:var(--lsa-t-text-2);font-size:.82rem}
+.lsa-palco .lsa-variacao{min-height:28px;padding:3px 12px 3px 9px;font-size:.84rem}
+.lsa-palco.is-tudo .lsa-variacao{background:color-mix(in srgb,var(--palco-2) 62%,transparent);color:var(--palco-texto)}
+.lsa-palco.is-tudo .lsa-variacao.is-bom{color:var(--festa-bom)}
+.lsa-palco.is-tudo .lsa-variacao.is-ruim{color:var(--festa-ruim)}
+.lsa-palco-espera{display:block;width:min(260px,70%);height:62px;margin-top:8px;border-radius:18px;background:var(--palco-fio);animation:lsa-respira 1.4s ease-in-out infinite}
+.lsa-cheio .lsa-palco-espera{background:rgba(var(--lsa-ftinta-rgb),.16)}
+@keyframes lsa-respira{50%{opacity:.45}}
+.lsa-palco-onda{position:relative;z-index:1;min-width:0;height:104px}
+.lsa .lsa-palco-onda svg{position:absolute;inset:0;display:block;overflow:visible}
+.lsa-palco-onda .lsa-svg-valor{font-size:13px}
+.lsa-cheio .lsa-palco-onda .lsa-svg-valor,.lsa-palco-onda .lsa-svg-valor{stroke:none}
+.lsa-palco-nome{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px}
+.lsa-palco-icone{display:grid;place-items:center;width:58px;height:58px;border-radius:19px;background:var(--lsa-ftinta);color:var(--lsa-f1);font-size:1.7rem;line-height:1}
+
+/* o palco com largura: o texto de um lado, a silhueta do outro */
+.lsa-palco-lugar{container-type:inline-size;container-name:lsa-palco}
+@container lsa-palco (min-width:620px){
+  .lsa-palco{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:end}
+  .lsa-palco-onda{height:172px}
+  .lsa-destaques,.lsa-fatos{grid-column:1 / -1}
+  .lsa-destaques{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+}
+@container lsa-palco (max-width:619px){
+  .lsa-palco{padding:18px 16px 56px;border-radius:26px}
+  .lsa-palco-numero{min-height:104px;margin-top:8px}
+  .lsa-palco-onda{height:92px}
+  .lsa-palco-nome{gap:12px}
+  .lsa-palco-icone{width:48px;height:48px;border-radius:16px;font-size:1.4rem}
+  .ls-content .lsa-destaque{min-height:62px;padding:7px 12px 7px 7px}
+  .lsa-destaque .lsa-retrato{width:48px;border-radius:15px;font-size:1.2rem}
+  .lsa-bolas i{width:38px;height:38px}
+}
+
+/* as bolinhas: metade para fora da borda, umas mais fundas que as outras */
+.lsa-bolas{position:absolute;z-index:1;left:0;right:0;bottom:0;display:flex;justify-content:center;height:44px;overflow:hidden;pointer-events:none}
+.lsa-bolas i{
+  flex:0 0 auto;display:block;width:46px;height:46px;margin:8px -3px 0;border-radius:50%;
+  background:radial-gradient(circle at 34% 28%,var(--bolinha-luz),transparent 40%),linear-gradient(140deg,var(--lsa-f1),var(--lsa-f2) 55%,var(--lsa-f3));
+}
+.lsa-bolas i:nth-child(3n){width:38px;height:38px;margin-top:4px}
+.lsa-bolas i:nth-child(4n+1){margin-top:16px}
+.lsa-bolas i:nth-child(5n+2){width:54px;height:54px;margin-top:12px}
+.lsa-palco:not(.is-fora) .lsa-bolas i:nth-child(4n){animation:lsa-boia 3.6s ease-in-out infinite}
+.lsa-palco:not(.is-fora) .lsa-bolas i:nth-child(8n){animation-delay:-1.7s}
+@keyframes lsa-boia{50%{transform:translateY(-6px)}}
+
+/* os três destaques (Tudo) e os fatos (assunto) */
+.lsa-destaques,.lsa-fatos{position:relative;z-index:2;display:grid;gap:10px;min-width:0;margin:0;padding:0;list-style:none}
+.lsa-destaques>li,.lsa-fatos>li{min-width:0;margin:0}
+.ls-content .lsa-destaque{
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;height:100%;min-height:76px;padding:10px 14px 10px 10px;border-radius:20px;
+  background:var(--palco-vidro);box-shadow:inset 0 0 0 1px var(--palco-fio);color:var(--palco-texto-2);text-decoration:none;transition:background .15s ease,transform .15s ease;
+}
+.ls-content a.lsa-destaque:hover{background:var(--palco-fio);transform:translateY(-2px)}
+.lsa-destaque:focus-visible{outline:2px solid var(--palco-texto);outline-offset:2px}
+.lsa-destaque .lsa-retrato{width:56px}
+.lsa-destaque-texto{display:grid;gap:1px;min-width:0}
+.lsa-destaque-texto small{color:var(--palco-texto-2);font-size:.72rem;font-weight:800}
+.lsa-destaque-texto strong,.lsa-destaque-texto span{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.lsa-destaque-texto strong{color:var(--palco-texto);font-size:1rem;font-weight:900;line-height:1.2}
+.lsa-destaque-texto span{color:var(--palco-texto-2);font-size:.78rem;font-weight:700;line-height:1.3}
+.lsa-destaque-texto span b{color:var(--palco-texto);font-weight:900}
+.lsa-destaque.is-espera{animation:lsa-respira 1.4s ease-in-out infinite}
+.lsa-fatos{display:flex;flex-wrap:wrap}
+.lsa-fato{display:inline-grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;max-width:100%;min-height:52px;padding:6px 16px 6px 7px;border-radius:18px;background:rgba(var(--lsa-ftinta-rgb),.12);color:var(--lsa-ftinta)}
+.lsa-fato .lsa-retrato{width:40px;border-radius:13px;background:var(--lsa-ftinta);color:var(--lsa-f1);font-size:1.1rem}
+.lsa-fato-texto{display:grid;min-width:0;line-height:1.25}
+.ls-content .lsa-fato-texto :is(small,strong){color:inherit}
+.lsa-fato-texto small{font-size:.7rem;font-weight:800}
+.lsa-fato-texto strong{overflow:hidden;font-size:.9rem;font-weight:900;text-overflow:ellipsis;white-space:nowrap}
+.lsa-fato-texto a{color:inherit;text-decoration:none}
+.lsa-fato-texto a:hover,.lsa-fato-texto a:focus-visible{text-decoration:underline;text-underline-offset:3px}
+
+/* o retrato: a foto do item sobre o degradê da área; sem foto (ou se ela não abrir), o ícone */
+.lsa-retrato{position:relative;flex:0 0 auto;display:grid;place-items:center;width:56px;aspect-ratio:1;overflow:hidden;border-radius:17px;background:var(--lsa-festa);color:var(--lsa-ftinta);font-size:1.4rem;line-height:1}
+.lsa-retrato>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lsa-retrato>.lsa-avatar{width:100%;height:100%;border-radius:inherit;font-size:1.1rem}
+
+/* ---- o pódio: os três primeiros, com a foto, o nome e o número ---- */
+.lsa-podio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:8px;margin:4px 0 16px;padding:0;list-style:none}
+.lsa-podio-lugar{display:grid;justify-items:center;gap:6px;min-width:0;margin:0;text-align:center}
+/* vem-N é a ordem (o primeiro no meio); is-N é o lugar: no empate, dois têm o mesmo degrau */
+.lsa-podio-lugar.vem-1{order:2}
+.lsa-podio-lugar.vem-2{order:1}
+.lsa-podio-lugar.vem-3{order:3}
+.lsa-podio-lugar .lsa-retrato{width:min(100%,76px);border-radius:22px;font-size:1.7rem}
+.lsa-podio-lugar.is-1 .lsa-retrato{width:min(100%,100px);border-radius:28px;font-size:2.2rem}
+.lsa-podio-nome{display:-webkit-box;overflow:hidden;min-height:2.5em;max-width:100%;color:var(--lsa-t-text);font-size:.78rem;font-weight:800;line-height:1.25;overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.lsa-podio-lugar.is-1 .lsa-podio-nome{font-size:.86rem;font-weight:900}
+.lsa-podio-nome a{color:inherit;text-decoration:none}
+.lsa-podio-nome a:hover,.lsa-podio-nome a:focus-visible{text-decoration:underline;text-underline-offset:3px}
+.lsa-podio-valor{color:var(--lsa-t-text);font-size:.84rem;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lsa-podio-degrau{display:grid;place-items:center;width:100%;height:34px;border-radius:14px 14px 6px 6px;background:var(--lsa-festa);color:var(--lsa-ftinta);font-size:1.15rem;font-weight:900;transform-origin:50% 100%}
+.lsa-podio-lugar.is-2 .lsa-podio-degrau{height:48px}
+.lsa-podio-lugar.is-1 .lsa-podio-degrau{height:68px;font-size:1.6rem}
+
+/* ao lado do gráfico o pódio cresce e a lista se espalha até o fim do bloco: nada de vão embaixo */
+@container lsa (min-width:820px){
+  .lsa-graficos .lsa-bloco-ranking{display:flex;flex-direction:column}
+  .lsa-bloco-ranking .lsa-recentes-lista{flex:1 1 auto;grid-auto-rows:1fr}
+  .lsa-bloco-ranking .lsa-ranking{flex:1 1 auto;align-content:space-evenly}
+  .lsa-podio-lugar .lsa-retrato{width:min(100%,88px)}
+  .lsa-podio-lugar.is-1 .lsa-retrato{width:min(100%,116px)}
+  .lsa-podio-degrau{height:44px}
+  .lsa-podio-lugar.is-2 .lsa-podio-degrau{height:66px}
+  .lsa-podio-lugar.is-1 .lsa-podio-degrau{height:96px;font-size:1.9rem}
+  /* só três no período: os degraus sobem do chão do bloco e ocupam o lugar da lista */
+  .lsa-podio:last-child{flex:1 1 auto;margin-bottom:0}
+  .lsa-podio:last-child .lsa-podio-lugar{grid-template-rows:auto auto auto minmax(44px,1fr);height:66%;min-height:min-content}
+  .lsa-podio:last-child .is-2{height:80%}
+  .lsa-podio:last-child .is-1{height:100%}
+  .lsa-podio:last-child .lsa-podio-lugar .lsa-podio-degrau{height:100%}
+}
+
+/* ---- "Tudo em paralelo": uma grade de tamanhos diferentes, o primeiro de cada área pintado ---- */
+.lsa-tudo-areas{container-type:inline-size;container-name:lsa-tudo}
+.ls-content .lsa-tudo-grupo{display:flex;align-items:center;gap:10px;margin:24px 0 12px!important;color:var(--lsa-t-text)!important;font-size:1.12rem!important;font-weight:900}
+.lsa-tudo-grupo::before{content:"";width:28px;height:10px;border-radius:999px;background:var(--lsa-festa)}
+.lsa-tudo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ls-content a.lsa-tudo-item{
+  position:relative;grid-column:span 1;display:flex;flex-direction:column;min-width:0;padding:14px;overflow:hidden;border:1px solid var(--lsa-t-line-soft);border-radius:22px;
+  background:radial-gradient(120% 90% at 100% 100%,rgba(var(--lsa-brilho-rgb),.22),rgba(var(--lsa-brilho-rgb),0) 64%),var(--lsa-superficie);
+  color:var(--lsa-t-text-2);text-decoration:none;transition:border-color .15s ease,transform .15s ease;
+}
+.ls-content a.lsa-tudo-item:hover{border-color:var(--lsa-serie);transform:translateY(-3px)}
+.ls-content a.lsa-tudo-item.lsa-cheio{grid-column:1 / -1;border-color:transparent;background:radial-gradient(70% 90% at 100% 0,var(--bolinha-luz),transparent 60%),var(--lsa-festa);box-shadow:0 16px 32px rgba(var(--lsa-t-sombra-rgb),calc(.3 * var(--lsa-t-sombra-forca)))}
 .lsa-tudo-item[aria-busy="true"] .lsa-tudo-corpo>:not(.lsa-tudo-espera){opacity:.5}
-.lsa-tudo-topo{display:flex;align-items:center;gap:9px;margin-bottom:10px;color:var(--lsa-t-text);font-size:.92rem;line-height:1.2}
+.lsa-tudo-topo{display:flex;align-items:center;gap:10px;margin-bottom:10px;color:var(--lsa-t-text);font-size:.92rem;line-height:1.15}
 .lsa-tudo-topo strong{flex:1 1 auto;min-width:0;font-weight:900}
-.lsa-tudo-topo i{color:var(--lsa-t-muted)}
-.lsa-tudo-topo i:last-child{font-size:.76rem}
-.lsa-tudo-corpo{flex:1 1 auto;display:flex;flex-direction:column;min-height:232px;min-width:0}
-.lsa-tudo-corpo .lsa-tela{display:block}
-.lsa-tudo-numero{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-bottom:4px}
-.lsa-tudo-numero small{display:block;color:var(--lsa-t-muted);font-size:.74rem;font-weight:700}
-.lsa-tudo-numero strong{display:block;color:var(--lsa-t-text);font-size:1.5rem;font-weight:900;letter-spacing:-.02em;line-height:1.15}
-.lsa-tudo-outras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:auto;padding-top:10px;border-top:1px solid var(--lsa-t-line-soft)}
+.lsa-tudo-icone{flex:0 0 auto;display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:var(--lsa-festa);color:var(--lsa-ftinta);font-size:1.05rem}
+.lsa-cheio .lsa-tudo-icone{width:44px;height:44px;border-radius:15px;background:var(--lsa-ftinta);color:var(--lsa-f1);font-size:1.3rem}
+.lsa-cheio .lsa-tudo-topo{font-size:1.08rem}
+.lsa-tudo-topo>i:last-child{color:var(--lsa-t-muted);font-size:.76rem}
+.lsa-tudo-corpo{flex:1 1 auto;display:flex;flex-direction:column;min-height:206px;min-width:0}
+.lsa .lsa-tudo-corpo .lsa-tela{flex:1 1 112px;display:block;min-height:112px}
+.lsa .lsa-tudo-corpo .lsa-tela svg{position:absolute;inset:0}
+.lsa-tudo-numero{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:4px 8px;margin-bottom:6px}
+.lsa-tudo-numero>span:first-child{min-width:0}
+.lsa-tudo-numero small{display:block;overflow:hidden;color:var(--lsa-t-muted);font-size:.74rem;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+.lsa-tudo-numero strong{display:block;color:var(--lsa-t-text);font-size:1.5rem;font-weight:900;letter-spacing:-.03em;line-height:1.12;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lsa-cheio .lsa-tudo-numero strong{font-size:clamp(2rem,5vw,2.9rem)}
+.lsa-tudo-outras{display:grid;grid-template-columns:repeat(3,minmax(min-content,1fr));gap:8px;margin-top:8px;padding-top:10px;border-top:1px solid var(--lsa-grade)}
 .lsa-tudo-outras>span{min-width:0}
-.lsa-tudo-outras small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lsa-t-muted);font-size:.68rem;font-weight:700}
-.lsa-tudo-outras strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lsa-t-text-2);font-size:.84rem;font-weight:900;font-variant-numeric:tabular-nums}
+.lsa-tudo-outras small{display:block;width:0;min-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lsa-t-muted);font-size:.68rem;font-weight:700}
+.lsa-tudo-outras strong{display:block;white-space:nowrap;color:var(--lsa-t-text-2);font-size:.84rem;font-weight:900;font-variant-numeric:tabular-nums}
 .lsa-tudo-vazio{flex:1 1 auto;display:grid;place-content:center;justify-items:center;gap:8px;color:var(--lsa-t-muted);font-size:.82rem;font-weight:700;text-align:center}
 .lsa-tudo-vazio i{font-size:1.5rem}
 .lsa-tudo-espera{
   flex:1 1 auto;display:block;border-radius:14px;background:linear-gradient(100deg,rgba(var(--lsa-t-muted-rgb),.1) 30%,rgba(var(--lsa-t-muted-rgb),.2) 50%,rgba(var(--lsa-t-muted-rgb),.1) 70%);
   background-size:300% 100%;animation:lsa-brilho 1.5s ease-in-out infinite;
 }
-@media (prefers-reduced-motion:reduce){.lsa-tudo-espera{animation:none}}
+.lsa-cheio .lsa-tudo-espera{background:rgba(var(--lsa-ftinta-rgb),.12);animation:lsa-respira 1.4s ease-in-out infinite}
+/* celular: os pequenos vão de dois em dois; o que não cabe com folga sai (está inteiro no assunto) */
+@container lsa-tudo (max-width:599px){
+  .ls-content .lsa-tudo a.lsa-tudo-item:last-child:nth-child(even){grid-column:1 / -1}
+  .ls-content a.lsa-tudo-item:not(.lsa-cheio){padding:12px}
+  .lsa-tudo-item:not(.lsa-cheio) .lsa-tudo-topo{gap:8px;font-size:.84rem;min-height:36px}
+  .lsa-tudo-item:not(.lsa-cheio) .lsa-tudo-topo>i:last-child,.lsa-tudo-item:not(.lsa-cheio) .lsa-tudo-outras{display:none}
+  .lsa-tudo-item:not(.lsa-cheio) .lsa-tudo-corpo{min-height:166px}
+  .lsa .lsa-tudo-item:not(.lsa-cheio) .lsa-tudo-corpo .lsa-tela{flex-basis:58px;min-height:58px}
+  .lsa-tudo-item:not(.lsa-cheio) .lsa-tudo-numero strong{font-size:1.32rem}
+  .lsa-tudo-item:not(.lsa-cheio) .lsa-mini-pe{gap:6px;font-size:.7rem}
+  .lsa-tudo-item:not(.lsa-cheio) .lsa-mini-pe strong{font-size:.76rem}
+  .lsa-tudo-item:not(.lsa-cheio) .lsa-mini-pe strong+span{display:none}
+}
+@container lsa-tudo (min-width:600px){
+  .lsa-tudo{grid-template-columns:repeat(12,minmax(0,1fr))}
+  .ls-content .lsa-tudo a.lsa-tudo-item{grid-column:span 4}
+  .lsa-tudo:is([data-lsa-n="4"],[data-lsa-n="6"],[data-lsa-n="7"]) .lsa-tudo-item:not(.lsa-cheio) .lsa-tudo-outras>:nth-child(3){display:none}
+  .lsa-tudo:is([data-lsa-n="4"],[data-lsa-n="6"],[data-lsa-n="7"]) .lsa-tudo-item:not(.lsa-cheio) .lsa-tudo-outras{grid-template-columns:repeat(2,minmax(min-content,1fr))}
+  .ls-content .lsa-tudo a.lsa-tudo-item.lsa-cheio{grid-column:1 / -1}
+  .ls-content .lsa-tudo:is([data-lsa-n="2"],[data-lsa-n="3"],[data-lsa-n="5"]) a.lsa-tudo-item:not(.lsa-cheio){grid-column:span 6}
+  .ls-content .lsa-tudo[data-lsa-n="2"] a.lsa-tudo-item.lsa-cheio{grid-column:span 7}
+  .ls-content .lsa-tudo[data-lsa-n="2"] a.lsa-tudo-item:last-child{grid-column:span 5}
+  .ls-content .lsa-tudo[data-lsa-n="6"] a.lsa-tudo-item:nth-child(n+5){grid-column:span 6}
+}
+@container lsa-tudo (min-width:940px){
+  .ls-content .lsa-tudo:is([data-lsa-n="3"],[data-lsa-n="6"],[data-lsa-n="7"]) a.lsa-tudo-item.lsa-cheio{grid-column:span 6}
+  .ls-content .lsa-tudo:is([data-lsa-n="3"],[data-lsa-n="6"],[data-lsa-n="7"]) a.lsa-tudo-item:is(:nth-child(2),:nth-child(3)){grid-column:span 3}
+  .ls-content .lsa-tudo[data-lsa-n="6"] a.lsa-tudo-item:nth-child(n+4){grid-column:span 4}
+  .ls-content .lsa-tudo[data-lsa-n="7"] a.lsa-tudo-item:nth-child(n+4){grid-column:span 3}
+  .lsa-tudo[data-lsa-n]:is([data-lsa-n="4"],[data-lsa-n="6"]) .lsa-tudo-item:not(.lsa-cheio) .lsa-tudo-outras>:nth-child(3){display:block}
+  .lsa-tudo[data-lsa-n]:is([data-lsa-n="4"],[data-lsa-n="6"]) .lsa-tudo-item:not(.lsa-cheio) .lsa-tudo-outras{grid-template-columns:repeat(3,minmax(min-content,1fr))}
+  /* quatro em zigue-zague (7+5, 5+7): deitado, o gráfico respira; em pé, a linha virava agulha */
+  .ls-content .lsa-tudo[data-lsa-n="4"] a.lsa-tudo-item:is(.lsa-cheio,:nth-child(4)){grid-column:span 7}
+  .ls-content .lsa-tudo[data-lsa-n="4"] a.lsa-tudo-item:is(:nth-child(2),:nth-child(3)){grid-column:span 5}
+  .ls-content .lsa-tudo[data-lsa-n="5"] a.lsa-tudo-item.lsa-cheio,.ls-content .lsa-tudo[data-lsa-n="5"] a.lsa-tudo-item:nth-child(2){grid-column:span 6}
+  .ls-content .lsa-tudo[data-lsa-n="5"] a.lsa-tudo-item:nth-child(n+3){grid-column:span 4}
+}
+
+/* ----------------------------------------------------------------------
+   O MOVIMENTO (seção 196). O desenho pronto é o estado de base: a animação só
+   conta de onde ele veio, uma vez, quando o bloco aparece na tela (`is-viva`,
+   posta pelo gestao-analises.js). Sem JS, impresso ou com menos movimento no
+   aparelho, está tudo lá. Só transform, opacidade e o traço: nada que faça o
+   celular redesenhar a página inteira.
+   ---------------------------------------------------------------------- */
+@keyframes lsa-chega{from{opacity:0;transform:translateY(16px)}}
+@keyframes lsa-traca{from{stroke-dasharray:1 1;stroke-dashoffset:1}to{stroke-dasharray:1 1;stroke-dashoffset:0}}
+@keyframes lsa-aparece{from{opacity:0}}
+@keyframes lsa-cresce{from{transform:scaleX(0)}}
+@keyframes lsa-sobe{from{transform:scaleY(0)}}
+@keyframes lsa-cai{from{opacity:0;transform:translateY(-26px)}}
+@keyframes lsa-salta{from{opacity:0;transform:scale(.4)}60%{opacity:1;transform:scale(1.08)}}
+@keyframes lsa-pulsa{50%{transform:scale(1.7);opacity:0}}
+.is-viva.lsa-chega,.is-viva .lsa-chega{animation:lsa-chega .5s cubic-bezier(.2,.8,.3,1) backwards;animation-delay:calc(var(--lsa-i,0) * 60ms)}
+.is-viva .lsa-svg-serie.is-fechada{animation:lsa-traca 1s cubic-bezier(.35,.1,.25,1)}
+.is-viva :is(.lsa-svg-area,.lsa-svg-brilho,.lsa-svg-serie.is-parcial){animation:lsa-aparece .6s ease backwards;animation-delay:.45s}
+.is-viva :is(.lsa-svg-pico,.lsa-svg-valor,.lsa-svg-ponto,.lsa-svg-nome){animation:lsa-aparece .35s ease backwards;animation-delay:.8s}
+.is-viva .lsa-svg-halo{animation:lsa-pulsa 1.8s ease-in-out 3;animation-delay:1s}
+.lsa-svg-barra{transform-box:fill-box;transform-origin:50% 100%}
+.is-viva .lsa-svg-barra{animation:lsa-sobe .55s cubic-bezier(.2,.9,.3,1.12) backwards;animation-delay:calc(var(--lsa-i,0) * 1ms)}
+.is-viva :is(.lsa-ranking-barra,.lsa-funil-barra,.lsa-dia-faixa){animation:lsa-cresce .7s cubic-bezier(.2,.8,.3,1) backwards;animation-delay:.12s}
+.is-viva :is(.lsa-faixas-barra,.lsa-podio-degrau){animation:lsa-sobe .6s cubic-bezier(.2,.9,.3,1.1) backwards}
+.is-viva .lsa-podio-lugar .lsa-retrato{animation:lsa-salta .5s ease backwards;animation-delay:.3s}
+.is-viva .lsa-podio-lugar.is-1 .lsa-retrato{animation-delay:.5s}
+.is-viva .lsa-bolinhas-coluna{animation:lsa-cai .5s cubic-bezier(.3,1.2,.4,1) backwards;animation-delay:calc(var(--lsa-i,0) * 26ms)}
+.is-viva .lsa-funil-agua{animation:lsa-aparece .6s ease backwards;animation-delay:.5s}
+.is-viva .lsa-calor{animation:lsa-aparece .7s ease backwards}
+@container lsa (min-width:820px){
+  .is-viva .lsa-graficos:not(.sem-ranking) .lsa-semana-dia .lsa-ranking-barra,.lsa-graficos:not(.sem-ranking) .is-viva .lsa-semana-dia .lsa-ranking-barra,
+  .lsa-graficos:not(.sem-ranking) .is-viva.lsa-bloco-semana .lsa-ranking-barra{animation-name:lsa-sobe}
+}
+@media (prefers-reduced-motion:reduce){
+  .lsa *,.lsa-ficha *,.lsa,.lsa-ficha{animation:none!important}
+  .ls-content a.lsa-tudo-item,.ls-content .lsa-destaque{transition:none}
+  .ls-content a.lsa-tudo-item:hover,.ls-content a.lsa-destaque:hover{transform:none}
+}
 .ls-content .lsa-tela-do-assunto{margin:0 0 22px}
 .ls-content .lsa-tela-do-assunto a{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--lsa-t-text);font-size:.88rem;font-weight:800;text-decoration:underline;text-underline-offset:4px}
 
@@ -941,16 +1256,15 @@
   .lsa-metricas-varias{gap:8px}
   .lsa-funil-linha{grid-template-columns:minmax(0,1fr) auto;gap:5px 10px}
   .lsa-funil-trilho{grid-column:1 / -1;grid-row:2}
-  .lsa-funil-passagem{margin:0;padding:0}
+  .lsa-funil-passagem{grid-column:1 / -1;height:34px}
   .lsa-calor{grid-template-columns:26px repeat(24,minmax(0,1fr));gap:1px}
   .lsa-calor-hora{height:22px;border-radius:3px}
-  .ls-content .lsa-faixas li{grid-template-rows:140px auto}
+  .ls-content .lsa-faixas li{grid-template-rows:minmax(140px,1fr) auto}
   /* os assuntos numa fila que rola de lado; a tela "Tudo" lista todos por inteiro logo abaixo */
   .lsa-assuntos{flex-wrap:nowrap;gap:8px;margin:0 -12px 14px;padding:2px 34px 2px 12px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,black calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,black calc(100% - 34px),transparent)}
   .lsa-assuntos::-webkit-scrollbar{display:none}
   .lsa-assuntos-grupo{flex:0 0 auto;flex-wrap:nowrap}
   .lsa-assuntos-nome{display:none}
-  .lsa-tudo-corpo{min-height:226px}
 
   .lsa-vazias summary{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:4px 8px}
   .lsa-vazias summary>i{margin-top:3px}
@@ -980,7 +1294,7 @@
 @media (forced-colors:active){
   .lsa-svg-serie{stroke:CanvasText}
   .lsa-svg-barra,.lsa-ranking-barra,.lsa-dia-faixa,.lsa-funil-barra,.lsa-faixas-barra{fill:CanvasText;background:CanvasText}
-  .lsa-cor,.lsa-partes-fatia,.lsa-calor-hora{forced-color-adjust:none}
+  .lsa-cor,.lsa-bolinhas i,.lsa-calor-hora,.lsa-bolas i{forced-color-adjust:none}
   .lsa-periodo:has(input:checked),.lsa-indicador:has(input:checked),.lsa-aba:has(input:checked),
   .lsa-metrica:has(input:checked),.lsa-modo:has(input:checked),.lsa-assunto[aria-current="page"],.lsa-filtro[aria-current="true"]{outline:2px solid Highlight}
   .lsa-avatar,.lsa-presenca.is-online{border:1px solid CanvasText}

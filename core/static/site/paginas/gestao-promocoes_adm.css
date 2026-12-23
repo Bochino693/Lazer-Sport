@@ -108,7 +108,7 @@
     background: rgba(0, 0, 0, .16);
 }
 
-.pr-ponto-on { color: var(--green); font-size: .55rem; }
+.pr-ponto-on { color: var(--green-texto); font-size: .55rem; }
 .pr-ponto-off { font-size: .6rem; }
 .pr-filtro.is-on .pr-ponto-on,
 .pr-filtro.is-on .pr-ponto-off { color: inherit; }
@@ -292,7 +292,7 @@
 
 .pr-vazio-grande > i {
     font-size: 2.2rem;
-    color: var(--acento);
+    color: var(--acento-texto);
 }
 
 .pr-vazio-grande h3 {
@@ -387,7 +387,6 @@
 
 .pr-editor::backdrop {
     background: rgba(0, 0, 0, .55);
-    backdrop-filter: blur(3px);
 }
 
 .pr-editor > form {
@@ -769,7 +768,7 @@
 }
 
 .gestao-integrada .ls-content .pr-atalhos button:disabled {
-    opacity: .4;
+
     cursor: not-allowed;
 }
 
@@ -824,7 +823,7 @@
 
 .pr-imagem-texto > i {
     font-size: 1.4rem;
-    color: var(--acento);
+    color: var(--acento-texto);
 }
 
 .pr-imagem input[type="file"] {
@@ -1078,7 +1077,7 @@
 }
 
 .gestao-integrada .ls-content .pr-preco input:disabled {
-    opacity: .45;
+
 }
 
 .pr-imagem--arte img {

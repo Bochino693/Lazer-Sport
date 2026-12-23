@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 
 from django.conf import settings
 from django.db import models
 
+from core.mapa_estados import UFS
 from core.models import Prime
+from core.utils import separar_cidade_uf
 
 from .arquiteto.armazenamento import caminho_do_arquivo, cofre
 
@@ -35,6 +38,8 @@ class ProjetoArquiteto(Prime):
     )
     cliente_nome = models.CharField("Cliente", max_length=140, blank=True)
     local = models.CharField("Cidade ou endereço", max_length=200, blank=True)
+    #: A sigla do estado; em branco nos projetos de antes deste campo (o `local` deles já pode trazer a sigla).
+    uf = models.CharField("Estado", max_length=2, blank=True, default="")
     situacao = models.CharField(max_length=10, choices=Situacao.choices, default=Situacao.RASCUNHO, db_index=True)
     pedido_do_site = models.ForeignKey(
         "core.PedidoProjeto3D", on_delete=models.SET_NULL, null=True, blank=True, related_name="projetos_arquiteto",
@@ -68,7 +73,28 @@ class ProjetoArquiteto(Prime):
 
     @property
     def cliente_texto(self):
-        return self.cliente_nome or (self.cliente.nome_cliente if self.cliente_id else "")
+        """O nome de quem está ligado, como está no cadastro hoje; sem ligação, o que foi digitado."""
+        return (self.cliente.nome_cliente if self.cliente_id else "") or self.cliente_nome
+
+    @property
+    def local_texto(self):
+        """A cidade com o estado: Campinas - SP. O projeto antigo, com a sigla já escrita na cidade, sai como está."""
+        local = self.local.strip()
+        if not self.uf:
+            return local
+        if not local:
+            return UFS.get(self.uf, self.uf)
+        if re.search(rf"[-–/,(\s]\s*{re.escape(self.uf)}\s*\)?$", local, re.IGNORECASE):
+            return local
+        return f"{local} - {self.uf}"
+
+    @property
+    def cidade_e_uf(self):
+        """O que vai em cada campo ao editar: o projeto antigo, com "Campinas - SP" num campo só, abre separado."""
+        if self.uf:
+            return self.local, self.uf
+        cidade, uf = separar_cidade_uf(self.local)
+        return (cidade, uf) if uf in UFS else (self.local, "")
 
 
 class ProjetoPublicado(Prime):
@@ -207,7 +233,18 @@ class ElementoGuardado(Prime):
     do conjunto, já conferidos por regras.limpar_conjunto. Usar um guardado
     copia: mudar ou tirar da coleção não mexe em projeto nenhum. A lista da
     tela nunca lê `objetos`: eles vêm quando o cartão aparece.
+
+    DOS PROJETOS (`origem="projeto"`, LEIA-ME-V10, seção 200): cada brinquedo,
+    loja e peça criada de um projeto salvo entra aqui sozinho e FICA, mesmo
+    que o projeto seja apagado (arquiteto/alimentar.py). `impressao` é a forma
+    dele (blocos, medidas, cores): a mesma forma não entra duas vezes. Enquanto
+    o projeto está sendo mexido o item acompanha (`firme=False`); depois é fixo.
+    O .glb e a foto chegam em seguida, feitos no navegador (arquiteto/fila_3d.py).
     """
+
+    class Origem(models.TextChoices):
+        EQUIPE = "equipe", "Guardado pela equipe"
+        PROJETO = "projeto", "De um projeto salvo"
 
     nome = models.CharField(max_length=80)
     objetos = models.JSONField(default=list)
@@ -216,6 +253,22 @@ class ElementoGuardado(Prime):
     fundo = models.FloatField(default=0)
     altura = models.FloatField(default=0)
     criado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    origem = models.CharField(max_length=8, choices=Origem.choices, default=Origem.EQUIPE, db_index=True)
+    #: O tipo no documento: "area" (brinquedo), "apoio" (loja ou móvel), "criado" (receita da conversa).
+    especie = models.CharField(max_length=10, blank=True, default="")
+    tema = models.CharField(max_length=40, blank=True, default="")
+    impressao = models.CharField("A forma", max_length=64, blank=True, default="", db_index=True)
+    #: De onde veio: apagar o projeto não apaga o objeto. `chave` é o id dele no documento (ou "c12", a receita).
+    projeto = models.ForeignKey(ProjetoArquiteto, on_delete=models.SET_NULL, null=True, blank=True, related_name="objetos_guardados")
+    chave = models.CharField(max_length=60, blank=True, default="")
+    firme = models.BooleanField("Forma fechada", default=True)
+    #: O produto a que uma pessoa ligou este objeto (o .glb vai para o Objeto 3D dele).
+    produto = models.ForeignKey("core.Brinquedos", on_delete=models.SET_NULL, null=True, blank=True, related_name="objetos_guardados")
+    arquivo = models.FileField("Arquivo 3D (.glb)", upload_to=caminho_do_arquivo, storage=cofre, max_length=100, blank=True)
+    foto = models.FileField("Miniatura", upload_to=caminho_do_arquivo, storage=cofre, max_length=100, blank=True)
+    medidas = models.JSONField("Medidas do .glb", default=list, blank=True)
+    desenho_ia = models.CharField("Versão do desenho", max_length=80, blank=True, default="")
+    ia_ate = models.DateTimeField("Sendo desenhado até", null=True, blank=True)
 
     class Meta:
         verbose_name = "Elemento guardado"

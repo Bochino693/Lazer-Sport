@@ -24,9 +24,16 @@ aberta.
 from django import template
 from django.utils.html import format_html
 
+from core.analises_tipos import TOM_DO_ASSUNTO
 from core.presenca import cartao_da_conta, grupos_da_conta, situacao_da_conta
 
 register = template.Library()
+
+
+@register.filter
+def tom_do_assunto(codigo):
+    """A cor da área do assunto: `lsa-tom-{{ "venda"|tom_do_assunto }}` (core/analises_tipos.TOM_DO_ASSUNTO)."""
+    return TOM_DO_ASSUNTO.get(codigo, "magenta")
 
 
 @register.simple_tag

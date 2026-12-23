@@ -1003,9 +1003,42 @@ class ObjetoTresD(Prime):
         help_text="Altura, largura e profundidade do .glb, em metros (lidas sozinhas ao gravar o arquivo).",
     )
     exibir_na_arena = models.BooleanField(default=True, verbose_name="Mostrar na Arena 3D")
+    #: FEITO PELA IA (LEIA-ME-V10, seção 200): o desenho do Montar espaço kids 3D gravado como .glb. Nasce
+    #: guardado (`ativo=False`) e só aparece no site quando uma pessoa liga; o de uma pessoa nunca é trocado por ele.
+    feito_pela_ia = models.BooleanField("Feito pela IA (ilustrativo)", default=False)
+    desenho_ia = models.CharField("Versão do desenho da IA", max_length=80, blank=True, default="")
+    #: Reserva curta: quem está desenhando este objeto agora (duas pessoas não fazem o mesmo).
+    ia_ate = models.DateTimeField("Sendo desenhado até", null=True, blank=True)
 
     def __str__(self):
         return f"Objeto 3D — {self.brinquedo}"
+
+    @property
+    def guardado(self):
+        """Só no painel: a IA desenhou e ninguém mandou mostrar. Para o site é como não ter objeto."""
+        return self.feito_pela_ia and not self.ativo
+
+    def de_pessoa(self):
+        """O arquivo de agora foi escolhido por uma pessoa: a IA não mexe mais nele."""
+        self.feito_pela_ia, self.desenho_ia, self.ia_ate = False, "", None
+
+    #: `desenho_ia` de quem foi tirado por uma pessoa: a IA não desenha de novo sozinha.
+    RECUSADO = "nao"
+
+    def recusar_o_da_ia(self):
+        """Uma pessoa tirou o objeto da IA: sai o arquivo e fica o recado, para ele não voltar sozinho."""
+        guarda, nome = self.arquivo.storage, self.arquivo.name
+        if nome:
+            transaction.on_commit(lambda: guarda.delete(nome), robust=True)
+        self.arquivo = ""
+        self.ativo, self.desenho_ia, self.ia_ate, self.cores, self.medidas = False, self.RECUSADO, None, [], []
+        self.save()
+
+    def save(self, *args, **kwargs):
+        # um .glb posto direto no campo (o admin) é de quem o enviou
+        if self.feito_pela_ia and self.arquivo and not getattr(self.arquivo, "_committed", True):
+            self.de_pessoa()
+        return super().save(*args, **kwargs)
 
     @property
     def url(self):

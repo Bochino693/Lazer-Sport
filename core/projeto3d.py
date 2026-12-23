@@ -196,6 +196,9 @@ def item_do_catalogo(dados):
     A medida é a do .glb quando há objeto 3D (é o que se desenha); sem ele,
     a do cadastro ou a do desenho (core/arena.py, medidas_para_3d).
     """
+    if dados.get("modelo_da_ia"):
+        # o .glb feito do desenho do Montar espaço: vale o desenho, na medida do cadastro
+        dados = {**dados, "modelo": "", "medidas_modelo": []}
     medidas = dados.get("medidas_modelo") or []
     if len(medidas) != 3:
         medidas = dados.get("medidas") or []

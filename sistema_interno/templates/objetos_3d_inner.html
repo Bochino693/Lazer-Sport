@@ -62,8 +62,10 @@
 <div class="ls-3d-barra" id="barra3d">
   <div class="ls-3d-abas" role="group" aria-label="Mostrar">
     <button class="ls-3d-aba" type="button" data-filtro3d="todos" aria-pressed="true">Todos</button>
+    <button class="ls-3d-aba" type="button" data-filtro3d="ia" aria-pressed="false"><i class="bi bi-magic" aria-hidden="true"></i> IA nos produtos <span data-ia-conta="produto">{{ feitos_pela_ia|length }}</span></button>
+    <button class="ls-3d-aba" type="button" data-filtro3d="dosprojetos" aria-pressed="false"><i class="bi bi-boxes" aria-hidden="true"></i> IA nos projetos <span data-ia-conta="guardado">{{ guardados|length }}</span></button>
     <button class="ls-3d-aba" type="button" data-filtro3d="com" aria-pressed="false"><i class="bi bi-badge-3d" aria-hidden="true"></i> Com objeto <span>{{ com_objeto|length }}</span></button>
-    <button class="ls-3d-aba" type="button" data-filtro3d="sem" aria-pressed="false"><i class="bi bi-dash-circle" aria-hidden="true"></i> Sem objeto <span>{{ total_sem_objeto }}</span></button>
+    <button class="ls-3d-aba" type="button" data-filtro3d="sem" aria-pressed="false"><i class="bi bi-dash-circle" aria-hidden="true"></i> Sem objeto <span data-conta-sem>{{ total_sem_objeto }}</span></button>
     <button class="ls-3d-aba" type="button" data-filtro3d="site" aria-pressed="false"><i class="bi bi-box-seam" aria-hidden="true"></i> Do site <span>{{ modelos_do_site|length }}</span></button>
     <button class="ls-3d-aba" type="button" data-filtro3d="projetos" aria-pressed="false"><i class="bi bi-easel2" aria-hidden="true"></i> Projetos <span>{{ projetos_com_3d|length }}</span></button>
     <button class="ls-3d-aba" type="button" data-filtro3d="lab" aria-pressed="false"><i class="bi bi-bricks" aria-hidden="true"></i> Laboratório <span>{{ modulos|length }}</span></button>
@@ -74,6 +76,48 @@
   </label>
 </div>
 <div class="ls-game-vazio ls-3d-sem-resultado" id="buscaVazia3d" hidden><i class="bi bi-search"></i><span id="buscaVaziaTexto">Nada encontrado.</span></div>
+
+{# ---- FEITOS PELA IA: os produtos sem .glb de uma pessoa. Nascem guardados no painel; quem põe no site é uma pessoa (LEIA-ME-V10, seção 200) ---- #}
+<section class="ls-3d-secao" data-grupo3d="ia" id="feitosPelaIa">
+  <h2 class="ls-games-titulo rosa"><i class="bi bi-magic"></i> Feitos pela IA <small><span data-ia-conta="produto">{{ feitos_pela_ia|length }}</span> prontos · <span data-ia-conta="no-site">{{ ia_no_site }}</span> no site</small></h2>
+  <div class="ls-ia-faixa" id="iaFaixa" data-estado="espera"
+       data-fila="{% url 'arquiteto_fila_3d' %}" data-acoes="{% url 'objetos_3d_inner' %}" data-csrf="{{ csrf_token }}"
+       data-motor="{% estatico 'interno/arquiteto/para-cadastro.js' %}"
+       data-three="{% static 'vendor/three/three.module.min.js' %}" data-maquinas="{% estatico 'site/projeto3d/maquinas3d.js' %}" data-cores="{% estatico 'site/arena/cores3d.js' %}">
+    <span class="ls-ia-faixa-icone" aria-hidden="true"><i class="bi bi-magic"></i></span>
+    <div class="ls-ia-faixa-texto" role="status" aria-live="polite">
+      <strong id="iaTitulo">Vendo o que falta…</strong>
+      <span id="iaTexto">A IA desenha o 3D dos produtos que ainda não têm e o guarda aqui. No site, só entra o que vocês mandarem.</span>
+    </div>
+    <div class="ls-ia-faixa-acoes">
+      <button class="btn btn-sm btn-warning" type="button" id="iaCriar" hidden><i class="bi bi-play-fill" aria-hidden="true"></i> Criar os que faltam</button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" id="iaPausar" hidden><i class="bi bi-pause-fill" aria-hidden="true"></i> Pausar</button>
+      <button class="btn btn-sm btn-outline-primary" type="button" id="iaEscolher"{% if not feitos_pela_ia %} hidden{% endif %}><i class="bi bi-check2-square" aria-hidden="true"></i> Escolher vários</button>
+    </div>
+    <span class="ls-ia-barra" hidden><i></i></span>
+  </div>
+  <div class="ls-games-grade ls-3d-grade" id="iaProdutos">
+    {% for o in feitos_pela_ia %}{% include "includes/objeto_3d_da_ia.html" %}{% endfor %}
+  </div>
+  <div class="ls-game-vazio" id="iaVazio"{% if feitos_pela_ia %} hidden{% endif %}><i class="bi bi-magic"></i>Nenhum ainda. No computador, a IA vai fazendo um por um enquanto esta tela está aberta.</div>
+  <div class="ls-ia-lote" id="iaLote" role="toolbar" aria-label="Os escolhidos" hidden>
+    <strong><span id="iaQuantos">0</span> escolhidos</strong>
+    <button class="btn btn-sm btn-outline-secondary" type="button" id="iaTodos" title="As de forma simples ficam de fora: escolha uma a uma">Todos</button>
+    <button class="btn btn-sm btn-success" type="button" data-ia-lote="1"><i class="bi bi-eye" aria-hidden="true"></i> Mostrar no site</button>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-ia-lote="0"><i class="bi bi-eye-slash" aria-hidden="true"></i> Tirar do site</button>
+    <button class="btn btn-sm btn-outline-secondary ls-ia-lote-sair" type="button" id="iaSair" aria-label="Parar de escolher"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+  </div>
+</section>
+
+{# ---- DOS PROJETOS: os brinquedos que ficaram de cada projeto do Montar espaço, mesmo apagado ---- #}
+<section class="ls-3d-secao" data-grupo3d="dosprojetos" id="dosProjetosDaIa">
+  <h2 class="ls-games-titulo rosa"><i class="bi bi-boxes"></i> Criados pela IA nos projetos <small><span data-ia-conta="guardado">{{ guardados|length }}</span> guardados</small></h2>
+  <p class="ls-3d-nota">Cada brinquedo, loja e móvel de um projeto salvo no Montar espaço kids 3D fica aqui, mesmo que o projeto seja apagado. Está em <strong>Pôr &gt; Coleção</strong> para outro projeto, e pode virar o 3D de um produto. Nada disto aparece no site.</p>
+  <div class="ls-games-grade ls-3d-grade" id="iaGuardados">
+    {% for o in guardados %}{% include "includes/objeto_3d_da_ia.html" %}{% endfor %}
+  </div>
+  {% if not guardados %}<div class="ls-game-vazio"><i class="bi bi-boxes"></i>Nenhum ainda. Salve um projeto no <a href="{% url 'arquiteto' %}" data-no-soft-nav="true">Montar espaço kids 3D</a> e os brinquedos dele entram aqui sozinhos.</div>{% endif %}
+</section>
 
 {# ---- COM OBJETO 3D: os que estão no ar ---- #}
 <section class="ls-3d-secao" data-grupo3d="com" id="comObjeto">
@@ -144,7 +188,7 @@
 
 {# ---- SEM OBJETO: primeiro os que o site já tem pronto ---- #}
 <section class="ls-3d-secao" data-grupo3d="sem" id="semObjeto">
-  <h2 class="ls-games-titulo amarelo"><i class="bi bi-dash-circle"></i> Sem objeto 3D <small>{{ total_sem_objeto }} brinquedo{{ total_sem_objeto|pluralize }}{% if sem_objeto_sugeridos %} · {{ sem_objeto_sugeridos|length }} com objeto pronto no site{% endif %}</small></h2>
+  <h2 class="ls-games-titulo amarelo"><i class="bi bi-dash-circle"></i> Sem objeto 3D <small><span data-conta-sem>{{ total_sem_objeto }}</span> brinquedo{{ total_sem_objeto|pluralize }}{% if sem_objeto_sugeridos %} · {{ sem_objeto_sugeridos|length }} com objeto pronto no site{% endif %}</small></h2>
   {% if sem_objeto_sugeridos %}
   <div class="ls-3d-lista ls-3d-lista--largo">
     {% for linha in sem_objeto_sugeridos %}
@@ -166,11 +210,12 @@
   {% if sem_objeto_outros %}
   <div class="ls-3d-lista">
     {% for linha in sem_objeto_outros %}
-      <article class="ls-3d-mini" data-busca3d="{{ linha.busca }}">
+      <article class="ls-3d-mini" data-busca3d="{{ linha.busca }}" data-sem3d="produto-{{ linha.id }}">
         <span class="ls-3d-mini-foto">{% if linha.capa %}<img src="{{ linha.capa }}" alt="" loading="lazy" decoding="async">{% else %}<i class="bi bi-image"></i>{% endif %}</span>
         <div class="ls-3d-mini-texto">
           <strong title="{{ linha.nome }}">{{ linha.nome }}</strong>
           {% if linha.jogo %}<span><a class="ls-3d-jogo" href="{{ linha.jogo.url }}" target="_blank" rel="noopener" data-no-soft-nav="true"><i class="bi bi-play-fill" aria-hidden="true"></i> Jogar {{ linha.jogo.titulo }}</a></span>{% else %}<span>#{{ linha.id }} · sem jogo</span>{% endif %}
+          {% if linha.ia_recusada %}<span>Vocês tiraram o da IA. <button class="ls-ia-denovo" type="button" data-ia-fazer="produto-{{ linha.id }}">Pedir outro</button></span>{% endif %}
         {% include "includes/conjunto_3d.html" %}</div>
         <div class="ls-3d-mini-acoes">
           <button class="btn btn-sm btn-outline-primary" type="button" data-enviar="{{ linha.id }}"><i class="bi bi-cloud-arrow-up"></i> Enviar</button>
@@ -468,6 +513,29 @@
   </div>
 </div>
 
+<div class="modal fade" id="modalLigarIa" tabindex="-1" aria-hidden="true" aria-labelledby="ligarIaTitulo">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header"><div><span class="ls-modal-kicker">Ligar a um produto</span><h5 class="modal-title" id="ligarIaTitulo">Objeto</h5></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+      <div class="modal-body">
+        <p class="text-muted small">Este desenho vira o Objeto 3D do produto que você tocar, guardado no painel até alguém mostrar no site. Os que têm o 3D de uma pessoa não aparecem.</p>
+        <label class="ls-3d-busca ls-ia-busca"><i class="bi bi-search" aria-hidden="true"></i><input type="search" id="ligarIaBusca" placeholder="Nome do produto" aria-label="Buscar o produto" autocomplete="off" enterkeyhint="search"></label>
+        <div class="ls-ia-produtos" id="ligarIaLista"></div>
+        <p class="text-muted small mb-0" id="ligarIaVazio" hidden>Nenhum produto com esse nome.</p>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal fade" id="modalNomeIa" tabindex="-1" aria-hidden="true" aria-labelledby="nomeIaTitulo">
+  <div class="modal-dialog modal-sm">
+    <form class="modal-content" id="formNomeIa" autocomplete="off">
+      <div class="modal-header"><div><span class="ls-modal-kicker">Objeto da IA</span><h5 class="modal-title" id="nomeIaTitulo">Trocar o nome</h5></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+      <div class="modal-body"><label class="form-label" for="nomeIa">Nome</label><input class="form-control" id="nomeIa" maxlength="80" required></div>
+      <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-success" type="submit">Trocar</button></div>
+    </form>
+  </div>
+</div>
+
 <div class="modal fade" id="modalVisor3d" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-xl modal-dialog-scrollable">
     <div class="modal-content">
@@ -663,7 +731,7 @@ LSTela.pronto(function () {
   var barra = document.getElementById("barra3d");
   if (barra) {
     var CHAVE_FILTRO = "ls-objetos3d-filtro";
-    var GRUPOS = { todos: null, com: ["com", "desligados"], sem: ["sem"], site: ["site"], projetos: ["projetos"], lab: ["lab"] };
+    var GRUPOS = { todos: null, ia: ["ia"], dosprojetos: ["dosprojetos"], com: ["com", "desligados"], sem: ["sem"], site: ["site"], projetos: ["projetos"], lab: ["lab"] };
     var campoBusca = document.getElementById("busca3d");
     var abas = barra.querySelectorAll("[data-filtro3d]");
     var secoes = document.querySelectorAll("[data-grupo3d]");
@@ -742,7 +810,7 @@ LSTela.pronto(function () {
     objeto.position.y -= caixa.min.y;
     return { raio: Math.max(tamanho.length() / 2, 0.01), alvo: new T.Vector3(0, tamanho.y / 2, 0) };
   }
-  function distanciaDaCamera(camera, raio) { return (raio / Math.sin(((camera.fov / 2) * Math.PI) / 180)) * 0.88; }
+  function distanciaDaCamera(camera, raio) { return raio / Math.sin(((camera.fov / 2) * Math.PI) / 180); } // a esfera inteira no quadro: a máquina alta não perde o letreiro nem o pé
   function apontarCamera(camera, alvo, vista, d) {
     camera.position.set(alvo.x + Math.sin(vista.giro) * Math.cos(vista.inclinacao) * d, alvo.y + Math.sin(vista.inclinacao) * d, alvo.z + Math.cos(vista.giro) * Math.cos(vista.inclinacao) * d);
     camera.lookAt(alvo);
@@ -1036,8 +1104,9 @@ LSTela.pronto(function () {
       var quadro = centrar(T, objeto);
       cena.add(objeto);
       var camera = new T.PerspectiveCamera(32, LARGURA_DA_PREVIA / ALTURA_DA_PREVIA, quadro.raio / 100, quadro.raio * 30);
-      // um pouco mais perto que o visor: na janelinha o objeto precisa encher o quadro
-      apontarCamera(camera, quadro.alvo, VISTA_INICIAL, distanciaDaCamera(camera, quadro.raio) * 0.8);
+      // um pouco mais perto que o visor: na janelinha o objeto precisa encher o quadro (no cartão da IA a prévia é a arte toda: cabe inteiro)
+      var inteira = caixasDoArquivo(url).some(function (caixa) { return caixa.closest(".ls-ia-card"); });
+      apontarCamera(camera, quadro.alvo, VISTA_INICIAL, distanciaDaCamera(camera, quadro.raio) * (inteira ? 1 : 0.7));
       previas.desenhista.render(cena, camera);
       return previas.desenhista.domElement.toDataURL("image/webp", 0.82);
     } finally {
@@ -1075,25 +1144,44 @@ LSTela.pronto(function () {
     });
   }
   if (window.LSPrevias3DObservador) { window.LSPrevias3DObservador.disconnect(); window.LSPrevias3DObservador = null; }
-  var faltam = [];
-  document.querySelectorAll("[data-previa3d]").forEach(function (caixa) {
-    if (!caixa.dataset.previa3d) return;
-    var guardada = fotoGuardada(caixa.dataset.previa3d);
-    if (guardada) mostrarPrevia(caixa, guardada);
-    else if (pouparDados) caixa.title = "Economia de dados no aparelho: abra em Ver em 3D e a prévia fica pronta";
-    else faltam.push(caixa);
-  });
-  if (faltam.length && "IntersectionObserver" in window) {
-    var observadorDePrevias = new IntersectionObserver(function (entradas) {
-      entradas.forEach(function (entrada) {
-        if (!entrada.isIntersecting) return;
-        observadorDePrevias.unobserve(entrada.target);
-        tirarPrevia(entrada.target);
-      });
-    }, { rootMargin: "240px 0px" });
-    faltam.forEach(function (caixa) { observadorDePrevias.observe(caixa); });
-    window.LSPrevias3DObservador = observadorDePrevias;
+  function ligarPrevias(raiz) {
+    raiz.querySelectorAll("[data-previa3d]").forEach(function (caixa) {
+      if (!caixa.dataset.previa3d) return;
+      var guardada = fotoGuardada(caixa.dataset.previa3d);
+      if (guardada) { mostrarPrevia(caixa, guardada); return; }
+      if (pouparDados) { caixa.title = "Economia de dados no aparelho: abra em Ver em 3D e a prévia fica pronta"; return; }
+      if (!("IntersectionObserver" in window)) return;
+      if (!window.LSPrevias3DObservador) {
+        window.LSPrevias3DObservador = new IntersectionObserver(function (entradas, observador) {
+          entradas.forEach(function (entrada) {
+            if (!entrada.isIntersecting) return;
+            observador.unobserve(entrada.target);
+            tirarPrevia(entrada.target);
+          });
+        }, { rootMargin: "240px 0px" });
+      }
+      window.LSPrevias3DObservador.observe(caixa);
+    });
   }
+  ligarPrevias(document);
+
+  /* O que a seção dos objetos da IA (interno/objetos3d-ia.js) usa desta tela. */
+  window.LSObjetos3D = {
+    linhas: linhas, previas: ligarPrevias, enviar: function (id) { abrir(id, ""); },
+    filtrar: function () { if (barra) filtrar(); },
+    ver: function (o) {
+      document.getElementById("visorTitulo").textContent = o.nome;
+      document.getElementById("visorMedidas").textContent = "Desenhado pela IA, ilustrativo. Medidas: " + o.medidas + ".";
+      document.getElementById("visorJogar").classList.add("d-none");
+      document.getElementById("visorSite").classList.toggle("d-none", !o.urlSite);
+      if (o.urlSite) document.getElementById("visorSite").href = o.urlSite;
+      Painel.abrir("modalVisor3d");
+      carregar(o.url).catch(function (erro) {
+        console.error("Visor 3D:", erro);
+        aviso.hidden = false; aviso.textContent = "Não deu para abrir o 3D aqui: " + (erro && erro.message ? erro.message : erro);
+      });
+    }
+  };
 
   /* ================= CRIAR OBJETO 3D (fotos, projeto ou arquivo) =================
      A prévia vem do servidor como .glb (acao "gerar": nada é gravado) e abre no
@@ -1447,5 +1535,6 @@ LSTela.pronto(function () {
   })();
 });
 </script>
+<script src="{% estatico 'interno/objetos3d-ia.js' %}"></script>
 {% endif %}
 {% endblock %}

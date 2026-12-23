@@ -65,6 +65,8 @@ SO_POST = {
     "rh_cartao_importar_todos": "lança no ponto os cartões prontos de um arquivo",
     "rh_cartao_cadastrar": "cria a ficha com os dados do cartão e importa",
     "rh_cartao_descartar": "descarta um arquivo ainda não importado",
+    # os objetos 3D que a IA desenha (seção 200, tests_objetos_da_ia.py)
+    "arquiteto_fila_3d": "entrega e guarda o próximo objeto 3D que a IA desenha",
 }
 EXIGEM_PARAMETRO = {
     "campanha_ofertas": "precisa do cliente escolhido",
@@ -87,6 +89,8 @@ SO_DE_UM_REGISTRO = {
     "arquiteto_capa": "a capa de um projeto",
     "arquiteto_arquivo": "uma imagem de um projeto",
     "arquiteto_pdf": "o PDF de uma revisão aprovada",
+    "arquiteto_opcao_foto": "a foto de uma opção guardada para o cliente (tests_arquiteto_opcoes.py abre de verdade)",
+    "arquiteto_guardado": "o .glb ou a miniatura de um objeto que ficou de um projeto (tests_objetos_da_ia.py abre de verdade)",
     "projeto_producao": "uma revisão aprovada",
     # as fichas e as análises sob demanda: o tipo e o id precisam existir
     # (core/tests_analises.py abre cada tipo de verdade)

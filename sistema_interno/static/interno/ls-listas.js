@@ -433,6 +433,7 @@
       var seletor = document.querySelector('[data-visao-seletor][data-visao-alvo="' + alvos[j].id + '"]');
       if (seletor) aplicar(seletor, ler(seletor.getAttribute("data-visao-chave") || ""));
     }
+    vestirAcoes(escopo);
   }
 
   document.addEventListener("change", function (evento) {
@@ -445,7 +446,46 @@
 
   document.addEventListener("ls:tela", function () { montar(document); });
 
-  window.LSVisao = { montar: montar, ler: ler };
+  /* TODO "⋮" DO PAINEL ABRE A MESMA FOLHA (seção 199). As telas sem o
+     seletor Lista/Cards (estoque, materiais, equipe…) ainda abriam o menu
+     antigo, miúdo e solto no meio da tela do celular. Quem não declara o
+     nome do registro empresta o primeiro título da linha. */
+  function nomeDaLinha(linha) {
+    if (!linha) return "";
+    // um seletor por vez: numa lista só, a célula viria antes do título que está dentro dela
+    var titulo = linha.querySelector("[data-registro-nome]") || linha.querySelector("strong,b,h2,h3") || linha.querySelector("td");
+    /* só a primeira frase dele: "Tubo 48,3 mm", e não "Tubo 48,3 mm · lon-0002" */
+    while (titulo) {
+      var primeiro = null;
+      for (var no = titulo.firstChild; no && !primeiro; no = no.nextSibling) {
+        if ((no.nodeType === 1 || no.nodeType === 3) && String(no.textContent || "").trim()) primeiro = no;
+      }
+      if (!primeiro || primeiro.nodeType === 3) {
+        return String((primeiro || titulo).textContent || "").trim().replace(/\s+/g, " ").slice(0, 90);
+      }
+      titulo = primeiro;
+    }
+    return "";
+  }
+
+  function vestirAcoes(raiz) {
+    var escopo = raiz && raiz.querySelectorAll ? raiz : document;
+    var fabs = escopo.querySelectorAll(".ls-action-fab");
+    for (var i = 0; i < fabs.length; i += 1) {
+      var menu = fabs[i]._lsMenu;
+      if (!menu || menu.hasAttribute("data-folha") || fabs[i].closest('[data-visao-acoes="barra"]')) continue;
+      var linha = fabs[i].closest("tr,[data-visao-item],article,li");
+      if (linha && !linha.getAttribute("data-visao-nome")) {
+        var nome = nomeDaLinha(linha);
+        if (nome) linha.setAttribute("data-visao-nome", nome);
+      }
+      vestirFolha(fabs[i], menu, acoesDe(menu), linha);
+      menu.setAttribute("data-folha", "1");
+      menu.setAttribute("data-folha-modo", "lista");
+    }
+  }
+
+  window.LSVisao = { montar: montar, ler: ler, vestirAcoes: vestirAcoes };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () { montar(document); });

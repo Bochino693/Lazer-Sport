@@ -125,11 +125,14 @@ def da_nota(valor, minimo=0):
 # esquecer.
 
 import hashlib
+import posixpath
+import re
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.templatetags.static import static
+from django.utils.html import format_html_join
 
 from core.estaticos import SUFIXOS_DE_PROGRAMA, pasta_de_modulos, versao_dos_modulos
 
@@ -203,6 +206,58 @@ def estatico(caminho):
     endereco = static(caminho)
     versao = _impressao_digital(caminho)
     return f"{endereco}?v={versao}" if versao else endereco
+
+
+#: O que um módulo importa ao abrir (`import x from "./y.js"`). O `import("./y.js")` fica de fora: é o que se busca só quando precisa.
+_IMPORTA = re.compile(r"""(?:\bfrom|\bimport)\s*["'](\.{1,2}/[^"'\s]+\.js(?:\?[^"'\s]*)?)["']""")
+_ADIANTADOS = {}
+
+
+def _como_e_servido(caminho):
+    """O arquivo que o navegador recebe: o do STATIC_ROOT em produção (com o `?v=` nos imports), o do app em desenvolvimento."""
+    raiz = getattr(settings, "STATIC_ROOT", None)
+    if raiz and not settings.DEBUG and (Path(raiz) / caminho).is_file():
+        return Path(raiz) / caminho
+    achado = finders.find(caminho)
+    return Path(achado) if achado else None
+
+
+def _modulos_de(entrada):
+    """Todos os módulos que `entrada` puxa, no endereço exato em que o navegador vai pedir cada um."""
+    vistos, fila = {}, [(entrada, "")]
+    while fila:
+        caminho, versao = fila.pop(0)
+        if caminho in vistos:
+            continue
+        arquivo = _como_e_servido(caminho)
+        if arquivo is None or not arquivo.is_file():
+            continue
+        vistos[caminho] = versao
+        for alvo in _IMPORTA.findall(arquivo.read_text(encoding="utf-8", errors="replace")):
+            nome, _, busca = alvo.partition("?")
+            fila.append((posixpath.normpath(posixpath.join(posixpath.dirname(caminho), nome)), busca))
+    return vistos
+
+
+@register.simple_tag
+def adiantar_modulos(*entradas):
+    """`<link rel="modulepreload">` de cada módulo que a tela vai usar.
+
+    Sem isto o navegador só descobre um módulo depois de ler o anterior, e
+    no celular cada degrau dessa escada é uma ida e volta à rede. Com a
+    lista na página ele busca todos juntos. O endereço tem de ser
+    igualzinho ao do import, senão o arquivo é baixado duas vezes: por isso
+    sai do próprio arquivo servido.
+    """
+    chave = entradas
+    if settings.DEBUG or chave not in _ADIANTADOS:
+        enderecos = {}
+        for entrada in entradas:
+            for caminho, busca in _modulos_de(entrada).items():
+                endereco = estatico(caminho) if caminho in entradas and not caminho.startswith("vendor/") else static(caminho) + (f"?{busca}" if busca else "")
+                enderecos.setdefault(endereco, None)
+        _ADIANTADOS[chave] = format_html_join("\n", '<link rel="modulepreload" href="{}">', ((e,) for e in enderecos))
+    return _ADIANTADOS[chave]
 
 
 @register.inclusion_tag("includes/prazo_producao.html")

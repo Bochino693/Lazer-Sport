@@ -410,7 +410,6 @@
     border: 1px solid var(--line);
     color: var(--text-2);
     background: rgba(var(--verniz-rgb), .05);
-    backdrop-filter: none;
 }
 
 .bq-grade[data-visao="lista"] .bq-selo--loja {
@@ -521,7 +520,6 @@
     font-size: .7rem;
     font-weight: 850;
     white-space: nowrap;
-    backdrop-filter: blur(4px);
 }
 
 .bq-selo--loja {
@@ -696,7 +694,7 @@
 }
 
 .bq-vazio > i {
-    color: var(--acento);
+    color: var(--acento-texto);
     font-size: 2.2rem;
 }
 
@@ -767,7 +765,6 @@ body:has(dialog.bq-janela[open]) {
 
 .bq-janela::backdrop {
     background: rgba(0, 0, 0, .55);
-    backdrop-filter: blur(3px);
 }
 
 .bq-janela > form {
@@ -1011,7 +1008,7 @@ body:has(dialog.bq-janela[open]) {
 }
 
 .bq-unidade--estrela > span {
-    color: var(--yellow);
+    color: var(--yellow-texto);
 }
 
 .gestao-integrada .ls-content .bq-preco-campo input {
@@ -1250,7 +1247,7 @@ body:has(dialog.bq-janela[open]) {
 }
 
 .bq-vista.is-bloqueada:not(.is-ativa) {
-    opacity: .55;
+
 }
 
 .bq-vista.is-arrastando {
@@ -1434,7 +1431,7 @@ body:has(dialog.bq-janela[open]) {
 
 .bq-vista.is-bloqueada:not(.is-ativa) .bq-escolher {
     pointer-events: none;
-    opacity: .45;
+
 }
 
 .gestao-integrada .ls-content .bq-arquivo {
@@ -2039,7 +2036,7 @@ body:has(dialog.bq-janela[open]) {
 
 .bq-adesivo-aviso {
     margin: 8px 0 0;
-    color: var(--yellow);
+    color: var(--yellow-texto);
     font-size: .8rem;
     font-weight: 600;
 }
@@ -2290,7 +2287,7 @@ body:has(dialog.bq-janela[open]) {
     font-size: .82rem;
 }
 
-.gestao-integrada .ls-content .bq-janela .bq-kit-ordem button:disabled { opacity: .35; cursor: default; }
+.gestao-integrada .ls-content .bq-janela .bq-kit-ordem button:disabled { cursor: default; }
 .gestao-integrada .ls-content .bq-janela .bq-kit-ordem .bq-kit-tirar { color: var(--red-claro) !important; }
 .gestao-integrada .ls-content .bq-janela .bq-kit-ordem .bq-kit-tirar:hover { background: rgba(var(--red-rgb), .12) !important; }
 
@@ -2316,7 +2313,7 @@ body:has(dialog.bq-janela[open]) {
     padding: 12px;
     border: 1px solid rgba(var(--green-rgb), .45);
     border-radius: 14px;
-    background: linear-gradient(145deg, rgba(var(--green-rgb), .14), rgba(var(--info-rgb), .08));
+    background: var(--panel-soft);
 }
 
 .bq-kit-escolha[hidden] { display: none; }
@@ -2324,17 +2321,17 @@ body:has(dialog.bq-janela[open]) {
 .bq-kit-escolha-topo { display: flex; align-items: center; gap: 10px; }
 .bq-kit-escolha-topo strong { flex: 1; min-width: 0; color: var(--text); font-size: .88rem; }
 
-.gestao-integrada .ls-content .bq-janela .bq-kit-escolha-fechar { min-width: 40px; min-height: 40px; padding: 0 !important; }
+.gestao-integrada .ls-content .bq-janela .bq-kit-escolha-fechar { min-width: 44px; min-height: 44px; padding: 0 !important; }
 
 .bq-kit-escolha-lista { display: flex; flex-wrap: wrap; gap: 7px; max-height: 200px; overflow: auto; }
 
 .gestao-integrada .ls-content .bq-janela .bq-kit-escolha-opcao {
-    min-height: 38px;
-    padding: 0 13px !important;
+    min-height: 44px;
+    padding: 0 14px !important;
     border-radius: 999px !important;
-    border-color: rgba(var(--green-rgb), .35) !important;
-    color: var(--text-2) !important;
-    background: rgba(var(--green-rgb), .1) !important;
+    border-color: var(--line-forte) !important;
+    color: var(--text) !important;
+    background: var(--panel-2) !important;
     font-size: .8rem;
     font-weight: 750;
 }

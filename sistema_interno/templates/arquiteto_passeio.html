@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="{% estatico 'vendor/fontes.css' %}">
 <link rel="stylesheet" href="{% static 'interno/vendor/bootstrap-icons.min.css' %}">
 <link rel="stylesheet" href="{% estatico 'interno/arquiteto/arquiteto.css' %}">
+{% if not fechado %}{% adiantar_modulos 'interno/arquiteto/cliente.js' 'vendor/three/three.module.min.js' 'vendor/three/GLTFLoader.js' 'vendor/three/RoomEnvironment.js' 'site/projeto3d/maquinas3d.js' 'site/arena/cores3d.js' %}{% endif %}
 <link rel="stylesheet" href="{% estatico 'interno/arquiteto/cliente.css' %}">
 </head>
 <body class="cli">
@@ -32,7 +33,6 @@
      data-three="{% static 'vendor/three/three.module.min.js' %}"
      data-maquinas="{% estatico 'site/projeto3d/maquinas3d.js' %}"
      data-cores="{% estatico 'site/arena/cores3d.js' %}"
-     data-gerador="{% estatico 'interno/montar3d-gerador.js' %}"
      data-motor="{% estatico 'interno/arquiteto/cliente.js' %}">
   <canvas class="aq-tela" tabindex="0" aria-label="{{ titulo }} em 3D"></canvas>
   <div class="aq-nomes" aria-hidden="true"></div>

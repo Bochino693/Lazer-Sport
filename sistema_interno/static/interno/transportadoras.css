@@ -24,7 +24,7 @@
 /* ------------------------------------------------------- os 27 estados */
 .tp-mapa{
   padding:16px;border:1px solid var(--line);border-radius:20px;
-  background:linear-gradient(180deg,var(--panel),var(--panel-2));
+  background:var(--panel);
   box-shadow:var(--shadow-soft);
 }
 .tp-mapa-cabeca{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
@@ -57,7 +57,7 @@
   color:var(--acento-tinta);background:var(--acento);border-color:var(--acento);
   box-shadow:0 6px 18px rgba(var(--acento-rgb),.35);
 }
-.tp-uf.is-ativa small{color:var(--acento-tinta);opacity:.85}
+.tp-uf.is-ativa small{color:var(--acento-tinta)}
 .tp-uf.is-ativa::before{background:rgba(0,0,0,.18)}
 
 [data-regiao="Norte"]{--tp-regiao:var(--green)}
@@ -81,7 +81,7 @@
   border:1px solid var(--line-forte);border-radius:14px;
   color:var(--text);background:var(--panel-3);font-size:16px;
 }
-.tp-busca input::placeholder{color:var(--muted-2)}
+.tp-busca input::placeholder{color:var(--muted);opacity:1}
 .tp-busca input:focus{outline:none;border-color:var(--acento);box-shadow:0 0 0 3px rgba(var(--acento-rgb),.2)}
 
 .tp-secao + .tp-secao{margin-top:18px}
@@ -176,7 +176,7 @@
 }
 .tp-mini:hover{color:var(--text);border-color:var(--acento-linha)}
 .tp-mini-perigo:hover{color:var(--red-texto);border-color:var(--red-linha)}
-.tp-item.is-desativada{opacity:.72}
+.tp-item.is-desativada{border-style:dashed;background:var(--panel-soft)}
 
 /* Texto que some da vista mas continua sendo o nome do botão para o
    leitor de tela (ícone sozinho no modo Lista). */
@@ -252,20 +252,23 @@
 .tp-todo-brasil .form-check-input{margin:0;width:2.6em;height:1.4em;float:none}
 .tp-todo-brasil .form-check-label{color:var(--text);font-weight:800}
 .tp-form-regioes{display:grid;gap:10px}
-.tp-form-regioes.is-desligado{opacity:.4;pointer-events:none}
+/* "todo o Brasil" ligado: as siglas seguem legíveis, só deixam de ser botão */
+.tp-form-regioes.is-desligado{pointer-events:none}
+.tp-form-regioes.is-desligado :is(.tp-form-sigla span,.tp-form-regiao-nome){color:var(--muted);background:var(--panel-soft);border-style:dashed}
 .tp-form-regiao{display:grid;grid-template-columns:118px 1fr;gap:8px;align-items:start}
 .tp-form-regiao-nome{
-  min-height:36px;padding:0 10px;border:1px solid var(--line);border-left:4px solid var(--tp-regiao);
+  min-height:36px;padding:0 10px;border:1px solid var(--line-forte);display:flex;align-items:center;gap:8px;
   border-radius:10px;color:var(--text-2);background:transparent;
   font:inherit;font-size:.74rem;font-weight:850;text-align:left;cursor:pointer;
 }
+.tp-form-regiao-nome::before{content:"";flex:0 0 10px;height:10px;border-radius:3px;background:var(--tp-regiao)}
 .tp-form-regiao-nome:hover{color:var(--text);border-color:var(--tp-regiao)}
 .tp-form-siglas{display:flex;flex-wrap:wrap;gap:6px}
 .tp-form-sigla{position:relative;margin:0;cursor:pointer}
 .tp-form-sigla input{position:absolute;opacity:0;pointer-events:none}
 .tp-form-sigla span{
   display:grid;place-items:center;min-width:44px;min-height:36px;padding:0 6px;border-radius:10px;
-  border:1px solid var(--line);color:var(--text-2);background:var(--panel-3);
+  border:1px solid var(--line-forte);color:var(--text-2);background:var(--panel-2);
   font-size:.78rem;font-weight:900;letter-spacing:.03em;
 }
 .tp-form-sigla input:checked + span{color:var(--acento-tinta);background:var(--acento);border-color:var(--acento)}

@@ -83,7 +83,7 @@ export const vazio = (ic, texto) => el("p", { class: "aq-vazio" }, icone(ic), el
 /** Uma janela por cima do editor. Devolve { caixa, corpo, pe, fechar }. */
 export function janela(raiz, { titulo, sub, classe = "", aoFechar }) {
   const antes = document.activeElement, corpo = el("div", { class: "aq-janela-corpo" }), pe = el("footer", { class: "aq-janela-pe" }), fundo = el("div", { class: "aq-janela-fundo" });
-  const fechar = () => { fundo.remove(); document.removeEventListener("keydown", tecla, true); if (aoFechar) aoFechar(); if (antes && antes.focus) antes.focus(); }, tecla = (e) => { if (e.key === "Escape" && !document.querySelector(".ls-aviso-janela, .modal.show")) { e.stopPropagation(); fechar(); } };
+  const fechar = () => { fundo.remove(); document.removeEventListener("keydown", tecla, true); if (aoFechar) aoFechar(); if (antes && antes.focus) antes.focus(); }, tecla = (e) => { if (e.key === "Escape" && !document.querySelector(".ls-aviso-janela, .modal.show, .ls-busca.aberta")) { e.stopPropagation(); fechar(); } };
   const caixa = el("div", { class: "aq-janela " + classe, role: "dialog", "aria-modal": "true", "aria-label": titulo, tabindex: "-1" }, el("header", {}, el("div", {}, el("h3", { text: titulo }), sub ? el("p", { text: sub }) : null), botao({ icone: "bi-x-lg", titulo: "Fechar", classe: "aq-botao--icone", aoClicar: fechar })), corpo, pe);
   fundo.append(caixa); fundo.addEventListener("pointerdown", (e) => { if (e.target === fundo) fechar(); }); document.addEventListener("keydown", tecla, true); raiz.append(fundo); caixa.focus(); return { caixa, corpo, pe, fechar };
 }

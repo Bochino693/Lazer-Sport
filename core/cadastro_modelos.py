@@ -534,6 +534,13 @@ def ligar_objeto_3d(chave, brinquedo, ObjetoTresD):
     chave = _chave(chave)
     caminho = CADASTROS[chave]["objeto_3d"]
     lido = ler_glb_do_site(caminho)
+    # o desenho da IA dá lugar ao de verdade (as migrações antigas passam um modelo que ainda não tinha o campo)
+    da_ia = ObjetoTresD.objects.filter(brinquedo=brinquedo, feito_pela_ia=True).first() if hasattr(ObjetoTresD, "de_pessoa") else None
+    if da_ia is not None:
+        if da_ia.arquivo:
+            da_ia.arquivo.delete(save=False)
+        da_ia.de_pessoa()
+        da_ia.save()
     objeto, _criado = ObjetoTresD.objects.update_or_create(
         brinquedo=brinquedo,
         defaults={

@@ -127,7 +127,7 @@
     .combo-danger-btn:disabled {
         cursor: not-allowed;
         filter: grayscale(.35);
-        opacity: .55;
+
         transform: none;
     }
 
@@ -317,7 +317,6 @@
         border-radius: 999px;
         color: var(--text-2);
         background: rgba(var(--green-rgb),.86);
-        backdrop-filter: blur(8px);
         font-size: .72rem;
         font-weight: 850;
     }
@@ -360,7 +359,7 @@
 
     .combo-price {
         margin: 14px 0 16px;
-        color: var(--combo-warning);
+        color: var(--yellow-texto);
         font-size: 1.45rem;
         font-weight: 900;
         letter-spacing: -.02em;
@@ -433,7 +432,6 @@
         position: absolute;
         inset: 0;
         background: rgba(var(--sombra-rgb),.84);
-        backdrop-filter: blur(7px);
     }
 
     .combo-modal-dialog {

@@ -284,6 +284,166 @@ class NenhumaCorSoltaTests(SimpleTestCase):
         self.assertIn("var(--verniz-rgb)", corpo)
 
 
+def rgb(cor):
+    cor = cor.strip().lstrip("#")
+    if len(cor) == 3:
+        cor = "".join(c * 2 for c in cor)
+    return [int(cor[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+
+
+def linear(canal):
+    return canal / 12.92 if canal <= 0.04045 else ((canal + 0.055) / 1.055) ** 2.4
+
+
+def contraste(a, b):
+    """A razão de contraste da WCAG, de 1 (some) a 21."""
+    luz = []
+    for cor in (a, b):
+        r, g, z = (linear(c) for c in rgb(cor))
+        luz.append(0.2126 * r + 0.7152 * g + 0.0722 * z)
+    return (max(luz) + 0.05) / (min(luz) + 0.05)
+
+
+def claridade_e_croma(cor):
+    """OKLCH: quanto a cor é clara (0 a 1) e quanto ela é COR (0 é cinza)."""
+    r, g, b = (linear(c) for c in rgb(cor))
+    l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
+    m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
+    s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)
+    claro = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s
+    a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
+    b = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+    return claro, (a * a + b * b) ** 0.5
+
+
+class NitidezDosTemasTests(SimpleTestCase):
+    """"Parece que tem um estilo cobrindo tudo e impede as coisas de terem vida."
+
+    Não havia camada nenhuma por cima: o véu era a paleta do eclipse. Um
+    roxo médio acinzentado em tudo, a linha entre cartões quase da cor do
+    cartão, e acentos em pastel. Cada par passava em 4,5:1 e a tela,
+    inteira, parecia lavada. Aqui se mede o que o contraste de texto não vê:
+    se a superfície se separa do fundo, se a linha existe, se o fundo é cor
+    (e não cinza) e se o acento é aceso.
+
+    `ECLIPSE_LAVADO` é o tema que o dono reclamou, guardado como caso que
+    TEM de reprovar: regra que o aprova não mede nada.
+    """
+
+    ECLIPSE_LAVADO = {
+        "--bg-0": "#392D47", "--panel": "#4A3B5D", "--panel-2": "#544468",
+        "--line-soft": "#584A6B", "--line": "#6C5B82", "--text": "#FFFBFF",
+        "--acento": "#FFA556", "--green": "#7DE8A4", "--red": "#FF8E99",
+    }
+
+    @staticmethod
+    def defeitos(tokens, claro=False):
+        """O que deixa o tema lavado, em frases. Vazio = nítido."""
+        achados = []
+
+        def exige(rotulo, valor, minimo):
+            if valor < minimo:
+                achados.append(f"{rotulo}: {valor:.2f}, mínimo {minimo}")
+
+        exige("texto sobre o cartão", contraste(tokens["--text"], tokens["--panel"]), 12)
+        exige("cartão sobre o fundo", contraste(tokens["--panel"], tokens["--bg-0"]), 1.17)
+        exige("linha sobre o cartão", contraste(tokens["--line"], tokens["--panel"]), 1.7)
+        exige("linha leve sobre o cartão", contraste(tokens["--line-soft"], tokens["--panel"]), 1.3)
+        if claro:
+            return achados
+        escuro, cor = claridade_e_croma(tokens["--panel"])
+        if escuro > 0.34 and cor < 0.08:
+            achados.append(f"cartão lavado: claridade {escuro:.2f} com croma {cor:.3f}")
+        for familia, minimo in (("--acento", 0.15), ("--green", 0.15), ("--red", 0.15)):
+            exige(f"cor de {familia}", claridade_e_croma(tokens[familia])[1], minimo)
+        return achados
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.limpo = sem_comentarios(FOLHA.read_text(encoding="utf-8"))
+
+    def test_os_tres_temas_sao_nitidos(self):
+        for tema in TEMAS:
+            with self.subTest(tema=tema):
+                self.assertEqual(
+                    self.defeitos(tokens_do_tema(self.limpo, tema), claro=tema == "sol"), [],
+                )
+
+    def test_o_eclipse_antigo_reprova(self):
+        achados = " | ".join(self.defeitos(self.ECLIPSE_LAVADO))
+        for defeito in ("texto sobre o cartão", "linha sobre o cartão",
+                        "linha leve", "cartão lavado", "cor de --acento", "cor de --red"):
+            self.assertIn(defeito, achados)
+
+    def test_o_eclipse_nao_e_a_lua_clareada(self):
+        """Terceiro tema com identidade: violeta que se vê, e não outro preto."""
+        lua, eclipse = (claridade_e_croma(tokens_do_tema(self.limpo, t)["--panel"])
+                        for t in ("lua", "eclipse"))
+        self.assertGreater(eclipse[1], lua[1] * 1.4)
+
+    #: Tudo o que o painel usa como fundo de texto.
+    SUPERFICIES = ("--bg-0", "--bg-1", "--bg-2", "--panel", "--panel-2", "--panel-3",
+                   "--panel-soft", "--flutua", "--campo", "--sidebar")
+    #: Texto de apoio, exemplo de campo (`::placeholder` é `--muted`), dica,
+    #: data, contador, item desligado que ainda informa e cor que se lê.
+    SECUNDARIOS = ("--text-2", "--muted", "--muted-2") + tuple(
+        f"--{f}-texto" for f in FAMILIAS + ("magenta",))
+
+    def ilegiveis(self, tokens):
+        return [f"{tinta} em {fundo}: {contraste(tokens[tinta], tokens[fundo]):.2f}"
+                for tinta in self.SECUNDARIOS for fundo in self.SUPERFICIES
+                if contraste(tokens[tinta], tokens[fundo]) < 4.5]
+
+    def test_o_texto_de_apoio_se_le_em_qualquer_superficie(self):
+        """"Cores apagadas, o cinza não sobressai legal."
+
+        O par de sempre (`--muted` no cartão) passava; o que sumia era o
+        mesmo cinza noutro fundo: no campo, no menu, na linha marcada.
+        """
+        for tema in TEMAS:
+            with self.subTest(tema=tema):
+                self.assertEqual(self.ilegiveis(tokens_do_tema(self.limpo, tema)), [])
+
+    def test_o_cinza_do_navegador_reprovaria(self):
+        """O exemplo dentro do campo, sem cor própria, sai em rgb(117,117,117).
+
+        Era o caso de 69 dos 107 textos de exemplo do painel. A regra de
+        cima tem de reprovar esse cinza nos três temas, e não só no escuro.
+        """
+        for tema in TEMAS:
+            tokens = tokens_do_tema(self.limpo, tema) | {"--muted": "#757575"}
+            with self.subTest(tema=tema):
+                self.assertTrue([x for x in self.ilegiveis(tokens) if x.startswith("--muted em")])
+
+    def test_a_borda_do_que_se_toca_aparece(self):
+        """Campo e botão: 3:1 contra o fundo onde estão. É o que diz "toque aqui"."""
+        for tema in TEMAS:
+            tokens = tokens_do_tema(self.limpo, tema)
+            for fundo in ("--bg-0", "--panel", "--panel-2", "--panel-3", "--campo"):
+                with self.subTest(tema=tema, fundo=fundo):
+                    self.assertGreaterEqual(contraste(tokens["--line-forte"], tokens[fundo]), 3)
+            # o contorno do campo em foco
+            for borda in ("--acento-texto", "--acento-linha"):
+                with self.subTest(tema=tema, borda=borda):
+                    self.assertGreaterEqual(contraste(tokens[borda], tokens["--campo"]), 3)
+
+    def test_a_festa_e_igual_nos_tres_de_proposito(self):
+        """A cor do rótulo de cada área (Estatísticas) não muda de tema.
+
+        Ela é escrita nos três blocos, como qualquer cor, para nenhum tema
+        herdar em silêncio. Este teste é o outro lado: mexeu num, mexeu nos
+        três. O fundo do palco (`--palco-1`, `--palco-2`) pode variar.
+        """
+        def iguais(tema):
+            return {n: v for n, v in tokens_do_tema(self.limpo, tema).items()
+                    if n.startswith(("--festa-", "--palco-texto", "--palco-vidro",
+                                     "--palco-fio", "--bolinha-luz"))}
+        self.assertGreaterEqual(len(iguais("lua")), 27)
+        self.assertEqual(iguais("lua"), iguais("sol"))
+        self.assertEqual(iguais("lua"), iguais("eclipse"))
+
+
 class TemaAplicadoAntesDoPrimeiroPixelTests(SimpleTestCase):
 
     def base(self):

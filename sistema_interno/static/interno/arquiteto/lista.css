@@ -1,27 +1,132 @@
-/* A LISTA do Arquiteto 3D: o projeto novo no topo (a sala se desenha enquanto se digita) e a galeria. */
-.aql { display: grid; gap: 30px; }
-.aql-novo { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; gap: 12px 34px; padding: 30px 34px; border-radius: 26px; overflow: hidden; color: var(--text); background: radial-gradient(700px 420px at 88% 12%, rgba(var(--magenta-rgb), .2), transparent 70%), radial-gradient(620px 420px at 62% 100%, rgba(var(--acento-rgb), .22), transparent 70%), var(--panel); }
-.aql-form { display: grid; gap: 18px; } .aql-form-cabeca h1 { margin: 0; font-size: clamp(1.6rem, 2.6vw, 2.15rem); font-weight: 850; letter-spacing: -.025em; } .aql-form-cabeca p { margin: 4px 0 0; color: var(--text-2); }
-.aql-form label { display: grid; gap: 5px; min-width: 0; } .aql-form label > span:first-child { font-size: .78rem; color: var(--muted); font-weight: 650; }
-.aql-medidas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } .aql-numero { display: flex; align-items: baseline; gap: 4px; padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--panel-2); } .aql-numero:focus-within { border-color: var(--acento); } .aql-numero input { width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font-size: 1.75rem; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; outline: none; } .aql-numero small { color: var(--muted); }
-.aql-quem { display: grid; grid-template-columns: 1.2fr 1fr .8fr; gap: 12px; } .aql-quem input { width: 100%; padding: 11px 13px; border: 1.5px solid var(--line); border-radius: 13px; background: var(--panel-2); color: var(--text); outline: none; } .aql-quem input:focus { border-color: var(--acento); }
-.aql-criar { justify-self: start; display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 28px; border: 0; border-radius: 17px; background: linear-gradient(100deg, var(--acento), var(--magenta)); color: var(--tinta); font-weight: 800; font-size: 1.05rem; box-shadow: 0 14px 34px rgba(var(--magenta-rgb), .32); transition: transform .16s, box-shadow .16s; } .aql-criar:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 18px 40px rgba(var(--magenta-rgb), .42); } .aql-criar:disabled { opacity: .6; }
-.aql-previa svg { width: 100%; height: auto; max-height: 360px; display: block; } .aql-previa .piso { fill: rgba(var(--acento-rgb), .3); stroke: var(--acento); stroke-width: 2; } .aql-previa .p1 { fill: rgba(var(--magenta-rgb), .22); stroke: var(--magenta); stroke-width: 1.5; } .aql-previa .p2 { fill: rgba(var(--apoio-rgb), .2); stroke: var(--apoio); stroke-width: 1.5; } .aql-previa .g { fill: none; stroke: rgba(var(--acento-rgb), .32); } .aql-previa .porta { stroke: var(--green); stroke-width: 7; stroke-linecap: round; } .aql-previa text { fill: var(--text); font-size: 17px; font-weight: 750; text-anchor: middle; } .aql-previa .area { font-size: 27px; font-weight: 850; }
+/* A LISTA do Arquiteto 3D: o projeto novo no topo (a sala se desenha enquanto se
+   digita) e a galeria. Superfícies sólidas e cor onde importa: a capa, a situação
+   e a ação. O menu de três pontos é o do painel (interno_modern.css, seção 199). */
+.aql { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
 
-.aql-projetos > header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 16px; } .aql-projetos h2 { margin: 0; font-size: 1.3rem; font-weight: 800; } .aql-filtros { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; } .aql-filtros a { padding: 6px 13px; border-radius: 99px; color: var(--text-2); font-size: .82rem; font-weight: 650; text-decoration: none; border: 1px solid var(--line); } .aql-filtros a:hover { border-color: var(--line-forte); color: var(--text); } .aql-filtros a[aria-current] { background: var(--acento-fundo); border-color: var(--acento); color: var(--acento-claro); } .aql-filtros b { color: var(--muted); font-weight: 700; }
-.aql-busca { display: flex; align-items: center; gap: 8px; padding: 0 13px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); min-width: 230px; } .aql-busca:focus-within { border-color: var(--acento); } .aql-busca i { color: var(--muted); } .aql-busca input[type="search"] { flex: 1; min-width: 0; padding: 9px 0; border: 0; background: none; color: var(--text); outline: none; }
-.aql-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(262px, 23%)), 1fr)); gap: 26px 20px; }
-.aql-projeto { min-width: 0; } .aql-capa { position: relative; display: block; aspect-ratio: 16 / 10; border-radius: 20px; overflow: hidden; background: var(--panel); } .aql-capa img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s; } .aql-projeto:hover .aql-capa img { transform: scale(1.04); } .aql-sem-capa { display: grid; place-items: center; height: 100%; font-size: 2.6rem; color: var(--muted-2); }
-.aql-situacao, .aql-revisao { position: absolute; top: 11px; padding: 4px 10px; border-radius: 9px; font-size: .72rem; font-weight: 750; background: rgba(var(--panel-rgb), .93); color: var(--text-2); } .aql-situacao { left: 11px; } .aql-revisao { right: 11px; } .aql-situacao[data-situacao="aprovado"], .aql-situacao[data-situacao="pronto"] { color: var(--green-claro); } .aql-situacao[data-situacao="cliente"] { color: var(--apoio-texto); } .aql-situacao[data-situacao="producao"] { color: var(--acento-claro); }
-.aql-texto { padding: 11px 4px 0; } .aql-texto h3 { margin: 0; font-size: 1.02rem; font-weight: 780; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .aql-texto h3 a { color: var(--text); text-decoration: none; } .aql-texto p { margin: 2px 0 0; color: var(--text-2); font-size: .84rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .aql-texto .aql-dados { color: var(--muted); font-size: .78rem; } .aql-pe { display: flex; justify-content: space-between; align-items: center; color: var(--muted); } .aql-mais { width: 34px; height: 30px; border: 0; border-radius: 10px; background: none; color: var(--text-2); } .aql-mais:hover { background: var(--panel-2); color: var(--text); }
-.aql-vazio { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 46px 20px; margin: 0; border: 1.5px dashed var(--line); border-radius: 20px; color: var(--muted); } .aql-vazio i { font-size: 1.9rem; } .aql-antigos { margin: 22px 0 0; font-size: .85rem; }
-@media (max-width: 960px) { .aql-novo { grid-template-columns: 1fr; padding: 22px 18px; border-radius: 22px; } .aql-previa { order: -1; } .aql-previa svg { max-height: 220px; } .aql-quem { grid-template-columns: 1fr; } .aql-criar { justify-self: stretch; justify-content: center; } .aql-busca { flex: 1 1 100%; } }
+/* ---------------------------------------------------------------- projeto novo */
+.aql-novo {
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; gap: 12px 34px;
+  padding: 30px 34px; border: 1px solid var(--line); border-radius: 26px; overflow: hidden; color: var(--text);
+  background: radial-gradient(34rem 26rem at 100% 0, rgba(var(--magenta-rgb), .3), transparent 70%), radial-gradient(30rem 22rem at 58% 110%, rgba(var(--acento-rgb), .28), transparent 70%), var(--panel);
+}
+.aql-form { display: grid; gap: 18px; }
+.aql-form-cabeca h1 { margin: 0; font-size: clamp(1.7rem, 2.6vw, 2.25rem); font-weight: 850; letter-spacing: -.03em; line-height: 1.1; }
+.aql-form-cabeca p { margin: 6px 0 0; color: var(--text-2); }
+.aql-form label { display: grid; gap: 6px; min-width: 0; }
+.aql-form label > span:first-child { color: var(--text-2); font-size: .8rem; font-weight: 700; }
+.aql-medidas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.aql-numero { display: flex; align-items: baseline; gap: 4px; padding: 8px 14px; border: 1.5px solid var(--campo-borda, var(--line)); border-radius: 16px; background: var(--campo); transition: border-color .15s, box-shadow .15s; }
+.aql-numero input { width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font-size: 1.75rem; font-weight: 850; letter-spacing: -.02em; font-variant-numeric: tabular-nums; outline: none; }
+.aql-numero small { color: var(--acento-texto); font-weight: 800; }
+.aql-quem { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px 12px; min-height: 164px; }
+.aql-quem > .aqc, .aql-quem > .aqc > .aqc-lugar { display: contents; }
+.aql-quem :is(.aqc-selo, .aqc-novo) { grid-column: 1 / -1; }
+.aql-quem > label > input { width: 100%; min-height: 48px; padding: 11px 13px; border: 1.5px solid var(--campo-borda, var(--line)); border-radius: 14px; background: var(--campo); color: var(--text); outline: none; transition: border-color .15s, box-shadow .15s; }
+.aql-quem > label > input::placeholder { color: var(--muted); }
+.aql-numero:focus-within, .aql-quem > label > input:focus, .aql-busca:focus-within { border-color: var(--acento); box-shadow: 0 0 0 4px rgba(var(--acento-rgb), .24); }
+.aql-criar {
+  justify-self: start; display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 28px; border: 0; border-radius: 17px;
+  background: linear-gradient(100deg, var(--acento), var(--magenta)); color: var(--tinta); font-weight: 850; font-size: 1.05rem;
+  box-shadow: 0 12px 28px rgba(var(--magenta-rgb), .34); transition: transform .16s, box-shadow .16s;
+}
+.aql-criar:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 16px 34px rgba(var(--magenta-rgb), .44); }
+.aql-criar:active:not(:disabled) { transform: scale(.98); }
+.aql-criar:disabled { background: var(--panel-3); color: var(--text-2); box-shadow: none; }
+.aql-previa svg { display: block; width: 100%; height: auto; max-height: 360px; }
+.aql-previa .piso { fill: rgba(var(--acento-rgb), .46); stroke: var(--acento); stroke-width: 2.5; }
+.aql-previa .p1 { fill: rgba(var(--magenta-rgb), .36); stroke: var(--magenta); stroke-width: 2; }
+.aql-previa .p2 { fill: rgba(var(--apoio-rgb), .32); stroke: var(--apoio); stroke-width: 2; }
+.aql-previa .g { fill: none; stroke: rgba(var(--acento-rgb), .5); }
+.aql-previa .porta { stroke: var(--green); stroke-width: 8; stroke-linecap: round; }
+.aql-previa text { fill: var(--text); font-size: 17px; font-weight: 800; text-anchor: middle; }
+.aql-previa .area { font-size: 28px; font-weight: 900; }
+
+/* ---------------------------------------------------------------- título, filtros e busca */
+.aql-projetos > header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-bottom: 18px; }
+.aql-projetos h2 { margin: 0; font-size: 1.45rem; font-weight: 850; letter-spacing: -.02em; }
+.aql-filtros { flex: 1; display: flex; flex-wrap: wrap; gap: 8px; }
+.aql-filtros a {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 15px; border: 1px solid var(--line); border-radius: 99px;
+  background: var(--panel); color: var(--text); font-size: .86rem; font-weight: 700; text-decoration: none; white-space: nowrap;
+}
+.aql-filtros a:hover { border-color: var(--line-forte); background: var(--panel-2); }
+.aql-filtros b { min-width: 22px; padding: 1px 7px; border-radius: 99px; background: var(--panel-3); color: var(--text); font-size: .74rem; font-weight: 800; text-align: center; }
+.aql-filtros a[aria-current] { border-color: var(--acento); background: var(--acento); color: var(--acento-tinta); }
+.aql-filtros a[aria-current] b { background: var(--acento-tinta); color: var(--acento); }
+.aql-busca { display: flex; align-items: center; gap: 9px; min-width: 250px; min-height: 46px; padding: 0 14px; border: 1.5px solid var(--campo-borda, var(--line)); border-radius: 14px; background: var(--campo); transition: border-color .15s, box-shadow .15s; }
+.aql-busca i { color: var(--acento-texto); }
+.aql-busca input[type="search"] { flex: 1; min-width: 0; min-height: 0; padding: 9px 0; border: 0; background: none; box-shadow: none; color: var(--text); outline: none; }
+.aql-busca input[type="search"]::placeholder { color: var(--muted); }
+
+/* ---------------------------------------------------------------- a galeria */
+.aql-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(280px, 24%)), 1fr)); gap: 20px; }
+.aql-projeto { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: 22px; background: var(--panel); transition: border-color .18s, transform .18s, box-shadow .18s; }
+@media (hover: hover) { .aql-projeto:hover { border-color: var(--line-forte); transform: translateY(-3px); box-shadow: 0 16px 34px rgba(var(--sombra-rgb), calc(.36 * var(--sombra-forca))); } }
+/* menu aberto por cima do cartão do lado */
+.aql-projeto:has(.dropdown-menu.show) { z-index: 5; position: relative; transform: none; }
+.aql-capa { text-decoration: none; position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 21px 21px 0 0; background: var(--panel-3); }
+.aql-capa img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s; }
+.aql-projeto:hover .aql-capa img { transform: scale(1.04); }
+.aql-sem-capa {
+  display: grid; place-items: center; height: 100%; color: var(--text); font-size: 2.8rem;
+  background: radial-gradient(circle at 78% 12%, rgba(var(--magenta-rgb), .34), transparent 46%), radial-gradient(circle at 12% 100%, rgba(var(--apoio-rgb), .28), transparent 50%), var(--panel-3);
+}
+/* a situação: cor cheia, para se ler em cima de qualquer foto */
+.aql-situacao, .aql-revisao {
+  position: absolute; top: 12px; display: inline-flex; align-items: center; min-height: 28px; padding: 0 11px; border-radius: 99px;
+  background: var(--flutua); color: var(--text); font-size: .76rem; font-weight: 800; box-shadow: 0 4px 12px rgba(var(--sombra-rgb), calc(.5 * var(--sombra-forca)));
+}
+.aql-situacao { left: 12px; } .aql-revisao { right: 12px; }
+.aql-situacao[data-situacao="cliente"] { background: var(--apoio); color: var(--apoio-tinta); }
+.aql-situacao[data-situacao="aprovado"], .aql-situacao[data-situacao="pronto"] { background: var(--green); color: var(--green-tinta); }
+.aql-situacao[data-situacao="producao"] { background: var(--acento); color: var(--acento-tinta); }
+.aql-texto { display: flex; flex: 1; flex-direction: column; padding: 10px 10px 12px 16px; }
+.aql-topo { display: flex; align-items: center; gap: 6px; }
+/* a mesma peça na lista e em Projetos 3D (arquiteto_producao.html) */
+.aql-texto h3 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 1.08rem; font-weight: 800; letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
+.aql-texto > h3 { flex: none; }
+.aql-texto h3 a { color: var(--text); text-decoration: none; }
+.aql-texto p { margin: 0 6px 0 0; overflow: hidden; color: var(--text-2); font-size: .88rem; text-overflow: ellipsis; white-space: nowrap; }
+.aql-texto .aql-dados { margin-top: 3px; color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.aql-pe { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-height: 40px; margin: auto 6px 0 0; padding-top: 8px; color: var(--muted); }
+.aql-pe small { font-size: .78rem; font-variant-numeric: tabular-nums; }
+.aql-mais { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); color: var(--text); font-size: 1.15rem; transition: background .15s, border-color .15s; }
+.aql-mais:hover, .aql-mais[aria-expanded="true"] { border-color: var(--line-forte); background: var(--panel-3); }
+.aql-vazio { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0; padding: 46px 20px; border: 1.5px dashed var(--line-forte); border-radius: 22px; background: var(--panel-soft); color: var(--text-2); }
+.aql-vazio i { color: var(--acento-texto); font-size: 1.9rem; }
+
+/* o interruptor "Aparece no site": chave de verdade, com a cor dizendo o lado */
+.aql-no-site { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; margin: 0; padding: 0; border: 0; background: none; color: var(--text-2); font-size: .82rem; font-weight: 700; }
+.aql-no-site::before { content: ""; flex: none; width: 40px; height: 24px; border: 2px solid var(--line-forte); border-radius: 99px; background: radial-gradient(circle at 9px 50%, var(--text-2) 0 6px, transparent 6.6px) var(--campo); transition: background .18s, border-color .18s; }
+.aql-no-site[aria-checked="true"] { color: var(--green-texto); }
+.aql-no-site[aria-checked="true"]::before { border-color: var(--green); background: radial-gradient(circle at calc(100% - 9px) 50%, var(--green-tinta) 0 6px, transparent 6.6px) var(--green); }
+.aql-no-site:disabled { cursor: progress; } .aql-no-site:disabled::before { border-style: dashed; }
+
+/* ---------------------------------------------------------------- o programa de Windows */
+.aql-programa { display: flex; align-items: center; gap: 16px; margin: 28px 0 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: 22px; background: var(--panel); }
+.aql-programa > i { display: grid; flex: none; place-items: center; width: 54px; height: 54px; border-radius: 16px; background: var(--info); color: var(--acento-tinta); font-size: 1.6rem; }
+.aql-programa > div { flex: 1; min-width: 0; }
+.aql-programa strong { color: var(--text); font-size: 1.08rem; font-weight: 800; }
+.aql-programa p { margin: 3px 0 0; color: var(--text-2); font-size: .9rem; }
+.aql-programa a { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 0 20px; border-radius: 15px; background: var(--acento); color: var(--acento-tinta); font-weight: 800; text-decoration: none; white-space: nowrap; transition: transform .15s, box-shadow .15s; }
+.aql-programa a:hover { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(var(--acento-rgb), .32); }
+.aql-programa[hidden], .aql-programa a[hidden] { display: none; }
+.aql-antigos { margin: 16px 0 0; font-size: .92rem; } .aql-antigos a { display: inline-flex; align-items: center; min-height: 44px; color: var(--acento-texto); font-weight: 700; }
+
+@media (max-width: 960px) {
+  .aql-novo { grid-template-columns: 1fr; padding: 22px 18px; border-radius: 22px; }
+  .aql-previa { order: -1; } .aql-previa svg { max-height: 220px; }
+  .aql-criar { justify-self: stretch; justify-content: center; }
+  .aql-busca { flex: 1 1 100%; }
+}
+@media (max-width: 640px) {
+  .aql-quem { grid-template-columns: 1fr; min-height: 336px; }
+  .aql-filtros { flex: 1 1 100%; flex-wrap: nowrap; margin-inline: -12px; padding-inline: 12px; overflow-x: auto; scrollbar-width: none; }
+  .aql-filtros::-webkit-scrollbar { display: none; }
+  .aql-filtros a { flex: none; min-height: 44px; }
+  .aql-mais { width: 48px; height: 48px; }
+  .aql-no-site { min-height: 44px; }
+  .aql-programa { flex-wrap: wrap; padding: 16px; } .aql-programa a { flex: 1 1 100%; }
+}
 @media (max-width: 480px) { .aql-medidas { gap: 7px; } .aql-numero { padding: 7px 10px; } .aql-numero input { font-size: 1.35rem; } }
-
-/* o interruptor "Aparece no site" no cartão */
-.aql-no-site { display: inline-flex; align-items: center; gap: 8px; width: fit-content; min-height: 36px; margin: 6px 0 2px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--muted); font-weight: 650; font-size: .84rem; } .aql-no-site[aria-checked="true"] { border-color: rgba(var(--green-rgb), .5); background: rgba(var(--green-rgb), .14); color: var(--green); } .aql-no-site:disabled { opacity: .6; }
-
-/* o convite para baixar o programa de Windows e o atalho dos pedidos antigos */
-.aql-programa { display: flex; align-items: center; gap: 14px; margin: 26px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); } .aql-programa > i { font-size: 1.7rem; color: var(--acento); } .aql-programa > div { flex: 1; min-width: 0; } .aql-programa strong { font-size: 1rem; } .aql-programa p { margin: 2px 0 0; color: var(--muted); font-size: .9rem; } .aql-programa a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 1px solid var(--acento); border-radius: 99px; color: var(--text); font-weight: 700; text-decoration: none; white-space: nowrap; } .aql-programa a:hover { background: color-mix(in srgb, var(--acento) 18%, transparent); } .aql-programa[hidden] { display: none; }
-.aql-antigos { margin: 14px 0 0; font-size: .92rem; } .aql-antigos a { color: var(--muted); }
-@media (max-width: 640px) { .aql-programa { flex-wrap: wrap; } .aql-programa a { flex: 1 1 100%; justify-content: center; } }
+@media (prefers-reduced-motion: reduce) { .aql-projeto, .aql-capa img, .aql-criar, .aql-programa a { transition: none; } .aql-projeto:hover, .aql-projeto:hover .aql-capa img { transform: none; } }

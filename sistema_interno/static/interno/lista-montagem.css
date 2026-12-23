@@ -14,7 +14,7 @@
 .lm-filtros{
   display:grid;gap:12px;padding:14px 16px;min-width:0;
   border:1px solid var(--line);border-radius:var(--radius-lg);
-  background:linear-gradient(180deg,var(--acento-fundo),var(--panel) 70%);
+  background:var(--panel);
 }
 .lm-filtro{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;align-items:start;min-width:0}
 .lm-filtro-rotulo{
@@ -124,7 +124,7 @@
   background:var(--panel-2);color:var(--text);cursor:pointer;
 }
 .lm-seta:hover:not(:disabled){border-color:var(--acento-linha);background:var(--acento-fundo)}
-.lm-seta:disabled{opacity:.35;cursor:default}
+.lm-seta:disabled{color:var(--muted);cursor:default}
 
 /* ---------------- as regras ---------------- */
 .lm-regras details{padding:4px 16px}

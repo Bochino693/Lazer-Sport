@@ -30,6 +30,7 @@
 @media (max-width: 760px) {
   .cli-topo { inset: 12px 12px auto; } .cli-marca { gap: 11px; } .cli-marca img { width: 66px; } .cli-marca p { font-size: .82rem; } .cli-falar { width: 46px; padding: 0; justify-content: center; } .cli-falar span { display: none; } .cli-falar i { font-size: 1.25rem; }
   .cli-pe { bottom: max(12px, env(safe-area-inset-bottom)); width: calc(100% - 20px); } .cli-acoes { width: 100%; } .cli .cli-grande { flex: 1; padding: 0 8px; font-size: .95rem; } .cli-barra { width: 100%; justify-content: space-between; } .cli-barra .aq-botao { padding-inline: 9px; } .cli-barra .cli-um i { display: none; } .cli-barra :is(.cli-fotos, .aq-botao--medidas) span { display: none; }
-  .cli-quem { left: 10px; right: 10px; bottom: calc(76px + max(12px, env(safe-area-inset-bottom))); max-width: none; padding: 12px 16px; } .cli-perto .cli-acoes { display: none; } .cli-quem strong { font-size: 1.12rem; }
+  .aq-mapa { bottom: calc(140px + env(safe-area-inset-bottom)); } /* um respiro acima de "Andar por dentro" */
+  .cli-quem { left: 10px; right: 10px; bottom: calc(76px + max(12px, env(safe-area-inset-bottom))); max-width: none; padding: 12px 16px; } .cli-perto .cli-acoes { display: none; } .cli-perto:not(.aq-no-cinema) .aq-mapa { top: calc(76px + env(safe-area-inset-top)); bottom: auto; right: 10px; } .cli-quem strong { font-size: 1.12rem; }
   .cli-volta { width: 40px; height: 40px; margin-top: 2px; } .cli-ficha { left: 10px; right: 10px; top: auto; bottom: calc(76px + max(12px, env(safe-area-inset-bottom))); width: auto; max-height: 62%; } .cli-lendo .cli-acoes { display: none; } .cli-barra .cli-sobre span { display: none; }
 }

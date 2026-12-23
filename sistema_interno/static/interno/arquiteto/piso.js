@@ -7,7 +7,8 @@
    Medidas em metro, na planta da sala (x para a direita, z para a frente).
    ====================================================================== */
 import { criarChao } from "./passeio.js";
-import { claridade, guardar, mistura, pincel, sorte, texturaDe, tintasDe, celular } from "./murais.js";
+import { claridade, guardar, mistura, pincel, sorte, texturaDe, tintasDe } from "./murais.js";
+import { folego } from "./folego.js";
 
 const PI = Math.PI, VOLTA = PI * 2;
 export const DESENHOS_DO_PISO = { liso: "Liso", ondas: "Contorno dos brinquedos", circulos: "Círculos", curvas: "Ondas grandes", caminho: "Ruazinha", bolas: "Bolas", terrazzo: "Granilite", xadrez: "Xadrez", hexagonos: "Colmeia" };
@@ -73,7 +74,7 @@ export function desenharPiso(T, { contorno, piso, manchas, tema, livre }) {
   const k = JSON.stringify(["piso", f3([x0, z0, L, C]), piso, tema, piso.desenho === "liso" ? 0 : manchas.map((m) => f3([m.x, m.z, m.w, m.d, m.r])), vaos.vaos.map((q) => f3([q.x, q.z, q.r])), vaos.ruas.length]);
   return { textura: guardar(k, () => texturaDe(T, pintar()), 34), x0, z0, L, C };
   function pintar() {
-    const r = sorte(11), p = pincel(L, C, celular() ? 2048 : 4096, r, 150), { g } = p, t = tintasDe(tema); g.translate(-x0, -z0); g.fillStyle = piso.cor; g.fillRect(x0, z0, L, C);
+    const r = sorte(11), p = pincel(L, C, folego.piso, r, 150), { g } = p, t = tintasDe(tema); g.translate(-x0, -z0); g.fillStyle = piso.cor; g.fillRect(x0, z0, L, C);
     /** O contorno redondo de cada brinquedo com uma onda larga: o desenho de piso da casa. `fio` > 0: só a linha. */
     const contornar = (cor, mais, fio = 0) => { for (const m of manchas) { const pts = [], f = m.folga + mais, n = 56, fase = (m.x + m.z) * 1.7, s = Math.sin((m.r * PI) / 180), q = Math.cos((m.r * PI) / 180); for (let i = 0; i < n; i++) { const a = (i / n) * VOLTA, ca = Math.cos(a), sa = Math.sin(a), e = 0.42, o = 1 + 0.06 * Math.sin(a * 3 + fase) + 0.035 * Math.sin(a * 5 + fase * 2), ux = Math.sign(ca) * Math.abs(ca) ** e * (m.w / 2 + f) * o, uz = Math.sign(sa) * Math.abs(sa) ** e * (m.d / 2 + f) * o; pts.push([m.x + ux * q + uz * s, m.z - ux * s + uz * q]); } g.beginPath(); pts.forEach((a, i) => { const b = pts[(i + 1) % n], w = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (i) g.quadraticCurveTo(a[0], a[1], w[0], w[1]); else g.moveTo(w[0], w[1]); }); const a = pts[0], b = pts[1]; g.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); if (fio) { g.strokeStyle = cor; g.lineWidth = fio; g.stroke(); } else { g.fillStyle = cor; g.fill(); } } };
     DESENHO[piso.desenho in DESENHO ? piso.desenho : "liso"](p, { ...t, cor: piso.cor, cor2: piso.cor2, r, x0, z0, L, C, livre: vaos, contorno: contornar, manso: (c, f = 0.16) => mistura(c, piso.cor, f) });

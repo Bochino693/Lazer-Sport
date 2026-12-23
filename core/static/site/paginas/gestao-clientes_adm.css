@@ -557,8 +557,6 @@
     justify-content: center;
     padding: 20px;
     background: rgba(var(--sombra-rgb),.78);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
   }
 
   .client-modal.is-open {
@@ -777,6 +775,7 @@
   }
 
   .client-field input[type="text"],
+  .client-field input:not([type]),
   .client-field input[type="url"],
   .client-field input[type="email"],
   .client-field select {
@@ -868,7 +867,7 @@
   }
 
   .client-cep-search:disabled {
-    opacity: .52;
+
     cursor: wait;
   }
 
@@ -932,7 +931,7 @@
   }
 
   .client-address-panel.is-manual .client-cep-row {
-    opacity: .55;
+    color: var(--muted);
   }
 
   .client-logo-upload {
@@ -1100,7 +1099,6 @@
     gap: 9px;
     border-top: 1px solid var(--line);
     background: var(--bg-2);
-    box-shadow: 0 -12px 30px rgba(var(--sombra-rgb),.22);
   }
 
   .client-modal-scroll-note {
@@ -1255,7 +1253,7 @@
     background: var(--panel-3);
     color: var(--muted);
     cursor: not-allowed;
-    opacity: .72;
+
   }
 
   body.client-modal-open {

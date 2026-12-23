@@ -63,7 +63,7 @@ from core.models import (
 )
 
 from .avisos import contar_juntos
-from .busca_local import montar_indice
+from .busca_local import montar_indice, sem_acento
 from . import clientes as svc_clientes
 from . import edicao_orcamento
 from . import etapas_padrao
@@ -2933,8 +2933,8 @@ class BuscaClientesOrcamentoView(OrcamentoInternoRequiredMixin, View):
         if termo:
             clientes = svc_clientes.buscar(clientes, termo).annotate(
                 _prioridade=Case(
-                    When(nome_cliente__iexact=termo, then=Value(0)),
-                    When(nome_cliente__istartswith=termo, then=Value(1)),
+                    When(nome_cliente__sem_acento=sem_acento(termo), then=Value(0)),
+                    When(nome_cliente__sem_acento__startswith=sem_acento(termo), then=Value(1)),
                     default=Value(2),
                     output_field=IntegerField(),
                 )

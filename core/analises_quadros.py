@@ -241,7 +241,7 @@ def calor(consulta, campo, agregado, jan, unidade):
 
 
 def dispersao(pontos, eixo_x, eixo_y, tipo, nome_plural):
-    """pontos: [(id, nome, x, y)]. Separa quem é visto e pedido, só visto, e pouco visto mas pedido."""
+    """pontos: [(id, nome, x, y, foto)]. Separa quem é visto e pedido, só visto, e pouco visto mas pedido."""
     pontos = [p for p in pontos if p[2] or p[3]]
     if len(pontos) < 4:
         return None
@@ -250,7 +250,7 @@ def dispersao(pontos, eixo_x, eixo_y, tipo, nome_plural):
     com_procura = [p[3] for p in pontos if p[3]]
     meio_y = median(com_procura) if com_procura else 1
     itens, sem_pedido = [], []
-    for pk, nome, x, y in pontos:
+    for pk, nome, x, y, foto in pontos:
         if x >= meio_x and not y:
             grupo = "vitrine"
             sem_pedido.append((x, nome))
@@ -260,7 +260,7 @@ def dispersao(pontos, eixo_x, eixo_y, tipo, nome_plural):
             grupo = "joia"
         else:
             grupo = "comum"
-        itens.append({"id": pk, "nome": nome, "x": x, "y": y, "grupo": grupo})
+        itens.append({"id": pk, "nome": nome, "x": x, "y": y, "grupo": grupo, "foto": foto})
     leitura = ""
     if sum(p[2] for p in pontos) >= MINIMO * 4:
         joias = [i["nome"] for i in itens if i["grupo"] == "joia"]
@@ -489,7 +489,7 @@ def _visto_e_pedido(conta, alvo, tipo_item, campo_orcamento, nomes, nome_plural)
     orcamentos = conta.orcamentos_por_item(campo_orcamento) if campo_orcamento else {}
     achados = nomes(set(visitas) | set(pedidos) | set(orcamentos))
     # o que saiu do catálogo não tem nome (nem ficha): fica fora do desenho
-    pontos = [(pk, nome, visitas.get(pk, 0), pedidos.get(pk, 0) + orcamentos.get(pk, 0)) for pk, nome in achados.items()]
+    pontos = [(pk, item["nome"], visitas.get(pk, 0), pedidos.get(pk, 0) + orcamentos.get(pk, 0), item["foto"]) for pk, item in achados.items()]
     return dispersao(pontos, "Visitas", "Pedidos e orçamentos" if campo_orcamento else "Pedidos pagos", alvo, nome_plural)
 
 
@@ -513,7 +513,7 @@ def _quadros_produto(alvo, tipo_item, campo_orcamento, modelo, campo_nome, nome_
         if campo_orcamento:
             lista.append(("funil_orcamento", "Do orçamento ao pagamento", "as propostas do período que têm o item", lambda: _funil_do_orcamento_do_item(conta, campo_orcamento)))
         lista += [
-            ("visto_pedido", "Quem é visto e quem é pedido", "cada ponto é um item; toque para abrir a ficha", lambda: _visto_e_pedido(conta, alvo, tipo_item, campo_orcamento, _nomes(modelo(), campo_nome), nome_plural)),
+            ("visto_pedido", "Quem é visto e quem é pedido", "cada ponto é um item; toque para abrir a ficha", lambda: _visto_e_pedido(conta, alvo, tipo_item, campo_orcamento, _nomes(modelo(), campo_nome, alvo), nome_plural)),
             ("calor", "Quando as pessoas olham", "média de visitas em cada hora da semana", lambda: _calor_das_visitas(conta, alvo)),
         ]
         if alvo == "brinquedo":

@@ -24,6 +24,7 @@ from .views_painel import painel_ao_vivo
 from .views_orcamento import orcamento_publico
 from .views_ordem_servico import ordem_servico_publica
 from .views_assinatura import assinar_documento, documento_assinado
+from sistema_interno.views_arquiteto_opcoes import GosteiView, OpcaoEm3DView, OpcaoFotoView, OpcoesImagemView, OpcoesView
 from sistema_interno.views_arquiteto_publico import PasseioImagemView, PasseioView, Projeto3DCapaView, Projeto3DView
 from .views_codigo_orcamento import (
     AssinarContratoDoPedidoView,
@@ -551,6 +552,12 @@ urlpatterns = [
     # O passeio do cliente pelo projeto da fábrica, em 3D (LEIA-ME-V10, seção 192)
     path("passeio/<uuid:codigo>/", PasseioView.as_view(), name="passeio_publico"),
     path("passeio/<uuid:codigo>/imagem/<int:pk>/", PasseioImagemView.as_view(), name="passeio_imagem"),
+    # As opções guardadas para o cliente escolher, lado a lado (LEIA-ME-V10, seção 201)
+    path("opcoes/<uuid:codigo>/", OpcoesView.as_view(), name="opcoes_publico"),
+    path("opcoes/<uuid:codigo>/gostei/", GosteiView.as_view(), name="opcoes_gostei"),
+    path("opcoes/<uuid:codigo>/<int:pk>/3d/", OpcaoEm3DView.as_view(), name="opcoes_3d"),
+    path("opcoes/<uuid:codigo>/foto/<int:pk>/", OpcaoFotoView.as_view(), name="opcoes_foto"),
+    path("opcoes/<uuid:codigo>/imagem/<int:pk>/", OpcoesImagemView.as_view(), name="opcoes_imagem"),
 
     # O ÍCONE DA ABA, ANTES DO CURINGA.
     #

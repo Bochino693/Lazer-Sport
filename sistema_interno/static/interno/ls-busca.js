@@ -23,6 +23,19 @@
    poucas opções do servidor. Nesse modo o componente espera 220 ms entre
    teclas, ignora resposta antiga e nunca precisa receber a tabela inteira.
 
+   OPCIONAIS (seção 202):
+     * `jaFiltrado: true`: quem responde já filtrou. Tudo o que vier aparece,
+       mesmo quando o que casou (a cidade, o e-mail) não está na linha;
+     * `jaTenho(termo)`: devolve a lista na hora, já filtrada e em ordem,
+       ou null para seguir pelo caminho de sempre;
+     * `completar: true`: a primeira linha já fica marcada (é ela que o
+       Enter escolhe) e sair do campo com o nome exato de uma opção a
+       escolhe. `apelido` na opção ("SP") vale como nome;
+     * `livre: {rotulo: function (texto, igual) {}, aoUsar: function (texto,
+       pediu) {}}`: o texto que não é de ninguém da lista também vale. Sair
+       do campo o guarda; a linha com `rotulo` o usa de propósito (`pediu`).
+       Rótulo vazio não mostra a linha. `texto()` lê o que está valendo.
+
    COMO USAR:
 
      var campo = LSBusca.criar({
@@ -44,6 +57,7 @@
 
   var LIMITE_VISIVEL = 60;   /* rolar mais que isso ninguém rola */
   var sequencia = 0;
+  var abertaAgora = null;    /* só uma lista aberta por vez na tela */
 
   function semAcento(texto) {
     return String(texto || "")
@@ -59,6 +73,10 @@
     var opcoes = (config.opcoes || []).slice();
     var id = "ls-busca-" + (++sequencia);
     var escolhida = null;
+    var livre = config.livre || null;
+    var textoLivre = "";       /* o que vale quando ninguém da lista foi escolhido */
+    var pediuLivre = false;    /* a pessoa tocou em "Usar ... sem cadastro" */
+    var esperando = false;     /* o servidor ainda não respondeu a última tecla */
 
     /* ---------------------------------------------------------- HTML */
     var raiz = document.createElement("div");
@@ -141,6 +159,8 @@
       item.type = "button";
       item.className = "ls-busca-item";
       item.setAttribute("role", "option");
+      item.setAttribute("aria-selected", "false");
+      item.id = id + "-" + indice;
       item.dataset.valor = String(opcao.valor);
       item.dataset.indice = String(indice);
 
@@ -179,15 +199,38 @@
       return escapar(texto).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
 
-    function desenhar(filtro) {
+    /* A linha que aceita o que foi digitado, no fim da lista. */
+    function linhaLivre(texto, indice, igual) {
+      var rotulo = livre && texto ? livre.rotulo(texto, igual) : "";
+      if (!rotulo) return;
+      var item = document.createElement("button");
+      item.type = "button";
+      item.className = "ls-busca-item ls-busca-livre";
+      item.setAttribute("role", "option");
+      item.setAttribute("aria-selected", "false");
+      item.id = id + "-" + indice;
+      item.dataset.livre = "1";
+      var icone = document.createElement("i");
+      icone.className = "bi bi-pencil";
+      icone.setAttribute("aria-hidden", "true");
+      var nome = document.createElement("span");
+      nome.className = "ls-busca-item-nome";
+      nome.textContent = rotulo;
+      item.appendChild(icone);
+      item.appendChild(nome);
+      lista.appendChild(item);
+    }
+
+    function desenhar(filtro, jaFiltrado) {
       lista.innerHTML = "";
+      desmarcar();
 
       var termo = semAcento(filtro);
       var achados = [];
 
       for (var i = 0; i < opcoes.length; i++) {
         var opcao = opcoes[i];
-        if (!termo || (opcao._busca || semAcento(
+        if (!termo || (jaFiltrado && !opcao._guardada) || (opcao._busca || semAcento(
           opcao.rotulo + " " + (opcao.detalhe || "")
         )).indexOf(termo) >= 0) {
           achados.push(opcao);
@@ -200,7 +243,7 @@
         vazio.className = "ls-busca-vazio";
         vazio.textContent = filtro
           ? 'Nada encontrado para "' + filtro + '".'
-          : "Nenhuma opção disponível.";
+          : (config.semOpcoes || "Nenhuma opção disponível.");
         lista.appendChild(vazio);
       } else {
         var grupoAtual = null;
@@ -215,6 +258,8 @@
           lista.appendChild(linha(opcao, indice));
         });
       }
+      linhaLivre(String(filtro || "").trim(), achados.length, !!igualA(filtro));
+      if (config.completar && termo) marcar(1);
 
       if (rodape) {
         var rotulo = config.criar.rotulo || "Cadastrar";
@@ -233,23 +278,47 @@
       aviso.className = "ls-busca-vazio";
       aviso.textContent = texto;
       lista.appendChild(aviso);
+      desmarcar();
+      linhaLivre(digitado(), 0, false);
+    }
+
+    /* As opções novas entram sem mexer no que está sendo digitado: antes, a
+       resposta do servidor apagava o texto do campo no meio da palavra. */
+    function receber(novas) {
+      var anterior = escolhida;
+      opcoes = indexar((novas || []).slice());
+      if (anterior && !acharOpcao(anterior.valor)) {
+        opcoes.unshift(indexar([Object.assign({}, anterior, { _guardada: true })])[0]);
+      }
+      escolhida = anterior ? acharOpcao(anterior.valor) : null;
     }
 
     function carregarRemoto(filtro, imediato) {
+      var termo = String(filtro || "").trim();
+      if (timerBusca) janela.clearTimeout(timerBusca);
+      esperando = false;
+
+      var prontas = typeof config.jaTenho === "function" ? config.jaTenho(termo) : null;
+      if (prontas) {
+        geracaoBusca += 1;
+        receber(prontas);
+        desenhar(termo, true);
+        return;
+      }
       if (typeof config.carregar !== "function") {
         desenhar(filtro);
         return;
       }
 
-      var termo = String(filtro || "").trim();
       var minimo = Number(config.minimoBusca || 0);
       if (termo && termo.length < minimo) {
+        geracaoBusca += 1;
         mensagemBusca("Digite mais " + (minimo - termo.length) + " caractere(s).");
         return;
       }
 
-      if (timerBusca) janela.clearTimeout(timerBusca);
       var geracao = ++geracaoBusca;
+      esperando = true;
 
       function executar() {
         mensagemBusca("Buscando itens…");
@@ -257,20 +326,20 @@
           .then(function (novas) {
             if (geracao !== geracaoBusca) return;
 
-            var anterior = escolhida;
-            opcoes = indexar((novas || []).slice());
-            if (anterior && !acharOpcao(anterior.valor)) {
-              indexar([anterior]);
-              opcoes.unshift(anterior);
-            }
-            escolher(guardado.value, false);
+            esperando = false;
+            receber(novas);
             if (!painel.hidden) {
-              desenhar(termo);
+              desenhar(termo, config.jaFiltrado);
               posicionar();
+            } else if (config.completar && textoLivre && !pediuLivre) {
+              /* Saiu do campo antes da resposta: o nome exato ainda liga. */
+              var igual = igualA(textoLivre);
+              if (igual) escolher(igual.valor);
             }
           })
           .catch(function () {
             if (geracao !== geracaoBusca) return;
+            esperando = false;
             mensagemBusca("Não consegui buscar agora. Tente novamente.");
           });
       }
@@ -293,11 +362,20 @@
        campo por coordenada. Fechado, volta para dentro do componente,
        para não sobrar nó solto quando a linha do orçamento é removida.
     */
+    /* Até onde a tela vai de verdade: com o teclado do celular aberto, a
+       janela continua do mesmo tamanho e a lista ficaria atrás dele. */
+    function fimDaTela() {
+      var vista = janela.visualViewport;
+      return vista && vista.scale < 1.02
+        ? Math.min(janela.innerHeight, vista.offsetTop + vista.height)
+        : janela.innerHeight;
+    }
+
     function posicionar() {
       var caixa = campo.getBoundingClientRect();
       var folga = 6;
-      var espacoAbaixo = janela.innerHeight - caixa.bottom - folga;
-      var espacoAcima = caixa.top - folga;
+      var espacoAbaixo = fimDaTela() - caixa.bottom - folga * 2;
+      var espacoAcima = caixa.top - folga * 2;
       var altura = Math.min(420, janela.innerHeight * 0.58);
 
       /* O painel acompanha o campo, mas nunca fica mais estreito que o
@@ -332,15 +410,15 @@
     }
 
     function abrir() {
-      if (!painel.hidden) return;
+      if (!painel.hidden || entrada.disabled) return;
 
-      document.body.appendChild(painel);
+      if (abertaAgora) abertaAgora();
+      abertaAgora = sair;
+      (document.fullscreenElement || document.body).appendChild(painel);
       painel.hidden = false;
       raiz.classList.add("aberta");
       entrada.setAttribute("aria-expanded", "true");
-      var filtro = entrada.value === rotuloEscolhido() ? "" : entrada.value;
-      if (typeof config.carregar === "function") carregarRemoto(filtro, true);
-      else desenhar(filtro);
+      carregarRemoto(digitado(), true);
       posicionar();
 
       /* `true` no terceiro argumento: a rolagem que interessa é a do
@@ -348,6 +426,7 @@
          sem a fase de captura. */
       janela.addEventListener("scroll", posicionar, true);
       janela.addEventListener("resize", posicionar);
+      if (janela.visualViewport) janela.visualViewport.addEventListener("resize", posicionar);
     }
 
     function fechar(restaurar) {
@@ -356,10 +435,12 @@
       painel.hidden = true;
       raiz.classList.remove("aberta");
       entrada.setAttribute("aria-expanded", "false");
-      marcado = -1;
+      desmarcar();
+      if (abertaAgora === sair) abertaAgora = null;
 
       janela.removeEventListener("scroll", posicionar, true);
       janela.removeEventListener("resize", posicionar);
+      if (janela.visualViewport) janela.visualViewport.removeEventListener("resize", posicionar);
       painel.removeAttribute("style");
       raiz.appendChild(painel);
 
@@ -369,13 +450,50 @@
     }
 
     function rotuloEscolhido() {
-      return escolhida ? escolhida.rotulo : "";
+      return escolhida ? escolhida.rotulo : textoLivre;
+    }
+
+    /* O que foi digitado e ainda não virou escolha. */
+    function digitado() {
+      return entrada.value === rotuloEscolhido() ? "" : entrada.value.trim();
+    }
+
+    /* A opção com esse nome (ou apelido), quando é uma só: dois clientes com
+       o mesmo nome não se escolhem sozinhos. */
+    function igualA(texto) {
+      var alvo = semAcento(texto);
+      if (!alvo) return null;
+      var iguais = opcoes.filter(function (opcao) {
+        return semAcento(opcao.rotulo) === alvo || (opcao.apelido && semAcento(opcao.apelido) === alvo);
+      });
+      return iguais.length === 1 ? iguais[0] : null;
+    }
+
+    /* Sair do campo (outro campo, Tab, toque fora). O que se digitou vira a
+       escolha de mesmo nome ou, no campo livre, o próprio texto. */
+    function sair() {
+      if (painel.hidden) return;
+      if ((livre || config.completar) && entrada.value.trim() !== rotuloEscolhido()) {
+        var texto = entrada.value.trim();
+        var igual = config.completar && !esperando ? igualA(texto) : null;
+        if (!igual && !livre && texto) {
+          /* "rio grande do s": sobrou um só, é ele */
+          var restam = opcoes.filter(function (opcao) { return !opcao._guardada; });
+          if (restam.length === 1) igual = restam[0];
+        }
+        if (igual) escolher(igual.valor);
+        else if (!texto) escolher("");
+        else if (livre) usarLivre(texto, false);
+      }
+      fechar();
     }
 
     /* --------------------------------------------------- seleção */
     function escolher(valor, avisar) {
       var opcao = acharOpcao(valor);
       escolhida = opcao;
+      textoLivre = "";
+      pediuLivre = false;
       guardado.value = opcao ? String(opcao.valor) : "";
       entrada.value = opcao ? opcao.rotulo : "";
       limpar.hidden = !opcao;
@@ -386,31 +504,70 @@
       }
     }
 
+    function usarLivre(texto, pediu, avisar) {
+      escolhida = null;
+      guardado.value = "";
+      textoLivre = String(texto || "").trim();
+      pediuLivre = !!pediu;
+      entrada.value = textoLivre;
+      limpar.hidden = !textoLivre;
+      raiz.classList.remove("preenchida");
+      if (avisar !== false && livre && typeof livre.aoUsar === "function") {
+        livre.aoUsar(textoLivre, pediuLivre);
+      }
+    }
+
+    function usar(item) {
+      if (item.dataset.livre) usarLivre(entrada.value, true);
+      else escolher(item.dataset.valor);
+      fechar();
+    }
+
     var marcado = -1;
+
+    function desmarcar() {
+      marcado = -1;
+      entrada.removeAttribute("aria-activedescendant");
+    }
 
     function marcar(passo) {
       var itens = lista.querySelectorAll(".ls-busca-item");
       if (!itens.length) return;
 
-      marcado += passo;
+      marcado = marcado < 0 && passo < 0 ? itens.length - 1 : marcado + passo;
       if (marcado < 0) marcado = itens.length - 1;
       if (marcado >= itens.length) marcado = 0;
 
       itens.forEach(function (item, indice) {
         item.classList.toggle("marcado", indice === marcado);
       });
-      itens[marcado].scrollIntoView({ block: "nearest" });
+      entrada.setAttribute("aria-activedescendant", itens[marcado].id);
+      /* só a lista rola: `scrollIntoView` levaria a página junto */
+      var alvo = itens[marcado];
+      if (alvo.offsetTop < painel.scrollTop) painel.scrollTop = alvo.offsetTop - 40;
+      else if (alvo.offsetTop + alvo.offsetHeight > painel.scrollTop + painel.clientHeight) {
+        painel.scrollTop = alvo.offsetTop + alvo.offsetHeight - painel.clientHeight + 8;
+      }
     }
 
     /* --------------------------------------------------- eventos */
-    entrada.addEventListener("focus", abrir);
-    entrada.addEventListener("click", abrir);
+    /* Campo que completa e já tem valor: ao entrar, o texto fica selecionado e
+       digitar troca o que estava lá (senão "sao" virava "São Paulosao"). O
+       primeiro toque também seleciona; o segundo põe o cursor onde a pessoa quer. */
+    var entrou = false;
+    entrada.addEventListener("focus", function () {
+      abrir();
+      if (config.completar && entrada.value) { entrou = true; entrada.select(); }
+    });
+    entrada.addEventListener("click", function () {
+      abrir();
+      if (entrou && entrada.selectionStart === entrada.selectionEnd) entrada.select();
+      entrou = false;
+    });
 
     entrada.addEventListener("input", function () {
       if (painel.hidden) abrir();
-      marcado = -1;
-      if (typeof config.carregar === "function") carregarRemoto(entrada.value, false);
-      else desenhar(entrada.value);
+      carregarRemoto(entrada.value, false);
     });
 
     entrada.addEventListener("keydown", function (evento) {
@@ -427,12 +584,24 @@
       }
       if (evento.key === "Enter") {
         var itens = lista.querySelectorAll(".ls-busca-item");
-        if (!painel.hidden && itens.length) {
+        if (painel.hidden) return;
+        if (config.completar && marcado < 0) {
+          /* nada marcado: o Enter confirma o que está escrito, não a
+             primeira sugestão que apareceu sozinha */
           evento.preventDefault();
-          var alvo = itens[marcado >= 0 ? marcado : 0];
-          escolher(alvo.dataset.valor);
-          fechar();
+          sair();
+        } else if (itens.length) {
+          evento.preventDefault();
+          usar(itens[marcado >= 0 ? marcado : 0]);
         }
+        return;
+      }
+      if (evento.key === "Tab" && !painel.hidden) {
+        /* Na lista fechada (os estados), o Tab leva a linha marcada; no
+           campo livre ele guarda o que está escrito. */
+        var marcada = lista.querySelector(".ls-busca-item.marcado");
+        if (config.completar && !livre && marcada && digitado()) usar(marcada);
+        else sair();
         return;
       }
       if (evento.key === "Escape") {
@@ -446,22 +615,24 @@
     lista.addEventListener("click", function (evento) {
       var item = evento.target.closest(".ls-busca-item");
       if (!item) return;
-      escolher(item.dataset.valor);
-      fechar();
+      usar(item);
     });
 
     limpar.addEventListener("click", function () {
+      var estavaAberta = !painel.hidden;
       escolher("");
       entrada.focus();
-      desenhar("");
+      if (estavaAberta) carregarRemoto("", true);
+      else abrir();
     });
 
     if (rodape) {
       rodape.addEventListener("click", function () {
-        var digitado = entrada.value === rotuloEscolhido() ? "" : entrada.value;
+        var novo = digitado();
+        if (livre && novo) usarLivre(novo, true);
         fechar();
         if (typeof config.criar.aoClicar === "function") {
-          config.criar.aoClicar(digitado.trim());
+          config.criar.aoClicar(novo || (livre ? textoLivre : ""));
         }
       });
     }
@@ -472,7 +643,7 @@
          numa opção contaria como "clique fora" e fecharia antes da
          escolha ser registrada. */
       if (painel.contains(evento.target)) return;
-      fechar();
+      sair();
     });
 
     /* --------------------------------------------------- índice */
@@ -493,10 +664,14 @@
       valor: function () { return guardado.value; },
       opcaoAtual: function () { return escolhida; },
       definirValor: function (valor, avisar) { escolher(valor, avisar); },
+      /* O nome que está valendo (o da opção ou o digitado) e se foi pedido "sem cadastro". */
+      texto: function () { sair(); return rotuloEscolhido(); },
+      pediuLivre: function () { return !escolhida && pediuLivre; },
+      definirTexto: function (texto, avisar, pediu) { usarLivre(texto, pediu, avisar); },
       definirOpcoes: function (novas) {
         opcoes = indexar((novas || []).slice());
         escolher(guardado.value, false);
-        if (!painel.hidden) desenhar(entrada.value);
+        if (!painel.hidden) desenhar(digitado());
       },
       adicionarOpcao: function (opcao, escolherAgora) {
         var existente = acharOpcao(opcao && opcao.valor);

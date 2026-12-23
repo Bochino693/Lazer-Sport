@@ -972,7 +972,7 @@ def _objeto_3d_do_produto(brinquedo):
     from .objetos_3d import tabela_pronta
 
     registro = ObjetoTresD.objects.filter(brinquedo=brinquedo).first() if tabela_pronta() else None
-    if registro is not None:
+    if registro is not None and not registro.guardado:
         if registro.ativo and registro.url:
             return {"url": registro.url, "codigo": registro.codigo or ""}
         return None

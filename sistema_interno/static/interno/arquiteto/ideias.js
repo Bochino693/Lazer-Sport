@@ -9,6 +9,7 @@
                  em duas ideias ou mais, mescla; numa só, refaz mantendo
      recusar     diz por quê e pensa de novo, sem perder as rodadas de antes
      usar        vira o projeto (um passo do desfazer)
+     guardar     as que quiser, para o cliente escolher (opcoes.js)
 
    Tudo o que a pessoa decide vira lição para as próximas (E.ensinar).
    ====================================================================== */
@@ -18,6 +19,7 @@ import { LINHAS } from "./repertorio.js";
 import { TEMAS } from "./casa.js";
 import { plantaSvg } from "./planta.js";
 import { historiaDe } from "./historia.js";
+import { abrirGuardar, olhar } from "./opcoes.js";
 import { el, icone, botao, fichas, campoTexto, janela, avisar } from "./ui.js";
 
 /** As etapas do trabalho, na ordem em que a cabeça avisa (`fase`). */
@@ -161,16 +163,11 @@ export function criarIdeias(E, { montarPedido, aoMudar = () => {} }) {
   }
   function rodape() {
     const m = marcadas(), n = m.reduce((a, i) => a + marcasDe(i).size, 0), fora = m.filter((i) => !rodada().ideias.includes(i)).length, texto = !n ? "Toque no que você gostou em cada ideia: eu junto tudo numa só." : `Gostei: ${lista(m.map((i) => `${lista(comMarca(i).map((p) => p.nome.replace(/^As? cores: /, "as cores ").replace(/^As /, "as ").replace(/^([AO]) /, (_, a) => a.toLowerCase() + " ")))} (ideia ${i.n})`))}.`;
-    j.pe.replaceChildren(el("p", { class: "aq-gr-resumo", title: texto }, icone(n ? "bi-heart-fill" : "bi-heart"), el("span", { text: texto })), ...(n ? [botao({ icone: "bi-x-lg", titulo: `Limpar o que marquei${fora ? " (tem marca em outra rodada)" : ""}`, classe: "aq-botao--icone aq-gr-limpar", aoClicar: () => { S.marcas.clear(); mostrarIdeias(); } })] : []), botao({ icone: "bi-hand-thumbs-down", texto: "Nenhuma ficou boa", classe: "aq-gr-nenhuma", aoClicar: () => mostrarRecusa() }), ...(m.length > 1 ? [botao({ icone: "bi-intersect", texto: "Mesclar o que gostei", classe: "aq-botao--magico", aoClicar: mesclar })] : m.length ? [botao({ icone: "bi-stars", texto: "Refazer mantendo o que gostei", classe: "aq-botao--magico", aoClicar: () => refazer(m[0]) })] : []));
+    j.pe.replaceChildren(el("p", { class: "aq-gr-resumo", title: texto }, icone(n ? "bi-heart-fill" : "bi-heart"), el("span", { text: texto })), ...(n ? [botao({ icone: "bi-x-lg", titulo: `Limpar o que marquei${fora ? " (tem marca em outra rodada)" : ""}`, classe: "aq-botao--icone aq-gr-limpar", aoClicar: () => { S.marcas.clear(); mostrarIdeias(); } })] : []), botao({ icone: "bi-hand-thumbs-down", texto: "Nenhuma ficou boa", classe: "aq-gr-nenhuma", aoClicar: () => mostrarRecusa() }), botao({ icone: "bi-bookmark-heart", texto: rodada().ideias.length > 1 ? `Guardar as ${rodada().ideias.length} para o cliente` : "Guardar para o cliente", classe: "aq-gr-guardar", aoClicar: guardarParaOCliente }), ...(m.length > 1 ? [botao({ icone: "bi-intersect", texto: "Mesclar o que gostei", classe: "aq-botao--magico", aoClicar: mesclar })] : m.length ? [botao({ icone: "bi-stars", texto: "Refazer mantendo o que gostei", classe: "aq-botao--magico", aoClicar: () => refazer(m[0]) })] : []));
   }
 
   /* ================================================== as fotos: uma de cada vez, com a planta no lugar até sair */
   function porFoto(caixa, i, k = "chega") { for (const x of caixa.querySelectorAll(":scope > img, :scope > .aq-planta, :scope > .aq-gr-tirando")) x.remove(); if (i.fotos[k]) caixa.prepend(el("img", { src: i.fotos[k], alt: `Imagem 3D da ideia ${i.n}` })); else caixa.prepend(plantaSvg(i.doc, E.catalogo, { cotas: false }), el("span", { class: "aq-gr-tirando" }, el("i", { class: "aq-gira" }), i.semFoto ? "A foto não saiu" : "Tirando a foto…")); caixa.dataset.pronta = i.fotos[k] ? "1" : ""; }
-  /** De onde a câmera olha: da porta para dentro, um pouco de lado, na altura em que se vê o salão todo. */
-  function olhar(doc, k) {
-    const s = M.prepararSala(doc.espaco), cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2, aberto = s.lados.find((l) => l.tipo === "aberto"), p = s.portas[0] ? s.portas[0].meio : aberto ? [(aberto.a[0] + aberto.b[0]) / 2, (aberto.a[1] + aberto.b[1]) / 2] : [cx, s.z1], lado = s.portas[0] ? s.portas[0].lado : aberto, frente = lado ? Math.atan2(-lado.n[0], -lado.n[1]) : Math.atan2(p[0] - cx, p[1] - cz), t = (p[0] - cx) * Math.cos(frente) - (p[1] - cz) * Math.sin(frente), v = t > 0.2 ? 1 : t < -0.2 ? -1 : 1;
-    return { chega: { giro: frente + v * 0.36, inclinacao: 0.4, folga: 0.93, alvoY: 0.17 }, alto: { giro: frente + v * 0.42, inclinacao: 0.92, folga: 1.0, alvoY: 0 }, fundo: { giro: frente + Math.PI + v * 0.5, inclinacao: 0.56, folga: 0.98, alvoY: 0.06 } }[k];
-  }
   /** A câmera é uma só: cada foto espera a anterior. Devolve o endereço da imagem ("" se não saiu). */
   function tirarFoto(i, k = "chega", grande = false) {
     const [w, h] = grande ? [1600, 1000] : celular() ? [900, 600] : [1140, 760], nome = grande ? k + "+" : k;
@@ -240,6 +237,9 @@ export function criarIdeias(E, { montarPedido, aoMudar = () => {} }) {
     ensinarGostos(); ensinar(l.filter((i) => novo(i, "recusada")).map((i) => licaoDe(i, "recusada", i.objetos, { motivos: novas, tema: i.tema }))); const i = l[0];
     if (soUma) pensar({ nome: `outra ideia: ${LINHAS[i.linha].nome}`, linha: i.linha, troca: i, titulo: `Pensando noutra ideia: ${LINHAS[i.linha].nome}` }); else pensar({ nome: novas.length ? lista(novas.map((k) => P.QUEIXAS[k].toLowerCase())) : "outras ideias", titulo: "Pensando de novo" });
   }
+
+  /** As ideias da rodada (e, se quiser, as outras) guardadas para o cliente ver lado a lado. */
+  const guardarParaOCliente = () => { const agora = rodada().ideias; abrirGuardar(E, { agora, antes: todas().filter((i) => !agora.includes(i)).reverse(), foto: (i) => tirarFoto(i), aoGuardar: () => { if (j) j.fechar(); } }); };
 
   /* ================================================== usar */
   async function usar(i, b) {

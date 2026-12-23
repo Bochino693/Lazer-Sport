@@ -1065,9 +1065,10 @@ class PainelCoerenteTests(EquipeMixin, CatalogoDeTeste, TestCase):
         # "cadastros" é a principal do tipo, mas está vazia: o gráfico abre na primeira que tem dado
         self.assertEqual(tipo_por_codigo("usuario").principal, "cadastros")
         self.assertEqual(dados["principal"], "ativos")
-        # o tom do ícone sai da ordem das métricas, nunca do valor (e não usa verde, vermelho nem o laranja)
-        self.assertTrue(all(m["tom"] in analises.TONS for m in dados["metricas"]))
-        self.assertFalse({"acento", "green", "red"} & set(analises.TONS))
+        # o tom sai da área do assunto e da ordem das métricas, nunca do valor (core/tests_analises_fotos.py)
+        tons = analises.tons_das_metricas(tipo_por_codigo("usuario"))
+        self.assertTrue(all(m["tom"] == tons[m["codigo"]] for m in dados["metricas"]))
+        self.assertEqual((dados["tom"], cadastros["tom"]), ("violet", "violet"))
         # a queda de verdade (zero agora, algo antes) continua com cartão: não é "vazia"
         antes = self.calcular("usuario", "hoje")
         self.assertFalse(self.metrica(antes, "ativos")["vazia"])  # 0 hoje, 1 ontem

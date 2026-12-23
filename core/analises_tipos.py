@@ -40,6 +40,21 @@ class Tipo:
     #: o título do ranking ao lado do gráfico
     ranking_titulo: str = "Quem mais rendeu"
 
+    @property
+    def tom(self):
+        return TOM_DO_ASSUNTO.get(self.codigo, "magenta")
+
+
+#: A COR DE CADA ASSUNTO (LEIA-ME-V10, seção 196). É a da área dele, a mesma no
+#: cartão, no topo, nos gráficos e na ficha: dinheiro é laranja, fábrica é azul,
+#: catálogo é magenta e pessoas é violeta. Os nomes são os de analises.TONS.
+TOM_DO_ASSUNTO = {
+    **dict.fromkeys(("venda", "cliente", "pedido"), "acento"),
+    **dict.fromkeys(("producao", "estoque", "servico", "manutencao"), "info"),
+    **dict.fromkeys(("brinquedo", "peca", "combo", "promocao", "cupom", "evento", "projeto"), "magenta"),
+    **dict.fromkeys(("usuario", "jogo"), "violet"),
+}
+
 
 def _funcoes():
     from sistema_interno.permissoes import CRIACAO, FINANCEIRO, GESTAO, VENDAS
@@ -135,10 +150,16 @@ def _ids(objeto_id):
     return None if objeto_id is None else [objeto_id]
 
 
-def _nomes(modelo, campo):
+def _nomes(modelo, campo, foto=None):
+    """id -> o nome; com `foto` (o tipo, em core/analises_fotos.py), {"nome", "foto"} na mesma consulta."""
     def nomes(ids):
-        validos = [i for i in ids if isinstance(i, int)]
-        return dict(modelo.objects.filter(pk__in=validos).values_list("pk", campo))
+        consulta = modelo.objects.filter(pk__in=[i for i in ids if isinstance(i, int)])
+        if foto is None:
+            return dict(consulta.values_list("pk", campo))
+        from .analises_fotos import endereco, expressao
+
+        linhas = consulta.annotate(_foto=expressao(foto)).values_list("pk", campo, "_foto")
+        return {pk: {"nome": nome, "foto": endereco(foto, arquivo)} for pk, nome, arquivo in linhas}
     return nomes
 
 
@@ -434,13 +455,23 @@ def _fontes_jogo(objeto_id):
 
 def _nomes_jogo(slugs):
     """slug -> nome e, para os cadastrados pelo painel, o id (a ficha abre deles)."""
+    from django.templatetags.static import static
+
     from . import arena
+    from .analises_fotos import LARGURA
+    from .capas_geradas import pequena
+    from .fotos import reduzir_imagem
     from .models import JogoCadastrado
 
     textos = [s for s in slugs if isinstance(s, str)]
-    nomes = {j["slug"]: {"id": None, "nome": j["titulo"]} for j in arena.JOGOS if j["slug"] in textos}
-    for pk, slug, nome in JogoCadastrado.objects.filter(slug__in=textos).values_list("pk", "slug", "nome"):
-        nomes[slug] = {"id": pk, "nome": nome}
+    nomes = {
+        j["slug"]: {"id": None, "nome": j["titulo"], "foto": static(j["capa"]) if j.get("capa") else None}
+        for j in arena.JOGOS if j["slug"] in textos
+    }
+    # os campos de que a capa precisa (core.capas_geradas.dados_do_jogo), e só eles
+    campos = ("slug", "nome", "categoria", "sistema", "cor", "licenca", "capa", "capa_gerada", "capa_semente")
+    for jogo in JogoCadastrado.objects.filter(slug__in=textos).only(*campos):
+        nomes[jogo.slug] = {"id": jogo.pk, "nome": jogo.nome, "foto": pequena(reduzir_imagem(jogo.capa_url, LARGURA), LARGURA) or None}
     return nomes
 
 
@@ -593,7 +624,8 @@ def _cadastros_recentes(jan):
 
 
 def _nomes_item_pedido(chaves):
-    """'tipo:id' -> o nome gravado no pedido (o produto pode ter mudado de nome)."""
+    """'tipo:id' -> o nome gravado no pedido (o produto pode ter mudado de nome) e a foto de hoje."""
+    from .analises_fotos import fotos_de
     from .models import ItemPedido
 
     tipos_detalhe = {"brinquedo": "brinquedo", "combo": "combo", "promocao": "promocao", "pecas": "peca"}
@@ -611,6 +643,9 @@ def _nomes_item_pedido(chaves):
     nomes = {}
     for tipo, pk, nome in ItemPedido.objects.filter(filtro).order_by("-id").values_list("tipo_item", "object_id", "nome_item"):
         nomes.setdefault(f"{tipo}:{pk}", {"id": pk, "nome": nome, "tipo": tipos_detalhe.get(tipo)})
+    fotos = fotos_de((item["tipo"], item["id"]) for item in nomes.values())
+    for item in nomes.values():
+        item["foto"] = fotos.get((item["tipo"], item["id"]))
     return nomes
 
 
@@ -630,19 +665,19 @@ def _tipos():
     return {
         "brinquedo": Tipo(
             "brinquedo", "Brinquedos", "brinquedo", (CRIACAO,), produto, _fontes_brinquedo, Brinquedos,
-            "visitas", _nomes(Brinquedos, "nome_brinquedo"), avisos=[AVISO_REGISTRO],
+            "visitas", _nomes(Brinquedos, "nome_brinquedo", "brinquedo"), avisos=[AVISO_REGISTRO],
         ),
         "peca": Tipo(
             "peca", "Peças de reposição", "peça", (CRIACAO,), produto, _fontes_peca, PecasReposicao,
-            "visitas", _nomes(PecasReposicao, "nome"), avisos=[AVISO_REGISTRO],
+            "visitas", _nomes(PecasReposicao, "nome", "peca"), avisos=[AVISO_REGISTRO],
         ),
         "combo": Tipo(
             "combo", "Combos", "combo", (CRIACAO,), [VISITAS, CARRINHO, PEDIDOS, RECEITA], _fontes_combo, Combos,
-            "visitas", _nomes(Combos, "descricao"), avisos=[AVISO_REGISTRO],
+            "visitas", _nomes(Combos, "descricao", "combo"), avisos=[AVISO_REGISTRO],
         ),
         "promocao": Tipo(
             "promocao", "Promoções", "promoção", (CRIACAO,), [VISITAS, CARRINHO, PEDIDOS, RECEITA], _fontes_promocao, Promocoes,
-            "visitas", _nomes(Promocoes, "descricao"), avisos=[AVISO_REGISTRO],
+            "visitas", _nomes(Promocoes, "descricao", "promocao"), avisos=[AVISO_REGISTRO],
         ),
         "cupom": Tipo(
             "cupom", "Cupons", "cupom", (CRIACAO, GESTAO), [USOS, DESCONTO, RECEITA_CUPOM, RESGATES], _fontes_cupom, Cupom,
@@ -657,12 +692,12 @@ def _tipos():
                 Metrica("pedidos", "Pedidos dos brinquedos", "bi-bag-check"),
                 Metrica("receita", "Receita dos brinquedos", "bi-currency-dollar", "dinheiro"),
             ],
-            _fontes_evento, Eventos, "visitas", _nomes(Eventos, "titulo"),
+            _fontes_evento, Eventos, "visitas", _nomes(Eventos, "titulo", "evento"),
             avisos=["O evento não guarda data própria: os números são dos brinquedos ligados a cada evento.", AVISO_REGISTRO],
         ),
         "projeto": Tipo(
             "projeto", "Projetos", "projeto", (CRIACAO,), [ESPACOS, ESPACOS_APROVADOS, NOVOS_PROJETOS, MONTAGENS, PEDIDOS_3D, FECHADOS_3D], _fontes_projeto, Projetos,
-            "espacos", _nomes(Projetos, "titulo"),
+            "espacos", _nomes(Projetos, "titulo", "projeto"),
             avisos=["A página do projeto no site não tem contador de visitas: aqui entram os espaços feitos no painel, as montagens 3D e os pedidos 3D antigos do site."],
         ),
         "cliente": Tipo(

@@ -123,7 +123,7 @@
     background: var(--panel-3);
     color: var(--muted);
     cursor: not-allowed;
-    opacity: .72;
+
   }
 
   .cup-clear-link {
@@ -213,7 +213,7 @@
   }
 
   .cup-card:hover { transform: translateY(-4px); border-color: var(--line-forte); box-shadow: 0 24px 52px rgba(0, 0, 0, .3); }
-  .cup-card.is-off { opacity: .68; }
+  .cup-card.is-off { border-style: dashed !important; }
 
   .cup-card-top {
     padding: 20px 20px 0;
@@ -327,7 +327,7 @@
 
   .cup-modal.is-open { opacity: 1; visibility: visible; pointer-events: auto; }
 
-  .cup-modal-backdrop { position: absolute; inset: 0; background: rgba(var(--sombra-rgb),.82); backdrop-filter: blur(6px); }
+  .cup-modal-backdrop { position: absolute; inset: 0; background: rgba(var(--sombra-rgb),.82);  }
 
   .cup-modal-card {
     position: relative;

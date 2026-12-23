@@ -7,7 +7,8 @@ import { TEMAS } from "./casa.js";
 import { prepararSala } from "./motor.js";
 import { MURAIS, telaDoMural, deslocar } from "./murais.js";
 import { TEXTURAS, coresDaTextura, ladrilhar } from "./texturas.js";
-import { tintasDe, celular } from "./pincel.js";
+import { tintasDe } from "./pincel.js";
+import { folego } from "./folego.js";
 import { telaDoAdesivo, proporcaoDe, coresDaArte, temContorno, BEIRA } from "./adesivos.js";
 import { naParede } from "./adesivos-lugar.js";
 
@@ -20,7 +21,7 @@ export function pintarRoupa(g, r, L, A, k, tema, { foto = null } = {}) {
   g.fillStyle = r.cor; g.fillRect(0, 0, L * k, A * k); if (r.foto && foto) { const e = Math.max((L * k) / foto.width, (A * k) / foto.height), w = foto.width * e, h = foto.height * e; g.drawImage(foto, (L * k - w) / 2, (A * k - h) / 2, w, h); return; }
   if (r.textura) { ladrilhar(g, L * k, A * k, r.textura, coresDaTextura(r.textura, r.cor, r.cores, tintasDe(tema).v), k, r.escala); return; } const m = MURAIS[r.mural]; if (!m || !m.pinta) return;
   // as mesmas contas de `mural`: o módulo entra um número inteiro de vezes
-  const n = Math.max(1, Math.round(L / (m.modulo * r.escala))), l = Math.max(1, Math.round((L / n) * 10) / 10), h = Math.max(1, Math.round(A * 10) / 10), max = celular() ? 1024 : 1536, t = guarda(papeis, [r.mural, l, h, n, r.cor, tema, r.escala, r.sobe, (r.cores || []).join(), max].join("|"), () => { const c = telaDoMural(r.mural, l / r.escala, h / r.escala, r.cor, tema, 3, { cores: r.cores, maximo: max }), s = Math.min(A * 0.6, Math.max(-A * 0.6, r.sobe)); return s ? deslocar(c, s / h) : c; }, 10);
+  const n = Math.max(1, Math.round(L / (m.modulo * r.escala))), l = Math.max(1, Math.round((L / n) * 10) / 10), h = Math.max(1, Math.round(A * 10) / 10), max = folego.leve ? 1024 : 1536, t = guarda(papeis, [r.mural, l, h, n, r.cor, tema, r.escala, r.sobe, (r.cores || []).join(), max].join("|"), () => { const c = telaDoMural(r.mural, l / r.escala, h / r.escala, r.cor, tema, 3, { cores: r.cores, maximo: max }), s = Math.min(A * 0.6, Math.max(-A * 0.6, r.sobe)); return s ? deslocar(c, s / h) : c; }, 10);
   g.imageSmoothingQuality = "high"; for (let i = 0; i < n; i++) g.drawImage(t, Math.round((i * L * k) / n), 0, Math.ceil((L * k) / n) + 1, A * k);
 }
 /** A figura pronta de um adesivo, guardada: a mesma enquanto o tamanho na tela não passa do que foi pintado. */

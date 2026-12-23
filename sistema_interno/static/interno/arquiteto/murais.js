@@ -17,6 +17,7 @@ import { TEMAS, MURAIS as NOMES } from "./casa.js";
 import { PAPEIS } from "./papeis.js";
 import { PAPEIS_DE_FESTA } from "./papeis-festa.js";
 import { PAPEIS_DE_FORMAS } from "./papeis-formas.js";
+import { folego } from "./folego.js";
 import { mistura, claridade, sorte, tintasDe, celular, pincel, espalhar, partes, claro, escuro } from "./pincel.js";
 
 const PI = Math.PI, VOLTA = PI * 2;
@@ -219,7 +220,7 @@ ARTES.espaco = ARTES.orbitas;
 const guardados = new Map();
 /** Guarda as últimas telas: a que sai da lista solta a memória da placa (se ainda estiver em uso, sobe de novo sozinha). */
 export function guardar(k, faz, maximo = 26) { let t = guardados.get(k); if (t) { guardados.delete(k); guardados.set(k, t); return t; } t = faz(); guardados.set(k, t); while (guardados.size > maximo) { const [a, b] = guardados.entries().next().value; guardados.delete(a); (b.textura || b).dispose(); } return t; }
-export const texturaDe = (T, c, repete) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (repete) { t.wrapS = T.RepeatWrapping; t.repeat.set(repete, 1); } return t; };
+export const texturaDe = (T, c, repete) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = folego.anisotropia; if (repete) { t.wrapS = T.RepeatWrapping; t.repeat.set(repete, 1); } return t; };
 /** O módulo pintado de um mural, em canvas: `larg` e `alt` em metros. */
 const TODAS = { ...ARTES, ...PAPEIS, ...PAPEIS_DE_FESTA, ...PAPEIS_DE_FORMAS };
 /** O grão do papel e a luz do teto caindo na parede: tiram a cara de desenho de computador. */
@@ -229,7 +230,7 @@ function acabar({ g, L, A, c }) {
   const l = g.createLinearGradient(0, 0, 0, A); l.addColorStop(0, "rgba(255,255,255,.1)"); l.addColorStop(0.3, "rgba(255,255,255,0)"); l.addColorStop(0.82, "rgba(12,8,40,0)"); l.addColorStop(1, "rgba(12,8,40,.16)"); g.fillStyle = l; g.fillRect(0, 0, L, A); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = g.createPattern(grao, "repeat"); g.fillRect(0, 0, c.width, c.height); g.restore();
 }
 /** Um módulo do papel de parede: `op` = { cores (no lugar das tintas do tema), maximo (px) }. */
-export function telaDoMural(tipo, larg, alt, cor, tema, semente = 3, { cores = null, maximo = celular() ? 1280 : 2560 } = {}) {
+export function telaDoMural(tipo, larg, alt, cor, tema, semente = 3, { cores = null, maximo = folego.mural } = {}) {
   const r = sorte(semente * 97 + 5), p = pincel(larg, alt, maximo, r), t = tintasDe(tema); TODAS[tipo].pinta(p, { ...t, v: cores && cores.length ? Array.from({ length: 5 }, (_, i) => cores[i % cores.length]) : t.v, cor, r }); acabar(p); return p.c;
 }
 /**

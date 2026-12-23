@@ -31,7 +31,9 @@ import { desenhosBase, desenhosExtra } from "../montar3d-pecas.js";
 import { maquina3d } from "./maquinas3d.js";
 import { criarAdesivos3d } from "./adesivos-3d.js";
 import { vestir } from "./texturas.js";
-import { celular, tintasDe } from "./pincel.js";
+import { tintasDe } from "./pincel.js";
+import { folego, comMenosLados, encolher } from "./folego.js";
+import { criarFundidor } from "./fundir.js";
 
 const RAD = Math.PI / 180;
 /** O objeto não tem o 3D de verdade: o desenho é só ilustrativo. */
@@ -54,14 +56,15 @@ export function ambienteDo(doc) {
 }
 
 /**
- * `extras`: { utilidades (BufferGeometryUtils), maquinas (criarMaquinas), carregarGlb: url -> gltf, cores3d, familias, receitas: Map id -> receita, aoMudar() }
+ * `extras`: { utilidades (BufferGeometryUtils), maquinas (criarMaquinas), carregarGlb: url -> gltf, cores3d, familias, receitas: Map id -> receita, aoMudar(), aquecer(grupo) }
  */
-export function criarCena(T, extras) {
+export function criarCena(biblioteca, extras) {
+  const T = comMenosLados(biblioteca, folego.lados), { fundir } = criarFundidor(T); // no celular, as curvas com menos lados: de longe é igual, e a placa agradece
   const base = desenhosBase(T, extras.utilidades), h = base.ferramentas, DESENHOS = { ...base.desenhos, ...desenhosExtra(T, h) };
   Object.assign(DESENHOS, desenhosDaCasa(T, h), desenhosDaVila(T, h));
   const novos = desenhosDosBlocos(T, h), painel = DESENHOS.painel_arte; Object.assign(DESENHOS, novos, desenhosDoParque(T, h), desenhosDoMundo(T, h), desenhosDasFormas(T, h), desenhosDasPeles(T, h), { painel_arte: (d, cor, extra) => (d.furo ? novos.boca_do_painel(d, cor, extra) : painel(d, cor, extra)) });
   const { desenharTeto } = criarTeto(T, extras.utilidades), apoio = criarApoio(T, h), receita = criarReceitas(T, h), maquina = extras.maquinas(T, () => extras.aoMudar && extras.aoMudar());
-  const adesivos = criarAdesivos3d(T, { imagens: extras.imagens, aoMudar: () => extras.aoMudar && extras.aoMudar(), celular: celular() });
+  const adesivos = criarAdesivos3d(T, { imagens: extras.imagens, aoMudar: () => extras.aoMudar && extras.aoMudar(), celular: folego.leve });
   /** Por cima da cor: a textura de cada cor da peça e os adesivos colados nela. */
   const vestirTudo = (g, o, doc) => { if (o.texturas) vestir(T, g, o.texturas, tintasDe(o.tema || doc.tema).v); if (o.adesivos && o.adesivos.length) adesivos.noGrupo(o, doc, g); };
   const originais = new WeakMap(), guardaTemas = { userData: {} }, pintados = new Map(), redes = new Map();
@@ -144,6 +147,7 @@ export function criarCena(T, extras) {
   }
   /** As cores de um objeto desenhado, da que mais aparece para a que menos: [{ orig, cor }]. */
   function coresDe(grupo) {
+    if (grupo.userData.cores) return grupo.userData.cores.map((c) => ({ ...c })); // já fundido: as cores foram anotadas antes
     const soma = new Map(), t = new T.Box3(), v = new T.Vector3();
     grupo.traverse((m) => { if (!m.isMesh || m.userData.aviso || m.userData.adesivo) return; for (const mat of Array.isArray(m.material) ? m.material : [m.material]) { if (!mat.color) continue; const orig = mat.userData.orig || hexDe(mat), x = soma.get(orig) || { orig, cor: hexDe(mat), peso: 0 }; m.geometry.computeBoundingBox(); t.copy(m.geometry.boundingBox).getSize(v); x.peso += v.x * v.y + v.y * v.z + v.x * v.z + m.geometry.attributes.position.count * 0.0005; soma.set(orig, x); } });
     return [...soma.values()].sort((a, b) => b.peso - a.peso);
@@ -151,11 +155,18 @@ export function criarCena(T, extras) {
 
   /* ------------------------------------------------ um objeto do projeto */
   function daReceita(id) { return (extras.receitas && extras.receitas.get(String(id))) || BIBLIOTECA[id] || null; }
-  /** O grupo do objeto, no lugar. `op.separado`: cada peça num grupo (a produção anima uma a uma). */
+  /** No aparelho leve, a imagem maior do que a tela mostra vira uma menor. */
+  function aliviar(g, max = folego.leve ? folego.adesivo : 0) { if (max) g.traverse((m) => { if (m.isMesh && !m.userData.piso && m.userData.parede === undefined) for (const mat of Array.isArray(m.material) ? m.material : [m.material]) for (const k of ["map", "emissiveMap", "alphaMap"]) if (mat[k]) encolher(mat[k], max); }); }
+  /** O grupo do objeto, no lugar. `op.separado`: cada peça num grupo (a produção anima uma a uma); `op.cru`: sem fundir as cores num material só (o Blender e quem precisa de cada material). */
+  /** O mesmo desenho, em pedaços: `respira()` solta a tela entre uma peça e outra da área. */
+  async function desenharAosPoucos(o, doc, catalogo, respira) {
+    if (o.tipo !== "area") return desenharObjeto(o, doc, catalogo); const e = pecasDaArea(o, doc.espaco, doc.tema), pronto = new T.Group(); for (const pc of e.pecas) { pronto.add(desenharPeca(pc)); await respira(); }
+    return desenharObjeto(o, doc, catalogo, { pronto, altura: e.altura });
+  }
   function desenharObjeto(o, doc, catalogo, op = {}) {
     const g = new T.Group(); g.userData.id = o.id;
     let dentro = new T.Group();
-    if (o.tipo === "area") { const e = pecasDaArea(o, doc.espaco, doc.tema); for (const pc of e.pecas) dentro.add(desenharPeca(pc)); o.h = Math.round(e.altura * 1000) / 1000; } else if (o.tipo === "peca") dentro.add(desenharPeca({ ...o.peca, p: [0, 0, 0], r: 0, cor: o.cor || o.peca.cor }));
+    if (op.pronto) { dentro = op.pronto; o.h = Math.round(op.altura * 1000) / 1000; } else if (o.tipo === "area") { const e = pecasDaArea(o, doc.espaco, doc.tema); for (const pc of e.pecas) dentro.add(desenharPeca(pc)); o.h = Math.round(e.altura * 1000) / 1000; } else if (o.tipo === "peca") dentro.add(desenharPeca({ ...o.peca, p: [0, 0, 0], r: 0, cor: o.cor || o.peca.cor }));
     else if (o.tipo === "apoio" && o.apoio === "jipe") { const m = maquina3d(T, h, { id: "jipe", nome: "Simulador de jipe", medidas: [o.h, o.w, o.d] }); dentro.add(m); g.userData.espera = m.userData.espera.then(() => { if (extras.aoMudar) extras.aoMudar(); }); }
     else if (o.tipo === "apoio") for (const m of apoio(o.apoio, o.w, o.h, o.d, { cor: o.cor || corDoMovel(o.apoio, o.tema || doc.tema), texto: o.texto })) dentro.add(m);
     else if (o.tipo === "criado") { const r = conferirReceita(daReceita(o.receita)); if (r) for (const m of receita(r, o.w, o.h, o.d)) dentro.add(m); else { const m = h.malha(h.caixa(o.w, o.h, o.d), h.material("#94a3b8")); m.position.y = o.h / 2; dentro.add(m); } } else {
@@ -164,20 +175,21 @@ export function criarCena(T, extras) {
       dentro.add(feita || maquina(i.desenho || "fliperama", o.w, o.h, o.d, { capa: i.capa, cor: o.cor || i.cor || corDaMaquina(o.ref) }));
       if (feita) g.userData.espera = feita.userData.espera.then(() => { if (extras.aoMudar) extras.aoMudar(); });
       if (url && !op.semGlb) {
-        const espera = extras.carregarGlb(url).then((gltf) => {
-          const c = gltf.scene.clone(true), cx = new T.Box3().setFromObject(c), t = cx.getSize(new T.Vector3());
+        const espera = extras.carregarGlb(url).then(async (gltf) => {
+          aliviar(gltf.scene, folego.glb); const c = gltf.scene.clone(true), cx = new T.Box3().setFromObject(c), t = cx.getSize(new T.Vector3());
           c.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; } });
           const e = new T.Group(); e.add(c); c.position.x -= (cx.min.x + cx.max.x) / 2; c.position.z -= (cx.min.z + cx.max.z) / 2; c.position.y -= cx.min.y;
           // na medida do projeto (o .glb vem na do cadastro; muda se a pessoa mudou a medida)
           e.scale.set(o.w / (t.x || 1), o.h / (t.y || 1), o.d / (t.z || 1));
           if (o.corTema && extras.cores3d) extras.cores3d.vestirObjeto(c, extras.cores3d.temaDeCores("raiz-" + o.corTema, o.corTema, extras.familias(o.corTema)), originais, guardaTemas);
-          g.clear(); g.add(e); g.userData.glb = true; pintar(g, o.pintura); vestirTudo(g, o, doc); if (extras.aoMudar) extras.aoMudar(g);
+          if (extras.aquecer) await extras.aquecer(e); // as pinturas ficam prontas antes: a troca não engasga
+          for (const v of [...g.children]) { v.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); g.remove(v); } g.add(e); g.userData.glb = true; delete g.userData.cores; pintar(g, o.pintura); vestirTudo(g, o, doc); if (extras.aoMudar) extras.aoMudar(g);
         }).catch(() => {});
         g.userData.espera = espera;
       }
     }
     dentro = op.separado ? dentro : juntar(dentro);
-    g.add(dentro); pintar(g, o.pintura); vestirTudo(g, o, doc); plantar(T, g); posicionar(g, o);
+    g.add(dentro); pintar(g, o.pintura); vestirTudo(g, o, doc); plantar(T, g); if (!op.separado && !op.cru) { g.userData.cores = coresDe(g); fundir(dentro); aliviar(g); } posicionar(g, o);
     return g;
   }
   function posicionar(g, o) { g.position.set(o.x, o.y || 0, o.z); g.rotation.y = (o.r || 0) * RAD; }
@@ -247,5 +259,5 @@ export function criarCena(T, extras) {
   }
 
   function soltar(g) { g.traverse((m) => { if (m.isMesh && !g.userData.glb) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); }); if (g.parent) g.parent.remove(g); }
-  return { adesivos, desenharObjeto, desenharPeca, juntar, desenharSala, posicionar, pintar, coresDe, soltar, receita, daReceita, ferramentas: h, desenhos: DESENHOS };
+  return { adesivos, desenharObjeto, desenharAosPoucos, desenharPeca, juntar, desenharSala, posicionar, pintar, coresDe, soltar, receita, daReceita, ferramentas: h, desenhos: DESENHOS };
 }

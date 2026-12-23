@@ -1,9 +1,10 @@
-{% load interno_extras %}{% comment %}
+{% load interno_extras analises %}{% comment %}
   ANÁLISES E FICHAS DAS TELAS DE GESTÃO (LEIA-ME-V10, seção 76 e o AJUSTE dela).
 
   Uso, uma linha por tela:
       {% include "gestao/includes/analises.html" with tipo="promocao" rotulo="as promoções" %}
-  (na tela Estatísticas, com `completo=1`: não recolhe e os quadros já vêm abertos, seção 195)
+  (na tela Estatísticas, com `completo=1` e `icone`: abre com o palco, não recolhe e os quadros já
+  vêm abertos, seções 195 e 196). A cor do painel é a da área do tipo: core/templatetags/analises.py.
   e, em cada objeto da lista, os atributos que abrem a ficha:
       data-detalhe-tipo="promocao" data-detalhe-id="{{ promo.id }}"
   O atalho "Gráficos" é posto pelo gestao-analises.js no lugar das ações do
@@ -28,21 +29,39 @@
   gestão) e, fora dela, pelo bloco de scripts da tela (Pedidos, Jogos).
 {% endcomment %}
 <link rel="stylesheet" href="{% estatico 'site/paginas/gestao-analises.css' %}">
-<section class="lsa" data-lsa-painel data-lsa-tipo="{{ tipo }}" data-lsa-url="{% url 'analises_json' tipo %}"
+<section class="lsa{% if completo %} is-solta{% endif %} lsa-tom-{{ tipo|tom_do_assunto }}" data-lsa-painel data-lsa-tipo="{{ tipo }}" data-lsa-url="{% url 'analises_json' tipo %}"
          {% if completo %}data-lsa-completo="1" {% endif %}aria-labelledby="lsaTitulo-{{ tipo }}">
+  {% if completo %}
+  <div class="lsa-palco-lugar">
+    <header class="lsa-palco lsa-cheio lsa-tom-{{ tipo|tom_do_assunto }}" data-lsa-palco>
+      <div class="lsa-palco-texto">
+        <div class="lsa-palco-nome">
+          <span class="lsa-palco-icone" aria-hidden="true"><i class="bi {{ icone|default:'bi-graph-up-arrow' }}"></i></span>
+          <div>
+            <span class="lsa-palco-olho">Estatísticas</span>
+            <h1 class="lsa-palco-titulo" id="lsaTitulo-{{ tipo }}">{{ titulo }}</h1>
+          </div>
+        </div>
+        <div class="lsa-palco-numero" data-lsa-palco-numero><span class="lsa-palco-espera" aria-hidden="true"></span></div>
+      </div>
+      <div class="lsa-palco-onda" data-lsa-palco-onda></div>
+      <ul class="lsa-fatos" data-lsa-palco-fatos></ul>
+      <div class="lsa-bolas" data-lsa-bolas aria-hidden="true"></div>
+    </header>
+  </div>
+  {% else %}
   <header class="lsa-topo">
     <span class="lsa-emblema" aria-hidden="true"><i class="bi bi-graph-up-arrow"></i></span>
     <div class="lsa-topo-texto">
       <span class="lsa-olho">Desempenho</span>
       <h2 class="lsa-titulo" id="lsaTitulo-{{ tipo }}">{% if titulo %}{{ titulo }}{% else %}Como estão {{ rotulo|default:"os números" }}{% endif %}</h2>
     </div>
-    {% if not completo %}
     <label class="lsa-recolher">
       <input class="lsa-oculto" type="checkbox" data-lsa-recolher>
       <i class="bi bi-chevron-up" aria-hidden="true"></i> <span data-lsa-recolher-texto>Recolher</span>
     </label>
-    {% endif %}
   </header>
+  {% endif %}
 
   {% if tipo == "usuario" %}
   <section class="lsa-agora" data-lsa-agora aria-label="Quem está online agora" aria-busy="true">

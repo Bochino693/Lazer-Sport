@@ -13,6 +13,10 @@
                 obstaculos: [{ id, tipo: "pilar" | "bloqueio", x, z, w, d, r }] }
      objetos: [{ id, tipo: "area" | "item" | "apoio" | "peca" | "criado", x, y, z, r, w, d, h, travado, ... }]
 
+   A ENTRADA de cada brinquedo e a saída do tobogã (acessos.js) têm uma
+   faixa em que nada fica: vale para quem projeta sozinho, para quem mexe
+   à mão e para a conferência.
+
    DUAS CONTAS:
      * `projetar`  põe tudo sozinho (as áreas, as máquinas e o apoio) em
        salas de qualquer formato, desviando de pilar e de porta, e devolve
@@ -26,6 +30,7 @@
    (NBR 16071; a rota acessível é a da NBR 9050).
    ====================================================================== */
 import { BLOCOS, ocupacaoDe, comporBlocos, comporArea, modulosEm, vaoDe } from "./blocos.js";
+import { DESCALCO, FAIXA, RELACOES, acessosLocais, alvosDa, cumpre, faixasDe, impedeAcesso, naParede, naSala, nomeDoAcesso, semSapateira, tapaDe, temCostas } from "./acessos.js";
 
 /** O pé-direito que a área pede. O mundo só de peças baixas cabe em teto baixo; com torre ou escorregador, não. Sem `o`: o menor em que ela existe. */
 const PE_DE_QUEM_SOBE_POUCO = { vulcao: 2.45, boia: 2.45 }; // têm andar, mas baixo: cabem antes das torres
@@ -153,6 +158,7 @@ function distancia(q, x, z) {
 }
 export function sobrepoe(a, b, folga = EPS) {
   if (a.x1 <= b.x0 + folga || b.x1 <= a.x0 + folga || a.z1 <= b.z0 + folga || b.z1 <= a.z0 + folga) return false;
+  if (a.reto && b.reto) return true;
   const dx = b.cx - a.cx, dz = b.cz - a.cz;
   for (const [ex, ez] of [[a.c, -a.s], [a.s, a.c], [b.c, -b.s], [b.s, b.c]]) {
     const pa = a.hw * Math.abs(ex * a.c - ez * a.s) + a.hd * Math.abs(ex * a.s + ez * a.c);
@@ -227,12 +233,17 @@ export function prepararSala(espaco) {
     if (l.L - k > 0.01) muros.push([em(k), l.b]);
   }
   return {
-    contorno, lados, portas, halls, muros, pe: Number(espaco.pe_direito) || 4, area: areaDoContorno(contorno),
+    caixa: contorno.length === 4 && lados.every((l) => Math.abs(l.u[0] * l.u[1]) < 1e-9), esquadro: lados.every((l) => Math.abs(l.u[0] * l.u[1]) < 1e-9), contorno, lados, portas, halls, muros, pe: Number(espaco.pe_direito) || 4, area: areaDoContorno(contorno),
     x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs),
     obstaculos: (espaco.obstaculos || []).map((o) => ({ o, q: retangulo(o.x, o.z, o.r || 0, -o.w / 2, -o.d / 2, o.w / 2, o.d / 2) })),
   };
 }
 export function cabeNaSala(q, sala) {
+  if (q.reto && sala.caixa) return q.x0 > sala.x0 - EPS && q.x1 < sala.x1 + EPS && q.z0 > sala.z0 - EPS && q.z1 < sala.z1 + EPS;
+  if (q.reto && sala.esquadro) { // paredes todas em ângulo reto: o meio está dentro e nenhuma parede passa por dentro da coisa
+    const x0 = q.x0 + EPS, x1 = q.x1 - EPS, z0 = q.z0 + EPS, z1 = q.z1 - EPS; for (const { a, b } of sala.lados) if (Math.max(a[0], b[0]) > x0 && Math.min(a[0], b[0]) < x1 && Math.max(a[1], b[1]) > z0 && Math.min(a[1], b[1]) < z1) return false;
+    return dentroDoContorno(q.cx, q.cz, sala.contorno);
+  }
   const c = cantos(q, EPS);
   if (!c.every(([x, z]) => dentroDoContorno(x, z, sala.contorno))) return false;
   for (let i = 0; i < 4; i++) for (const l of sala.lados) if (cruzam(c[i], c[(i + 1) % 4], l.a, l.b)) return false;
@@ -291,7 +302,7 @@ export function corpos(objetos, catalogo, pe) {
     if (o.tipo === "peca" && o.grupo) {
       const q = corpoDe(o), g = grupos.get(o.grupo);
       if (g) { g.x0 = Math.min(g.x0, q.x0); g.x1 = Math.max(g.x1, q.x1); g.z0 = Math.min(g.z0, q.z0); g.z1 = Math.max(g.z1, q.z1); g.ids.push(o.id); } else grupos.set(o.grupo, { x0: q.x0, x1: q.x1, z0: q.z0, z1: q.z1, ids: [o.id], o });
-    } else { const partes = partesDe(o, catalogo, pe); lista.push({ o, ids: [o.id], corpo: corpoDe(o), zona: zonaDe(o, catalogo), ...(partes ? { partes } : {}) }); }
+    } else { const partes = partesDe(o, catalogo, pe); lista.push({ o, ids: [o.id], corpo: corpoDe(o), zona: zonaDe(o, catalogo), ...(partes ? { partes } : {}), ...(o.tipo === "area" ? { acessos: faixasDe(o, catalogo, pe) } : {}) }); }
   }
   for (const g of grupos.values()) {
     const q = retangulo((g.x0 + g.x1) / 2, (g.z0 + g.z1) / 2, 0, (g.x0 - g.x1) / 2, (g.z0 - g.z1) / 2, (g.x1 - g.x0) / 2, (g.z1 - g.z0) / 2);
@@ -302,20 +313,23 @@ export function corpos(objetos, catalogo, pe) {
 
 /** O que fecha o caminho de quem anda: a zona da coisa ou, no brinquedão de blocos, só o que está no chão. */
 const tampam = (c) => (c.miolo ? c.miolo.flatMap(tampam) : c.partes ? c.partes.filter((p) => p.y < 1.9).map((p) => p.q) : [c.zona]);
+/** O que está mesmo de pé no chão. A faixa de segurança em volta da área fica livre: não serve de corredor, mas é por ela que se chega à porta do brinquedo. */
+const dePe = (c) => (c.miolo ? c.miolo.flatMap(dePe) : c.partes ? c.partes.filter((p) => p.y < 1.9 && !p.uso).map((p) => p.q) : [c.o && c.o.tipo === "area" ? c.corpo : c.zona]);
 
 /* ---------------------------------------------------------------- a passagem */
+let MAPAS = [new Uint8Array(0), new Uint8Array(0)]; // os de `aindaServe`, do mesmo jeito
 let FILA = new Int32Array(0); // a fila de `alcance`, uma para todos: só vale durante a conta
 const GRADES = new Map(); // a grade vazia de cada sala: o gerador testa dezenas de plantas na mesma, e só a sala entra na conta
 /** Uma grade com o centro de quem anda: a meio corredor de toda parede, pilar e zona. */
 export class Passagem {
-  constructor(sala) {
+  constructor(sala, corredor = REGRAS.corredor) {
     const W = sala.x1 - sala.x0, D = sala.z1 - sala.z0, maior = Math.max(W, D);
     this.g = maior <= 25 ? 0.1 : maior <= 40 ? 0.2 : 0.3;
     this.sala = sala;
-    this.meio = REGRAS.corredor / 2 - this.g / 2;
+    this.meio = corredor / 2 - this.g / 2;
     this.nx = Math.max(1, Math.round(W / this.g));
     this.nz = Math.max(1, Math.round(D / this.g));
-    const chave = JSON.stringify([sala.contorno, sala.lados.map((l) => l.tipo), sala.portas.map((p) => [p.de, p.ate]), sala.muros, sala.obstaculos.map((o) => o.q)]), pronta = GRADES.get(chave);
+    const chave = JSON.stringify([corredor, sala.contorno, sala.lados.map((l) => l.tipo), sala.portas.map((p) => [p.de, p.ate]), sala.muros, sala.obstaculos.map((o) => o.q)]), pronta = GRADES.get(chave);
     if (pronta) { this.base = pronta.base; this.inicio = pronta.inicio; return; }
     this.base = new Uint8Array(this.nx * this.nz);
     this.inicio = []; if (GRADES.size > 5) GRADES.delete(GRADES.keys().next().value); GRADES.set(chave, this);
@@ -360,8 +374,8 @@ export class Passagem {
     }
     this._marcar(mapa, q.x0, q.z0, q.x1, q.z1, (x, z) => distancia(q, x, z) < this.meio); }
   /** Os centros alcançados a partir das entradas. */
-  alcance(zonas, partida) {
-    const livre = (partida || this.base).slice();
+  alcance(zonas) {
+    const livre = this.base.slice();
     for (const q of zonas) this._tampar(livre, q);
     const visto = new Uint8Array(livre.length), nx = this.nx, fila = FILA.length < livre.length ? (FILA = new Int32Array(livre.length)) : FILA;
     let ini = 0, fim = 0;
@@ -376,8 +390,42 @@ export class Passagem {
     }
     return visto;
   }
+  /**
+   * Com `zonas` a mais no mapa `antes` (o que já se alcança), `serve(visto)` ainda vale? O que não se alcançava continua
+   * sem se alcançar: primeiro se olha sem andar; depois, se em volta das zonas tudo se liga por perto, ninguém ficou
+   * ilhado e a resposta é essa; só o resto pede andar pela sala inteira.
+   */
+  aindaServe(antes, zonas, serve) {
+    const n = antes.length, nx = this.nx, nz = this.nz, g = this.g, s = this.sala; if (MAPAS[0].length < n) MAPAS = [new Uint8Array(n), new Uint8Array(n)]; if (FILA.length < n) FILA = new Int32Array(n);
+    const livre = MAPAS[0].subarray(0, n), visto = MAPAS[1].subarray(0, n), fila = FILA; livre.set(antes); for (const q of zonas) this._tampar(livre, q);
+    if (!serve(livre)) return false; if (!zonas.length) return true;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const q of zonas) { x0 = Math.min(x0, q.x0); x1 = Math.max(x1, q.x1); z0 = Math.min(z0, q.z0); z1 = Math.max(z1, q.z1); }
+    const f = this.meio + 3 * g, i0 = Math.max(0, Math.floor((x0 - f - s.x0) / g)), i1 = Math.min(nx - 1, Math.ceil((x1 + f - s.x0) / g)), k0 = Math.max(0, Math.floor((z0 - f - s.z0) / g)), k1 = Math.min(nz - 1, Math.ceil((z1 + f - s.z0) / g));
+    const andar = (a, b, c, d) => {
+      let ini = 0, fim = FIM; while (ini < fim) {
+        const v = fila[ini++], i = v % nx, k = (v - i) / nx;
+        if (i > a && livre[v - 1] && !visto[v - 1]) { visto[v - 1] = 1; fila[fim++] = v - 1; } if (i < b && livre[v + 1] && !visto[v + 1]) { visto[v + 1] = 1; fila[fim++] = v + 1; }
+        if (k > c && livre[v - nx] && !visto[v - nx]) { visto[v - nx] = 1; fila[fim++] = v - nx; } if (k < d && livre[v + nx] && !visto[v + nx]) { visto[v + nx] = 1; fila[fim++] = v + nx; }
+      }
+    };
+    let FIM = 0; if (this.inicio.every((c) => livre[c] === antes[c])) {
+      for (let k = k0; k <= k1; k++) visto.fill(0, k * nx + i0, k * nx + i1 + 1);
+      const beira = (v, i, k) => (i > 0 && antes[v - 1] && !livre[v - 1]) || (i < nx - 1 && antes[v + 1] && !livre[v + 1]) || (k > 0 && antes[v - nx] && !livre[v - nx]) || (k < nz - 1 && antes[v + nx] && !livre[v + nx]);
+      let ligado = true; for (let k = k0; k <= k1 && ligado; k++) for (let i = i0; i <= i1; i++) { const v = k * nx + i; if (livre[v] && !visto[v] && beira(v, i, k)) { if (FIM) { ligado = false; break; } visto[v] = 1; fila[0] = v; FIM = 1; andar(i0, i1, k0, k1); } }
+      if (ligado) return true; FIM = 0;
+    }
+    visto.fill(0); for (const c of this.inicio) if (livre[c] && !visto[c]) { visto[c] = 1; fila[FIM++] = c; } andar(0, nx - 1, 0, nz - 1); return serve(visto);
+  }
   chega(visto, q) {
     const perto = this.meio + this.g * 1.6;
+    if (q.reto) { // o caso de quase sempre, sem uma chamada por quadradinho
+      const g = this.g, s = this.sala, i0 = Math.max(0, Math.floor((q.x0 - perto - s.x0) / g)), i1 = Math.min(this.nx - 1, Math.ceil((q.x1 + perto - s.x0) / g)), k0 = Math.max(0, Math.floor((q.z0 - perto - s.z0) / g)), k1 = Math.min(this.nz - 1, Math.ceil((q.z1 + perto - s.z0) / g));
+      for (let k = k0; k <= k1; k++) {
+        const z = this.z(k), az = z < q.z0 ? q.z0 - z : z > q.z1 ? z - q.z1 : 0; if (az > perto) continue;
+        const a = q.x0 - Math.sqrt(perto * perto - az * az), b = q.x1 + (q.x0 - a), n = k * this.nx; for (let i = i0; i <= i1; i++) if (visto[n + i] === 1) { const x = this.x(i); if (x >= a && x <= b) return true; }
+      }
+      return false;
+    }
     return this._marcar(null, q.x0, q.z0, q.x1, q.z1, (x, z, c) => visto[c] === 1 && distancia(q, x, z) <= perto);
   }
 }
@@ -387,35 +435,50 @@ const altoDe = (c) => (c.o.tipo === "area" ? Math.max(c.o.h || 0, 2) : c.o.h || 
 /** O vão livre entre dois corpos, em metros (0 = encostados ou um sobre o outro). */
 export const vaoEntre = (a, b) => { const x = Math.max(a.x0 - b.x1, b.x0 - a.x1, 0), z = Math.max(a.z0 - b.z1, b.z0 - a.z1, 0); return Math.hypot(x, z); };
 /**
- * "batida" = um em cima do outro; "uso" = um na faixa que o outro precisa livre; "" = tudo bem.
+ * "batida" = um em cima do outro; "acesso" = um tapa a entrada (ou a saída do tobogã) do outro; "uso" = um na faixa que
+ * o outro precisa livre; "" = tudo bem.
  * O que a pessoa liberou ("Pode ficar em cima de outro", `o.livre`) não bate em ninguém; `rigor` ignora a liberação.
  */
 export function batem(a, b, rigor = false) {
   if (!rigor && (a.o.livre || b.o.livre)) return "";
   // peça solta dentro de uma área ou de outra peça é montagem, não batida
   if (a.o.tipo === "peca" || b.o.tipo === "peca") return "";
+  const tapa = (a.acessos || b.acessos) && (tapaDe(a, b) || tapaDe(b, a)) ? "acesso" : "";
   if (a.partes || b.partes) {
     // o que passa por baixo do circuito suspenso só bate se for mais alto que o vão
-    const [p, o] = a.partes ? [a, b] : [b, a]; if (!sobrepoe(p.zona, o.corpo, -1.2)) return "";
+    const [p, o] = a.partes ? [a, b] : [b, a]; if (!sobrepoe(p.zona, o.corpo, -1.2)) return tapa;
     const doOutro = o.partes ? o.partes.filter((k) => !k.uso).map((k) => ({ q: k.q, y: k.y, h: k.y ? 0.5 : 2 })) : [{ q: o.corpo, y: o.o.y || 0, h: altoDe(o) }];
-    if (doOutro.some((k) => p.partes.some((r) => !r.uso && bateNaParte(k.q, k.y, k.h, r)))) return "batida";
+    if (doOutro.some((k) => p.partes.some((r) => !r.uso && bateNaParte(k.q, k.y, k.h, r)))) return "batida"; if (tapa) return tapa;
     return doOutro.some((k) => p.partes.some((r) => r.uso && bateNaParte(k.q, k.y, k.h, r, 0.03))) ? "uso" : "";
   }
   const [ya, yb] = [a.o.y || 0, b.o.y || 0]; if (ya >= yb + altoDe(b) - 0.02 || yb >= ya + altoDe(a) - 0.02) return ""; // um apoiado em cima do outro (o vaso na mesa)
-  if (sobrepoe(a.corpo, b.corpo)) return "batida";
-  return sobrepoe(a.corpo, b.zona, 0.03) || sobrepoe(a.zona, b.corpo, 0.03) ? "uso" : "";
+  if (sobrepoe(a.corpo, b.corpo)) return "batida"; if (tapa) return tapa;
+  return (sobrepoe(a.corpo, b.zona, 0.03) && !encostaEm(a.o, b.o)) || (sobrepoe(a.zona, b.corpo, 0.03) && !encostaEm(b.o, a.o)) ? "uso" : "";
 }
+/** O guarda-sapatos pode encostar no brinquedo em que se entra descalço, e o banco na cerca baixa do baby (menos na entrada deles): ali a folga em volta não é de uso. */
+const encostaEm = (o, area) => (o.apoio === "sapateira" && area.tipo === "area" && DESCALCO.has(area.area)) || (o.apoio === "banco" && area.area === "baby");
+/** Até onde se anda para usar a coisa `c`: a zona dela. Encostada num brinquedo, ela está na frente dele, que já é lugar de andar: basta chegar à beira dessa frente. */
+function chegadaDe(c, vizinhos) {
+  if (c.o.apoio !== "sapateira" && c.o.apoio !== "banco") return c.zona; const { o, corpo } = c, dx = Math.sin((o.r || 0) * RAD), dz = Math.cos((o.r || 0) * RAD);
+  for (const v of vizinhos) if (v.zona && !v.partes && encostaEm(o, v.o) && sobrepoe(corpo, v.zona)) {
+    const z = v.zona, beira = (z.cx - o.x) * dx + (z.cz - o.z) * dz + z.hw * Math.abs(dx * z.c - dz * z.s) + z.hd * Math.abs(dx * z.s + dz * z.c); if (beira > 0 && beira < 2.5) return retangulo(o.x, o.z, o.r, -o.w / 2, -o.d / 2, o.w / 2, Math.max(beira, o.d / 2 + (APOIO[o.apoio].frente || 0)));
+  }
+  return c.zona;
+}
+/** A folga em volta de uma área é de passar, e quem usa o guarda-sapatos ou o banco está entrando: destes, só o corpo sai da faixa da entrada. Da máquina e do balcão, sai também quem está na frente. */
+const soCorpo = (o) => o.tipo === "area" || ["sapateira", "banco", "sofa", "vaso"].includes(o.apoio);
 /**
- * O que impede a coisa de ficar onde está: { k: "fora" | "pilar" | "porta" | "batida", com } ou null. A liberada só respeita
- * a parede e a porta. `juntos` (Set de ids): só com esses a liberação vale; é o rigor de quem acabou de chegar.
+ * O que impede a coisa de ficar onde está: { k: "fora" | "pilar" | "porta" | "batida", com, acesso, frase } ou null. Com
+ * `acesso`, é a entrada de um brinquedo que ficaria tapada (`frase` diz qual). A liberada só respeita a parede e a porta. `juntos` (Set de ids): só com esses a liberação vale; é o rigor de quem acabou de chegar.
  */
 export function impede(c, outros, sala, juntos = null) {
   if (c.o.tipo === "peca") return sobraParaFora(c.corpo, sala) ? { k: "fora" } : null;
   if (!cabeNaSala(c.corpo, sala)) return { k: "fora" };
   if (!c.o.livre || juntos) for (const { o, q } of sala.obstaculos) if (noPilar(c, q)) return { k: "pilar", com: o };
   for (const h of sala.halls) if (naPorta(c, h)) return { k: "porta" };
-  for (const b of outros) if (batem(c, b, !!juntos && !juntos.has(b.o.id)) === "batida") return { k: "batida", com: b.o };
-  return null;
+  let tapa = null; for (const b of outros) { const k = batem(c, b, !!juntos && !juntos.has(b.o.id)); if (k === "batida") return { k, com: b.o }; if (k === "acesso" && !tapa) tapa = impedeAcesso(c, b); }
+  if (!tapa && c.acessos && (!c.o.livre || juntos)) for (const f of c.acessos) { const p = naParede(f, sala); if (p) return { k: "batida", com: { id: "", tipo: "acesso", nome: `quem usa ${nomeDoAcesso(f)}` }, acesso: f, frase: `ficaria com ${nomeDoAcesso(f)} virada para ${p.k === "pilar" ? "um pilar" : "a parede"}` }; }
+  return tapa;
 }
 const noPilar = (c, q) => (c.partes ? c.partes.some((p) => !p.uso && sobrepoe(p.q, q)) : sobrepoe(c.corpo, q)), naPorta = (c, h) => (c.partes ? c.partes.some((p) => !p.uso && p.y === 0 && sobrepoe(p.q, h, 0.03)) : sobrepoe(c.corpo, h, 0.03));
 /** A peça solta (o tapete, o rodapé) pode passar um palmo da linha; mais que isso está fora do lugar. */
@@ -449,17 +512,23 @@ export function conferir(doc, catalogo) {
     if (!c.o.livre) for (const { o, q } of sala.obstaculos) if (noPilar(c, q)) por("pilar", "erro", `${nome(c)} está em cima ${o.tipo === "pilar" ? "de um pilar" : "de uma parte bloqueada"}.`, c.ids);
     sala.halls.forEach((h, i) => { if (naPorta(c, h)) por("porta", "erro", `${nome(c)} tampa a ${sala.portas[i].tipo === "saida" ? "saída" : "entrada"}.`, c.ids); });
   }
+  // a entrada do brinquedo que dá na parede ou no pilar: se ele tem outra livre, é só aviso
+  const tapadas = new Set(); for (const c of lista) if (c.acessos && !c.o.livre) { const presa = c.acessos.map((f) => [f, naParede(f, sala)]).filter((x) => x[1]), sobra = c.acessos.some((f) => f.tipo === "entrada" && !presa.some((x) => x[0] === f)); for (const [f, p] of presa) { tapadas.add(f); por("acesso", f.tipo === "entrada" && sobra ? "aviso" : "erro", `${nomeDoAcesso(f).replace(/^a/, "A")} ${p.k === "pilar" ? "dá num pilar" : `dá na parede${p.dist > 0.05 ? `, a ${metros(p.dist)} m` : ""}`}: vire ou afaste, para sobrar ${metros(f.fundo)} m livres.`, c.ids); } }
   for (let i = 0; i < lista.length; i++) for (let j = i + 1; j < lista.length; j++) {
     const a = lista[i], b = lista[j], k = batem(a, b), ids = a.ids.concat(b.ids);
     if (k === "batida") por("batida", "erro", `${nome(a)} e ${nome(b)} estão um em cima do outro.`, ids);
+    else if (k === "acesso") for (const [x, y] of [[a, b], [b, a]]) { const f = tapaDe(x, y); if (f) { por("acesso", "erro", `${nome(x)} tapa ${nomeDoAcesso(f)}.`, x.ids.concat(y.ids)); tapadas.add(f); } }
     else if (k === "uso") { const v = vaoEntre(a.corpo, b.corpo); por("uso", "aviso", a.partes || b.partes ? `${nome(a.partes ? b : a)} está na frente de ${nome(a.partes ? a : b)}: deixe 1 m para entrar e sair.` : `${nome(a)} e ${nome(b)}: um está na faixa de uso do outro${v > 0.01 ? ` (só ${metros(v)} m entre eles)` : ""}.`, ids); }
   }
-  const cruza = new Map(); for (const c of lista) if (c.o.livre) cruza.set(c, [...lista.filter((b) => b !== c && batem(c, b, true) === "batida").map(nome), ...sala.obstaculos.filter((x) => noPilar(c, x.q)).map((x) => (x.o.tipo === "pilar" ? "um pilar" : "uma parte bloqueada"))]);
+  const cruza = new Map(); for (const c of lista) if (c.o.livre) cruza.set(c, [...lista.filter((b) => b !== c && ["batida", "acesso"].includes(batem(c, b, true))).map(nome), ...sala.obstaculos.filter((x) => noPilar(c, x.q)).map((x) => (x.o.tipo === "pilar" ? "um pilar" : "uma parte bloqueada"))]);
   const liberados = [...cruza].map(([c, l]) => ({ texto: `Liberado para ficar em cima: ${nome(c)}${l.length ? ` (está em ${l.slice(0, 2).join(" e ")}${l.length > 2 ? ` e mais ${l.length - 2}` : ""})` : " (agora não está em cima de nada)"}.`, ids: c.ids }));
   const passagem = new Passagem(sala);
   const visto = passagem.alcance(lista.flatMap(tampam));
   if (temEntrada) {
-    for (const c of lista) if (c.o.tipo !== "peca" && !(cruza.get(c) || []).length && !passagem.chega(visto, c.zona)) por("passagem", "erro", `Não há corredor de 1,20 m até ${nome(c)}.`, c.ids);
+    for (const c of lista) if (c.o.tipo !== "peca" && !(cruza.get(c) || []).length && !passagem.chega(visto, chegadaDe(c, lista))) por("passagem", "erro", `Não há corredor de 1,20 m até ${nome(c)}.`, c.ids);
+    // e a pé, até a porta de cada brinquedo: 0,90 m no mínimo
+    let estreita = null; const chegaA = (f) => passagem.chega(visto, f.q) || (estreita = estreita || (() => { const p = new Passagem(sala, FAIXA.passagem); return { p, v: p.alcance(lista.flatMap(dePe)) }; })()).p.chega(estreita.v, f.q);
+    for (const c of lista) if (c.acessos && !(cruza.get(c) || []).length && !problemas.some((p) => p.codigo === "passagem" && p.ids[0] === c.ids[0])) for (const f of c.acessos) if (f.tipo === "entrada" && !tapadas.has(f) && !chegaA(f)) { por("acesso", "erro", `Não se chega a pé até ${nomeDoAcesso(f)}: falta um caminho de ${metros(FAIXA.passagem)} m.`, c.ids); break; }
     sala.portas.forEach((p, i) => {
       if (sala.portas.length > 1 && !passagem.chega(visto, sala.halls[i])) por("porta", "erro", `Não se chega à ${p.tipo === "saida" ? "saída" : "porta"} ${i + 1}.`);
     });
@@ -496,66 +565,83 @@ export function nomeDe(o, catalogo) {
 }
 
 /* ---------------------------------------------------------------- pôr uma coisa no melhor lugar */
-/** As coisas de dentro do conjunto da coleção, postas onde ele está. `fechado`: nem num salão vazio se chegaria a ela. */
+/** As coisas de dentro do conjunto da coleção, postas onde ele está. `fechado`: nem num salão vazio se chegaria a ela; a entrada que já veio tapada não conta. */
 const fechados = new WeakMap();
 function mioloDe(o, catalogo, pe) {
   const lista = corpos(desempacotar(o.conteudo, o), catalogo, pe);
   if (!fechados.has(o.conteudo)) {
     const p = new Passagem(prepararSala(salaRetangular(o.w + 9, o.d + 9, pe, ["fundo", "direita", "frente", "esquerda"]))), la = corpos(desempacotar(o.conteudo), catalogo, pe), visto = p.alcance(la.flatMap(tampam));
-    fechados.set(o.conteudo, la.map((c) => !p.chega(visto, c.zona)));
+    fechados.set(o.conteudo, la.map((c) => ({ fechado: !p.chega(visto, c.zona), abertas: (c.acessos || []).map((a) => p.chega(visto, a.q) && !la.some((b) => b !== c && b.o.tipo !== "peca" && tapaDe(b, { acessos: [a] }))) })));
   }
-  const f = fechados.get(o.conteudo); return lista.map((c, i) => (f[i] ? { ...c, fechado: true } : c));
+  const f = fechados.get(o.conteudo); return lista.map((c, i) => ({ ...c, ...(f[i].fechado ? { fechado: true } : {}), ...(c.acessos ? { acessos: c.acessos.filter((_, k) => f[i].abertas[k]) } : {}) }));
 }
+/** O posto `p` está entre os que a conta deixa de lado (os que estão sendo mexidos)? */
+const fora = (p, menos) => !!menos && menos.includes(p);
 class Planta {
   constructor(espaco, catalogo, fixos = []) {
     this.sala = prepararSala(espaco);
     this.catalogo = catalogo;
     this.passagem = new Passagem(this.sala);
     this._chave = null;
-    this.postos = corpos(fixos, catalogo, this.sala.pe).map((c) => ({ o: c.o, zona: c.zona, fixo: true, ...(c.partes ? { partes: c.partes } : {}) }));
+    this.postos = corpos(fixos, catalogo, this.sala.pe).map((c) => ({ o: c.o, corpo: c.corpo, zona: c.zona, fixo: true, ...(c.partes ? { partes: c.partes } : {}), acessos: c.o.livre ? [] : c.acessos || [] }));
+    // a entrada que a pessoa já deixou sem caminho não trava o resto da sala
+    if (this.postos.some((p) => p.acessos.length)) { const visto = this.passagem.alcance(this.postos.flatMap(tampam)); for (const p of this.postos) for (const f of p.acessos) if (!this.passagem.chega(visto, f.q)) f.solta = true; }
     this.diagonal = Math.hypot(this.sala.x1 - this.sala.x0, this.sala.z1 - this.sala.z0);
     const aberto = this.sala.lados.find((l) => l.tipo === "aberto");
     this.porta = this.sala.portas.length ? this.sala.portas[0].meio
       : aberto ? [(aberto.a[0] + aberto.b[0]) / 2, (aberto.a[1] + aberto.b[1]) / 2] : [0, this.sala.z1];
+    // quem entra anda em frente: a recepção fica de lado
+    const s0 = this.sala.portas[0]; this.eixo = s0 ? retangulo(s0.meio[0], s0.meio[1], s0.lado.r, -s0.largura / 2, 0, s0.largura / 2, 4.5) : null;
   }
-  /** O posto `p` atrapalha a zona `q` de uma coisa de altura `h`? */
-  atrapalha(p, q, h) { return p.partes ? p.partes.some((k) => bateNaParte(q, 0, h, k)) : sobrepoe(q, p.zona); }
-  livre(q, menos, h = 9) {
-    if (this.sala.halls.some((h) => sobrepoe(q, h)) || this.sala.obstaculos.some((b) => sobrepoe(q, b.q))) return false;
-    if (this.postos.some((p) => p !== menos && this.atrapalha(p, q, h))) return false;
+  /** O posto `p` atrapalha a zona `q` de uma coisa de altura `h`? Nem a faixa da entrada dele se ocupa (`so`: { o, corpo } de quem pode ter a frente nela). */
+  atrapalha(p, q, h, so) { return (p.partes ? p.partes.some((k) => bateNaParte(q, 0, h, k)) : sobrepoe(q, so && encostaEm(so.o, p.o) ? p.corpo : p.zona)) || p.acessos.some((f) => sobrepoe(so ? so.corpo : q, f.q)); }
+  /** A frente de cada entrada (`faixas`) fica livre: nada nela, nem parede, nem pilar? */
+  abertas(faixas, menos) {
+    return faixas.every((f) => !naParede(f, this.sala) && !this.postos.some((p) => !fora(p, menos) && p.o.tipo !== "peca" && (p.partes ? p.partes.some((k) => k.y < 1.9 && !k.uso && sobrepoe(f.q, k.q)) : sobrepoe(f.q, soCorpo(p.o) ? p.corpo : p.zona))));
+  }
+  /** A zona `q` cabe ali? */
+  livre(q, menos, h = 9, so = null) {
+    for (const h of this.sala.halls) if (sobrepoe(q, h)) return false; for (const b of this.sala.obstaculos) if (sobrepoe(q, b.q)) return false;
+    for (const p of this.postos) if (!(menos && menos.includes(p)) && this.atrapalha(p, q, h, so)) return false;
     return cabeNaSala(q, this.sala);
   }
   /** Chega-se ao posto? Do conjunto da coleção, chega-se a cada coisa de dentro (menos à que já era fechada). */
-  chegaEm(visto, p) { return p.miolo ? p.miolo.every((m) => m.fechado || m.o.tipo === "peca" || this.passagem.chega(visto, m.zona)) : this.passagem.chega(visto, p.zona); }
-  acessivel(q, menos, partes, miolo) {
-    const outras = menos ? this.postos.filter((p) => p !== menos) : this.postos;
+  chegaEm(visto, p) { return (p.miolo ? p.miolo.every((m) => m.fechado || m.o.tipo === "peca" || this.passagem.chega(visto, m.zona)) : this.passagem.chega(visto, p.o ? chegadaDe(p, this.postos) : p.zona)) && p.acessos.every((f) => f.solta || f.tipo !== "entrada" || this.passagem.chega(visto, f.q)); }
+  /** `quem`: { o, corpo } da coisa que se quer pôr. `levados`: os que vão junto, com a zona de cada um. */
+  acessivel(q, menos, partes, miolo, acessos = [], levados = [], quem = null) {
+    const outras = menos ? this.postos.filter((p) => !fora(p, menos)) : this.postos;
     // o mapa com o que já está posto fica guardado: cada tentativa só acrescenta a dela
-    const chave = menos ? menos.o.id + "-" + outras.length : "p" + outras.length;
+    const chave = menos ? menos[0].o.id + "-" + outras.length : "p" + outras.length;
     if (this._chave !== chave) {
       this._chave = chave;
-      this._livre = this.passagem.base.slice();
-      for (const p of outras) for (const z of tampam(p)) this.passagem._tampar(this._livre, z);
+      this._visto = this.passagem.alcance(outras.flatMap(tampam));
     }
-    const visto = this.passagem.alcance(partes || miolo ? tampam({ partes, miolo }) : [q], this._livre);
-    return this.chegaEm(visto, { zona: q, miolo }) && outras.every((p) => p.o.tipo === "peca" || this.chegaEm(visto, p))
-      && this.sala.halls.every((h) => this.passagem.chega(visto, h));
+    const eu = { zona: quem && !miolo ? chegadaDe({ ...quem, zona: q }, outras) : q, miolo, acessos }, deles = levados.map((l) => (l.o ? chegadaDe(l, [{ ...quem, zona: q }]) : l.zona));
+    return this.passagem.aindaServe(this._visto, (partes || miolo ? tampam({ partes, miolo }) : [q]).concat(levados.map((l) => l.zona)), (visto) => this.chegaEm(visto, eu) && deles.every((z) => this.passagem.chega(visto, z))
+      && outras.every((p) => p.o.tipo === "peca" || this.chegaEm(visto, p)) && this.sala.halls.every((h) => this.passagem.chega(visto, h)));
   }
   /** Quanto da beira encosta em parede ou no vizinho (0 a 1). */
   toque(q) {
     const c = cantos(q);
     let n = 0, t = 0;
     const perto = this.postos.filter((p) => p.zona.x0 < q.x1 + 0.1 && p.zona.x1 > q.x0 - 0.1 && p.zona.z0 < q.z1 + 0.1 && p.zona.z1 > q.z0 - 0.1), paredes = this.sala.muros.filter(([a, b]) => Math.min(a[0], b[0]) < q.x1 + 0.2 && Math.max(a[0], b[0]) > q.x0 - 0.2 && Math.min(a[1], b[1]) < q.z1 + 0.2 && Math.max(a[1], b[1]) > q.z0 - 0.2);
-    for (let i = 0; i < 4; i++) for (const f of [0.15, 0.5, 0.85]) {
-      const a = c[i], b = c[(i + 1) % 4], x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f;
+    if (!perto.length && !paredes.length) return 0;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+      const f = 0.15 + j * 0.35, a = c[i], b = c[(i + 1) % 4], x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; let tem = false;
       t++;
-      if (paredes.some(([m, k]) => distSegmento(x, z, m, k) < 0.2) || perto.some((p) => distancia(p.zona, x, z) < 0.06)) n++;
+      for (let k = 0; k < paredes.length && !tem; k++) tem = distSegmento(x, z, paredes[k][0], paredes[k][1]) < 0.2;
+      for (let k = 0; k < perto.length && !tem; k++) tem = distancia(perto[k].zona, x, z) < 0.06;
+      if (tem) n++;
     }
     return n / t;
   }
   lugares(o, naParede) {
     const u = usoDe(o, this.catalogo), saida = [], s = this.sala, alto = o.tipo === "area" ? 9 : (o.h || 0) + (o.tipo === "item" ? REGRAS.folgaTeto : 0);
     const zona = (x, z, r) => retangulo(x, z, r, -o.w / 2 - u.lados, -o.d / 2 - u.tras, o.w / 2 + u.lados, o.d / 2 + u.frente);
-    const obst = this.postos.flatMap((p) => (p.partes ? p.partes.filter((k) => k.y === 0 || alto > k.y).map((k) => k.q) : [p.zona])).concat(s.halls, s.obstaculos.map((b) => b.q));
+    const locais = o.tipo === "conjunto" ? mioloDe({ ...o, x: 0, z: 0, r: 0 }, this.catalogo, s.pe).flatMap((m) => m.acessos || []) : acessosLocais(o, s.pe), leve = soCorpo(o), corpo = (x, z, r) => corpoDe({ ...o, x, z, r });
+    // na casa do milímetro desde já: é nesse lugar que a coisa fica, e é nele que a passagem se mede
+    const tentar = (x0, z0, r, mais) => { const x = arred(x0), z = arred(z0), q = zona(x, z, r); if (!this.livre(q, null, alto, leve ? { o, corpo: corpo(x, z, r) } : null)) return; const faixas = locais.map((a) => naSala(a, { x, z, r })); if (this.abertas(faixas, null)) saida.push({ x, z, r, zona: q, faixas, ...mais }); };
+    const obst = this.postos.flatMap((p) => (p.partes ? p.partes.filter((k) => k.y === 0 || alto > k.y).map((k) => k.q) : [encostaEm(o, p.o) ? p.corpo : p.zona]).concat(p.acessos.map((f) => f.q))).concat(s.halls, s.obstaculos.map((b) => b.q));
     const unicos = (v) => [...new Set(v.map((n) => Math.round(n * 200) / 200))];
     if (naParede) {
       for (const l of s.lados) {
@@ -573,30 +659,31 @@ class Planta {
         for (const t of ts) {
           const x = l.a[0] + l.u[0] * t + l.n[0] * atras, z = l.a[1] + l.u[1] * t + l.n[1] * atras;
           const r = ((Math.round(l.r * 100) / 100) % 360 + 360) % 360;
-          const q = zona(x, z, r);
-          if (this.livre(q, null, alto)) saida.push({ x, z, r, zona: q, lado: l });
+          tentar(x, z, r, { lado: l });
         }
       }
       return saida;
     }
+    const cheios = this.postos.filter((p) => !p.partes && !encostaEm(o, p.o)).map((p) => p.zona).concat(s.halls, s.obstaculos.map((b) => b.q)).filter((q) => q.reto); // o que já se sabe ocupado, sem fazer a conta inteira
     for (const r of [0, 90, 180, 270]) {
-      const q0 = zona(0, 0, r);
+      // a caixa da coisa e, se a entrada pede mais, a caixa com a faixa dela: encosta-se por uma ou pela outra
+      const q0 = zona(0, 0, r), f0 = locais.map((a) => naSala(a, { r }).q), e0 = { x0: Math.min(q0.x0, ...f0.map((q) => q.x0)), x1: Math.max(q0.x1, ...f0.map((q) => q.x1)), z0: Math.min(q0.z0, ...f0.map((q) => q.z0)), z1: Math.max(q0.z1, ...f0.map((q) => q.z1)) };
       const cand = (eixo) => {
-        const a = eixo + "0", b = eixo + "1", v = [s[a] - q0[a], s[b] - q0[b], (s[a] + s[b]) / 2 - (q0[a] + q0[b]) / 2];
-        for (const p of s.contorno) { const n = p[eixo === "x" ? 0 : 1]; v.push(n - q0[a], n - q0[b]); }
-        for (const q of obst) v.push(q[b] - q0[a], q[a] - q0[b]);
+        const a = eixo + "0", b = eixo + "1", v = [s[a] - q0[a], s[b] - q0[b], (s[a] + s[b]) / 2 - (q0[a] + q0[b]) / 2], ea = e0[a] < q0[a] - 0.02, eb = e0[b] > q0[b] + 0.02;
+        for (const p of s.contorno) { const n = p[eixo === "x" ? 0 : 1]; v.push(n - q0[a], n - q0[b]); if (ea) v.push(n - e0[a]); if (eb) v.push(n - e0[b]); }
+        for (const q of obst) { v.push(q[b] - q0[a], q[a] - q0[b]); if (ea) v.push(q[b] - e0[a]); if (eb) v.push(q[a] - e0[b]); }
         return unicos(v).filter((n) => n + q0[a] >= s[a] - EPS && n + q0[b] <= s[b] + EPS);
       };
-      const varrer = (xs, zs) => { for (const x of xs) for (const z of zs) { const q = zona(x, z, r); if (this.livre(q, null, alto)) saida.push({ x, z, r, zona: q }); } };
+      const varrer = (xs, zs) => { for (const x of xs) { const a = arred(x) + q0.x0, b = arred(x) + q0.x1, l = cheios.filter((q) => b > q.x0 + EPS && q.x1 > a + EPS); for (const z of zs) { const c = arred(z) + q0.z0, d = arred(z) + q0.z1; if (!l.some((q) => d > q.z0 + EPS && q.z1 > c + EPS)) tentar(x, z, r); } } };
       const antes = saida.length;
       if (obst.length > 24) {
         // salão grande: em vez de cruzar tudo com tudo, só os lugares encostados em cada vizinho e nos cantos
-        const testar = (x, z) => { if (x + q0.x0 < s.x0 - EPS || x + q0.x1 > s.x1 + EPS || z + q0.z0 < s.z0 - EPS || z + q0.z1 > s.z1 + EPS) return; const q = zona(x, z, r); if (this.livre(q, null, alto)) saida.push({ x, z, r, zona: q }); };
+        const testar = (x, z) => { if (x + q0.x0 < s.x0 - EPS || x + q0.x1 > s.x1 + EPS || z + q0.z0 < s.z0 - EPS || z + q0.z1 > s.z1 + EPS) return; tentar(x, z, r); };
         for (const q of obst) {
           for (const x of [q.x1 - q0.x0, q.x0 - q0.x1]) for (const z of [q.z0 - q0.z0, q.z1 - q0.z1]) { testar(x, z); testar(x + Math.sign(x - q.cx) * REGRAS.corredor, z); }
           for (const z of [q.z1 - q0.z0, q.z0 - q0.z1]) for (const x of [q.x0 - q0.x0, q.x1 - q0.x1]) { testar(x, z); testar(x, z + Math.sign(z - q.cz) * REGRAS.corredor); }
         }
-        varrer([s.x0 - q0.x0, s.x1 - q0.x1, -(q0.x0 + q0.x1) / 2], [s.z0 - q0.z0, s.z1 - q0.z1, -(q0.z0 + q0.z1) / 2]);
+        varrer(unicos([s.x0 - q0.x0, s.x1 - q0.x1, -(q0.x0 + q0.x1) / 2, s.x0 - e0.x0, s.x1 - e0.x1]), unicos([s.z0 - q0.z0, s.z1 - q0.z1, -(q0.z0 + q0.z1) / 2, s.z0 - e0.z0, s.z1 - e0.z1]));
       } else varrer(cand("x"), cand("z"));
       if (saida.length === antes) {
         // parede inclinada ou canto difícil: varre a sala em passos
@@ -608,11 +695,16 @@ class Planta {
     }
     return saida;
   }
-  nota(o, c, jeito, rnd) {
-    const [px, pz] = this.porta, D = this.diagonal, q = c.zona;
+  /** Perto de quem este apoio deve ficar (acessos.RELACOES): feito uma vez para a busca inteira. */
+  quemPuxa(o, alvo) { const R = o.tipo === "apoio" ? RELACOES[o.apoio] : null; return R ? { R, alvos: alvosDa(R, o, alvo ? this.postos.filter((p) => p.o === alvo) : this.postos, this.porta) } : null; }
+  /** No lugar `c`, a coisa tem encosto atrás? Fica anotado no lugar, que é de uma busca só. */
+  costas(o, c) { if (c.costas === undefined) c.costas = temCostas(retangulo(c.x, c.z, c.r, -o.w / 2, -o.d / 2, o.w / 2, o.d / 2), c.r, this.sala, this.postos); return c.costas; }
+  /** Quanto o lugar `c` agrada. Quem fica perto de quem, e virado para onde, está em acessos.RELACOES. `alvo`: a área a que o apoio se destina. */
+  nota(o, c, jeito, rnd, alvo = null, junto = this.quemPuxa(o, alvo)) {
+    const [px, pz] = this.porta, D = this.diagonal, q = c.zona, ent = c.faixas && c.faixas.find((f) => f.tipo === "entrada"), [ox, oz, or] = ent ? [ent.x, ent.z, ent.dir] : [q.cx, q.cz, c.r]; // o brinquedo olha pela entrada dele, que nem sempre é a frente
     const dPorta = Math.hypot(q.cx - px, q.cz - pz) / D;
-    const olha = ((px - q.cx) * Math.sin(c.r * RAD) + (pz - q.cz) * Math.cos(c.r * RAD)) / (Math.hypot(px - q.cx, pz - q.cz) || 1);
-    const pertoDe = (teste) => { const d = this.postos.filter((p) => teste(p.o)).map((p) => Math.hypot(p.zona.cx - q.cx, p.zona.cz - q.cz) / D); return d.length ? Math.min(...d) : null; };
+    const olha = ((px - ox) * Math.sin(or * RAD) + (pz - oz) * Math.cos(or * RAD)) / (Math.hypot(px - ox, pz - oz) || 1);
+    const pertoDe = (teste) => { let m = Infinity; for (const p of this.postos) if (teste(p.o)) m = Math.min(m, Math.hypot(p.zona.cx - q.cx, p.zona.cz - q.cz)); return m < Infinity ? m / D : null; };
     let s = 0;
     if (o.tipo === "area") {
       s += this.toque(q) * 1.4 + olha * 0.35;
@@ -624,6 +716,11 @@ class Planta {
         if (irmao !== null) s -= irmao * 1.1;
       } else s += dPorta * 1.5;
       s += lateral * jeito.lado * 1.1;
+      // os bebês longe do pulo, da bola e do barulho (vale para quem chega primeiro e para quem chega depois)
+      const L = RELACOES.baby, meu = corpoDe({ ...o, ...c }), longe = o.area === "baby" ? (x) => L.longe.has(x.area) : L.longe.has(o.area) ? (x) => x.area === "baby" : null; if (longe) for (const p of this.postos) if (longe(p.o)) s -= Math.max(0, 1 - vaoEntre(meu, p.corpo) / L.desde) * L.peso;
+    } else if (junto) {
+      const { R, alvos } = junto, meu = corpoDe({ ...o, x: c.x, z: c.z, r: c.r }), m = cumpre(R, meu, c.r, alvos, !R.encosta || this.costas(o, c));
+      s += m.bom * R.peso + this.toque(q) * 0.3 - dPorta * 0.2; if (R.junto === "porta" && this.eixo && sobrepoe(meu, this.eixo, 0.05)) s -= 0.35;
     } else if (o.tipo === "apoio" && (APOIO[o.apoio] || {}).perto === "porta") {
       s += 1 - dPorta * 3 + this.toque(q) * 0.3 + olha * 0.3;
     } else if (o.tipo === "apoio") {
@@ -637,60 +734,101 @@ class Planta {
       if (outra !== null) s -= outra * 0.7;
       const baby = pertoDe((x) => x.area === "baby");
       if (baby !== null) s += Math.min(baby, 0.4) * 0.5;
-      s += dPorta * 0.2;
+      s += dPorta * 0.2; if (!c.lado && this.costas(o, c)) s += 0.3; // no meio da sala, de costas para outra
     }
-    return s + rnd() * 0.12;
+    return s + rnd() * (o.tipo === "area" && jeito.solto ? jeito.solto : 0.12);
   }
   /** Põe `o` no melhor lugar com passagem; devolve { ok } ou { motivo }. */
-  por(o, jeito, rnd, serve = null) {
+  por(o, jeito, rnd, serve = null, alvo = null) {
     const item = o.tipo === "item" ? itemDe(o.ref, this.catalogo) : null;
     const area = o.tipo === "area" ? this.catalogo.areas[o.area] : null;
     if (area && this.sala.pe < peDe(area, o)) return { motivo: `pede pé-direito de ${metros(peDe(area, o))} m; a sala tem ${metros(this.sala.pe)} m`, codigo: "altura" };
     if (item && o.h + REGRAS.folgaTeto > this.sala.pe) return { motivo: `tem ${metros(o.h)} m de altura; o pé-direito é ${metros(this.sala.pe)} m`, codigo: "altura" };
     const parede = item ? item.parede : area ? area.parede : (APOIO[o.apoio] || {}).parede;
     let achou = false;
-    // as de parede vão para a parede; sem parede livre, viram ilha no meio
+    // as de parede vão para a parede; as que ficam junto de alguém (acessos.RELACOES) escolhem entre a parede e o lado dele
+    const junto = parede && o.tipo === "apoio" && RELACOES[o.apoio], puxa = this.quemPuxa(o, alvo);
     for (const modo of parede ? (area ? [true] : [true, false]) : [false]) {
-      const lugares = serve ? this.lugares(o, modo).filter(serve) : this.lugares(o, modo);
+      const todos = junto && modo ? this.lugares(o, true).concat(this.lugares(o, false).filter((c) => this.costas(o, c))) : this.lugares(o, modo), lugares = serve ? todos.filter(serve) : todos;
       achou = achou || lugares.length > 0;
-      lugares.forEach((c) => { c.nota = this.nota(o, c, jeito, rnd); });
+      lugares.forEach((c) => { c.nota = this.nota(o, c, jeito, rnd, alvo, puxa); });
       lugares.sort((a, b) => b.nota - a.nota);
-      for (const c of lugares.slice(0, this.sala.area > 500 ? 6 : modo ? 14 : 10)) {
+      const c0 = lugares.length && lugares[0].faixas.length; // com entrada, o lugar mais bonito pode deixar a porta sem caminho: tenta mais
+      for (const c of lugares.slice(0, o.tipo !== "item" && c0 ? (this.sala.area > 500 ? 18 : 40) : this.sala.area > 500 ? 6 : modo ? 14 : 10)) {
         const partes = partesDe({ ...o, x: c.x, z: c.z, r: c.r }, this.catalogo, this.sala.pe);
         const miolo = o.tipo === "conjunto" ? mioloDe({ ...o, x: c.x, z: c.z, r: c.r }, this.catalogo, this.sala.pe) : null;
-        if (!this.acessivel(c.zona, null, partes, miolo)) continue;
+        if (!this.acessivel(c.zona, null, partes, miolo, c.faixas, [], soCorpo(o) && o.tipo === "apoio" ? { o: { ...o, x: c.x, z: c.z, r: c.r }, corpo: retangulo(c.x, c.z, c.r, -o.w / 2, -o.d / 2, o.w / 2, o.d / 2) } : null)) continue;
         Object.assign(o, { x: arred(c.x), z: arred(c.z), r: c.r, y: o.y || 0 });
-        this.postos.push({ o, zona: c.zona, ...(partes ? { partes } : {}), ...(miolo ? { miolo } : {}) });
+        this.postos.push({ o, corpo: corpoDe(o), zona: c.zona, acessos: c.faixas, alvo, ...(partes ? { partes } : {}), ...(miolo ? { miolo } : {}) });
         return { ok: true };
       }
     }
     return achou ? { motivo: "não sobrou passagem de 1,20 m até ele", codigo: "passagem" }
       : { motivo: `não há ${metros(o.w)} × ${metros(o.d)} m livres com a faixa de uso`, codigo: "lugar" };
   }
-  /** A área sob medida cresce no que sobrou, sem fechar passagem. */
+  /** A área sob medida cresce no que sobrou, sem fechar passagem. O guarda-sapatos dela fica onde está ou vai junto com a entrada. */
   crescer(posto, maxW, maxD, maxArea) {
+    const deles = this.postos.filter((q) => q.alvo === posto.o), meus = [posto, ...deles];
+    /** Com a área na medida `n`, onde fica cada um dos dela: no lugar em que estava ou acompanhando a entrada. null: não dá. */
+    const levar = (b, n) => {
+      const saida = [], area = corpoDe({ ...posto.o, ...n }), [f0, f1] = [b.faixas, n.faixas].map((l) => l.filter((f) => f.tipo === "entrada")); for (const [i, q] of deles.entries()) {
+        const de = b.levados[i], c0 = corpoDe({ ...q.o, ...de }), k = f0.map((f, j) => [vaoEntre(c0, f.q), j]).sort((p, v) => p[0] - v[0])[0][1], a = f0[k], d = f1[Math.min(k, f1.length - 1)]; let bom = null;
+        for (const [x, z] of [[de.x, de.z], [de.x + d.x - a.x, de.z + d.z - a.z], [de.x + (n.x - b.x) + (d.x - a.x - n.x + b.x), de.z]]) {
+          const o = { ...q.o, x: arred(x), z: arred(z), r: de.r }, corpo = corpoDe(o), zona = zonaDe(o, this.catalogo);
+          if (sobrepoe(zona, encostaEm(o, posto.o) ? area : n.zona) || n.faixas.some((f) => sobrepoe(corpo, f.q)) || saida.some((l) => sobrepoe(zona, l.zona)) || vaoEntre(corpo, d.q) > Math.max(RELACOES.sapateira.ate, vaoEntre(c0, a.q)) || !this.livre(zona, meus, o.h, { o, corpo })) continue;
+          bom = { o, x: o.x, z: o.z, r: o.r, corpo, zona }; break;
+        }
+        if (!bom) return null; saida.push(bom);
+      }
+      return saida;
+    };
     const o = posto.o, u = usoDe(o, this.catalogo), p = this.sala.area > 500 ? REGRAS.passo * 2 : REGRAS.passo;
     const ativos = new Set([[1, 0], [-1, 0], [0, 1], [0, -1]]);
     const mudar = (b, [lx, lz]) => {
       const w = b.w + (lx ? p : 0), d = b.d + (lz ? p : 0);
       if (Math.max(w, d) > Math.max(maxW, maxD) + EPS || Math.min(w, d) > Math.min(maxW, maxD) + EPS || w * d > maxArea) return null;
       const c = Math.cos(b.r * RAD), s = Math.sin(b.r * RAD);
-      const n = { r: b.r, w, d, x: b.x + (lx * c + lz * s) * p / 2, z: b.z + (-lx * s + lz * c) * p / 2 };
+      const n = { r: b.r, w, d, x: arred(b.x + (lx * c + lz * s) * p / 2), z: arred(b.z + (-lx * s + lz * c) * p / 2) };
       n.zona = retangulo(n.x, n.z, n.r, -w / 2 - u.lados, -d / 2 - u.tras, w / 2 + u.lados, d / 2 + u.frente);
-      return this.livre(n.zona, posto) ? n : null;
+      n.faixas = acessosLocais({ ...o, w: arred(w), d: arred(d) }, this.sala.pe).map((a) => naSala(a, n)); // a entrada anda quando a área cresce
+      if (!this.livre(n.zona, meus, 9, { o, corpo: corpoDe({ ...o, ...n }) }) || !this.abertas(n.faixas, meus)) return null; n.levados = levar(b, n); return n.levados && n;
     };
-    let b = { x: o.x, z: o.z, r: o.r, w: o.w, d: o.d, zona: posto.zona };
+    let b = { x: o.x, z: o.z, r: o.r, w: o.w, d: o.d, zona: posto.zona, faixas: posto.acessos, levados: deles.map((q) => ({ o: { ...q.o }, x: q.o.x, z: q.o.z, r: q.o.r, corpo: q.corpo, zona: q.zona })) };
     for (let volta = 0; volta < 200 && ativos.size; volta++) {
       let rodada = b;
       const mexidos = [];
       for (const lado of [...ativos]) { const n = mudar(rodada, lado); if (n) { rodada = n; mexidos.push(lado); } else ativos.delete(lado); }
       if (!mexidos.length) break;
-      if (this.acessivel(rodada.zona, posto)) { b = rodada; continue; }
-      for (const lado of mexidos) { const n = mudar(b, lado); if (n && this.acessivel(n.zona, posto)) b = n; else ativos.delete(lado); }
+      if (this.acessivel(rodada.zona, meus, null, null, rodada.faixas, rodada.levados, posto)) { b = rodada; continue; }
+      for (const lado of mexidos) { const n = mudar(b, lado); if (n && this.acessivel(n.zona, meus, null, null, n.faixas, n.levados, posto)) b = n; else ativos.delete(lado); }
     }
-    posto.zona = b.zona;
+    posto.zona = b.zona; posto.acessos = b.faixas;
     this._chave = null;
-    Object.assign(o, { x: arred(b.x), z: arred(b.z), w: arred(b.w), d: arred(b.d) });
+    Object.assign(o, { x: arred(b.x), z: arred(b.z), w: arred(b.w), d: arred(b.d) }); posto.corpo = corpoDe(o);
+    deles.forEach((q, i) => { const l = b.levados[i]; Object.assign(q.o, { x: l.x, z: l.z, r: l.r }); q.corpo = l.corpo; q.zona = l.zona; });
+  }
+  tirar(l) { this.postos = this.postos.filter((p) => !l.includes(p)); this._chave = null; }
+  /** Guarda como está; a função devolvida volta a planta a este ponto. */
+  foto() {
+    const l = this.postos.map((p) => [p, { ...p }, { x: p.o.x, z: p.o.z, r: p.o.r, w: p.o.w, d: p.o.d }]);
+    return () => { this.postos = l.map(([p, era, o]) => { Object.assign(p, era); Object.assign(p.o, o); return p; }); this._chave = null; };
+  }
+  /** Põe um guarda-sapatos junto da entrada de cada área de tirar o tênis que ainda não tem um perto. `primeiro`: esse entra nem que seja longe. */
+  sapateiras(jeito, rnd, maximo = 3) {
+    const novas = []; let sem = semSapateira(this.postos).sort((a, b) => (b.o.area === "baby") - (a.o.area === "baby") || b.o.w * b.o.d - a.o.w * a.o.d);
+    while (sem.length && novas.length < maximo) {
+      const a = sem.shift(), o = novoApoio("sapateira"), ent = a.acessos.filter((f) => f.tipo === "entrada"), r = this.por(o, jeito, rnd, (c) => { const q = corpoDe({ ...o, x: c.x, z: c.z, r: c.r }); return ent.some((f) => vaoEntre(q, f.q) <= RELACOES.sapateira.ate * 1.6) && temCostas(q, c.r, this.sala, this.postos); }, a.o);
+      if (r.ok) { novas.push(o); const servidas = new Set(semSapateira(this.postos)); sem = sem.filter((p) => servidas.has(p)); }
+    }
+    return novas;
+  }
+  /** Depois que as áreas cresceram, a entrada mudou de lugar: o apoio que fica junto dela procura o melhor lugar de novo. */
+  achegar(jeito, rnd) {
+    for (const p of this.postos.filter((q) => !q.fixo && q.o.tipo === "apoio" && ["entrada", "baby"].includes((RELACOES[q.o.apoio] || {}).junto))) {
+      const de = { x: p.o.x, z: p.o.z, r: p.o.r }, i = this.postos.indexOf(p), n = (x) => this.nota(x.o, { ...x.o, zona: x.zona, faixas: [] }, jeito, () => 0, p.alvo); this.postos.splice(i, 1); this._chave = null; const era = n(p), r = this.por(p.o, jeito, rnd, null, p.alvo);
+      if (r.ok) { const novo = this.postos.pop(); if (n(novo) > era + 0.15) { this.postos.push(novo); this._chave = null; continue; } }
+      Object.assign(p.o, de); this.postos.splice(i, 0, p); this._chave = null;
+    }
   }
 }
 
@@ -797,6 +935,8 @@ function montar(espaco, programa, catalogo, fixos, jeito, semente, f) {
   const pequena = sala.area < 46; if (!pequena) porApoio(apoio.filter((k) => k === "recepcao"));
   for (const { o } of areas) { const r = planta.por(o, jeito, rnd); if (r.ok) novos.push(o); else recusar(o, r, true); }
   if (pequena) porApoio(apoio.filter((k) => k === "recepcao"));
+  // o guarda-sapatos logo depois das áreas, enquanto o lado da entrada ainda está vago
+  const sapatos = apoio.includes("sapateira") ? planta.sapateiras(jeito, rnd, sala.area < 60 ? 1 : 3) : []; novos.push(...sapatos);
   porApoio((programa.faz || []).filter((k) => APOIO[k]).slice(0, sala.area < 50 ? 1 : sala.area < 90 ? 2 : 12));
   const pedidos = [];
   for (const { id, qtd } of programa.itens || []) for (let k = 0; k < limitar(Math.round(Number(qtd) || 0), 0, 30); k++) { const o = novoItem(id, catalogo); if (o) pedidos.push(o); }
@@ -814,24 +954,33 @@ function montar(espaco, programa, catalogo, fixos, jeito, semente, f) {
       for (const i of fila) {
         if (postas >= meta || falhas >= 6) break;
         const o = novoItem(i.id, catalogo);
-        if (planta.por(o, jeito, rnd).ok) { novos.push(o); const z = zonaDe(o, catalogo); postas += 4 * z.hw * z.hd; falhas = 0; } else falhas++;
+        // sem parede livre, a máquina de encostar fica de costas para outra ou para um brinquedo; ilha solta, só em salão grande
+        if (planta.por(o, jeito, rnd, i.parede && sala.area < 150 ? (c) => c.lado || planta.costas(o, c) : null).ok) { novos.push(o); const z = zonaDe(o, catalogo); postas += 4 * z.hw * z.hd; falhas = 0; } else falhas++;
       }
     }
   }
-  porApoio(apoio.filter((k) => k !== "recepcao" && !APOIO[k].alto));
-  for (const { a, o, alvo } of areas) {
-    if (!a) continue;
-    const posto = planta.postos.find((p) => p.o === o);
-    const max = a.max_principal || a.max;
-    if (posto && !posto.partes) planta.crescer(posto, max[0], max[1], Math.max(alvo * 1.5, a.min[0] * a.min[1] * 1.2));
-  }
+  porApoio(apoio.filter((k) => k !== "recepcao" && !APOIO[k].alto && !(k === "sapateira" && (sapatos.length || planta.postos.some((p) => p.o.apoio === k)))));
+  const crescer = () => {
+    for (const { a, o, alvo } of areas) {
+      if (!a) continue;
+      const posto = planta.postos.find((p) => p.o === o);
+      const max = a.max_principal || a.max;
+      if (posto && !posto.partes) planta.crescer(posto, max[0], max[1], Math.max(alvo * 1.5, a.min[0] * a.min[1] * 1.2));
+    }
+  };
+  // os bancos e o guarda-volumes não seguram o brinquedo: saem, ele cresce e eles voltam. Se um não voltar, cresce com eles no lugar
+  const leves = planta.postos.filter((p) => !p.fixo && ["banco", "sofa", "armario", "totem", "vaso"].includes(p.o.apoio)), volta = leves.length ? planta.foto() : null;
+  if (leves.length) { planta.tirar(leves); crescer(); if (!leves.every((p) => planta.por(p.o, jeito, rnd).ok)) { volta(); crescer(); } } else crescer();
+  planta.achegar(jeito, rnd);
   return { objetos: fixos.concat(novos.flatMap((o) => (o.tipo === "conjunto" ? desempacotar(o.conteudo, o) : [o]))), fora, cumpriu: meta ? Math.min(1, postas / meta) : 1, grande: sala.area > 500 };
 }
 
 export function melhorDe(espaco, programa, catalogo, fixos, jeito, semente) {
   let melhor = null;
-  for (const f of [1, 0.7, 0.4, 0]) {
-    const r = montar(espaco, programa, catalogo, fixos, jeito, semente, f);
+  // no tamanho cheio, uma segunda arrumação antes de encolher: com a porta de cada brinquedo livre, a primeira escolha às vezes tranca o resto
+  // (quem compara dezenas de plantas, como pensar.js, pede `jeito.ligeiro`: a variedade dela já vem dos conceitos)
+  for (const [f, solto] of jeito.ligeiro ? [[1, 0], [0.7, 0], [0.4, 0], [0, 0]] : [[1, 0], [1, 1], [0.85, 0], [0.7, 0], [0.4, 0], [0, 0]]) {
+    const r = montar(espaco, programa, catalogo, fixos, solto ? { ...jeito, solto: 0.9 } : jeito, solto ? semente + 1009 : semente, f);
     const faltou = r.fora.filter((x) => x.exigido && x.codigo !== "altura").length;
     const custo = faltou * 100 + (1 - r.cumpriu) * 40 + (1 - f) * 12;
     if (!melhor || custo < melhor.custo) melhor = { ...r, custo };
@@ -867,10 +1016,10 @@ export function projetar(espaco, programa, catalogo, { fixos = [], semente = 1, 
 export function encaixar(doc, objeto, catalogo, semente = 1) {
   return testador({ ...doc, objetos: doc.objetos.filter((o) => o.id !== objeto.id) }, catalogo)(objeto, { semente });
 }
-/** Uma pergunta atrás da outra sobre a mesma planta: `(objeto, { semente, serve }) => { objeto } | { motivo }`, sem pôr nada. */
+/** Uma pergunta atrás da outra sobre a mesma planta: `(objeto, { semente, serve, alvo }) => { objeto } | { motivo }`, sem pôr nada. `alvo`: o id da área a que o apoio serve. */
 export function testador(doc, catalogo) {
   const planta = new Planta(doc.espaco, catalogo, doc.objetos), pe = doc.espaco.pe_direito || 4;
-  return (objeto, { semente = 1, serve = null } = {}) => {
+  return (objeto, { semente = 1, serve = null, alvo = "" } = {}) => {
     const o = { ...objeto };
     // o que tem medida própria (o modelo pronto, o elemento, a cópia) entra na medida dele ou não entra
     const inteiro = objeto.inteiro || (o.blocos || []).length === 1; delete o.inteiro; const tentativas = inteiro ? [1] : o.tipo === "area" ? [1, 0.85, 0.7, 0.5, 0.3, 0] : [1];
@@ -884,7 +1033,7 @@ export function testador(doc, catalogo) {
         if (o.area === "parque" && f < 1) { const n = novoParque(vaoDe(Math.max(3, Math.floor(o.w / 2)), "parque"), vaoDe(Math.max(3, Math.floor(o.d / 2)), "parque"), pe, o.semente || 1); Object.assign(o, { w: n.w, d: n.d, nx: n.nx, nz: n.nz, blocos: n.blocos }); }
         if (o.area === "blocos" && f < 1) { const n = novosBlocos(vaoDe(modulosEm(Math.max(o.w, 3.3))), vaoDe(modulosEm(Math.max(o.d, 1.1))), pe, o.semente || 1); Object.assign(o, { w: n.w, d: n.d, nx: n.nx, nz: n.nz, alto: n.alto, blocos: n.blocos }); }
       }
-      r = planta.por(o, JEITOS[0], sorteio(semente), serve);
+      r = planta.por(o, JEITOS[0], sorteio(semente), serve, alvo ? (planta.postos.find((p) => p.o.id === alvo) || {}).o || null : null);
       if (r.ok) { planta.postos.pop(); return { objeto: o }; }
       if (r.codigo === "altura") break;
     }

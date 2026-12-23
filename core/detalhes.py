@@ -312,7 +312,7 @@ def detalhe_brinquedo(pk, usuario, pagina=1, so_atividade=False):
         selo("Na loja", "bom", "bi-shop") if b.exibir_na_loja else selo("Só orçamento", "neutro", "bi-file-earmark-text"),
     ]
     if objeto_3d:
-        selos.append(selo("Tem 3D", "neutro", "bi-badge-3d"))
+        selos.append(selo("3D da IA, guardado no painel" if objeto_3d.guardado else "Tem 3D", "neutro", "bi-badge-3d"))
 
     secoes = [
         secao("Ficha", "bi-card-text", campos=[
@@ -346,7 +346,7 @@ def detalhe_brinquedo(pk, usuario, pagina=1, so_atividade=False):
     ]
     if objeto_3d:
         secoes.insert(3, secao("Objeto 3D", "bi-badge-3d", campos=[
-            campo("Arquivo", "enviado" if (objeto_3d.arquivo or objeto_3d.arquivo_estatico) else "sem arquivo", "bi-file-earmark"),
+            campo("Arquivo", "feito pela IA, ilustrativo" if objeto_3d.feito_pela_ia and objeto_3d.arquivo else "enviado" if (objeto_3d.arquivo or objeto_3d.arquivo_estatico) else "sem arquivo", "bi-file-earmark"),
             campo("Medidas do objeto", " × ".join(str(m) for m in (objeto_3d.medidas or [])) or "—", "bi-rulers"),
         ]))
     return {

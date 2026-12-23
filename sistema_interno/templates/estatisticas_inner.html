@@ -1,33 +1,25 @@
 {% extends "base_inner.html" %}
-{% load interno_extras %}
+{% load interno_extras analises %}
 {% block title %}Estatísticas | Lazer & Sport{% endblock %}
 {% block top_title %}Estatísticas{% endblock %}
 
 {% block content %}
 {% comment %}
-  TODOS OS ASSUNTOS NUM LUGAR SÓ (LEIA-ME-V10, seção 195).
+  TODOS OS ASSUNTOS NUM LUGAR SÓ (LEIA-ME-V10, seções 195 e 196).
   Sem ?assunto=, "Tudo em paralelo": um cartão por assunto, no mesmo eixo de tempo
   (site/paginas/gestao-analises.js, montarTudo). Com ele, o painel do assunto com os quadros abertos.
 {% endcomment %}
 <link rel="stylesheet" href="{% estatico 'site/paginas/gestao-analises.css' %}">
-<section class="ls-page-hero">
-  <div class="ls-page-hero-copy">
-    <span class="ls-page-kicker">Números da empresa</span>
-    <h1>Estatísticas</h1>
-    <p>{% if assunto %}{{ assunto.nome }}: o que aconteceu, quando, e o que os números dizem.{% else %}Cada assunto lado a lado, no mesmo período. Toque num deles para abrir por inteiro.{% endif %}</p>
-  </div>
-</section>
-
 {% if quantos > 1 %}
 <nav class="lsa-assuntos" aria-label="Assuntos" data-lsa-assuntos>
   <div class="lsa-assuntos-grupo">
-    <a class="lsa-assunto" href="{% url 'estatisticas' %}"{% if not assunto %} aria-current="page"{% endif %}><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i><span>Tudo</span></a>
+    <a class="lsa-assunto lsa-tom-acento" href="{% url 'estatisticas' %}"{% if not assunto %} aria-current="page"{% endif %}><i class="bi bi-grid-1x2-fill" aria-hidden="true"></i><span>Tudo</span></a>
   </div>
   {% for grupo in grupos %}
   <div class="lsa-assuntos-grupo">
     <span class="lsa-assuntos-nome">{{ grupo.grupo }}</span>
     {% for a in grupo.assuntos %}
-    <a class="lsa-assunto" href="{% url 'estatisticas' %}?assunto={{ a.codigo }}"{% if assunto.codigo == a.codigo %} aria-current="page"{% endif %}><i class="bi {{ a.icone }}" aria-hidden="true"></i><span>{{ a.nome }}</span></a>
+    <a class="lsa-assunto lsa-tom-{{ a.codigo|tom_do_assunto }}" href="{% url 'estatisticas' %}?assunto={{ a.codigo }}"{% if assunto.codigo == a.codigo %} aria-current="page"{% endif %}><i class="bi {{ a.icone }}" aria-hidden="true"></i><span>{{ a.nome }}</span></a>
     {% endfor %}
   </div>
   {% endfor %}
@@ -35,29 +27,38 @@
 {% endif %}
 
 {% if assunto %}
-{% include "gestao/includes/analises.html" with tipo=assunto.codigo titulo=assunto.titulo completo=1 %}
+{% include "gestao/includes/analises.html" with tipo=assunto.codigo titulo=assunto.titulo icone=assunto.icone completo=1 %}
 <p class="lsa-tela-do-assunto"><a href="{{ assunto.tela }}"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Abrir a tela “{{ assunto.tela_nome }}”</a></p>
 {% else %}
-<section class="lsa" data-lsa-tudo aria-labelledby="lsaTudo">
-  <header class="lsa-topo">
-    <span class="lsa-emblema" aria-hidden="true"><i class="bi bi-grid-1x2-fill"></i></span>
-    <div class="lsa-topo-texto">
-      <span class="lsa-olho">{{ quantos }} assunto{{ quantos|pluralize }}</span>
-      <h2 class="lsa-titulo" id="lsaTudo">Tudo em paralelo</h2>
-    </div>
-  </header>
+<section class="lsa is-solta" data-lsa-tudo aria-labelledby="lsaTudo">
+  <div class="lsa-palco-lugar">
+    <header class="lsa-palco is-tudo" data-lsa-palco>
+      <div class="lsa-palco-texto">
+        <span class="lsa-palco-olho">Tudo em paralelo · {{ quantos }} assunto{{ quantos|pluralize }}</span>
+        <h1 class="lsa-palco-titulo" id="lsaTudo">Estatísticas</h1>
+        <div class="lsa-palco-numero" data-lsa-palco-numero><span class="lsa-palco-espera" aria-hidden="true"></span></div>
+      </div>
+      <div class="lsa-palco-onda" data-lsa-palco-onda></div>
+      <ul class="lsa-destaques" data-lsa-palco-fatos>
+        <li><span class="lsa-destaque is-espera"></span></li><li><span class="lsa-destaque is-espera"></span></li><li><span class="lsa-destaque is-espera"></span></li>
+      </ul>
+      <div class="lsa-bolas" data-lsa-bolas aria-hidden="true"></div>
+    </header>
+  </div>
   {% include "gestao/includes/analises_periodos.html" with nome="lsa-periodo-tudo" %}
+  <div class="lsa-tudo-areas">
   {% for grupo in grupos %}
-  <h3 class="lsa-tudo-grupo">{{ grupo.grupo }}</h3>
-  <div class="lsa-tudo">
+  <h2 class="lsa-tudo-grupo lsa-tom-{{ grupo.assuntos.0.codigo|tom_do_assunto }}">{{ grupo.grupo }}</h2>
+  <div class="lsa-tudo" data-lsa-n="{{ grupo.assuntos|length }}">
     {% for a in grupo.assuntos %}
-    <a class="lsa-tudo-item" href="{% url 'estatisticas' %}?assunto={{ a.codigo }}" data-lsa-tudo-item data-lsa-url="{{ a.url }}" aria-busy="true">
-      <span class="lsa-tudo-topo"><i class="bi {{ a.icone }}" aria-hidden="true"></i><strong>{{ a.nome }}</strong><i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+    <a class="lsa-tudo-item lsa-tom-{{ a.codigo|tom_do_assunto }}{% if forloop.first %} lsa-cheio{% endif %}" data-lsa-nome="{{ a.nome }}" data-lsa-icone="{{ a.icone }}" href="{% url 'estatisticas' %}?assunto={{ a.codigo }}" data-lsa-tudo-item data-lsa-url="{{ a.url }}" aria-busy="true">
+      <span class="lsa-tudo-topo"><span class="lsa-tudo-icone" aria-hidden="true"><i class="bi {{ a.icone }}"></i></span><strong>{{ a.nome }}</strong><i class="bi bi-chevron-right" aria-hidden="true"></i></span>
       <span class="lsa-tudo-corpo" data-lsa-tudo-corpo><span class="lsa-oculto">Carregando…</span><span class="lsa-tudo-espera" aria-hidden="true"></span></span>
     </a>
     {% endfor %}
   </div>
   {% endfor %}
+  </div>
 </section>
 {% endif %}
 {% endblock %}

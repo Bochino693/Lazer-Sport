@@ -50,7 +50,7 @@
     };
 
     if (valores.length) {
-      const L = 56, R = 14, T = 16, B = 34;   // margens do desenho
+      const L = 72, R = 14, T = 16, B = 34;   // margens do desenho
       const LARG = 720, ALT = 310;
       const util = { x: LARG - L - R, y: ALT - T - B };
 

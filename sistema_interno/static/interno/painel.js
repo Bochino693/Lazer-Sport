@@ -3076,12 +3076,16 @@
           global.innerWidth - caixa.width - margem
         );
         var topo = ancora.bottom + 8;
-        if (topo + caixa.height > global.innerHeight - margem) {
-          topo = Math.max(margem, ancora.top - caixa.height - 8);
-          menu.classList.add("abre-acima");
-        } else {
-          menu.classList.remove("abre-acima");
+        var acima = topo + caixa.height > global.innerHeight - margem;
+        if (acima && ancora.top - caixa.height - 8 >= margem) {
+          topo = ancora.top - caixa.height - 8;
+        } else if (acima) {
+          // inteiro não cabe nem embaixo nem em cima: abre ao lado do botão,
+          // em vez de cortar o "Excluir" ou tampar os três pontos
+          topo = Math.max(margem, Math.min(ancora.top, global.innerHeight - margem - caixa.height));
+          esquerda = Math.max(margem, ancora.left - caixa.width - 8);
         }
+        menu.classList.toggle("abre-acima", acima);
         menu.style.left = Math.round(esquerda) + "px";
         menu.style.top = Math.round(topo) + "px";
       }
@@ -3144,6 +3148,10 @@
       document.body.appendChild(menu);
       grupo.dataset.lsActionsReady = "1";
     });
+
+    /* a roupa de folha é do ls-listas.js, que chega depois deste arquivo na
+       primeira abertura e já está aqui em toda lista trocada no lugar */
+    if (global.LSVisao && global.LSVisao.vestirAcoes) global.LSVisao.vestirAcoes(escopo);
 
     if (!Painel._acoesGlobaisLigadas) {
       document.addEventListener("pointerdown", function (evento) {

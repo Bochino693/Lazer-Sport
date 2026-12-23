@@ -121,9 +121,11 @@ from .views_recompensas_jogos import RecompensasJogosView
 from .views_objetos_3d import Objetos3DInnerView
 from .views_montar_3d import MontarTresDView
 from .views_arquiteto import (
-    ArquitetoView, ArquivoArquitetoView, CapaArquitetoView, PdfArquitetoView, ProjetoArquitetoView,
-    ProgramaArquitetoView, ProjetoProducaoView, ProjetosProducaoView, manifesto_arquiteto,
+    ArquitetoView, ArquivoArquitetoView, CapaArquitetoView, PdfArquitetoView,
+    FilaDoObjeto3DView, ObjetoGuardadoView, ProgramaArquitetoView, ProjetoProducaoView, ProjetosProducaoView, manifesto_arquiteto,
 )
+from .views_arquiteto_cliente import CidadesArquitetoView
+from .views_arquiteto_opcoes import EditorDoArquitetoView, OpcaoFotoArquitetoView
 from .views_pedidos_projeto3d import PedidoProjeto3DView, PedidosProjeto3DView
 from .views_restaurar_fotos import RestaurarFotosView
 from .views_site import LinkSitePublicoView
@@ -242,10 +244,14 @@ urlpatterns = [
     # O ARQUITETO 3D: os espaços que a fábrica projeta (LEIA-ME-V10, seção 192)
     path('arquiteto/', ArquitetoView.as_view(), name='arquiteto'),
     path('arquiteto/programa/', ProgramaArquitetoView.as_view(), name='arquiteto_programa'),
+    path('arquiteto/cidades/', CidadesArquitetoView.as_view(), name='arquiteto_cidades'),
     path('arquiteto/app.webmanifest', manifesto_arquiteto, name='arquiteto_manifesto'),
-    path('arquiteto/<int:pk>/', ProjetoArquitetoView.as_view(), name='arquiteto_projeto'),
+    path('arquiteto/<int:pk>/', EditorDoArquitetoView.as_view(), name='arquiteto_projeto'),
+    path('arquiteto/opcoes/foto/<int:pk>/', OpcaoFotoArquitetoView.as_view(), name='arquiteto_opcao_foto'),
     path('arquiteto/<int:pk>/capa/', CapaArquitetoView.as_view(), name='arquiteto_capa'),
     path('arquiteto/arquivo/<int:pk>/', ArquivoArquitetoView.as_view(), name='arquiteto_arquivo'),
+    path('arquiteto/objetos-3d/', FilaDoObjeto3DView.as_view(), name='arquiteto_fila_3d'),
+    path('arquiteto/guardados/<int:pk>/<str:parte>', ObjetoGuardadoView.as_view(), name='arquiteto_guardado'),
     path('arquiteto/revisoes/<int:pk>/pdf/', PdfArquitetoView.as_view(), name='arquiteto_pdf'),
     # os pedidos do "Monte seu espaço", que saiu do site (LEIA-ME 192)
     path('site/projetos-3d/', PedidosProjeto3DView.as_view(), name='pedidos_projeto_3d'),

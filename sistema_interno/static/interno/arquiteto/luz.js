@@ -8,9 +8,13 @@
      * acabamento: cor viva (tom neutro, que não lava o laranja nem o
        vermelho), contraste, vinheta e um grão que tira a faixa do degradê.
 
-   Três níveis: 2 = tudo, 1 = brilho e reflexo, 0 = desenho direto. O
-   `automatico` mede o tempo do quadro: mexendo, cai de nível se a placa
-   não aguenta; parado, desenha um quadro no nível mais alto.
+   Três níveis: 2 = tudo, 1 = brilho e reflexo, 0 = desenho direto (com a
+   mesma cor, contraste e viveza, feitos na própria pintura da peça).
+
+   OS EFEITOS PESAM: as telas intermediárias passam de 100 MB. Por isso nada
+   deles é baixado nem criado ao abrir: todo mundo começa no nível 0 e só o
+   aparelho com fôlego (folego.js) chama `preparar()`, com a sala já na tela.
+   Quem decide a hora e o nível é o palco.js, que mede cada quadro.
    ====================================================================== */
 export async function carregarEfeitos(pasta) {
   const n = ["EffectComposer", "RenderPass", "ShaderPass", "UnrealBloomPass", "OutputPass", "GTAOPass"], m = await Promise.all(n.map((k) => import(pasta + k + ".js")));
@@ -27,6 +31,13 @@ export function estudio(T, renderer) {
   for (let i = -2; i <= 2; i++) pl("#fff8ee", 10, i * 4, 9.7, 0, 1.1, 0.1, 15);
   pl("#ffd9a8", 4, -11.7, 4, 0, 0.1, 5, 7); pl("#dfe9ff", 3.2, 11.7, 4.5, 2, 0.1, 5, 5); pl("#ffe6c4", 3, 0, 4, 11.7, 9, 4, 0.1);
   const pm = new T.PMREMGenerator(renderer), t = pm.fromScene(c, 0.025).texture; pm.dispose(); return t;
+}
+
+/** A cor que o fundo tem de ter para sair igual com ou sem os efeitos: o fundo não passa pela conta do tom no nível 0. */
+export function fundoDireto(T, cor, exposicao = 1.14) {
+  const c = new T.Color(cor).multiplyScalar(exposicao), x = Math.min(c.r, c.g, c.b), fora = x < 0.08 ? x - 6.25 * x * x : 0.04; c.r -= fora; c.g -= fora; c.b -= fora; const p = Math.max(c.r, c.g, c.b);
+  if (p >= 0.76) { const d = 0.24, novo = 1 - (d * d) / (p + d - 0.76), g = 1 - 1 / (0.15 * (p - novo) + 1); for (const k of ["r", "g", "b"]) c[k] = c[k] * (novo / p) * (1 - g) + novo * g; }
+  c.convertLinearToSRGB(); const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722; for (const k of ["r", "g", "b"]) c[k] = Math.min(1, Math.max(0, (l + (c[k] - l) * 1.08 - 0.5) * 1.05 + 0.5)); return c.convertSRGBToLinear();
 }
 
 const ACABAMENTO = {
@@ -63,21 +74,47 @@ export function criarReflexo(T, renderer, cena) {
   return { piso, desenhar, forca(x) { u.forcaReflexo.value = x; }, soltar() { alvo.dispose(); } };
 }
 
-/** O caminho da imagem: { nivel, tamanho(w, h, dpr), desenhar(camera), reflexo }. */
-export function criarLuz(T, E, renderer, cena, { esconder = () => [] } = {}) {
-  const alvo = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples: 4 }), comp = new E.EffectComposer(renderer, alvo), reflexo = criarReflexo(T, renderer, cena), cam0 = new T.PerspectiveCamera(), base = new E.RenderPass(cena, cam0), ao = new E.GTAOPass(cena, cam0, 8, 8), bloom = new E.UnrealBloomPass(new T.Vector2(8, 8), 0.42, 0.5, 1.55), saida = new E.OutputPass(), fim = new E.ShaderPass(ACABAMENTO);
-  ao.updateGtaoMaterial({ radius: 0.42, distanceExponent: 1.4, thickness: 0.9, scale: 1.15, samples: 12, distanceFallOff: 0.8, screenSpaceRadius: false }); ao.updatePdMaterial({ lumaPhi: 2.2, depthPhi: 2, normalPhi: 3, radius: 8, radiusExponent: 1.4, rings: 2.5, samples: 16 }); ao.blendIntensity = 0.92;
-  // a rede, o vidro, o brilho e o que pedir (`semCanto`) somem do mapa de profundidade: senão a sombra sairia num plano cheio na frente de tudo
-  // (o borrão junta amostras de brilho parecido: com `lumaPhi` alto o próprio chuvisco se salvava dele)
-  const guardados = []; ao.overrideVisibility = () => { guardados.length = 0; cena.traverse((m) => { const mt = m.material; if (!m.visible || !mt) return; const mats = Array.isArray(mt) ? mt : [mt]; if (m.isPoints || m.isLine || m.userData.semCanto || (!m.userData.comCanto && mats.some((q) => q.transparent || q.alphaTest > 0))) { guardados.push(m); m.visible = false; } }); }; ao.restoreVisibility = () => { guardados.forEach((m) => { m.visible = true; }); };
-  for (const p of [base, ao, bloom, saida, fim]) comp.addPass(p);
-  let nivel = 2, W = 8, H = 8;
-  function tamanho(w, h, dpr) { W = w; H = h; comp.setPixelRatio(dpr); comp.setSize(w, h); const q = dpr > 1.4 ? 0.6 : 1.25; ao.setSize(Math.round(w * dpr * q), Math.round(h * dpr * q)); } // mais fina que a tela comum: a quina deixa de sair serrilhada
-  function desenhar(camera, n = nivel) {
-    reflexo.forca(n >= 1 ? 1 : 0); if (n >= 1) reflexo.desenhar(camera, Math.round(W * 0.75), Math.round(H * 0.75), esconder());
-    if (n <= 0) { renderer.render(cena, camera); return; }
-    base.camera = ao.camera = camera; ao.enabled = n >= 2 && camera.isPerspectiveCamera; fim.uniforms.vinheta.value = camera.isPerspectiveCamera && !api.semVinheta ? 0.32 : 0; fim.uniforms.tempo.value = 0.37; comp.render();
+/** O nível 0 com a mesma cara do acabamento: o tom neutro, a viveza e o contraste entram na conta da própria peça (o three.js chama isso de tom "Custom"). */
+function tomDireto(T) {
+  const c = T.ShaderChunk, de = "vec3 CustomToneMapping( vec3 color ) { return color; }"; if (!c.tonemapping_pars_fragment.includes(de)) return;
+  c.tonemapping_pars_fragment = c.tonemapping_pars_fragment.replace(de, `vec3 CustomToneMapping( vec3 color ) {
+    vec3 q = pow( clamp( NeutralToneMapping( color ), 0.0, 1.0 ), vec3( 0.4545 ) ); q = mix( vec3( dot( q, vec3( 0.2126, 0.7152, 0.0722 ) ) ), q, 1.08 );
+    return pow( clamp( ( q - 0.5 ) * 1.05 + 0.5, 0.0, 1.0 ), vec3( 2.2 ) ); }`);
+}
+
+/**
+ * O caminho da imagem: { teto, pronto, preparar(raiz), tamanho(w, h, dpr), desenhar(camera, nivel), reflexo }.
+ * `baixar`: () => os efeitos (carregarEfeitos); `teto`: o nível mais alto que este aparelho pode; `amostras`: o antisserrilhado da tela intermediária.
+ */
+export function criarLuz(T, baixar, renderer, cena, { esconder = () => [], teto = 2, amostras = 4 } = {}) {
+  tomDireto(T); const U = { vinheta: { value: 0.32 }, vivo: { value: 1.08 }, contraste: { value: 1.05 }, branco: { value: 1 }, tempo: { value: 0.37 } }, brilho = { strength: 0.42 }; let W = 8, H = 8, R = 1, m = null, chegando = null;
+  function montar(E) {
+    const alvo = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples: amostras }), comp = new E.EffectComposer(renderer, alvo), reflexo = criarReflexo(T, renderer, cena), cam0 = new T.PerspectiveCamera(), base = new E.RenderPass(cena, cam0), ao = new E.GTAOPass(cena, cam0, 8, 8), bloom = new E.UnrealBloomPass(new T.Vector2(8, 8), 0.42, 0.5, 1.55), saida = new E.OutputPass(), fim = new E.ShaderPass(ACABAMENTO);
+    ao.updateGtaoMaterial({ radius: 0.42, distanceExponent: 1.4, thickness: 0.9, scale: 1.15, samples: 12, distanceFallOff: 0.8, screenSpaceRadius: false }); ao.updatePdMaterial({ lumaPhi: 2.2, depthPhi: 2, normalPhi: 3, radius: 8, radiusExponent: 1.4, rings: 2.5, samples: 16 }); ao.blendIntensity = 0.92;
+    // a rede, o vidro, o brilho e o que pedir (`semCanto`) somem do mapa de profundidade: senão a sombra sairia num plano cheio na frente de tudo
+    // (o borrão junta amostras de brilho parecido: com `lumaPhi` alto o próprio chuvisco se salvava dele)
+    const guardados = []; ao.overrideVisibility = () => { guardados.length = 0; cena.traverse((q) => { const mt = q.material; if (!q.visible || !mt) return; const mats = Array.isArray(mt) ? mt : [mt]; if (q.isPoints || q.isLine || q.userData.semCanto || (!q.userData.comCanto && mats.some((x) => x.transparent || x.alphaTest > 0))) { guardados.push(q); q.visible = false; } }); }; ao.restoreVisibility = () => { guardados.forEach((q) => { q.visible = true; }); };
+    for (const p of [base, ao, bloom, saida, fim]) comp.addPass(p); m = { alvo, comp, reflexo, base, ao, bloom, fim }; for (const p of pisos) reflexo.piso(p); medir();
   }
-  const api = { semVinheta: false, reflexo, tamanho, desenhar, bloom, ao, acabamento: fim.uniforms, get nivel() { return nivel; }, set nivel(v) { nivel = v; }, soltar() { comp.dispose(); alvo.dispose(); reflexo.soltar(); } };
+  const pisos = new Set();
+  function medir() { if (!m) return; m.comp.setPixelRatio(R); m.comp.setSize(W, H); const q = R > 1.4 ? 0.6 : amostras > 2 ? 1.25 : 0.8; m.ao.setSize(Math.round(W * R * q), Math.round(H * R * q)); } // mais fina que a tela comum: a quina deixa de sair serrilhada
+  function tamanho(w, h, dpr) { if (w === W && h === H && dpr === R) return; W = w; H = h; R = dpr; medir(); }
+  /** Baixa e monta os efeitos sem travar: as pinturas novas são preparadas pela placa em segundo plano, uma peça por vez, antes do primeiro quadro caprichado. */
+  function preparar(camera, pecas = [], aosPoucos = null) {
+    if (api.teto <= 0) return Promise.resolve(false); if (!chegando) chegando = (async () => {
+      const E = await baixar(); if (!E || solto) return false; if (!m) montar(E);
+      if (aosPoucos && renderer.compileAsync) { const esperas = [], tom = renderer.toneMapping; await aosPoucos(pecas, (g) => { const antes = renderer.getRenderTarget(); renderer.setRenderTarget(m.alvo); renderer.toneMapping = T.NeutralToneMapping; try { esperas.push(renderer.compileAsync(g, camera, cena)); } finally { renderer.setRenderTarget(antes); renderer.toneMapping = tom; } }, { fatia: 7, segue: () => !solto }); await Promise.race([Promise.all(esperas), new Promise((ok) => setTimeout(ok, 6000))]); }
+      if (!solto) api.pronto = true; return api.pronto;
+    })().catch((e) => { console.warn("os efeitos de luz não abriram", e); api.teto = 0; return false; }); return chegando;
+  }
+  let solto = false;
+  function desenhar(camera, n = api.teto) {
+    n = m ? Math.min(n, api.teto) : 0; if (m) { m.reflexo.forca(n >= 1 ? 1 : 0); if (n >= 1) { renderer.toneMapping = T.NeutralToneMapping; m.reflexo.desenhar(camera, Math.round(W * 0.75), Math.round(H * 0.75), esconder()); } }
+    if (n <= 0) { renderer.toneMapping = T.CustomToneMapping; renderer.render(cena, camera); return 0; }
+    m.base.camera = m.ao.camera = camera; m.ao.enabled = n >= 2 && camera.isPerspectiveCamera; m.bloom.strength = brilho.strength; for (const k of Object.keys(U)) m.fim.uniforms[k].value = U[k].value; m.fim.uniforms.vinheta.value = camera.isPerspectiveCamera && !api.semVinheta ? U.vinheta.value : 0; m.comp.render(); return n;
+  }
+  /** Joga fora as telas intermediárias (aparelho que não aguentou, ou a página saindo): o desenho segue no nível 0. */
+  function largar() { if (!m) return; m.reflexo.soltar(); for (const p of m.comp.passes) if (p.dispose) p.dispose(); m.comp.dispose(); m.alvo.dispose(); m = null; api.pronto = false; api.teto = 0; }
+  const api = { teto, pronto: false, semVinheta: false, reflexo: { piso(p) { if (api.teto <= 0) return; pisos.add(p); if (m) m.reflexo.piso(p); for (const q of [...pisos]) if (!q.parent) pisos.delete(q); } }, preparar, tamanho, desenhar, largar, bloom: brilho, acabamento: U, soltar() { solto = true; largar(); } };
   return api;
 }

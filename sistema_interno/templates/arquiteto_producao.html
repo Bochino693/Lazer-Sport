@@ -31,7 +31,7 @@
         </a>
         <div class="aql-texto">
           <h3><a href="{% url 'projeto_producao' r.pk %}" data-no-soft-nav="true">{{ r.projeto.nome }}</a></h3>
-          <p>{% if r.projeto.cliente_texto %}{{ r.projeto.cliente_texto }}{% if r.projeto.local %} · {% endif %}{% endif %}{{ r.projeto.local }}</p>
+          <p>{% if r.projeto.cliente_texto %}{{ r.projeto.cliente_texto }}{% if r.projeto.local_texto %} · {% endif %}{% endif %}{{ r.projeto.local_texto }}</p>
           <p class="aql-dados">{{ r.resumo.largura|floatformat:"-2" }} × {{ r.resumo.comprimento|floatformat:"-2" }} m{% if r.resumo.areas %} · {{ r.resumo.areas }} brinquedo{{ r.resumo.areas|pluralize }}{% endif %}{% if r.resumo.maquinas %} · {{ r.resumo.maquinas }} máquina{{ r.resumo.maquinas|pluralize }}{% endif %}{% if r.feitos %} · {{ r.feitos }} processo{{ r.feitos|pluralize }} feito{{ r.feitos|pluralize }}{% endif %}</p>
           {% if r.nota %}<p>{{ r.nota|truncatechars:120 }}</p>{% endif %}
           <div class="aql-pe"><small>OK em {{ r.criacao|date:"d/m/Y" }}{% if r.aprovado_por %} por {{ r.aprovado_por.get_full_name|default:r.aprovado_por.username }}{% endif %}</small>{% if r.pdf %}<a class="aql-mais" href="{% url 'arquiteto_pdf' r.pk %}" target="_blank" rel="noopener" title="Abrir o PDF do projeto de execução" aria-label="PDF de {{ r.projeto.nome }}"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></a>{% endif %}</div>

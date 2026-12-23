@@ -125,7 +125,8 @@
     var absoluto = Math.abs(valor);
     if (formato === "dinheiro") {
       if (modo === "eixo") return absoluto >= 1000 ? REAIS_COMPACTO.format(valor) : REAIS0.format(valor);
-      if (modo === "curto" && absoluto >= 100000) return REAIS_COMPACTO.format(valor);
+      if (modo === "justo" && absoluto >= 1000 && absoluto < 100000) return REAIS0.format(valor);
+      if (modo && absoluto >= 100000) return REAIS_COMPACTO.format(valor);
       if (modo === "curto" && absoluto >= 10000) return REAIS0.format(valor);
       return REAIS.format(valor);
     }
@@ -184,6 +185,194 @@
   }
 
   /* ------------------------------------------------------------------
+     A VIDA (LEIA-ME-V10, seção 196): a cor de cada área, a entrada de cada
+     bloco, o número que conta e a curva suave.
+
+     O DESENHO PRONTO É O ESTADO DE BASE. A animação só conta de onde ele
+     veio, uma vez, quando o bloco aparece; mudar a largura da tela redesenha
+     sem animar de novo (`semAnimar`). Quem pede menos movimento no aparelho
+     recebe tudo parado, e o número certo desde o primeiro quadro.
+     ------------------------------------------------------------------ */
+  var quieto = false;
+  var olheiro = null;
+
+  function semAnimar(desenho) {
+    var antes = quieto;
+    quieto = true;
+    try { desenho(); } finally { quieto = antes; }
+  }
+
+  function parado() {
+    return quieto || document.hidden || (window.matchMedia && window.matchMedia("(prefers-reduced-motion:reduce)").matches);
+  }
+
+  function aVista(no) {
+    var caixa = no.getBoundingClientRect();
+    return caixa.bottom > 0 && caixa.top < window.innerHeight;
+  }
+
+  /* o bloco entra: já, se está na tela; senão, quando a rolagem chega nele */
+  function acordar(no) {
+    if (parado() || !no) return;
+    if (!window.IntersectionObserver || aVista(no)) { no.classList.add("is-viva"); return; }
+    olheiro = olheiro || new window.IntersectionObserver(function (entradas) {
+      entradas.forEach(function (entrada) {
+        if (!entrada.isIntersecting) return;
+        entrada.target.classList.add("is-viva");
+        olheiro.unobserve(entrada.target);
+      });
+    }, { rootMargin: "0px 0px 40px 0px" });
+    olheiro.observe(no);
+  }
+
+  /* O número sobe até o valor em menos de um segundo. O texto final é sempre o exato: um relógio
+     à parte o escreve mesmo que a aba durma no meio da conta. */
+  function contar(no, valor, escrever) {
+    var fim = escrever(valor);
+    no.textContent = fim;
+    if (!temValor(valor) || !isFinite(valor) || !valor || parado() || !aVista(no)) return;
+    var DURA = 800;
+    var comeco = null;
+    var inteiro = Number.isInteger(valor);
+    var acabou = false;
+    function terminar() { acabou = true; no.textContent = fim; }
+    function passo(agora) {
+      if (acabou) return;
+      if (comeco === null) comeco = agora;
+      var parte = Math.min(1, (agora - comeco) / DURA);
+      if (parte >= 1) { terminar(); return; }
+      var atual = valor * (1 - Math.pow(1 - parte, 3));
+      no.textContent = escrever(inteiro ? Math.round(atual) : Math.round(atual * 100) / 100);
+      window.requestAnimationFrame(passo);
+    }
+    no.textContent = escrever(0);
+    window.requestAnimationFrame(passo);
+    window.setTimeout(terminar, DURA + 250);
+  }
+
+  /* a cor da área (ou do indicador): uma classe só, que veste tudo o que está dentro */
+  function vestir(no, tom) {
+    if (!no || !tom) return;
+    Array.prototype.slice.call(no.classList).forEach(function (classe) {
+      if (classe.indexOf("lsa-tom-") === 0) no.classList.remove(classe);
+    });
+    no.classList.add("lsa-tom-" + tom);
+  }
+
+  /* A CURVA SUAVE passa por todos os pontos e nunca inventa: entre um dia e o outro ela não sobe
+     acima do maior nem desce abaixo do menor (interpolação cúbica monótona). Devolve os trechos
+     seguidos, com o pedaço de caminho que chega em cada ponto. */
+  function curva(lista, x, y) {
+    var trechos = [];
+    var pedacos = [];
+    var atual = null;
+    lista.forEach(function (v, i) {
+      if (!temValor(v)) { atual = null; return; }
+      if (!atual) { atual = { de: i, ate: i }; trechos.push(atual); }
+      atual.ate = i;
+    });
+    trechos.forEach(function (trecho) {
+      var px = [];
+      var py = [];
+      for (var i = trecho.de; i <= trecho.ate; i += 1) { px.push(x(i)); py.push(y(lista[i])); }
+      var n = px.length;
+      var h = [];
+      var d = [];
+      for (var k = 0; k < n - 1; k += 1) { h[k] = px[k + 1] - px[k]; d[k] = (py[k + 1] - py[k]) / (h[k] || 1); }
+      var t = [];
+      for (var j = 0; j < n; j += 1) {
+        if (!j) t[j] = d[0] || 0;
+        else if (j === n - 1) t[j] = d[n - 2] || 0;
+        else if (d[j - 1] * d[j] <= 0) t[j] = 0;
+        else {
+          var a = 2 * h[j] + h[j - 1];
+          var b = h[j] + 2 * h[j - 1];
+          t[j] = (a + b) / (a / d[j - 1] + b / d[j]);
+        }
+      }
+      for (var s = 1; s < n; s += 1) {
+        var terco = h[s - 1] / 3;
+        pedacos[trecho.de + s] = "C" + (px[s - 1] + terco).toFixed(1) + " " + (py[s - 1] + t[s - 1] * terco).toFixed(1) + " " +
+          (px[s] - terco).toFixed(1) + " " + (py[s] - t[s] * terco).toFixed(1) + " " + px[s].toFixed(1) + " " + py[s].toFixed(1);
+      }
+    });
+    return { trechos: trechos, pedacos: pedacos };
+  }
+
+  function em(lista, x, y, i) {
+    return "M" + x(i).toFixed(1) + " " + y(lista[i]).toFixed(1);
+  }
+
+  /* o contínuo de uma linha, com o vão onde não há número */
+  function caminhoDe(lista, x, y) {
+    var suave = curva(lista, x, y);
+    return suave.trechos.map(function (trecho) {
+      return em(lista, x, y, trecho.de) + suave.pedacos.slice(trecho.de + 1, trecho.ate + 1).join("");
+    }).join(" ");
+  }
+
+  function areaDe(lista, x, y) {
+    var suave = curva(lista, x, y);
+    var chao = y(0).toFixed(1);
+    return suave.trechos.filter(function (trecho) { return trecho.ate > trecho.de; }).map(function (trecho) {
+      return em(lista, x, y, trecho.de) + suave.pedacos.slice(trecho.de + 1, trecho.ate + 1).join("") +
+        "L" + x(trecho.ate).toFixed(1) + " " + chao + "L" + x(trecho.de).toFixed(1) + " " + chao + "Z";
+    }).join(" ");
+  }
+
+  /* Os dois degradês de um gráfico: o do traço (da cor da série para o brilho dela, na largura do
+     desenho) e o do preenchimento (que some no chão). As cores são as do tom em que o svg está. */
+  function degrades(svg, esquerda, direita, topo, chao) {
+    uid += 1;
+    var nomes = { traco: "lsaTraco" + uid, area: "lsaArea" + uid, torre: "lsaTorre" + uid };
+    var defs = sv("defs");
+    [
+      [nomes.traco, { x1: esquerda, x2: direita, y1: 0, y2: 0 }, [["0%", "--lsa-serie", 1], ["100%", "--lsa-traco-b", 1]]],
+      [nomes.area, { x1: 0, x2: 0, y1: topo, y2: chao }, [["0%", "--lsa-traco-b", 0.42], ["55%", "--lsa-traco-b", 0.16], ["100%", "--lsa-traco-b", 0]]],
+      [nomes.torre, { x1: 0, x2: 0, y1: chao, y2: topo }, [["0%", "--lsa-serie", 1], ["100%", "--lsa-traco-b", 1]]]
+    ].forEach(function (receita) {
+      var degrade = sv("linearGradient", Object.assign({ id: receita[0], gradientUnits: "userSpaceOnUse" }, receita[1]));
+      receita[2].forEach(function (parada) {
+        var no = sv("stop", { offset: parada[0] });
+        no.style.stopColor = "var(" + parada[1] + ")";
+        no.style.stopOpacity = parada[2];
+        degrade.appendChild(no);
+      });
+      defs.appendChild(degrade);
+    });
+    svg.appendChild(defs);
+    return { traco: "url(#" + nomes.traco + ")", area: "url(#" + nomes.area + ")", torre: "url(#" + nomes.torre + ")" };
+  }
+
+  /* O retrato de um item: a foto dele (240 px) sobre o degradê da área. Sem foto, ou se ela não
+     abrir, fica o ícone do assunto; a pessoa tem o avatar de sempre. */
+  function retrato(item, reserva) {
+    var no = el("span", "lsa-retrato");
+    no.setAttribute("aria-hidden", "true");
+    if (item && item.avatar) {
+      no.appendChild(avatar(item.avatar.iniciais, item.avatar.cor, "is-grande" + (item.online ? " is-online" : ""), item.avatar.foto));
+      return no;
+    }
+    no.appendChild(icone(reserva));
+    if (item && item.foto) {
+      var img = document.createElement("img");
+      img.alt = "";
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.addEventListener("error", function () { img.remove(); });
+      img.src = item.foto;
+      no.appendChild(img);
+    }
+    return no;
+  }
+
+  /* a parte (0 a 1) que a barra enche */
+  function encher(barra, parte) {
+    barra.style.setProperty("--lsa-v", Math.max(0, Math.min(1, parte)).toFixed(4));
+    return barra;
+  }
+
+  /* ------------------------------------------------------------------
      a dica (tooltip) de cada gráfico
      ------------------------------------------------------------------ */
   function Dica(tela) {
@@ -229,18 +418,22 @@
   function desenharTracado(svg, lista, rotulos, x, y, cor) {
     var cheio = [];
     var tracejado = [];
+    var pedacos = curva(lista, x, y).pedacos;
     var fecha = function (i) { return !(rotulos[i] && rotulos[i].parcial); };
     lista.forEach(function (v, i) {
-      if (!i || !temValor(v) || !temValor(lista[i - 1])) return;
+      if (!pedacos[i]) return;
       var destino = fecha(i) && fecha(i - 1) ? cheio : tracejado;
-      var de = x(i - 1).toFixed(1) + " " + y(lista[i - 1]).toFixed(1);
-      if (!destino.length || destino.ultimo !== i - 1) destino.push("M" + de);
-      destino.push("L" + x(i).toFixed(1) + " " + y(v).toFixed(1));
+      if (!destino.length || destino.ultimo !== i - 1) destino.push(em(lista, x, y, i - 1));
+      destino.push(pedacos[i]);
       destino.ultimo = i;
     });
-    [[cheio, "lsa-svg-serie"], [tracejado, "lsa-svg-serie is-parcial"]].forEach(function (par) {
+    var brilho = sv("path", { d: caminhoDe(lista, x, y), "class": "lsa-svg-brilho" });
+    if (cor) brilho.style.stroke = cor;
+    svg.appendChild(brilho);
+    [[cheio, "lsa-svg-serie is-fechada"], [tracejado, "lsa-svg-serie is-parcial"]].forEach(function (par, i) {
       if (!par[0].length) return;
       var linha = sv("path", { d: par[0].join(" "), "class": par[1] });
+      if (!i) linha.setAttribute("pathLength", "1");
       if (cor) linha.style.stroke = cor;
       svg.appendChild(linha);
     });
@@ -262,13 +455,36 @@
     return rotulo.longo + (rotulo.parcial ? " (ainda incompleto)" : "");
   }
 
+  /* Sem o bloco dos dias da semana embaixo (Hoje, por exemplo), o gráfico cresce para acompanhar
+     o pódio ao lado, em vez de deixar um vão. */
+  function alturaDoGrafico(tela) {
+    var largura = tela.clientWidth;
+    return largura < 480 ? 204 : largura > 560 && tela.closest(".sem-semana:not(.sem-ranking)") ? 380 : 252;
+  }
+
+  /* o ponto mais alto vai com o número escrito: é o que se procura primeiro num gráfico */
+  function marcarPico(svg, serie, x, y, esquerda, direita, escrever) {
+    var maior = Math.max.apply(null, serie.filter(temValor).concat([0]));
+    if (!(maior > 0)) return -1;
+    var i = serie.indexOf(maior);
+    var px = x(i);
+    svg.appendChild(sv("circle", { cx: px, cy: y(maior), r: 4.5, "class": "lsa-svg-pico" }));
+    var texto = escrever(maior, i);
+    var meia = medirTexto(texto) / 2 + 4;
+    var ancora = px - meia < esquerda ? "start" : px + meia > direita ? "end" : "middle";
+    var no = sv("text", { x: ancora === "start" ? Math.max(esquerda, px - 6) : ancora === "end" ? Math.min(direita, px + 6) : px, y: y(maior) - 11, "text-anchor": ancora, "class": "lsa-svg-valor" });
+    no.textContent = texto;
+    svg.appendChild(no);
+    return i;
+  }
+
   /* ------------------------------------------------------------------
      linha + área: a série do período e a do período anterior
      ------------------------------------------------------------------ */
   function desenharLinha(tela, rotulos, metrica, unidade, nomes) {
     tela.textContent = "";
     var largura = Math.max(260, tela.clientWidth || 600);
-    var altura = largura < 480 ? 204 : 252;
+    var altura = alturaDoGrafico(tela);
     var serie = metrica.serie || [];
     var anterior = metrica.serie_anterior || null;
     var n = serie.length;
@@ -278,25 +494,14 @@
     var ticks = [];
     for (var t = 0; t <= esc.topo + 1e-9; t += esc.passo) ticks.push(t);
     var margemEsq = Math.max.apply(null, ticks.map(function (v) { return medirTexto(formatar(v, metrica.formato, "eixo")); })) + 6;
-    var m = { esq: margemEsq, dir: 12, topo: 14, base: 26 };
+    var m = { esq: margemEsq, dir: 12, topo: 26, base: 26 };
     var lp = largura - m.esq - m.dir;
     var ap = altura - m.topo - m.base;
     var x = function (i) { return m.esq + (n <= 1 ? lp / 2 : (i * lp) / (n - 1)); };
     var y = function (v) { return m.topo + ap - (v / esc.topo) * ap; };
 
-    uid += 1;
-    var idDegrade = "lsaDegrade" + uid;
     var svg = sv("svg", { width: largura, height: altura, viewBox: "0 0 " + largura + " " + altura, role: "img", tabindex: "0" });
-    var defs = sv("defs");
-    var degrade = sv("linearGradient", { id: idDegrade, x1: "0", x2: "0", y1: "0", y2: "1" });
-    [["0%", ".16"], ["100%", "0"]].forEach(function (par) {
-      var parada = sv("stop", { offset: par[0] });
-      parada.style.stopColor = "var(--lsa-serie)";
-      parada.style.stopOpacity = par[1];
-      degrade.appendChild(parada);
-    });
-    defs.appendChild(degrade);
-    svg.appendChild(defs);
+    var tintas = degrades(svg, m.esq, largura - m.dir, m.topo, m.topo + ap);
 
     ticks.forEach(function (valor) {
       var py = Math.round(y(valor)) + 0.5;
@@ -319,30 +524,13 @@
       svg.appendChild(texto);
     });
 
-    function caminho(lista) {
-      var partes = [];
-      var aberto = false;
-      lista.forEach(function (v, i) {
-        if (!temValor(v)) { aberto = false; return; }
-        partes.push((aberto ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1));
-        aberto = true;
-      });
-      return partes.join(" ");
-    }
-
-    if (anterior) {
-      svg.appendChild(sv("path", { d: caminho(anterior), "class": "lsa-svg-anterior" }));
-    }
-
-    var ultimo = -1;
-    serie.forEach(function (v, i) { if (temValor(v)) ultimo = i; });
-    var primeiro = serie.findIndex(temValor);
-    if (ultimo >= 0 && serie.slice(primeiro, ultimo + 1).every(function (v) { return v !== null; })) {
-      var area = caminho(serie) + " L" + x(ultimo).toFixed(1) + " " + y(0).toFixed(1) + " L" + x(primeiro).toFixed(1) + " " + y(0).toFixed(1) + " Z";
-      svg.appendChild(sv("path", { d: area, fill: "url(#" + idDegrade + ")", stroke: "none" }));
-    }
-    desenharTracado(svg, serie, rotulos, x, y);
+    var ultimo = ultimoComValor(serie);
+    svg.appendChild(sv("path", { d: areaDe(serie, x, y), fill: tintas.area, "class": "lsa-svg-area" }));
+    if (anterior) svg.appendChild(sv("path", { d: caminhoDe(anterior, x, y), "class": "lsa-svg-anterior" }));
+    desenharTracado(svg, serie, rotulos, x, y, tintas.traco);
+    marcarPico(svg, serie, x, y, m.esq, largura - m.dir, function (v) { return formatar(v, metrica.formato, "curto"); });
     if (ultimo >= 0) {
+      svg.appendChild(sv("circle", { cx: x(ultimo), cy: y(serie[ultimo]), r: 10, "class": "lsa-svg-halo" }));
       svg.appendChild(sv("circle", { cx: x(ultimo), cy: y(serie[ultimo]), r: 4.5, "class": "lsa-svg-ponto" }));
     }
 
@@ -451,10 +639,11 @@
     var lp = largura - m.esq - m.dir;
     var ap = altura - m.topo - m.base;
     var faixa = lp / n;
-    /* no máximo 24px, e sempre 2px de respiro entre uma coluna e a vizinha */
-    var grossura = Math.max(2, Math.min(24, faixa * 0.6, faixa - 2));
+    /* no máximo 28px, e sempre 2px de respiro entre uma coluna e a vizinha */
+    var grossura = Math.max(2, Math.min(28, faixa * 0.66, faixa - 2));
     var y = function (v) { return m.topo + ap - (v / esc.topo) * ap; };
     var svg = sv("svg", { width: largura, height: altura, viewBox: "0 0 " + largura + " " + altura, role: "img", tabindex: "0" });
+    var tintas = degrades(svg, m.esq, largura - m.dir, m.topo, m.topo + ap);
 
     ticks.forEach(function (valor) {
       var py = Math.round(y(valor)) + 0.5;
@@ -474,7 +663,7 @@
       var topo = y(valor);
       var base = y(0);
       var alturaBarra = Math.max(0, base - topo);
-      var raio = Math.min(4, alturaBarra, grossura / 2);
+      var raio = Math.min(9, alturaBarra, grossura / 2);
       var esq = cx - grossura / 2;
       var dir = cx + grossura / 2;
       var barra;
@@ -484,6 +673,8 @@
             " L" + (dir - raio) + " " + topo + " Q" + dir + " " + topo + " " + dir + " " + (topo + raio) + " L" + dir + " " + base + " Z",
           "class": "lsa-svg-barra"
         });
+        barra.style.fill = tintas.torre;
+        barra.style.setProperty("--lsa-i", Math.round((i / n) * 420));
       } else {
         /* zero é zero: um traço na base, e não uma coluna inventada */
         barra = sv("path", { d: "M" + esq + " " + (base - 1) + " L" + dir + " " + (base - 1), "class": "lsa-svg-barra-zero" });
@@ -647,28 +838,22 @@
     }
   }
 
-  /* a faísca (sparkline) de cada indicador: cinza, o ponto de agora no acento */
+  /* a faísca (sparkline) de cada indicador, na cor dele: o chão do cartão */
   function faisca(metrica) {
     var serie = (metrica.serie || []).filter(temValor);
     if (serie.length < 2) return null;
-    var maior = Math.max.apply(null, serie.concat([0]));
-    var menor = Math.min.apply(null, serie.concat([0]));
-    var faixa = maior - menor || 1;
-    var altura = function (v) { return 23 - ((v - menor) / faixa) * 20; };
+    var maior = Math.max.apply(null, serie.concat([0])) || 1;
     var caixa = el("span", "lsa-faisca-caixa");
     caixa.setAttribute("aria-hidden", "true");
-    var svg = sv("svg", { "class": "lsa-faisca", viewBox: "0 0 100 26", preserveAspectRatio: "none", focusable: "false" });
-    var pontos = serie.map(function (v, i) {
-      return ((i / (serie.length - 1)) * 100).toFixed(2) + "," + altura(v).toFixed(2);
-    });
-    var linha = sv("polyline", { points: pontos.join(" "), fill: "none", "stroke-width": "1.5", "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round", "stroke-linecap": "round" });
-    linha.style.stroke = "var(--lsa-anterior)";
+    var svg = sv("svg", { "class": "lsa-faisca", viewBox: "0 0 100 36", preserveAspectRatio: "none", focusable: "false" });
+    var tintas = degrades(svg, 0, 100, 4, 36);
+    var x = function (i) { return (i / (serie.length - 1)) * 100; };
+    var y = function (v) { return 34 - (Math.max(0, v) / maior) * 29; };
+    svg.appendChild(sv("path", { d: areaDe(serie, x, y), fill: tintas.area }));
+    var linha = sv("path", { d: caminhoDe(serie, x, y), "stroke-width": "2", "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round", "stroke-linecap": "round" });
+    linha.style.stroke = tintas.traco;
     svg.appendChild(linha);
     caixa.appendChild(svg);
-    /* o ponto é HTML: num SVG esticado ele viraria um ovo */
-    var ponto = el("span", "lsa-faisca-ponto");
-    ponto.style.top = (altura(serie[serie.length - 1]) / 26) * 100 + "%";
-    caixa.appendChild(ponto);
     return caixa;
   }
 
@@ -802,6 +987,7 @@
     this.modo = opcoes.modo || "evolucao";
     this.dados = null;
     this.pedido = null;
+    this.palco = palcoDe(raiz);
     this.ligar();
     this.escolherPeriodo(opcoes.periodo || "mes", opcoes.de, opcoes.ate);
   }
@@ -948,10 +1134,15 @@
     var dados = this.dados;
     var eu = this;
     this.escreverPeriodo(dados.periodo);
+    vestir(this.raiz, dados.tom);
     var modos = this.modosDaTela();
     this.modoAtual = modos.indexOf(this.modo) === -1 ? "evolucao" : this.modo;
     this.corpo.textContent = "";
-    if (this.opcoes.quadros === "sempre" && this.quadros && this.quadros.leituras.length) this.corpo.appendChild(blocoDasLeituras(this.quadros.leituras));
+    if (this.palco) this.desenharPalco();
+    if (this.opcoes.quadros === "sempre" && this.quadros && this.quadros.leituras.length) {
+      this.corpo.appendChild(blocoDasLeituras(this.quadros.leituras));
+      acordar(this.corpo.lastChild);
+    }
     if (modos.length > 1) this.corpo.appendChild(this.reguaDeModos(modos));
     this.area = el("div", "lsa-area");
     this.corpo.appendChild(this.area);
@@ -963,6 +1154,163 @@
     }
     this.desenharAvisos(dados);
     manterAncora();
+  };
+
+  /* ------------------------------------------------------------------
+     O PALCO: o topo da tela Estatísticas. O número principal contando, a
+     silhueta do período com o pico escrito e o que vale saber primeiro.
+     ------------------------------------------------------------------ */
+  var CORES_DAS_BOLAS = ["acento", "info", "magenta", "apoio", "violet"];
+
+  /* o palco da tela (se ela tem um), com as bolinhas da borda e o olheiro que as para fora da tela */
+  function palcoDe(raiz) {
+    var palco = raiz.querySelector("[data-lsa-palco]");
+    if (!palco) return null;
+    var bolas = palco.querySelector("[data-lsa-bolas]");
+    function encherDeBolas() {
+      var cabem = Math.ceil(palco.clientWidth / 40) + 1;
+      while (bolas.children.length < cabem) bolas.appendChild(el("i", "lsa-tom-" + CORES_DAS_BOLAS[(bolas.children.length * 3) % 5]));
+    }
+    if (bolas) {
+      encherDeBolas();
+      if (window.ResizeObserver) new window.ResizeObserver(encherDeBolas).observe(palco);
+    }
+    if (window.IntersectionObserver) {
+      new window.IntersectionObserver(function (entradas) {
+        palco.classList.toggle("is-fora", !entradas[entradas.length - 1].isIntersecting);
+      }).observe(palco);
+    }
+    return palco;
+  }
+
+  /* a métrica que abre o assunto: a principal dele ou, sem número nela, a primeira que tem */
+  function principalDe(dados) {
+    if (!dados) return null;
+    return dados.metricas.find(function (m) { return m.codigo === dados.principal && !m.vazia; }) || dados.metricas.find(function (m) { return !m.vazia; }) || null;
+  }
+
+  function numeroDoPalco(palco, rotulo, metrica, dados) {
+    var onde = palco.querySelector("[data-lsa-palco-numero]");
+    onde.textContent = "";
+    onde.appendChild(el("small", "", rotulo));
+    var valor = el("strong");
+    onde.appendChild(valor);
+    contar(valor, metrica.total, function (v) { return formatar(v, metrica.formato, "curto"); });
+    var partes = variacao(metrica, dados.periodo);
+    var linha = el("span", "lsa-palco-antes");
+    linha.appendChild(partes.pilula);
+    linha.appendChild(partes.antes);
+    onde.appendChild(linha);
+    silhueta(palco.querySelector("[data-lsa-palco-onda]"), dados, metrica);
+  }
+
+  /* A linha do período sem eixo nenhum, só com o pico e o dia dele: é um retrato. O gráfico de
+     ler, com eixo, dica e tabela, está embaixo. */
+  function silhueta(onde, dados, metrica) {
+    if (!onde) return;
+    onde.textContent = "";
+    onde.classList.remove("is-viva");
+    var serie = metrica.serie;
+    if (!serie || serie.filter(temValor).length < 2) return;
+    var largura = Math.max(160, onde.clientWidth);
+    var altura = Math.max(60, onde.clientHeight);
+    var maior = Math.max.apply(null, serie.filter(temValor).concat([0])) || 1;
+    var n = serie.length;
+    var svg = sv("svg", { width: largura, height: altura, viewBox: "0 0 " + largura + " " + altura, "aria-hidden": "true", focusable: "false" });
+    var topo = 30;
+    var chao = altura - 2;
+    var y = function (v) { return chao - (Math.max(0, v) / maior) * (chao - topo); };
+    var tintas = degrades(svg, 0, largura, topo, chao);
+    var x;
+    if (metrica.forma === "colunas") {
+      var faixa = largura / n;
+      var grossura = Math.max(3, Math.min(26, faixa * 0.66));
+      x = function (i) { return faixa * (i + 0.5); };
+      serie.forEach(function (v, i) {
+        if (!temValor(v) || !v) return;
+        var barra = sv("rect", { x: x(i) - grossura / 2, y: y(v), width: grossura, height: chao - y(v), rx: Math.min(8, grossura / 2), "class": "lsa-svg-barra" });
+        barra.style.fill = tintas.torre;
+        barra.style.setProperty("--lsa-i", Math.round((i / n) * 420));
+        svg.appendChild(barra);
+      });
+    } else {
+      x = function (i) { return 6 + (i * (largura - 14)) / (n - 1); };
+      svg.appendChild(sv("path", { d: areaDe(serie, x, y), fill: tintas.area, "class": "lsa-svg-area" }));
+      desenharTracado(svg, serie, dados.rotulos, x, y, tintas.traco);
+    }
+    marcarPico(svg, serie, x, y, 0, largura, function (v, i) {
+      return formatar(v, metrica.formato, "curto") + (dados.rotulos[i] ? " · " + dados.rotulos[i].curto : "");
+    });
+    onde.appendChild(svg);
+    acordar(onde);
+  }
+
+  /* comparar com quase nada dá "subiu 900%": só entra quem tinha número que valha */
+  function temBase(metrica) {
+    return metrica.anterior >= (metrica.formato === "dinheiro" ? 1000 : 10);
+  }
+
+  /* de uma lista de [métrica, dono], a que mais andou no sentido pedido ("is-bom" ou "is-ruim") */
+  function quemMaisAndou(pares, classe) {
+    return pares.filter(function (par) {
+      return par[0].direcao !== "novo" && par[0].direcao !== "sem_base" && temBase(par[0]) && classeDaVariacao(par[0]) === classe;
+    }).sort(function (a, b) { return Math.abs(b[0].variacao) - Math.abs(a[0].variacao); })[0] || null;
+  }
+
+  function comSinal(metrica) {
+    return (metrica.direcao === "desce" ? "−" : "+") + NUM1.format(Math.abs(metrica.variacao)) + "%";
+  }
+
+  /* o primeiro do ranking, se está sozinho na frente: empate não tem campeão */
+  function campeaoDe(metrica) {
+    var ranking = metrica.ranking || [];
+    return ranking.length && (ranking.length === 1 || ranking[1].valor < ranking[0].valor) ? ranking[0] : null;
+  }
+
+  /* o dia da semana mais forte; empate não tem campeão */
+  function melhorDia(metrica, dados) {
+    var semana = semanaDe(metrica, dados);
+    if (!semana) return null;
+    var maior = Math.max.apply(null, semana.valores);
+    var donos = semana.valores.filter(function (v) { return v === maior; });
+    return maior > 0 && donos.length === 1 ? dados.dias_da_semana[semana.valores.indexOf(maior)] : null;
+  }
+
+  /* no assunto: o número dele e até três fatos (o campeão, o dia mais forte e o que mais subiu) */
+  Analise.prototype.desenharPalco = function () {
+    var dados = this.dados;
+    var eu = this;
+    var palco = this.palco;
+    var fatos = palco.querySelector("[data-lsa-palco-fatos]");
+    var metrica = principalDe(dados);
+    vestir(palco, dados.tom);
+    fatos.textContent = "";
+    if (!metrica) {
+      var onde = palco.querySelector("[data-lsa-palco-numero]");
+      onde.textContent = "";
+      onde.appendChild(el("small", "", "Sem movimento neste período"));
+      onde.appendChild(el("strong", "", "—"));
+      palco.querySelector("[data-lsa-palco-onda]").textContent = "";
+      return;
+    }
+    numeroDoPalco(palco, metrica.rotulo, metrica, dados);
+    function fato(rosto, rotulo, conteudo) {
+      var item = el("li", "lsa-fato");
+      item.appendChild(rosto);
+      var texto = el("span", "lsa-fato-texto");
+      texto.appendChild(el("small", "", rotulo));
+      var forte = el("strong");
+      forte.appendChild(typeof conteudo === "string" ? document.createTextNode(conteudo) : conteudo);
+      texto.appendChild(forte);
+      item.appendChild(texto);
+      fatos.appendChild(item);
+    }
+    var campeao = campeaoDe(metrica);
+    if (campeao) fato(retrato(campeao, "bi-trophy-fill"), dados.ranking_titulo || "Campeão do período", linkDaFicha(campeao.nome, campeao.tipo || dados.tipo, campeao.id, { aba: "graficos", periodo: eu.periodo }));
+    var dia = melhorDia(metrica, dados);
+    if (dia) fato(retrato(null, "bi-calendar2-heart-fill"), "Dia mais forte", dia);
+    var subiu = quemMaisAndou(dados.metricas.filter(function (m) { return m !== metrica && !m.vazia; }).map(function (m) { return [m]; }), "is-bom");
+    if (subiu) fato(retrato(null, "bi-rocket-takeoff-fill"), "Melhorou mais", subiu[0].rotulo + " " + comSinal(subiu[0]));
   };
 
   /* O modo de sempre: os cartões de indicador e, embaixo, os gráficos da métrica escolhida. */
@@ -990,8 +1338,10 @@
     var grade = el("div", "lsa-indicadores" + (comDados.length < 3 ? " is-poucos" : ""));
     grade.setAttribute("role", "radiogroup");
     grade.setAttribute("aria-label", "Indicadores do período: escolha o que os gráficos mostram");
-    comDados.forEach(function (metrica) {
-      var rotulo = el("label", "lsa-indicador lsa-tom-" + (metrica.tom || "acento"));
+    var numeros = [];
+    comDados.forEach(function (metrica, lugar) {
+      var rotulo = el("label", "lsa-indicador lsa-chega lsa-tom-" + (metrica.tom || "acento") + (metrica.codigo === eu.metrica ? " lsa-cheio" : ""));
+      rotulo.style.setProperty("--lsa-i", lugar);
       var radio = el("input");
       radio.type = "radio";
       radio.name = eu.nome;
@@ -1007,7 +1357,9 @@
       topo.appendChild(partes.pilula);
       rotulo.appendChild(topo);
       rotulo.appendChild(el("span", "lsa-indicador-rotulo", metrica.rotulo));
-      rotulo.appendChild(el("span", "lsa-indicador-valor", formatar(metrica.total, metrica.formato, "curto")));
+      var valor = el("span", "lsa-indicador-valor");
+      rotulo.appendChild(valor);
+      numeros.push([valor, metrica]);
       rotulo.appendChild(partes.antes);
       var linha = faisca(metrica);
       rotulo.appendChild(linha || el("span", "lsa-faisca-caixa is-vazia"));
@@ -1020,6 +1372,10 @@
     this.indicadores = grade;
     area.appendChild(grade);
     this.arrumarIndicadores();
+    numeros.forEach(function (par) {
+      contar(par[0], par[1].total, function (v) { return formatar(v, par[1].formato, "curto"); });
+    });
+    acordar(grade);
 
     if (foraDoAr.length) area.appendChild(this.linhaDasIndisponiveis(foraDoAr));
     if (vazias.length) area.appendChild(this.linhaDasVazias(vazias));
@@ -1043,6 +1399,7 @@
     if (this.indicadores) {
       this.indicadores.querySelectorAll("input[type=radio]").forEach(function (radio) {
         radio.checked = radio.value === codigo;
+        radio.closest(".lsa-indicador").classList.toggle("lsa-cheio", radio.checked);
       });
     }
     this.desenharGraficos();
@@ -1210,7 +1567,7 @@
     var semana = semanaDe(metrica, dados);
     var temLista = !!(this.opcoes.ranking && metrica.lista && metrica.lista.itens && metrica.lista.itens.length);
     var temRanking = !!this.opcoes.ranking && (temLista || (metrica.tem_ranking !== false && (metrica.ranking || []).length > 0));
-    grade.className = "lsa-graficos" + (temRanking ? "" : " sem-ranking") + (semana ? "" : " sem-semana");
+    grade.className = "lsa-graficos lsa-tom-" + (metrica.tom || "acento") + (temRanking ? "" : " sem-ranking") + (semana ? "" : " sem-semana");
 
     /* ---- o gráfico principal, com as abas de métrica ---- */
     var bloco = el("section", "lsa-bloco lsa-bloco-linha");
@@ -1310,7 +1667,7 @@
       if (metrica.forma === "colunas") {
         desenharColunas(telaLinha, dados.rotulos.map(function (rotulo, i) {
           return { curto: rotulo.curto, longo: rotulo.longo, valor: rotulo.futuro ? null : metrica.serie[i] };
-        }), metrica, { altura: telaLinha.clientWidth < 480 ? 204 : 252, larguraDoRotulo: 58, titulo: tituloDoGrafico });
+        }), metrica, { altura: alturaDoGrafico(telaLinha), larguraDoRotulo: 58, titulo: tituloDoGrafico });
       } else {
         desenharLinha(telaLinha, dados.rotulos, metrica, unidade, nomes);
       }
@@ -1323,6 +1680,7 @@
 
     /* ---- o ranking (ou a lista que entra no lugar dele) ---- */
     if (temRanking) grade.appendChild(temLista ? this.blocoDaLista(metrica.lista) : this.blocoDoRanking(metrica, dados));
+    Array.prototype.forEach.call(grade.children, acordar);
   };
 
   /* Por dia da semana: sete barras deitadas, cada uma com o nome e o número
@@ -1354,12 +1712,11 @@
       item.appendChild(rotulo);
       var trilho = el("span", "lsa-ranking-trilho");
       trilho.setAttribute("aria-hidden", "true");
-      var barra = el("span", "lsa-ranking-barra");
-      barra.style.width = (maior > 0 ? Math.max(valor > 0 ? 2 : 0, (valor / maior) * 100) : 0) + "%";
+      var barra = encher(el("span", "lsa-ranking-barra"), maior > 0 ? Math.max(valor > 0 ? 0.02 : 0, valor / maior) : 0);
       if (!(valor > 0)) barra.style.minWidth = "0";
       trilho.appendChild(barra);
       item.appendChild(trilho);
-      var numero = el("span", "lsa-semana-valor", formatar(valor, metrica.formato, "curto"));
+      var numero = el("span", "lsa-semana-valor", formatar(valor, metrica.formato, "justo"));  /* sete lado a lado: sem os centavos */
       numero.setAttribute("aria-hidden", "true");
       item.appendChild(numero);
       lista.appendChild(item);
@@ -1408,26 +1765,59 @@
     bloco.appendChild(topo);
     var lista = metrica.ranking || [];
     var topoValor = lista[0].valor || 1;
+    var comRetrato = lista.some(function (item) { return item.foto || item.avatar; });
+    function escreverValor(item) {
+      return unidade
+        ? NUM.format(item.valor) + " " + plural(item.valor, unidade[0], unidade[1]).split(" ")[0]
+        : formatar(item.valor, metrica.formato, "curto");
+    }
+    function comLink(item) {
+      return linkDaFicha(item.nome, item.tipo || dados.tipo, item.id, { aba: "graficos", periodo: eu.periodo });
+    }
+    /* empate divide o lugar: dois com o mesmo número são os dois "1º", na mesma altura */
+    var todos = lista;
+    function posicaoDe(item) {
+      return 1 + todos.filter(function (outro) { return outro.valor > item.valor; }).length;
+    }
+    /* os três primeiros sobem no pódio; do quarto em diante, a lista com as barras */
+    var noPodio = lista.length >= 3 ? 3 : 0;
+    if (noPodio) {
+      var podio = el("ol", "lsa-podio");
+      lista.slice(0, noPodio).forEach(function (item, i) {
+        var posicao = posicaoDe(item);
+        var lugar = el("li", "lsa-podio-lugar vem-" + (i + 1) + " is-" + posicao);
+        lugar.value = posicao;
+        lugar.appendChild(retrato(item, posicao > 1 ? "bi-award-fill" : "bi-trophy-fill"));
+        var nomeNoPodio = el("span", "lsa-podio-nome");
+        nomeNoPodio.appendChild(comLink(item));
+        nomeNoPodio.title = item.nome + (item.detalhe ? " · " + item.detalhe : "");
+        lugar.appendChild(nomeNoPodio);
+        lugar.appendChild(el("strong", "lsa-podio-valor", escreverValor(item)));
+        var degrau = el("span", "lsa-podio-degrau", posicao + "º");
+        degrau.setAttribute("aria-hidden", "true");
+        lugar.appendChild(degrau);
+        podio.appendChild(lugar);
+      });
+      bloco.appendChild(podio);
+      lista = lista.slice(noPodio);
+    }
+    if (!lista.length) return bloco;
     var ol = el("ol", "lsa-ranking");
-    lista.forEach(function (item, i) {
-      var li = el("li", "lsa-ranking-item" + (item.avatar ? " tem-avatar" : ""));
-      li.appendChild(el("span", "lsa-ranking-pos", i + 1));
-      if (item.avatar) li.appendChild(avatar(item.avatar.iniciais, item.avatar.cor, "is-pequeno" + (item.online ? " is-online" : ""), item.avatar.foto));
+    lista.forEach(function (item) {
+      var li = el("li", "lsa-ranking-item" + (comRetrato ? " tem-avatar" : ""));
+      li.value = posicaoDe(item);
+      li.appendChild(el("span", "lsa-ranking-pos", posicaoDe(item)));
+      if (comRetrato) li.appendChild(retrato(item, metrica.icone));
       var nome = el("span", "lsa-ranking-nome");
       var titulo = el("span");
-      titulo.appendChild(linkDaFicha(item.nome, item.tipo || dados.tipo, item.id, { aba: "graficos", periodo: eu.periodo }));
+      titulo.appendChild(comLink(item));
       nome.appendChild(titulo);
       if (item.detalhe) nome.appendChild(el("small", item.online ? "is-online" : "", item.detalhe));
       li.appendChild(nome);
-      var valor = unidade
-        ? NUM.format(item.valor) + " " + plural(item.valor, unidade[0], unidade[1]).split(" ")[0]
-        : formatar(item.valor, metrica.formato, "curto");
-      li.appendChild(el("span", "lsa-ranking-valor", valor));
+      li.appendChild(el("span", "lsa-ranking-valor", escreverValor(item)));
       var trilho = el("span", "lsa-ranking-trilho");
       trilho.setAttribute("aria-hidden", "true");
-      var barra = el("span", "lsa-ranking-barra");
-      barra.style.width = Math.max(2, (item.valor / topoValor) * 100) + "%";
-      trilho.appendChild(barra);
+      trilho.appendChild(encher(el("span", "lsa-ranking-barra"), Math.max(0.02, item.valor / topoValor)));
       li.appendChild(trilho);
       ol.appendChild(li);
     });
@@ -1904,18 +2294,6 @@
     });
   }
 
-  /* o contínuo de uma linha, com o vão onde não há número */
-  function caminhoDe(lista, x, y) {
-    var partes = [];
-    var aberto = false;
-    lista.forEach(function (v, i) {
-      if (!temValor(v)) { aberto = false; return; }
-      partes.push((aberto ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1));
-      aberto = true;
-    });
-    return partes.join(" ");
-  }
-
   function ultimoComValor(lista) {
     for (var i = lista.length - 1; i >= 0; i -= 1) if (temValor(lista[i])) return i;
     return -1;
@@ -1955,14 +2333,16 @@
      taparia o vizinho. */
   function desenharMini(tela, rotulos, metrica, mira, opcoes) {
     tela.textContent = "";
-    var largura = Math.max(180, tela.clientWidth || 280);
+    var largura = Math.max(120, tela.clientWidth || 280);
     var altura = opcoes.altura || 128;
+    /* no cartão estreito do celular a linha é uma silhueta: sem eixo, a leitura vai no rodapé */
+    var semEixo = !!opcoes.semEixo;
     var serie = metrica.serie;
     var colunas = metrica.forma === "colunas";
     var anterior = colunas ? null : metrica.serie_anterior || null;
     var n = serie.length;
     var esc = escalaDe(metrica);
-    var m = { esq: opcoes.margem, dir: 8, topo: 10, base: 22 };
+    var m = semEixo ? { esq: 2, dir: 6, topo: 8, base: 3 } : { esq: opcoes.margem, dir: 8, topo: 10, base: 22 };
     var lp = largura - m.esq - m.dir;
     var ap = altura - m.topo - m.base;
     var faixa = lp / Math.max(1, n);
@@ -1972,16 +2352,19 @@
     var y = function (v) { return m.topo + ap - (v / esc.topo) * ap; };
     var svg = sv("svg", { width: largura, height: altura, viewBox: "0 0 " + largura + " " + altura, role: "img" });
     svg.setAttribute("aria-label", metrica.rotulo + ": total " + formatar(metrica.total, metrica.formato));
+    var tintas = degrades(svg, m.esq, largura - m.dir, m.topo, m.topo + ap);
 
     [0, esc.topo].forEach(function (valor) {
       var py = Math.round(y(valor)) + 0.5;
+      if (semEixo && valor) return;
       svg.appendChild(sv("line", { x1: m.esq, x2: largura - m.dir, y1: py, y2: py, "class": valor === 0 ? "lsa-svg-base" : "lsa-svg-grade" }));
+      if (semEixo) return;
       var numero = sv("text", { x: m.esq - 6, y: py + 4, "text-anchor": "end", "class": "lsa-svg-texto" });
       numero.textContent = formatar(valor, metrica.formato, "eixo");
       svg.appendChild(numero);
     });
     [[0, "start", m.esq], [n - 1, "end", largura - m.dir]].forEach(function (ponta) {
-      if (!rotulos[ponta[0]] || (ponta[0] === 0 && n < 2)) return;
+      if (semEixo || !rotulos[ponta[0]] || (ponta[0] === 0 && n < 2)) return;
       var texto = sv("text", { x: ponta[2], y: altura - 6, "text-anchor": ponta[1], "class": "lsa-svg-texto" });
       texto.textContent = rotulos[ponta[0]].curto;
       svg.appendChild(texto);
@@ -1989,19 +2372,22 @@
 
     var barras = [];
     if (colunas) {
-      var grossura = Math.max(2, Math.min(24, faixa * 0.6, faixa - 2));
+      var grossura = Math.max(2, Math.min(24, faixa * 0.66, faixa - 2));
       serie.forEach(function (v, i) {
         if (!temValor(v) || !v) return;
         var topo = y(v);
-        var raio = Math.min(4, grossura / 2, y(0) - topo);
+        var raio = Math.min(7, grossura / 2, y(0) - topo);
         var e = x(i) - grossura / 2;
         var barra = sv("path", { "class": "lsa-svg-barra", d: "M" + e + " " + y(0) + " V" + (topo + raio) + " Q" + e + " " + topo + " " + (e + raio) + " " + topo + " H" + (e + grossura - raio) + " Q" + (e + grossura) + " " + topo + " " + (e + grossura) + " " + (topo + raio) + " V" + y(0) + " Z" });
+        barra.style.fill = tintas.torre;
+        barra.style.setProperty("--lsa-i", Math.round((i / n) * 420));
         barras[i] = barra;
         svg.appendChild(barra);
       });
     } else {
-      if (anterior) svg.appendChild(sv("path", { d: caminhoDe(anterior, x, y), "class": "lsa-svg-anterior" }));
-      desenharTracado(svg, serie, rotulos, x, y);
+      svg.appendChild(sv("path", { d: areaDe(serie, x, y), fill: tintas.area, "class": "lsa-svg-area" }));
+      if (anterior && !semEixo) svg.appendChild(sv("path", { d: caminhoDe(anterior, x, y), "class": "lsa-svg-anterior" }));
+      desenharTracado(svg, serie, rotulos, x, y, tintas.traco);
       var fim = ultimoComValor(serie);
       if (fim >= 0) svg.appendChild(sv("circle", { cx: x(fim), cy: y(serie[fim]), r: 4, "class": "lsa-svg-ponto" }));
     }
@@ -2231,28 +2617,70 @@
   /* ------------------------------------------------------------------
      os quadros: uma função por forma. Recebe o bloco já na tela e devolve nada.
      ------------------------------------------------------------------ */
+  /* CEM BOLINHAS, uma por 1%. A sobra do arredondamento vai para quem ficou com a maior fração
+     (a soma dá sempre cem), e cada parte enche o pedaço dela, coluna por coluna. */
+  function piscina(itens) {
+    var soma = itens.reduce(function (s, item) { return s + item.parte; }, 0) || 1;
+    var cotas = itens.map(function (item, i) {
+      var certa = (item.parte / soma) * 100;
+      return { item: item, i: i, bolas: Math.floor(certa), resto: certa - Math.floor(certa) };
+    });
+    var faltam = 100 - cotas.reduce(function (s, c) { return s + c.bolas; }, 0);
+    cotas.slice().sort(function (a, b) { return b.resto - a.resto || a.i - b.i; }).slice(0, faltam).forEach(function (c) { c.bolas += 1; });
+    var tanque = el("div", "lsa-bolinhas");
+    tanque.setAttribute("aria-hidden", "true");
+    var coluna = null;
+    var n = 0;
+    cotas.forEach(function (cota) {
+      for (var b = 0; b < cota.bolas; b += 1) {
+        if (n % 5 === 0) {
+          coluna = el("span", "lsa-bolinhas-coluna");
+          coluna.style.setProperty("--lsa-i", n / 5);
+          tanque.appendChild(coluna);
+        }
+        var bola = el("i");
+        bola.style.setProperty("--lsa-bola", CORES_DE_ESTADO[cota.item.estado] || corDaSerie(cota.item.cor));
+        bola.title = cota.item.rotulo + ": " + NUM1.format(cota.item.parte) + "%";
+        coluna.appendChild(bola);
+        n += 1;
+      }
+    });
+    return tanque;
+  }
+
   var FORMAS = {
     /* quantos passam de uma etapa para a outra: a barra encolhe, e entre duas etapas vai a passagem */
     funil: function (bloco, quadro) {
       var lista = el("ol", "lsa-funil");
       var maior = Math.max.apply(null, quadro.itens.map(function (e) { return e.valor; }).concat([1]));
+      var deCima = 0;
       quadro.itens.forEach(function (etapa) {
         var item = el("li", "lsa-funil-etapa");
+        var tamanho = etapa.valor ? Math.max(0.015, etapa.valor / maior) : 0;
         if (etapa.passou !== null) {
+          var entre = el("div", "lsa-funil-linha");
           var passagem = el("span", "lsa-funil-passagem");
-          passagem.appendChild(icone("bi-arrow-down-short"));
-          passagem.appendChild(el("strong", "", NUM1.format(etapa.passou) + "%"));
-          passagem.appendChild(document.createTextNode(etapa.passou > 100 ? " da etapa de cima" : " passam"));
-          item.appendChild(passagem);
+          var agua = el("span", "lsa-funil-agua");
+          agua.setAttribute("aria-hidden", "true");
+          var a = (1 - deCima) * 50;
+          var b = (1 - tamanho) * 50;
+          agua.style.clipPath = "polygon(" + a + "% 0," + (100 - a) + "% 0," + (100 - b) + "% 100%," + b + "% 100%)";
+          passagem.appendChild(agua);
+          var parte = el("span", "lsa-funil-parte");
+          parte.appendChild(icone("bi-arrow-down-short"));
+          parte.appendChild(el("strong", "", NUM1.format(etapa.passou) + "%"));
+          parte.appendChild(document.createTextNode(etapa.passou > 100 ? " da etapa de cima" : " passam"));
+          passagem.appendChild(parte);
+          entre.appendChild(passagem);
+          item.appendChild(entre);
         }
+        deCima = tamanho;
         var linha = el("div", "lsa-funil-linha");
         if (etapa.ajuda) linha.title = etapa.ajuda;
         linha.appendChild(el("span", "lsa-funil-nome", etapa.rotulo));
         var trilho = el("span", "lsa-funil-trilho");
         trilho.setAttribute("aria-hidden", "true");
-        var barra = el("span", "lsa-funil-barra");
-        barra.style.width = (etapa.valor ? Math.max(1.5, (etapa.valor / maior) * 100) : 0) + "%";
-        trilho.appendChild(barra);
+        trilho.appendChild(encher(el("span", "lsa-funil-barra"), tamanho));
         linha.appendChild(trilho);
         linha.appendChild(el("strong", "lsa-funil-valor", NUM.format(etapa.valor)));
         item.appendChild(linha);
@@ -2261,18 +2689,13 @@
       bloco.appendChild(lista);
     },
 
-    /* um total em poucas fatias: a barra repartida e, embaixo, cada nome com o número e a parte */
+    /* um total em poucas partes: cem bolinhas, uma por 1%, e embaixo cada nome com o número e a parte */
     partes: function (bloco, quadro) {
       if (quadro.itens.length > 1) bloco.appendChild(el("strong", "lsa-partes-total", formatar(quadro.total, quadro.formato, "curto")));
-      var barra = el("div", "lsa-partes");
-      barra.setAttribute("aria-hidden", "true");
+      bloco.appendChild(piscina(quadro.itens));
+      bloco.appendChild(el("p", "lsa-bolinhas-nota", "cada bolinha é 1%"));
       var lista = el("ul", "lsa-partes-lista");
       quadro.itens.forEach(function (item) {
-        var fatia = el("span", "lsa-partes-fatia");
-        fatia.style.flexGrow = Math.max(item.parte, 0.6);
-        fatia.style.background = CORES_DE_ESTADO[item.estado] || corDaSerie(item.cor);
-        fatia.title = item.rotulo + ": " + formatar(item.valor, quadro.formato);
-        barra.appendChild(fatia);
         var linha = el("li");
         linha.appendChild(chaveDeCor(item.cor, item.estado));
         linha.appendChild(el("span", "lsa-partes-nome", item.rotulo));
@@ -2280,13 +2703,13 @@
         linha.appendChild(el("span", "lsa-partes-pct", NUM1.format(item.parte) + "%"));
         lista.appendChild(linha);
       });
-      bloco.appendChild(barra);
       bloco.appendChild(lista);
     },
 
     /* muitas categorias: barras deitadas, uma cor só, com o número e a parte */
     barras: function (bloco, quadro) {
       var lista = el("ul", "lsa-ranking lsa-barras");
+      lista.style.setProperty("--lsa-n", quadro.itens.length);
       var maior = Math.max.apply(null, quadro.itens.map(function (i) { return i.valor; }).concat([0])) || 1;
       quadro.itens.forEach(function (item) {
         var linha = el("li", "lsa-barras-item");
@@ -2296,9 +2719,7 @@
         linha.appendChild(numero);
         var trilho = el("span", "lsa-ranking-trilho");
         trilho.setAttribute("aria-hidden", "true");
-        var barra = el("span", "lsa-ranking-barra");
-        barra.style.width = Math.max(1, (item.valor / maior) * 100) + "%";
-        trilho.appendChild(barra);
+        trilho.appendChild(encher(el("span", "lsa-ranking-barra"), Math.max(0.01, item.valor / maior)));
         linha.appendChild(trilho);
         lista.appendChild(linha);
       });
@@ -2316,7 +2737,7 @@
         pe.appendChild(el("strong", "", NUM.format(item.valor)));
         var barra = el("span", "lsa-faixas-barra");
         barra.setAttribute("aria-hidden", "true");
-        barra.style.height = (item.valor / maior) * 100 + "%";
+        encher(barra, item.valor / maior);
         pe.appendChild(barra);
         coluna.appendChild(pe);
         coluna.appendChild(el("span", "lsa-faixas-nome", item.rotulo));
@@ -2325,7 +2746,7 @@
       bloco.appendChild(lista);
     },
 
-    /* dia da semana x hora: uma cor só, do mais fraco ao mais forte, em cinco passos */
+    /* dia da semana x hora: do frio ao aceso, em cinco passos, com a hora mais cheia contornada */
     calor: function (bloco, quadro) {
       var maior = 0;
       quadro.media.forEach(function (horas) { maior = Math.max.apply(null, horas.concat([maior])); });
@@ -2344,6 +2765,8 @@
           if (quadro.matriz[d][h]) horas.push([quadro.matriz[d][h], d, h]);
         });
       });
+      var cheia = Array.prototype.filter.call(mapa.children, function (no) { return no.dataset.d && quadro.media[no.dataset.d][no.dataset.h] === maior; });
+      if (maior && cheia.length === 1) cheia[0].classList.add("is-pico");
       mapa.appendChild(el("span", "lsa-calor-dia"));
       [0, 6, 12, 18].forEach(function (h) { mapa.appendChild(el("span", "lsa-calor-relogio", h + "h")); });
       tela.appendChild(mapa);
@@ -2420,6 +2843,30 @@
     return no;
   }
 
+  function fotoNoPonto(svg, p, grupo, raio) {
+    uid += 1;
+    var cor = grupo.cor === null ? "var(--lsa-anterior)" : corDaSerie(grupo.cor);
+    var no = sv("g", { "class": "lsa-svg-foto" });
+    var corte = sv("clipPath", { id: "lsaFoto" + uid });
+    corte.appendChild(sv("circle", { cx: p.x, cy: p.y, r: raio - 1 }));
+    no.appendChild(corte);
+    no.appendChild(sv("circle", { cx: p.x, cy: p.y, r: raio, "class": "lsa-svg-foto-fundo" }));
+    var foto = sv("image", { x: p.x - raio, y: p.y - raio, width: raio * 2, height: raio * 2, preserveAspectRatio: "xMidYMid slice", "clip-path": "url(#lsaFoto" + uid + ")" });
+    foto.addEventListener("error", function () { no.remove(); svg.insertBefore(marca, svg.querySelector(".lsa-svg-alvo")); });
+    foto.setAttribute("href", p.item.foto);
+    no.appendChild(foto);
+    var anel = sv("circle", { cx: p.x, cy: p.y, r: raio, "class": "lsa-svg-foto-anel" });
+    anel.style.stroke = cor;
+    no.appendChild(anel);
+    /* a marca do grupo desce para a beirada da foto; se a foto não abrir, ela volta para o ponto */
+    var marca = p.no;
+    var beirada = marcaDoGrupo(grupo, p.x + raio * 0.72, p.y + raio * 0.72, 4.5);
+    svg.removeChild(marca);
+    no.appendChild(beirada);
+    p.no = beirada;
+    svg.appendChild(no);
+  }
+
   function desenharDispersao(bloco, quadro, contexto) {
     var grupos = {};
     GRUPOS_DA_DISPERSAO.forEach(function (g) { grupos[g.codigo] = g; });
@@ -2440,15 +2887,19 @@
     bloco.appendChild(tela);
 
     var largura = Math.max(260, tela.clientWidth || 600);
-    var altura = largura < 480 ? 280 : 320;
+    var altura = largura < 480 ? 300 : 360;
     var ex = escala(Math.max.apply(null, quadro.itens.map(function (i) { return i.x; })), true);
     var ey = escala(Math.max.apply(null, quadro.itens.map(function (i) { return i.y; })), true);
     var ticksY = [];
     for (var a = 0; a <= ey.topo + 1e-9; a += ey.passo) ticksY.push(a);
-    var m = { esq: Math.max.apply(null, ticksY.map(function (v) { return medirTexto(formatar(v, "", "eixo")); })) + 6, dir: 14, topo: 24, base: 40 };
+    /* com foto, o ponto é uma bolinha maior: sobra uma folga em volta para ela não sair do desenho */
+    var comFoto = quadro.itens.some(function (i) { return i.foto; });
+    var raio = largura < 480 ? 14 : 18;
+    var folga = comFoto ? raio + 4 : 0;
+    var m = { esq: Math.max.apply(null, ticksY.map(function (v) { return medirTexto(formatar(v, "", "eixo")); })) + 6, dir: 14 + folga, topo: 24 + folga, base: 40 + folga };
     var lp = largura - m.esq - m.dir;
     var ap = altura - m.topo - m.base;
-    var x = function (v) { return m.esq + (v / ex.topo) * lp; };
+    var x = function (v) { return m.esq + folga + (v / ex.topo) * (lp - folga); };
     var y = function (v) { return m.topo + ap - (v / ey.topo) * ap; };
     var svg = sv("svg", { width: largura, height: altura, viewBox: "0 0 " + largura + " " + altura, role: "img" });
     svg.setAttribute("aria-label", quadro.titulo + ". " + quadro.leitura + " A tabela abaixo traz cada item.");
@@ -2467,9 +2918,9 @@
       escrever(formatar(b, "", "eixo"), x(b), altura - 22, b === 0 ? "start" : b + ex.passo > ex.topo + 1e-9 ? "end" : "middle");
     }
     escrever(quadro.eixo_y, 0, 12, "start", "lsa-svg-nome");
-    escrever(quadro.eixo_x, m.esq + lp, altura - 5, "end", "lsa-svg-nome");
+    escrever(quadro.eixo_x, largura - 14, altura - 5, "end", "lsa-svg-nome");
     /* o meio de cada medida: é ele que separa os quatro cantos */
-    svg.appendChild(sv("line", { x1: x(quadro.meio_x), x2: x(quadro.meio_x), y1: m.topo, y2: m.topo + ap, "class": "lsa-svg-meio" }));
+    svg.appendChild(sv("line", { x1: x(quadro.meio_x), x2: x(quadro.meio_x), y1: m.topo - folga, y2: m.topo + ap, "class": "lsa-svg-meio" }));
     svg.appendChild(sv("line", { x1: m.esq, x2: m.esq + lp, y1: y(quadro.meio_y), y2: y(quadro.meio_y), "class": "lsa-svg-meio" }));
 
     var pontos = quadro.itens.map(function (item) { return { item: item, x: x(item.x), y: y(item.y) }; });
@@ -2477,17 +2928,33 @@
       p.no = marcaDoGrupo(grupos[p.item.grupo], p.x, p.y, 5.5);
       svg.appendChild(p.no);
     });
+    /* A foto de quem merece atenção, com o anel na cor do grupo e a marca dele na beirada. Só
+       onde a bolinha não encosta em outro ponto: num monte de itens iguais fica a marca. */
+    var fotos = 0;
+    ["vitrine", "joia", "campeao", "comum"].forEach(function (codigo) {
+      pontos.forEach(function (p) {
+        if (p.item.grupo !== codigo || !p.item.foto || fotos >= (largura < 480 ? 6 : 12)) return;
+        var livre = pontos.every(function (q) {
+          return q === p || Math.hypot(q.x - p.x, q.y - p.y) > raio + (q.raio || 6) + 3;
+        });
+        if (!livre) return;
+        p.raio = raio;
+        fotos += 1;
+        fotoNoPonto(svg, p, grupos[codigo], raio);
+      });
+    });
     /* o nome de quem merece atenção, só onde não bate em outro nome nem em outro ponto */
-    var ocupados = pontos.map(function (p) { return [p.x - 7, p.y - 7, p.x + 7, p.y + 7]; });
+    var ocupados = pontos.map(function (p) { var r = p.raio ? p.raio + 3 : 7; return [p.x - r, p.y - r, p.x + r, p.y + r]; });
     var escritos = 0;
     ["vitrine", "joia", "campeao"].forEach(function (codigo) {
       pontos.filter(function (p) { return p.item.grupo === codigo; }).forEach(function (p) {
         if (escritos >= (largura < 480 ? 5 : 9)) return;
         var nome = p.item.nome.length > 24 ? p.item.nome.slice(0, 23).trim() + "…" : p.item.nome;
         var w = medirTexto(nome);
-        var lugar = [[p.x + 10, p.y - 7], [p.x - 10 - w, p.y - 7], [p.x - w / 2, p.y - 23], [p.x - w / 2, p.y + 9]].find(function (c) {
+        var r = p.raio ? p.raio + 5 : 10;
+        var lugar = [[p.x + r, p.y - 7], [p.x - r - w, p.y - 7], [p.x - w / 2, p.y - r - 14], [p.x - w / 2, p.y + r]].find(function (c) {
           var caixa = [c[0], c[1], c[0] + w, c[1] + 14];
-          return caixa[0] >= m.esq && caixa[2] <= largura - 2 && caixa[1] >= m.topo - 8 && caixa[3] <= m.topo + ap + 2 && ocupados.every(function (o) {
+          return caixa[0] >= m.esq && caixa[2] <= largura - 2 && caixa[1] >= 16 && caixa[3] <= altura - 38 && ocupados.every(function (o) {
             return caixa[2] < o[0] || caixa[0] > o[2] || caixa[3] < o[1] || caixa[1] > o[3];
           });
         });
@@ -2598,7 +3065,12 @@
 
   /* A largura mudou (menu aberto ou fechado, tablet virado): o que é desenhado em SVG se refaz. */
   Analise.prototype.redesenhar = function () {
-    if (!this.dados) return;
+    var eu = this;
+    if (this.dados) semAnimar(function () { eu.refazer(); });
+  };
+
+  Analise.prototype.refazer = function () {
+    if (this.palco) this.desenharPalco();
     if (this.modoAtual === "evolucao") {
       this.arrumarIndicadores();
       this.desenharGraficos();
@@ -2620,7 +3092,7 @@
     escolha.setAttribute("role", "group");
     escolha.setAttribute("aria-label", "O que aparece em paralelo");
     metricas.forEach(function (metrica) {
-      var rotulo = el("label", "lsa-metrica");
+      var rotulo = el("label", "lsa-metrica lsa-tom-" + (metrica.tom || "acento"));
       var caixa = el("input");
       caixa.type = "checkbox";
       caixa.value = metrica.codigo;
@@ -2656,7 +3128,7 @@
       var mira = new Mira();
       var margem = Math.max.apply(null, escolhidas.map(margemDaEscala));
       var telas = escolhidas.map(function (metrica) {
-        var bloco = el("section", "lsa-bloco lsa-mini");
+        var bloco = el("section", "lsa-bloco lsa-mini lsa-tom-" + (metrica.tom || "acento"));
         var topo = el("div", "lsa-mini-topo");
         var titulo = el("h3", "lsa-bloco-titulo", metrica.rotulo);
         if (metrica.ajuda) titulo.title = metrica.ajuda;
@@ -2679,6 +3151,7 @@
           aoMostrar: function (i, rotulo, valor, antes) { leitura.mostrar(rotulo, valor, antes, parte.metrica.formato); },
           aoEsconder: leitura.esconder
         });
+        acordar(parte.tela.parentNode);
       });
       rodape.appendChild(el("p", "lsa-bloco-nota", "Cada gráfico na sua própria escala, todos no mesmo eixo de tempo: passe o dedo num deles e todos mostram o mesmo dia. Em cinza, o período anterior; tracejado, o que ainda está incompleto."));
       rodape.appendChild(caixaDaTabela(["Quando"].concat(escolhidas.map(function (m) { return m.rotulo; })), dados.rotulos.map(function (rotulo, i) {
@@ -2925,8 +3398,7 @@
         linha.appendChild(el("span", "lsa-ranking-valor", formatar(item.total, m.formato, "curto")));
         var trilho = el("span", "lsa-ranking-trilho");
         trilho.setAttribute("aria-hidden", "true");
-        var barra = el("span", "lsa-ranking-barra");
-        barra.style.width = (item.total ? Math.max(1, (item.total / maior) * 100) : 0) + "%";
+        var barra = encher(el("span", "lsa-ranking-barra"), item.total ? Math.max(0.01, item.total / maior) : 0);
         if (!item.total) barra.style.minWidth = "0";
         barra.style.background = corDaSerie(corDe[item.id]);
         trilho.appendChild(barra);
@@ -2938,6 +3410,8 @@
     });
     onde.appendChild(placar);
     repartir(placar, 270);
+    Array.prototype.forEach.call(placar.children, acordar);
+    if (onde.firstChild !== placar) acordar(onde.firstChild);
   };
 
   /* ---- por dentro: os quadros e a leitura dos números ---- */
@@ -3040,6 +3514,7 @@
           par.bloco.appendChild(frase);
         }
         if (FORMAS[par.quadro.forma]) FORMAS[par.quadro.forma](par.bloco, par.quadro, eu);
+        acordar(par.bloco);
       });
     });
     if (resposta.vazios.length) onde.appendChild(el("p", "lsa-bloco-nota", "Sem registro neste período: " + resposta.vazios.join(" · ") + "."));
@@ -3061,7 +3536,7 @@
   function Tudo(raiz) {
     var eu = this;
     this.itens = Array.prototype.map.call(raiz.querySelectorAll("[data-lsa-tudo-item]"), function (no) {
-      return { no: no, corpo: no.querySelector("[data-lsa-tudo-corpo]"), url: no.dataset.lsaUrl, dados: null };
+      return { no: no, corpo: no.querySelector("[data-lsa-tudo-corpo]"), url: no.dataset.lsaUrl, nome: no.dataset.lsaNome, icone: no.dataset.lsaIcone, cheio: no.classList.contains("lsa-cheio"), dados: null, pronto: false };
     });
     Analise.call(this, raiz, {
       periodo: lerPreferencia("periodo:estatisticas", "mes"),
@@ -3087,7 +3562,8 @@
     var minha = (this.vez = (this.vez || 0) + 1);
     var fila = this.itens.slice();
     this.mira = new Mira();
-    this.raiz.querySelectorAll(".lsa-tudo").forEach(function (grade) { repartir(grade, 270); });
+    this.heroi = null;
+    this.itens.forEach(function (item) { item.pronto = false; });
     function proximo() {
       var item = fila.shift();
       if (!item || minha !== eu.vez) return Promise.resolve();
@@ -3104,16 +3580,98 @@
         item.erro = (erro && erro.message) || "Não carregou agora.";
         eu.desenharItem(item);
       }).then(function () {
-        if (minha === eu.vez) item.no.removeAttribute("aria-busy");
+        if (minha === eu.vez) {
+          item.no.removeAttribute("aria-busy");
+          item.pronto = true;
+          eu.desenharPalco();
+          /* o vizinho que chegou depois pode ter esticado a linha da grade: acerta a altura dos
+             desenhos quando todos chegaram e a entrada deles já passou */
+          if (eu.itens.every(function (i) { return i.pronto; })) window.setTimeout(function () { if (minha === eu.vez) eu.acertarAlturas(); }, 1500);
+        }
         return proximo();
       });
     }
     for (var i = 0; i < PEDIDOS_JUNTOS; i += 1) proximo();
   };
 
+  Tudo.prototype.acertarAlturas = function () {
+    var eu = this;
+    var torto = this.itens.some(function (item) { return item.altura && Math.abs(item.corpo.querySelector(".lsa-tela").clientHeight - item.altura) > 6; });
+    if (torto) semAnimar(function () { eu.redesenharItens(); });
+  };
+
+  /* O palco de "Tudo": o número do primeiro assunto que teve movimento (na ordem da tela) e,
+     quando todos chegaram, os três destaques. */
+  Tudo.prototype.desenharPalco = function (deNovo) {
+    if (!this.palco) return;
+    var eu = this;
+    if (deNovo) this.heroi = null;
+    if (!this.heroi) {
+      for (var i = 0; i < this.itens.length && this.itens[i].pronto; i += 1) {
+        var metrica = principalDe(this.itens[i].dados);
+        if (!metrica) continue;
+        this.heroi = this.itens[i];
+        vestir(this.palco, this.heroi.dados.tom);
+        numeroDoPalco(this.palco, this.heroi.nome + " · " + metrica.rotulo.toLowerCase(), metrica, this.heroi.dados);
+        break;
+      }
+    }
+    if (!this.itens.every(function (item) { return item.pronto; })) return;
+    if (!this.heroi) {
+      var onde = this.palco.querySelector("[data-lsa-palco-numero]");
+      onde.textContent = "";
+      onde.appendChild(el("small", "", "Sem movimento neste período. Escolha um período maior para ver os números."));
+      this.palco.querySelector("[data-lsa-palco-onda]").textContent = "";
+    }
+    var lista = this.palco.querySelector("[data-lsa-palco-fatos]");
+    lista.textContent = "";
+    var pares = this.itens.map(function (item) { return [principalDe(item.dados), item]; }).filter(function (par) { return par[0]; });
+    function destaque(item, rosto, rotulo, titulo, forte, resto) {
+      var li = el("li", "lsa-chega lsa-tom-" + item.dados.tom);
+      li.style.setProperty("--lsa-i", lista.children.length * 2);
+      var link = el("a", "lsa-destaque");
+      link.href = item.no.href;
+      link.appendChild(rosto);
+      var texto = el("span", "lsa-destaque-texto");
+      texto.appendChild(el("small", "", rotulo));
+      texto.appendChild(el("strong", "", titulo)).title = titulo;
+      var linha = el("span");
+      linha.appendChild(el("b", "", forte));
+      linha.appendChild(document.createTextNode(resto));
+      texto.appendChild(linha);
+      link.appendChild(texto);
+      li.appendChild(link);
+      lista.appendChild(li);
+    }
+    var subiu = quemMaisAndou(pares, "is-bom");
+    if (subiu) destaque(subiu[1], retrato(null, "bi-rocket-takeoff-fill"), "Quem mais subiu", subiu[1].nome, comSinal(subiu[0]), " em " + subiu[0].rotulo.toLowerCase());
+    var caiu = quemMaisAndou(pares, "is-ruim");
+    if (caiu) destaque(caiu[1], retrato(null, caiu[1].icone), "Precisa de atenção", caiu[1].nome, comSinal(caiu[0]), " em " + caiu[0].rotulo.toLowerCase());
+    /* o campeão é um item do catálogo ou um jogo: o que tem nome e cara */
+    var comCampeao = pares.filter(function (par) { return ["magenta", "violet"].indexOf(par[1].dados.tom) !== -1 && par[1].dados.tipo !== "usuario" && campeaoDe(par[0]); });
+    var dono = comCampeao.find(function (par) { return campeaoDe(par[0]).foto; }) || comCampeao[0];
+    if (dono) {
+      var primeiro = campeaoDe(dono[0]);
+      destaque(dono[1], retrato(primeiro, "bi-trophy-fill"), "Campeão do período", primeiro.nome, formatar(primeiro.valor, dono[0].formato, "curto"), " " + dono[0].rotulo.toLowerCase());
+    }
+    if (lista.children.length < 3 && this.heroi) {
+      var dia = melhorDia(principalDe(this.heroi.dados), this.heroi.dados);
+      if (dia) destaque(this.heroi, retrato(null, "bi-calendar2-heart-fill"), "Dia mais forte", dia.charAt(0).toUpperCase() + dia.slice(1), eu.heroi.nome, " neste período");
+    }
+    lista.hidden = !lista.children.length;
+    acordar(lista);
+  };
+
   Tudo.prototype.desenharTudo = function () {
     var eu = this;
-    this.raiz.querySelectorAll(".lsa-tudo").forEach(function (grade) { repartir(grade, 270); });
+    semAnimar(function () {
+      eu.redesenharItens();
+      eu.desenharPalco(true);
+    });
+  };
+
+  Tudo.prototype.redesenharItens = function () {
+    var eu = this;
     this.mira = new Mira();
     this.itens.forEach(function (item) { if (item.dados) eu.desenharItem(item); });
   };
@@ -3121,8 +3679,9 @@
   Tudo.prototype.desenharItem = function (item) {
     var corpo = item.corpo;
     corpo.textContent = "";
+    item.altura = 0;
     var dados = item.dados;
-    var principal = dados && (dados.metricas.find(function (m) { return m.codigo === dados.principal && !m.vazia; }) || dados.metricas.find(function (m) { return !m.vazia; }));
+    var principal = principalDe(dados);
     if (!principal) {
       var calmo = el("span", "lsa-tudo-vazio");
       calmo.appendChild(icone(dados ? "bi-moon-stars" : "bi-cloud-slash"));
@@ -3134,7 +3693,8 @@
     var topo = el("span", "lsa-tudo-numero");
     var numero = el("span");
     numero.appendChild(el("small", "", principal.rotulo));
-    numero.appendChild(el("strong", "", formatar(principal.total, principal.formato, "curto")));
+    var valor = el("strong");
+    numero.appendChild(valor);
     topo.appendChild(numero);
     topo.appendChild(partes.pilula);
     corpo.appendChild(topo);
@@ -3142,14 +3702,7 @@
     corpo.appendChild(tela);
     var pe = el("span", "lsa-mini-pe");
     corpo.appendChild(pe);
-    if (principal.serie) {
-      var leitura = leituraDoDia(pe, partes.antes.textContent || " ");
-      desenharMini(tela, dados.rotulos, principal, this.mira, {
-        margem: Math.max(44, margemDaEscala(principal)), altura: 112,
-        aoMostrar: function (i, rotulo, valor, antes) { leitura.mostrar(rotulo, valor, antes, principal.formato); },
-        aoEsconder: leitura.esconder
-      });
-    }
+    contar(valor, principal.total, function (v) { return formatar(v, principal.formato, "curto"); });
     var outras = dados.metricas.filter(function (m) { return m !== principal && !m.vazia; }).slice(0, 3);
     if (outras.length) {
       var lista = el("span", "lsa-tudo-outras");
@@ -3161,6 +3714,17 @@
       });
       corpo.appendChild(lista);
     }
+    if (principal.serie) {
+      var leitura = leituraDoDia(pe, partes.antes.textContent || " ");
+      item.altura = tela.clientHeight;
+      desenharMini(tela, dados.rotulos, principal, this.mira, {
+        margem: Math.max(44, margemDaEscala(principal)), altura: item.altura, semEixo: !item.cheio && corpo.clientWidth < 220,
+        aoMostrar: function (i, rotulo, v, antes) { leitura.mostrar(rotulo, v, antes, principal.formato); },
+        aoEsconder: leitura.esconder
+      });
+    }
+    corpo.classList.remove("is-viva");
+    acordar(corpo);
   };
 
   function montarTudo(raiz) {

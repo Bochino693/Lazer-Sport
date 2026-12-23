@@ -51,8 +51,11 @@ export function painelAdicionar(E, caixa) {
   }
   function colecao() {
     const l = [...E.colecao.values()].filter((g) => acha(g.nome)).sort((a, b) => b.id - a.id); if (!E.colecao.size) return [vazio("bi-bookmark-heart", "Sua coleção está vazia. Escolha qualquer coisa do projeto e toque em Guardar na coleção.")]; if (!l.length) return [];
-    return [el("p", { class: "aq-mini", text: "O que a equipe guardou. Serve em todos os projetos." }), el("div", { class: "aq-els" }, l.map((g) => figura({ chave: "col-" + g.id, objetos: async () => ((await E.daColecao([g.id]))[0] || {}).objetos, nome: g.nome, sub: med(g.w, g.d, g.h) + (g.quantos > 1 ? ` · ${g.quantos} coisas` : ""), ic: "bi-bookmark-heart", aoClicar: () => E.porDaColecao(g.id).catch((e) => avisar("erro", "Não deu para pôr", e.message)),
-      acoes: el("span", { class: "aq-el-acoes" }, botao({ icone: "bi-pencil", titulo: "Mudar o nome de " + g.nome, classe: "aq-botao--icone", aoClicar: () => E.renomearDaColecao(g.id) }), botao({ icone: "bi-trash3", titulo: "Tirar da coleção: " + g.nome, classe: "aq-botao--icone aq-botao--perigo", aoClicar: () => E.tirarDaColecao(g.id) })) })))];
+    const grade = (q) => el("div", { class: "aq-els" }, q.map((g) => figura({ chave: "col-" + g.id, objetos: async () => ((await E.daColecao([g.id]))[0] || {}).objetos, nome: g.nome, sub: med(g.w, g.d, g.h) + (g.quantos > 1 ? ` · ${g.quantos} coisas` : ""), ic: "bi-bookmark-heart", aoClicar: () => E.porDaColecao(g.id).catch((e) => avisar("erro", "Não deu para pôr", e.message)),
+      acoes: el("span", { class: "aq-el-acoes" }, botao({ icone: "bi-pencil", titulo: "Mudar o nome de " + g.nome, classe: "aq-botao--icone", aoClicar: () => E.renomearDaColecao(g.id) }), botao({ icone: "bi-trash3", titulo: "Tirar da coleção: " + g.nome, classe: "aq-botao--icone aq-botao--perigo", aoClicar: () => E.tirarDaColecao(g.id) })) })));
+    // os da equipe primeiro; os que ficaram de projetos salvos (até dos apagados) vêm depois, e entram nas cores deste projeto
+    return [["Guardados pela equipe", "Serve em todos os projetos.", l.filter((g) => !g.projeto)], ["Dos projetos salvos", "Brinquedos que a IA montou em outros projetos. Entram nas cores deste.", l.filter((g) => g.projeto)]]
+      .flatMap(([titulo, sobre, q]) => (q.length ? [el("h4", { class: "aq-subtitulo", text: titulo }), el("p", { class: "aq-mini", text: sobre }), grade(q)] : []));
   }
   /** Um brinquedão pronto (modelo) entra na medida dele; o "do zero" abre direto no montador. */
   const modelo = (k, area, semente) => { const o = usarModelo(M.novaArea(area, 4, 2, { semente }), k), pe = E.doc.espaco.pe_direito || 4; if (o.alto > pe) o.alto = Math.max(2.4, pe - 0.05); return o; };
@@ -107,8 +110,8 @@ function criarOQueCabe(E, { med, pega, toca, foto }) {
     if (!v) { E.parar("sugerir"); caixa.classList.remove("aq-cabe--vendo"); pondo = false; dizer(); semNada(null); return; }
     caixa.classList.add("aq-cabe--vendo"); dizer("bi-arrow-repeat", `Vendo o que cabe em ${tamanho(v)}…`);
     try {
-      // da coleção vão só os que têm chance pela medida, os mais novos primeiro
-      const maior = Math.max(v.w, v.d) + 0.3, menor = Math.min(v.w, v.d) + 0.3, ids = [...E.colecao.values()].filter((g) => Math.max(g.w, g.d) <= maior && Math.min(g.w, g.d) <= menor).sort((a, b) => b.id - a.id).slice(0, 12).map((g) => g.id);
+      // da coleção vão só os que têm chance pela medida: os da equipe na frente, os mais novos primeiro
+      const maior = Math.max(v.w, v.d) + 0.3, menor = Math.min(v.w, v.d) + 0.3, ids = [...E.colecao.values()].filter((g) => Math.max(g.w, g.d) <= maior && Math.min(g.w, g.d) <= menor).sort((a, b) => !!a.projeto - !!b.projeto || b.id - a.id).slice(0, 12).map((g) => g.id);
       const [conjuntos, sabe] = await Promise.all([ids.length ? E.daColecao(ids).catch(() => []) : [], E.licoes().catch(() => ({}))]); if (!minha()) return; const ap = aprender(sabe.licoes, E.sala().area, sabe.referencias);
       const r = await E.pensando("sugerir", { doc: { espaco: E.doc.espaco, tema: E.doc.tema, objetos: E.doc.objetos }, vao: v, fora, conjuntos, gosto: { ...ap.areas, ...ap.itens } }, { aoAndar: (a) => { if (minha() && a.f) dizer("bi-arrow-repeat", `Vendo o que cabe em ${tamanho(v)}… ${Math.round(a.f * 100)}%`); } }); if (!minha()) return;
       caixa.classList.remove("aq-cabe--vendo"); pondo = false; if (!r.sugestoes.length) { dizer(); semNada(v); return; } dizer("bi-hand-index-thumb", "Um toque põe no lugar certo."); mostrar(r.sugestoes);

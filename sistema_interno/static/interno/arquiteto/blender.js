@@ -53,16 +53,16 @@ export function cenasDe(E) {
 /** A cena pronta para sair: sem o que é só da tela (contornos, clarões de mentira, o fio das paredes), com nome em cada coisa. */
 export function cenaParaFora(E) {
   const T = E.libs.T, raiz = new T.Group(), sala = E.cena.desenharSala(E.doc); raiz.name = "Projeto"; sala.name = "Sala"; raiz.add(sala);
-  for (const o of E.doc.objetos) { const g = E.cena.desenharObjeto(o, E.doc, E.catalogo), pronto = [...E.palco.mundo.children].find((q) => q.userData.id === o.id && q.userData.glb); const q = pronto ? pronto.clone(true) : g; E.cena.posicionar(q, o); q.name = E.nome(o); raiz.add(q); }
+  for (const o of E.doc.objetos) { const g = E.cena.desenharObjeto(o, E.doc, E.catalogo, { cru: true }), pronto = [...E.palco.mundo.children].find((q) => q.userData.id === o.id && q.userData.glb); const q = pronto ? pronto.clone(true) : g; E.cena.posicionar(q, o); q.name = E.nome(o); raiz.add(q); }
   const fora = []; let paredes = 0;
   raiz.traverse((m) => {
-    if (m.userData.brilho || m.isSprite || m.isLine || m.userData.aviso || (m.isMesh && m.userData.fachada)) { fora.push(m); return; } if (!m.isMesh) return;
+    if (m.userData.brilho || (m.isMesh && m.material.blending === T.AdditiveBlending) || m.isSprite || m.isLine || m.userData.aviso || (m.isMesh && m.userData.fachada)) { fora.push(m); return; } if (!m.isMesh) return;
     if (m.userData.parede !== undefined || (m.userData.adesivo || {}).onde === "parede") m.name = `parede ${++paredes}`; /* só existem de dentro: de fora não tapam a sala nem ficam flutuando */ else if (m.name === "teto" || m.name === "piso") m.name = m.name; if (!m.userData.vida) m.userData = {};
   });
   fora.forEach((m) => m.parent && m.parent.remove(m)); raiz.updateMatrixWorld(true); return raiz;
 }
 /** O movimento das coisas (vida.js) em trilhas que o Blender entende: o que gira, balança, sobe e pulsa. As bolinhas vão no instante da foto. */
-function trilhasDe(T, raiz, segundos) {
+export function trilhasDe(T, raiz, segundos) {
   const trilhas = [], q = new T.Quaternion(), b = new T.Quaternion(), eixos = { x: new T.Vector3(1, 0, 0), y: new T.Vector3(0, 1, 0), z: new T.Vector3(0, 0, 1) }; let n = 0;
   raiz.traverse((g) => {
     const v = g.userData.vida; if (!v || !v.base || !["gira", "balanca", "sobe", "pulsa"].includes(v.t)) return; g.name = `${g.name || "movimento"} ${++n}`.replace(/[\s.[\]:/]+/g, "_");

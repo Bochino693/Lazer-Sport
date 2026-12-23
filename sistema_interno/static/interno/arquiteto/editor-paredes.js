@@ -106,7 +106,7 @@ export function abrirParedes(E, op = {}) {
     if (!fundo) { const eu = (fundo = { tela: null }); fotografarFace().then((t) => { if (fundo === eu) { eu.tela = t; pedir(); } }).catch(() => {}); } return fundo;
   }
   async function fotografarFace() {
-    const o = { ...copiar(objetoDaVez()), x: 0, y: 0, z: 0, r: 0 }, T = E.libs.T; delete o.adesivos; const g = E.cena.desenharObjeto(o, doc(), E.catalogo); if (g.userData.espera) await Promise.race([g.userData.espera, new Promise((r) => setTimeout(r, 5000))]); const [w, h] = L.medidaDaFace(o, alvo.face), k = Math.min(260, 1100 / Math.max(w, h)), topo = alvo.face === "topo", c = new T.Box3(new T.Vector3(-o.w / 2, 0, -o.d / 2), new T.Vector3(o.w / 2, o.h || 1, o.d / 2)); void topo;
+    const o = { ...copiar(objetoDaVez()), x: 0, y: 0, z: 0, r: 0 }, T = E.libs.T; delete o.adesivos; const g = E.cena.desenharObjeto(o, doc(), E.catalogo, { cru: true }); if (g.userData.espera) await Promise.race([g.userData.espera, new Promise((r) => setTimeout(r, 5000))]); const [w, h] = L.medidaDaFace(o, alvo.face), k = Math.min(260, 1100 / Math.max(w, h)), topo = alvo.face === "topo", c = new T.Box3(new T.Vector3(-o.w / 2, 0, -o.d / 2), new T.Vector3(o.w / 2, o.h || 1, o.d / 2)); void topo;
     try { return criarEstudio(E.palco).fotografar([g], { vista: { frente: "frente", tras: "fundo", esq: "esq", dir: "dir", topo: "topo" }[alvo.face], w: Math.max(40, Math.round(w * k)), h: Math.max(40, Math.round(h * k)), folga: 1, caixa: c, chao: false, fundo: "#ece8f4" }).tela; } finally { E.cena.soltar(g); E.palco.pedir(true); }
   }
   function desenhar() {

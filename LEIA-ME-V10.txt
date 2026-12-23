@@ -16910,3 +16910,521 @@ CONFERIDO no navegador em 390, 820, 1180 e 1366 px e nos três temas, com dados
   inventados: nada rola de lado, nada se sobrepõe, nenhum erro de script; toque,
   teclado, busca, escolha guardada, item apagado e servidor fora do ar. Testes:
   core/tests_quadros.py e sistema_interno/tests_estatisticas.py.
+
+
+======================================================================
+196) AS ESTATÍSTICAS COM VIDA: COR POR ÁREA, PÓDIO COM FOTO E MOVIMENTO
+======================================================================
+Pedido: "achei que ficou bem simplorio, faça algo com mais vida".
+
+Os números e as contas são os MESMOS da seção 195. Mudou como eles aparecem.
+
+CADA ÁREA TEM A SUA COR (`TOM_DO_ASSUNTO`, core/analises_tipos.py).
+  Dinheiro é laranja, Fábrica é azul-água, Catálogo é rosa, Pessoas é roxo.
+  O topo, a guia, o cartão grande, a linha e o pódio do assunto vestem essa
+  cor. Dentro do assunto, a métrica principal tem a cor da área e as outras
+  seguem em roda (`analises.tons_das_metricas`): duas vizinhas nunca repetem.
+  VERDE E VERMELHO SÃO SÓ DO ESTADO (melhorou, piorou, no prazo, repor já).
+  Um assunto novo sem cor derruba o teste.
+
+O PALCO (o topo da tela Estatísticas). O número grande do período, que conta
+  até o valor; a linha do período com o pico escrito; e os destaques:
+  "Quem mais subiu", "Precisa de atenção", "Campeão do período" (com foto) e
+  "Dia mais forte". Destaque sem dado que o sustente não aparece: nada de
+  "+100%" sobre zero, nem campeão empatado. Nas telas de trabalho (Brinquedos,
+  Orçamentos...) o painel segue como era, sem palco, já com as cores.
+
+A TELA "TUDO" virou uma grade de tamanhos diferentes: o assunto mais forte de
+  cada área vai pintado e grande. A grade se arruma pelo número de cartões que
+  a função da pessoa vê (`data-lsa-n`), sem buraco em nenhuma.
+
+OS GRÁFICOS.
+  linhas ......... curvas com brilho e área, o pico com o número. A curva
+                   nunca passa de um ponto nem do outro: não inventa valor
+                   (nem negativo) entre dois dias.
+  pódio .......... os três primeiros com FOTO; do quarto em diante, a lista.
+                   Com só três no período, os degraus ocupam o bloco todo.
+                   EMPATE DIVIDE O LUGAR: três com o mesmo número são os três
+                   "1º", na mesma altura (e a lista segue do 4º).
+  partes ......... cem bolinhas, cada uma é 1%: a piscina de bolinhas da casa.
+  funil .......... as etapas ligadas, com quanto passa de uma para a outra.
+  mapa de calor .. rampa própria (--calor-1..5) em cada tema, que só clareia
+                   (ou só escurece), e a hora mais cheia com contorno.
+  pontos ......... os brinquedos fora da curva aparecem com a foto.
+  leituras ....... uma frase por cartão, com o ícone da métrica.
+  Corrigido junto: nas colunas, o número em cima "comia" a altura e as mais
+  altas pareciam empatadas.
+
+A FOTO NÃO CUSTA IDA A MAIS AO BANCO (core/analises_fotos.py). Ela vem na mesma
+  consulta que busca o nome; o ranking de Pedidos, que mistura quatro tipos,
+  faz uma consulta só para todos. Tem 240 px de largura. Item sem foto, ou com
+  a foto fora do ar, mostra o ícone do assunto, nunca um quadro quebrado.
+
+LEVE NO CELULAR. Só transform, opacidade e o traço se movem, uma vez, quando o
+  bloco aparece na tela. Não há filtro nem desfoque nos gráficos: o brilho é um
+  segundo traço, largo e transparente (há teste que proíbe). Quem pede "menos
+  movimento" no aparelho vê tudo pronto, parado. Medido com o processador seis
+  vezes mais lento: a tela "Tudo" rola a 60 quadros por segundo e a de
+  Brinquedos entre 55 e 60.
+
+AS CORES FICAM em interno_modern.css (--festa-*, --palco-*, --calor-*): em
+  gestao-analises.css não entra cor escrita à mão. O contraste da tinta sobre
+  cada degradê e a ordem da rampa são conferidos em teste.
+
+CONFERIDO no navegador com dados inventados em 390, 820, 1180 e 1366 px e nos
+  três temas (não toda tela em toda combinação), e com o login de cada função.
+  Testes: core/tests_analises_fotos.py, core/tests_analises.py,
+  core/tests_quadros.py e sistema_interno/tests_estatisticas.py.
+
+
+======================================================================
+197) O PROJETO 3D NO CELULAR: TOQUE DE MAPA, ENTRADA SUAVE E SEM CAIR
+======================================================================
+Pedido: "pelo celular a navegação no projeto fica um pouco estranha, é difícil
+acessar a área que se quer [...] fora que está bem pesadão, carregou já era" e
+"tem uns bugs louco" (a tela 3D ficava branca).
+
+POR QUE CAÍA. O celular recebia o mesmo desenho do computador: cerca de 300 MB
+  de memória de vídeo. Quando ela acaba, o navegador derruba o 3D e a tela fica
+  branca. E tudo era montado de uma vez só: a tela travava até 5 segundos.
+
+CADA APARELHO NO PESO DELE (folego.js). Quatro classes: minimo, leve (celular,
+  tablet, placa fraca), medio e forte. Ela manda nas pinturas, nos lados das
+  curvas, na sombra, na nitidez e nos efeitos de luz. Para conferir uma classe
+  no computador: `?folego=leve` (ou minimo, medio, forte) no endereço.
+  O nome da placa só escolhe por onde COMEÇAR; quem decide é o relógio do
+  palco.js, que mede cada quadro: primeiro cai a nitidez, depois o capricho, e
+  num aparelho muito lento o movimento descansa. PARADO, a tela desenha um
+  quadro bem mais nítido (nitidezParada).
+
+UMA MALHA POR BRINQUEDO (fundir.js). Tudo que é cor lisa vira um desenho só.
+  Fica de fora o que tem imagem, vidro ou movimento próprio.
+
+A SALA SE MONTA NA FRENTE DA PESSOA (entrada.js). Primeiro a sala, depois cada
+  coisa na sua vez ("Montando 7 de 21"), as áreas grandes antes. Já dá para
+  girar e aproximar. Nenhuma peça entra antes de as pinturas estarem na placa
+  (`palco.aquecer`). Desfazer e refazer redesenham só o que mudou.
+  REGRA: quem mexe em cena.js não faz laço grande sem `await respira()`.
+
+SE CAIR, VOLTA. O palco avisa "Um instante", monta de novo mais leve e lembra
+  por 14 dias que ali é preciso abrir mais leve. Saindo da página, a memória de
+  vídeo é devolvida na hora.
+
+OS DEDOS (dedos.js), como no mapa do celular:
+  um dedo leva a sala; dois dedos aproximam, giram e deitam; dois toques voam
+  para o ponto; segurar pega a coisa escolhida para mudar de lugar (arrastar
+  sem segurar NÃO muda nada de lugar). O botão Mover/Girar troca o que um dedo
+  faz. Escolher uma coisa não mexe mais na vista. O tempo entre dois toques é o
+  da hora do dedo (`timeStamp`), não a hora em que o aparelho atendeu.
+
+CHEGAR NA ÁREA (mapa.js). O mapinha no canto mostra a sala, o que a tela vê e,
+  andando, onde a pessoa está: toque ou arraste nele para ir. "Ir para" abre a
+  planta grande e a lista separada em brinquedos, máquinas e lojas. Vale no
+  editor, no passeio do cliente e andando por dentro. Em sala vazia ele some.
+  ANDANDO, toque no chão para ir até lá. Quem começa a andar começa num ponto
+  com a vista livre, não de cara com um móvel (`comecoLivre`).
+
+ETIQUETAS. Não ficam em cima do mapinha nem dos cartões, e o nome dos maiores
+  brinquedos procura um lugar livre em vez de sumir.
+
+A CAPA É SEMPRE A SALA INTEIRA. Guardar com a Planta aberta punha na capa um
+  pedaço do chão, e a pé a lente larga encolhia a sala. Foto com câmera escolhida
+  sai sempre em perspectiva e com a lente normal (palco.js, `foto` e `lente`).
+
+MENOS IDA À REDE. `{% adiantar_modulos %}` (interno_extras) põe na página a
+  lista de todos os módulos, no mesmo endereço que o import pede: o navegador
+  busca todos juntos. montar3d-gerador.js era baixado duas vezes; agora uma.
+  REGRA: módulo novo é achado sozinho, não precisa escrever na página.
+
+MEDIDO aqui, sem placa de vídeo (o pior caso) e com a máquina ocupada, na sala
+  grande de teste, tela de celular: memória de vídeo de 297 MB para 127 a 150 MB; a maior
+  travada de 5,5 s para 1,8 s; a sala aparece em cerca de 2 a 3 segundos.
+  NÃO FOI TESTADO num celular de verdade nem no Safari.
+
+CONFERIDO no navegador em 390, 820, 1180, 1360 x 628 e 1366 px: editor, sala
+  vazia, três ideias, passeio do cliente, andar por dentro e produção.
+  Testes: sistema_interno/tests_celular_3d.py e tests_js/celular.mjs.
+
+======================================================================
+198) PROJETO 3D: A IA SABE POR ONDE SE ENTRA EM CADA BRINQUEDO
+======================================================================
+Pedido: "a entrada da área baby ficou com a sapateira na frente, esse tipo de
+coisa não pode acontecer [...] tem uma IA embutida lá, ensina mais ela."
+
+POR QUE ACONTECIA. O programa conhecia o tamanho de cada coisa e a folga em
+  volta, mas não por onde se entra. Para ele, na frente do arco era só mais um
+  lado livre. Medido em 756 plantas: 277 entradas de 1643 e 68 saídas de
+  tobogã de 319 com alguma coisa na frente.
+
+A ENTRADA É LIDA DO DESENHO (acessos.js). O arco, a escada, o portal e o fim do
+  tobogã são achados nas peças de verdade que o 3D desenha, na medida e no giro
+  em que o brinquedo está. Na frente de cada entrada fica uma faixa livre de
+  1,20 m, da largura dela; na saída do tobogã, 1,50 m.
+  Vale em TODO caminho que põe coisa na sala: gerar, misturar ideias, colocar,
+  arrastar, trocar medida, "O que cabe" e os pedidos escritos para a
+  Arquiteta. Parede e pilar contam, e da porta da sala se chega a pé em cada
+  entrada. "Pôr aqui mesmo assim" continua valendo.
+
+QUEM FICA PERTO DE QUEM. É uma tabela só, RELACOES, com o motivo escrito:
+  o guarda-sapatos AO LADO da entrada; o banco e o sofá virados para os
+  pequenos; a mesa perto deles; a recepção de olho na porta; guarda-volumes e
+  recarga na chegada; os bebês longe do pulo e da bola. O gerador escolhe o
+  lugar por ela, a nota da ideia cobra e a explicação conta o porquê.
+  Para mudar um costume da casa, mexa nessa tabela e em mais nada.
+
+CONFERIR E ARRUMAR. "Guarda-sapatos tapa a entrada de Área baby" aparece como
+  erro em projeto já salvo. Nada muda sozinho: "Arrumar tudo" leva o
+  guarda-sapatos para o lado da entrada. Ele também aprendeu a achar QUEM fechou
+  o corredor, que quase nunca é quem ficou ilhado: em 64 salas bagunçadas de
+  propósito, resolvia 19 e agora resolve 59.
+
+ELA APRENDE COM A RECLAMAÇÃO. "Ficou na frente da entrada", "não dá para
+  entrar" ou "a porta ficou tapada", ao recusar uma ideia, vira lição: a
+  próxima leva cobra mais o lugar de cada coisa.
+
+MÁQUINA DE ENCOSTAR não fica mais solta no meio de sala pequena: vai para a
+  parede ou de costas para outra coisa.
+
+MEDIDO, antes e depois, nas mesmas salas (de 30 a 468 m2, com e sem canto):
+                                      GERADOR (756)      IDEIAS (72)
+    entradas com algo na frente       277 para 0         37 para 0
+    saídas de tobogã tapadas          68 para 0          4 para 0
+    entradas viradas para a parede    40 para 0          1 para 0
+    entradas sem caminho a pé         126 para 0         26 para 0
+    guarda-sapatos longe da entrada   290 para 1         25 para 0
+    brinquedos sem guarda-sapatos     814 para 150       109 para 15
+    máquinas soltas no meio           577 para 89        9 para 4
+    objetos por sala                  15,7 para 15,9     10,6 para 11,5
+    chão ocupado                      58,5% para 57,5%   67,5% para 65,6%
+  Pensar três ideias leva cerca de 15% a mais; uma planta avulsa, 45% a mais
+  (de 0,09 para 0,13 segundo). No chão das ideias, a frente livre das entradas
+  custou em média 2,7 m2 por sala. O resto dos brinquedos sem guarda-sapatos é
+  de sala em que ele fecharia o corredor de 1,20 m.
+  Testes: parte `entradas` de tests_js/arquiteto.mjs. A régua do teste não é a
+  do programa: anda de ponto em ponto na frente da entrada.
+  REGRA: brinquedo novo ou arco que muda de lugar confere com essa parte.
+O CAMINHO A PÉ ATÉ A PORTA DO BRINQUEDO (0,90 m) conta só o que está de pé no
+  chão. A faixa de segurança em volta da área fica livre: não serve de corredor
+  de 1,20 m, mas é por ela que se chega. Antes ela contava como parede, e duas
+  áreas com 1,20 m livres entre si acusavam "não se chega a pé" (motor.js, dePe).
+
+199) O PAINEL NÍTIDO: O "VÉU" ERA A PALETA, E TODO MENU TEM A COR DO TEMA
+======================================================================
+O pedido: "parece que tem um estilo cobrindo tudo e impede as coisas de terem
+vida"; "tem vários dropdowns, entre outros elementos que se perdem nesse estilo
+mãe"; "cores apagadas, o cinza não sobressai legal".
+
+O QUE ERA O VÉU. Não havia camada por cima. Era o tema Eclipse: roxo médio
+  acinzentado em tudo, linha entre cartões quase da cor do cartão e acentos em
+  pastel. Cada par de cor passava na conta de contraste e a tela parecia lavada.
+  Somavam-se janelas que borravam o fundo, botão desligado com 45% de opacidade
+  (a letra ia junto), exemplo de campo no cinza do navegador e o menu do
+  Bootstrap, que ninguém tinha vestido: abria branco no meio do painel.
+
+OS TEMAS (blocos :root do interno_modern.css). Antes > depois:
+                              Eclipse        Lua            Sol
+    texto no cartão           9,9 > 13,5     16,3 > 15,5    17,8 > 17,8
+    cinza de apoio            6,4 > 8,1      7,9 > 8,1      6,2 > 6,9
+    cartão no fundo           1,26 > 1,30    1,12 > 1,18    1,09 > 1,18
+    linha no cartão           1,67 > 2,12    1,44 > 1,78    1,51 > 1,76
+    borda de campo e botão    3,5 > 4,8      3,3 > 4,0      2,6 > 4,5
+  O Eclipse deixou de ser "a lua clareada": violeta profundo e saturado (o croma
+  do cartão foi de 0,06 para 0,10), com laranja, verde e vermelho acesos.
+  Tokens novos, nos três: --flutua (o que abre por cima), --campo (dentro do
+  campo), --borda-cheia (contorno do botão cheio, só aparece no claro).
+  Fora dos blocos: --veu-folha (o escuro atrás de janela e folha), --sombra-flutua,
+  --raio-menu.
+
+O QUE ABRE POR CIMA (interno_modern.css, "a ponte" e "o menu"). As variáveis do
+  Bootstrap (--bs-*) apontam para os tokens uma vez só: menu, janela, gaveta,
+  balão, dica, aviso, paginação, barra, lista, sanfona, tabela, campo, etiqueta.
+  Peça nova já nasce com a cor certa nos três temas.
+  O MENU: linha de 44 px, ícone num quadradinho, "Excluir" em vermelho. Item
+    desligado se lê e diz o motivo: escreva data-porque="..." nele.
+  NO CELULAR todo menu de três pontos vira a mesma folha de baixo, com o resto
+    escurecido. O do Bootstrap é ls-menus.js; o das listas é LSVisao.vestirAcoes
+    (ls-listas.js), que dá a folha também à tabela que não vira cards.
+  Fecha no toque fora (sem acionar o que está atrás), no Esc e em Cancelar.
+
+O CINZA. Todo exemplo dentro de campo usa --muted. Eram 107 exemplos em 55 telas;
+  abaixo de 4,5: Eclipse 69, Lua 69 e Sol 66. Hoje nenhum (o pior dá 5,2).
+  Desligado é tracejado e cinza que se lê, e não transparente.
+  O nome fantasma por cima do "Nome do projeto" era a dica do ícone do menu
+    ("Jogos do portal"), que abria na passagem do mouse e sumia desbotando.
+    Agora é sólida e só abre com o mouse parado (0,38 s).
+  A paginação usava dois tokens que nunca existiram (--ls-linha, --ls-texto-2).
+
+O FOCO. Um contorno só por campo, nos três temas: na moldura, se o campo tem uma,
+  ou nele mesmo. Moldura nova: ponha data-moldura-de-campo nela. Na gestão inteira
+  o foco nem aparecia (a regra do campo parado pesava mais); agora aparece.
+
+A SOMBRA QUE COBRIA TUDO. O menu lateral pintava 80 px de sombra por cima do
+  conteúdo em todas as telas, mesmo fechado: no celular ele fica do lado de fora
+  e a sombra entrava; no computador ela caía na primeira coluna de cartões. A
+  barra do topo escurecia mais 32 px embaixo dela. Medido numa faixa lisa, nos
+  três temas, em 390, 820 e 1366: de 68 a 83 px e de 27 a 33 px; hoje, 0 e 0.
+  A regra: o que está preso ou fechado separa pela LINHA; sombra é só de quem
+  está aberto por cima. Vale para o menu, o topo e os rodapés das janelas.
+
+NENHUMA JANELA BORRA O FUNDO: o véu escurece. O desfoque saiu de 18 folhas.
+AS FOLHAS QUE TINHAM COR PRÓPRIA entraram no tema: jogos, objetos 3D, montagem
+  3D, avisos, importação do Word, assinaturas, recompensas, transportadoras,
+  restaurar fotos e as telas de gestão. Também o <style> escrito DENTRO da tela
+  (ordem de produção, guias, minha produção, O.S., campanhas, pedidos, relatório,
+  banners e eventos), que nenhuma conferência olhava: no claro, davam caixas marrons.
+  Cor suave vai por cima do PAINEL (color-mix com --panel), e não transparente por
+  cima do fundo: em cima do creme do claro ela virava cinza.
+O PAINEL GERAL DO SITE cortava o "Total de vendas" e os valores do eixo do gráfico;
+  agora o número cabe no cartão e o eixo aparece inteiro.
+O MENU DE TRÊS PONTOS NO COMPUTADOR abre inteiro. Tinha teto fixo de 440px e
+  cortava o "Excluir" com meia tela sobrando; agora o teto é a altura da tela
+  e, sem lugar embaixo nem em cima, ele abre AO LADO do botão (painel.js, posicionar).
+O EDITOR E AS ESTATÍSTICAS seguem a mesma regra: desligado tem borda tracejada e
+  letra que se lê, exemplo de campo cheio, sem desfoque. No topo das Estatísticas
+  todo texto passa de 4,5 nos três temas (medido no pixel, com o degradê atrás).
+O PEDIDO ANTIGO EM 3D (projeto3d.css): bordas mais fortes e botão de 44px no toque.
+A LISTA DE PROJETOS 3D: capa grande e viva, situação legível, ações claras e o
+  cartão do programa do Windows com cor cheia.
+
+TESTES.
+  tests_temas.py (NitidezDosTemas): mede os três temas e guarda o Eclipse antigo
+    como caso que TEM de reprovar. Texto de apoio e cor que se lê em 10 fundos,
+    4,5 no mínimo; borda de campo e botão, 3 no mínimo.
+  tests_componentes.py: reprova peça do Bootstrap sem cor de tema, cor escrita à
+    mão, desligado por opacidade, desfoque, token que não existe com reserva
+    calada, cor à mão no <style> da tela, foco que não aparece, menu que não vira folha no celular e sombra de
+    barra presa ou de menu fechado.
+  tests_js/cartao_acoes.cjs (precisa do jsdom no NODE_PATH; sem ele, pula): a
+    folha em todo menu, e nada de perder ação ao trocar lista por cards.
+  tests_js/rascunhos.cjs falhava sozinho: olhava de 20 em 20 ms uma janela que
+    fica "fechando" por 16. Agora espera o evento de fechar.
+FORA DO TEMA, de propósito: entrar, sair, erro e acesso negado (abrem sem o painel)
+  e os documentos que o cliente lê.
+CONFERIDO no navegador: 55 telas e cerca de 50 menus, janelas e folhas abertos,
+  nos três temas, em 1366 e 390. Não foi testado em celular de verdade.
+
+200) O QUE A IA DESENHA VIRA OBJETO 3D DO CADASTRO, E O PROJETO SALVO ALIMENTA A LISTA
+======================================================================
+Pedido: "salve eles tambem no objeto normal"; "mesmo que apague o projeto vai
+ficar la, salvou o projeto? pega os objetos dele, salve e va colocando nos
+brinquedos, para ir alimentando mais".
+
+DUAS LISTAS EM /site/objetos-3d/ (só superadministrador):
+  FEITOS PELA IA. Um .glb por produto do catálogo que ainda não tem 3D de
+    verdade: em metros, na medida do cadastro, base no chão, frente para +z, o
+    que se mexe em animação. Nasce SÓ NO PAINEL: uma pessoa toca em "Mostrar
+    no site" (um, ou vários em "Escolher vários"). No site aparece a nota "3D
+    ilustrativo". Não entra na Arena sozinho.
+    "Forma simples" = o produto não tem desenho próprio: é a forma do tipo
+    dele com a foto do site. Fica de fora do "Todos" do lote de propósito.
+  CRIADOS PELA IA NOS PROJETOS. Cada área, loja, móvel e objeto criado na
+    conversa de um projeto salvo. Fica mesmo que o projeto seja apagado
+    (SET_NULL). Os brinquedos estão em Pôr > Coleção do editor, depois dos da
+    equipe, e entram nas cores do projeto novo. "Ligar" faz dele o 3D de um
+    produto, ainda guardado no painel. Nenhum vira produto à venda sozinho.
+
+O QUE UMA PESSOA ENVIOU NUNCA É TROCADO, nem o que ela desligou. O que ela tira
+  da lista da IA não volta sozinho ("Pedir outro" chama de novo).
+
+QUEM DESENHA É O NAVEGADOR (arquiteto/para-cadastro.js), com o mesmo desenho do
+  Montar espaço, sem fundir (`op.cru`). QUEM MANDA É O SERVIDOR
+  (arquiteto/fila_3d.py): diz o próximo, reserva por 3 minutos no banco (duas
+  pessoas não fazem o mesmo; o cache é de cada processo, não serve) e confere
+  o que chega: .glb inteiro, até 10 MB, sem endereço de fora, entre metade e
+  1,8 vez a medida do cadastro. O nome do arquivo é sempre do servidor.
+  Fechou a tela? Continua de onde parou. Só no computador: no celular e no
+  aparelho fraco (`folego.leve`) nada começa.
+  - Refaz sozinho quando muda a medida, o adesivo, a receita ou a versão.
+    MEXEU NO DESENHO DAS MÁQUINAS? Suba VERSAO em fila_3d.py. TROCOU IMAGEM
+    de gabinete? Suba VERSAO em maquinas3d.js E VERSAO_DAS_IMAGENS em
+    fila_3d.py (há teste que compara). O que está no site continua no site.
+  - Trocou só a FOTO de um produto de forma simples: use "Refazer".
+
+O PROJETO SALVO (arquiteto/alimentar.py). A receita do objeto (o JSON) entra no
+  banco no próprio salvar; o .glb e a miniatura chegam depois. Se isto falhar,
+  o projeto salva igual (só fica no log).
+  - A MESMA FORMA ENTRA UMA VEZ. A impressão digital é a forma, a medida, o
+    tema e as cores; lugar, giro, nome, nota, textos e adesivos de texto ou
+    imagem saem antes. Nada do cliente vai junto.
+  - UM RASCUNHO, NÃO DEZ. Enquanto o projeto é mexido, a linha dele acompanha
+    (e some se a pessoa tira da sala). Fica firme no OK, ao mandar o passeio,
+    publicar, mudar a situação, excluir, ou com meia hora parado. Mexer depois
+    disso começa outro.
+  - FICA DE FORA: peça solta (barra, rede) e máquina do catálogo, que é do
+    produto. As opções guardadas para o cliente (seção 201) só alimentam
+    quando uma delas vira o projeto.
+  - Projetos antigos entram quando alguém abre a tela, ou com
+      python manage.py alimentar_objetos_3d
+    (pode repetir: não duplica).
+
+O MONTAR ESPAÇO NÃO MUDA: para ele o objeto da IA não conta como modelo
+  (`modelo_da_ia` em core/arena.py), e segue o desenho dele, mais leve.
+
+ONDE ESTÁ. ObjetoTresD ganhou feito_pela_ia, desenho_ia e ia_ate (migração
+  core 0250); ElementoGuardado, a origem, a impressão, o produto e os arquivos
+  (sistema_interno 0097). O .glb do produto fica com os outros; o dos projetos
+  e a miniatura ficam no cofre do painel, só com login.
+  A 0097 depende do core 0141, e não da 0250, de propósito: os testes que
+  voltam o core a uma migração antiga quebram se o painel puxar o core inteiro.
+
+MEDIDO no banco de teste, com 63 produtos: 54 ganharam objeto, 313 KB em média
+  (135 a 535 KB), 11 deles de forma simples. 50 dos 54 ficam a até 6% da
+  medida do cadastro; os outros são o Carrossel Sorvetinho (2,89 m de largura,
+  cadastro 2,60) e três de forma simples (Xícara, Prancha Acrílico e
+  Brinquedão Modelo 1). O cartão mostra sempre a medida do arquivo.
+  Dos projetos: 34 objetos, 721 KB
+  em média; o mundo de bolinhas grande chega a 4,1 MB, por causa das bolinhas.
+
+CONFERIDO no navegador em 1366 e 390 px, no escuro e no claro: cinco máquinas
+  comparadas com o desenho, o lote, o visor, a página do produto, a coleção e a
+  fila dentro do editor. NÃO foi testado em computador com placa de vídeo de
+  verdade nem no Safari.
+  Testes: sistema_interno/tests_objetos_da_ia.py e
+  sistema_interno/tests_js/para_cadastro.mjs.
+LIGADO NO EDITOR: a última linha de "iniciar" (arquiteto.js) chama ligarNoEditor
+  (para-cadastro.js). Só em computador com placa de vídeo, com a pessoa parada
+  há meio minuto, um objeto por minuto; no celular não começa.
+PRODUTO APAGADO sai da fila na hora, mesmo com o catálogo ainda na memória
+  (fila_3d.produtos); antes a reserva dele derrubava o pedido com erro 500.
+
+201) PROJETO 3D: GUARDAR AS 3 IDEIAS E MOSTRAR AO CLIENTE
+======================================================================
+Pedido: "ponha uma opção do deck, se o cara quiser salvar os 3 exemplos para
+mostrar ao cliente, fica mais facil".
+
+O QUE É. O gerador mostra três ideias; antes, quem escolhia uma perdia as
+  outras. Agora "Guardar as 3 para o cliente", embaixo das ideias, guarda as
+  três inteiras (planta, nome, estilo, cores, fotos e números). Dá para
+  desmarcar alguma e mudar o nome que o cliente lê. O projeto aberto não muda.
+  "Guardar o projeto de agora como opção" faz o mesmo com o que está na tela.
+
+ONDE FICAM. Em Apresentar, na aba Opções, e no painel Gerar. Em cada uma:
+  Editar (abre o mesmo editor na opção; o que se muda fica nela), Usar como
+  projeto (um passo do desfazer; as opções continuam guardadas), mudar o nome
+  e tirar. Aprovar, publicar no site e o link do passeio são do projeto: numa
+  opção, o servidor recusa.
+
+UM CONJUNTO POR PROJETO, ATÉ 6. Guardando de novo, a pessoa escolhe: "Trocar
+  pelas novas" (o que já vem marcado) ou "Juntar com as que já estão". Ou
+  entram todas as marcadas, ou nenhuma.
+
+O LINK. Uma página só, /opcoes/<código>/, com as opções lado a lado: fotos de
+  três lados, a planta com medidas, o que tem, para que serve e a tabela
+  comparando. Tocar numa abre o 3D dela com o passeio (cliente.js), e 1, 2, 3
+  trocam de opção sem recarregar a página. Só UMA cena 3D existe por vez: a
+  anterior é desmontada antes. O "voltar" do aparelho fecha o 3D.
+  - O CLIENTE VÊ O QUE FOI MANDADO. Editar, tirar ou trocar depois não muda a
+    página dele: o painel avisa "As opções mudaram depois que você mandou" e o
+    botão "Mandar as de agora" atualiza. A que foi tirada espera até lá.
+  - "Gostei desta": sem login, uma marca por visita. Marcar outra muda a marca
+    de lugar; tocar de novo tira. O painel mostra qual foi. Marca e visita da
+    equipe não contam. Passou de 30 marcas em 10 minutos da mesma internet, o
+    servidor pede para esperar (a conta fica no cache, sem guardar o endereço).
+  - Mesma segurança do link do passeio: código que se troca ou desliga,
+    noindex, sem guardar em cache, sem notas, sem critérios, sem o nome interno
+    e sem o cliente. Foto que ainda não foi mandada responde 404. No painel, as
+    fotos abrem só para quem projeta e vende, não para a fábrica.
+  - As fotos entram duas de cada vez e tentam de novo: o site atende 4 pedidos
+    públicos ao mesmo tempo (core/traffic_shield.py) e dez fotos juntas voltavam
+    503. As miniaturas são arquivos próprios, de até 480 px.
+
+EM PAPEL. "Baixar o PDF": folhas A3 com a capa, uma folha por opção (três
+  fotos, os números, a planta com as medidas da sala e os brinquedos numerados,
+  o que tem e para que serve) e a folha que compara todas. O que não cabe numa
+  lista vira "e mais 4", nunca um nome pela metade.
+
+A CONTA É DO SERVIDOR. A tela manda os nomes; medidas, área, quantos brinquedos
+  e quantas máquinas saem do documento conferido em regras.py
+  (limpar_resumo_da_opcao). Área menor que 2 m² é elemento solto (uma palmeira)
+  e não conta como brinquedo sob medida; o mesmo número está em opcoes-papel.js.
+
+AS FOTOS. A de quem chega vem da janela das ideias; as outras duas, e a que
+  veio pequena, saem sozinhas quando a aba Opções abre, e antes do link e do
+  PDF. Mudou a opção, as fotos dela são tiradas de novo.
+
+NO BANCO. OpcaoDoProjeto, FotoDaOpcao e LinkDasOpcoes
+  (models_arquiteto_opcoes.py), migrações 0098 (tabelas) e 0100 (a miniatura).
+  Só esquema: nada é mexido. Excluir o projeto leva as opções e as fotos.
+
+ARQUIVOS. views_arquiteto_opcoes.py; arquiteto/opcoes.js (editor),
+  opcoes-cliente.js (página do cliente), opcoes-papel.js (as folhas, sem tela)
+  e opcoes.css; templates/arquiteto_opcoes.html. cliente.js recebe os dados e um
+  sinal de saída, para poder ser desmontado.
+
+CONFERIDO no navegador em 390, 820, 1180, 1360 x 628 e 1366 px, com projetos
+  inventados, e as folhas do PDF uma a uma. Não foi testado em celular de
+  verdade nem com leitor de tela.
+  Testes: sistema_interno/tests_arquiteto_opcoes.py e a parte "deck" de
+  tests_js/arquiteto.mjs.
+
+202) PROJETO 3D: O CLIENTE VEM DO CADASTRO, O ESTADO E A CIDADE SE COMPLETAM
+======================================================================
+Pedido: "o cliente, associado ao projeto deve buscar os que ja tenho, com auto
+complete no estado".
+
+O CLIENTE. No "Novo projeto" e na janela "O projeto" (tocar no nome, dentro do
+  editor), o campo procura no cadastro enquanto se digita: qualquer pedaço do
+  nome, sem acento, e também cidade, estado, telefone, CPF ou CNPJ. Cada linha
+  mostra a cidade com o estado e o telefone (sem telefone, um pedaço do
+  documento), para dois clientes de mesmo nome não se confundirem.
+  Quem é escolhido fica LIGADO PELO ID (cliente_id), com o selo "Ligado ao
+  cadastro" e os botões Trocar e Soltar. Mudou o nome no cadastro, muda aqui.
+  Não é cliente ainda: "Usar “X” sem cadastro" guarda só o nome; "Cadastrar
+  cliente" abre um cadastro curto ali mesmo, com as regras da aba Clientes.
+  Nome igual ao de um cadastro só liga sozinho; igual ao de dois, nunca.
+
+O ESTADO E A CIDADE. O estado completa pela sigla ou pelo nome (rs, sao). A
+  cidade completa com as do estado; sem estado, procura no país e traz o estado
+  junto. "embu guacu" acha Embu-Guaçu e "barbara doeste" acha Santa Bárbara
+  d'Oeste. O campo da cidade aceita endereço escrito à mão.
+  Escolher o cliente preenche o lugar só se estiver vazio; se a obra é em outra
+  cidade, fica o que a pessoa escreveu e aparece "Usar Campinas - SP".
+
+NADA É BUSCADO FORA. Os nomes das cidades, com acento, estão em
+  core/dados/municipios_nomes.json (lista de uso livre, licença ao lado),
+  conferidos em teste com os municípios do mapa. A leitura é core/cidades.py.
+
+NO BANCO. ProjetoArquiteto ganhou `uf` (migração 0099, só a coluna). `local`
+  continua com a cidade ou o endereço. Quem mostra usa projeto.local_texto
+  ("Campinas - SP"): lista, editor, pranchas e fábrica. O projeto antigo, com
+  "Campinas - SP" num campo só, aparece igual e abre já separado para editar.
+  A busca da lista acha também pelo estado (sp, bahia).
+
+A BUSCA DE CLIENTES É UMA SÓ (clientes.buscar): o que ela ganhou (sem acento,
+  palavras em qualquer ordem, cidade e estado) vale em orçamentos, estoque,
+  O.S. e na aba Clientes. sem_acento virou um filtro do banco (busca_local.py),
+  conferido no SQLite e no PostgreSQL 16.
+  Corrigido junto, em ls-busca.js: a resposta do servidor APAGAVA o que a pessoa
+  ainda estava digitando.
+  A página do projeto não carrega mais o nome de todos os clientes.
+
+PARA USAR EM OUTRA TELA: camposDoCliente (arquiteto/campo-cliente.js) com
+  dados_do_campo() (views_arquiteto_cliente.py). Teclado: setas, Enter, Tab
+  aceita o que está marcado, Esc fecha só a lista. Nome de cliente é sempre
+  texto, nunca HTML.
+
+CONFERIDO no navegador em 390, 820, 1180, 1360 x 628 e 1366 px, no tema escuro
+  e no claro, com clientes inventados. Não foi testado com leitor de tela nem
+  em celular de verdade.
+  Testes: sistema_interno/tests_arquiteto_cliente.py e
+  tests_js/campo_cliente.mjs (este precisa do jsdom no NODE_PATH; sem ele, pula).
+
+203) AS MÁQUINAS VISTAS POR TRÁS: CHAPA NA COR DELAS, NÃO MAIS PRETA
+======================================================================
+Achado nas fotos das 3 ideias (seção 201): quem olha a sala pela entrada vê por
+trás as máquinas encostadas na parede de cá, e a chapa de trás era uma cor só,
+quase preta, para todas. No desenho do cliente saía uma fila de vultos pretos.
+
+COMO FICOU. A chapa de trás, o tampo e o verso do letreiro usam a cor da própria
+  máquina, com as grelhas de ventilação aparecendo. A conta é "corDeTras" em
+  sistema_interno/static/interno/arquiteto/maquinas3d.js: pega a cor da máquina;
+  se ela for preta, a da beirada; se essa também for, a da luz; e acerta para
+  nunca sair nem escura nem lavada. De frente nada mudou.
+FICARAM ESCURAS DE PROPÓSITO as que são assim na foto do produto: as mesas de ar
+  (joga-se dos dois lados), e o Basquete Home Quadrinhos, o Strike Kids e o
+  Trampolim de Enterrada, que vêm de modelo próprio com o MDF preto.
+O MAPINHA DO PASSEIO no celular encostava no "Andar por dentro": agora sobra um
+  respiro entre os dois (cliente.css).
+
+Teste: "costas" em tests_js/celular.mjs (tests_celular_3d.py) monta cada máquina
+  e olha por trás; com a chapa preta de volta ele acusa 30 máquinas.

@@ -129,7 +129,7 @@
     color: var(--muted);
     box-shadow: none;
     cursor: not-allowed;
-    opacity: .72;
+
     transform: none;
     filter: none;
   }
@@ -151,7 +151,7 @@
     background: var(--panel-3);
     color: var(--muted);
     cursor: not-allowed;
-    opacity: .72;
+
   }
 
   .usr-clear-link {
@@ -399,7 +399,7 @@
     border-color: var(--line-soft);
     background: rgba(var(--panel-rgb),.28);
     cursor: not-allowed;
-    opacity: .58;
+
   }
   .usr-action svg { width: 16px; height: 16px; }
 
@@ -452,7 +452,6 @@
     inset: 0;
     z-index: 0;
     background: rgba(var(--sombra-rgb),.8);
-    backdrop-filter: blur(6px);
   }
 
   .usr-modal-card {
@@ -589,8 +588,7 @@
   }
 
   .usr-check input { width: 17px; height: 17px; accent-color: var(--usr-blue); }
-  .usr-check.is-disabled { opacity: .55; cursor: not-allowed; }
-  .usr-check:has(input:disabled) { opacity: .5; cursor: not-allowed; }
+  .usr-check:has(input:disabled) { cursor: not-allowed; }
   .usr-check span { min-width: 0; display: grid; gap: 3px; }
   .usr-check small { color: var(--muted); font-size: .68rem; font-weight: 600; overflow-wrap: anywhere; }
 

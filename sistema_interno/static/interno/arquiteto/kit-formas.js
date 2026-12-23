@@ -32,7 +32,7 @@ function criarKit(T, h) {
 
   /* ------------------------------------------------ cascas de revolução com porta e janelas de verdade */
   /** `perfil`: [[raio, y]] de baixo para cima. `furos`: { a: ângulo, y, l, h, tipo: "arco"|"redondo"|"quadro" } abertos na casca. */
-  function casca(perfil, mat, furos = [], { seg = 84, faixa = null, de = 0, ate = 360, onda = null } = {}) {
+  function casca(perfil, mat, furos = [], { seg = T.leve ? 56 : 84, faixa = null, de = 0, ate = 360, onda = null } = {}) {
     const pos = [], uv = [], n = perfil.length - 1, comp = [0]; for (let i = 1; i <= n; i++) comp.push(comp[i - 1] + Math.hypot(perfil[i][0] - perfil[i - 1][0], perfil[i][1] - perfil[i - 1][1]));
     const p = (i, k) => { const a = (de + ((ate - de) * k) / seg) * RAD, [r, y] = onda ? onda(perfil[i][0], perfil[i][1], a, i / n) : perfil[i]; return [r * Math.sin(a), y, r * Math.cos(a)]; };
     const furado = (i, k) => { const am = de + ((ate - de) * (k + 0.5)) / seg, y = (perfil[i][1] + perfil[i + 1][1]) / 2, r = (perfil[i][0] + perfil[i + 1][0]) / 2; return furos.some((f) => { let da = ((am - f.a + 540) % 360) - 180; const x = da * RAD * r; if (f.tipo === "redondo") return Math.hypot(x, y - f.y) < f.l / 2; if (f.tipo === "quadro") return Math.abs(x) < f.l / 2 && Math.abs(y - f.y) < f.h / 2; return Math.abs(x) < f.l / 2 && y < f.y + f.h && (y < f.y + f.h - f.l / 2 || Math.hypot(x, y - (f.y + f.h - f.l / 2)) < f.l / 2) && y > f.y - 0.01; }); };

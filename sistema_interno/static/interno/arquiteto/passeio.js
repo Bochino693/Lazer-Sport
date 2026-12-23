@@ -107,6 +107,15 @@ export function deOndeSeVe(o, doc, catalogo, dist, olho = 1.55, chao = new Chao(
   return melhor;
 }
 export const criarChao = (doc, catalogo, op) => new Chao(doc, catalogo, op);
+/** Quem começa a andar pela porta não pode dar de cara com um móvel: perto dela, o lugar e o rumo com a vista mais aberta. */
+export function comecoLivre({ x, z, giro }, eLivre, { longe = 4.5 } = {}) {
+  const abre = (px, pz, g) => { let d = 0; while (d < longe && eLivre(px + Math.sin(g) * d, pz + Math.cos(g) * d)) d += 0.2; return Math.min(d, longe); }, dx = Math.sin(giro), dz = Math.cos(giro); let melhor = null;
+  for (const frente of [0, 0.5, 1]) for (const lado of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+    const px = x + dx * frente + dz * lado, pz = z + dz * frente - dx * lado; if (!eLivre(px, pz)) continue;
+    for (const v of [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95]) { const g = giro + v, n = abre(px, pz, g) + 0.35 * (abre(px, pz, g + 0.32) + abre(px, pz, g - 0.32)) - Math.abs(v) * 0.9 - Math.abs(lado) * 0.35 - frente * 0.2; if (!melhor || n > melhor.n + 1e-6) melhor = { n, x: px, z: pz, giro: g }; }
+  }
+  return melhor ? { x: melhor.x, z: melhor.z, giro: melhor.giro } : { x, z, giro };
+}
 
 const OLHO = 1.6, OLHO_ALTO = 1.18, metade = (a, b) => (a + b) / 2;
 /** Por onde se começa: logo depois da porta, no ponto mais livre, para a primeira vista não ser a sapateira. */

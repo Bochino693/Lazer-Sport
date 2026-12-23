@@ -96,6 +96,9 @@
   <style data-ls-base="1">
     html{background:#110C1A}
     body.ls-body{margin:0;background:#110C1A;color:#FBF8FF}
+    /* o mesmo, no tema de quem escolheu outro: o atributo já está no <html> quando o corpo pinta */
+    html[data-tema="eclipse"],html[data-tema="eclipse"] body.ls-body{background:#1D103D}
+    html[data-tema="sol"],html[data-tema="sol"] body.ls-body{background:#F8EADF;color:#1F1229}
     img,svg,video{max-width:100%}
     img{height:auto}
     .ls-brand-logo{width:44px;height:44px;flex:0 0 44px;overflow:hidden}
@@ -479,7 +482,7 @@ Dito em voz alta: este NÃO é o /adm do site. Quem trabalha nos
               <g stroke="#f6b544" stroke-width=".65" stroke-linecap="round"><path d="M8 2.5l.7 1.7M16 2.5l-.7 1.7M2.5 8l1.7.7M2.5 16l1.7-.7M8 21.5l.7-1.7M16 21.5l-.7-1.7M21.5 8l-1.7.7M21.5 16l-1.7-.7"/></g>
             </svg>
             <span class="ls-tema-texto"><strong>Sol · Claro</strong><small>Fundo claro e tons quentes</small></span>
-            <span class="ls-tema-amostra" aria-hidden="true"><svg viewBox="0 0 48 32"><defs><linearGradient id="lsAmostraSol" x1="0" x2="1"><stop stop-color="#ff8a2a"/><stop offset="1" stop-color="#f2389a"/></linearGradient></defs><rect width="48" height="32" rx="5" fill="#FFF3E9"/><rect x="4" y="4" width="8" height="24" rx="2" fill="#ffe3cf"/><rect x="16" y="5" width="27" height="5" rx="2" fill="url(#lsAmostraSol)"/><rect x="16" y="14" width="27" height="13" rx="2" fill="#ffffff"/></svg></span>
+            <span class="ls-tema-amostra" aria-hidden="true"><svg viewBox="0 0 48 32"><defs><linearGradient id="lsAmostraSol" x1="0" x2="1"><stop stop-color="#ff8a2a"/><stop offset="1" stop-color="#f2389a"/></linearGradient></defs><rect width="48" height="32" rx="5" fill="#F8EADF"/><rect x="4" y="4" width="8" height="24" rx="2" fill="#ffe3cf"/><rect x="16" y="5" width="27" height="5" rx="2" fill="url(#lsAmostraSol)"/><rect x="16" y="14" width="27" height="13" rx="2" fill="#ffffff"/></svg></span>
             <i class="bi bi-check-circle-fill ls-tema-check" aria-hidden="true"></i>
           </button>
           <button type="button" class="ls-tema-botao" data-tema-escolha="eclipse"
@@ -496,7 +499,7 @@ Dito em voz alta: este NÃO é o /adm do site. Quem trabalha nos
               <path d="M13 4.8C21 6 21 18 13 19.2C17 16 17 8 13 4.8Z" fill="#dee5f2" opacity=".8"/>
             </svg>
             <span class="ls-tema-texto"><strong>Eclipse · Suave</strong><small>Equilíbrio entre claro e escuro</small></span>
-            <span class="ls-tema-amostra" aria-hidden="true"><svg viewBox="0 0 48 32"><defs><linearGradient id="lsAmostraEclipse" x1="0" x2="1"><stop stop-color="#ffa556"/><stop offset="1" stop-color="#ff72c0"/></linearGradient></defs><rect width="48" height="32" rx="5" fill="#392D47"/><rect x="4" y="4" width="8" height="24" rx="2" fill="#2c2238"/><rect x="16" y="5" width="27" height="5" rx="2" fill="url(#lsAmostraEclipse)"/><rect x="16" y="14" width="27" height="13" rx="2" fill="#544468"/></svg></span>
+            <span class="ls-tema-amostra" aria-hidden="true"><svg viewBox="0 0 48 32"><defs><linearGradient id="lsAmostraEclipse" x1="0" x2="1"><stop stop-color="#ffa02e"/><stop offset="1" stop-color="#fb57ac"/></linearGradient></defs><rect width="48" height="32" rx="5" fill="#1D103D"/><rect x="4" y="4" width="8" height="24" rx="2" fill="#452E74"/><rect x="16" y="5" width="27" height="5" rx="2" fill="url(#lsAmostraEclipse)"/><rect x="16" y="14" width="27" height="13" rx="2" fill="#35235F"/></svg></span>
             <i class="bi bi-check-circle-fill ls-tema-check" aria-hidden="true"></i>
           </button>
           <button type="button" class="ls-tema-botao" data-tema-escolha="lua"
@@ -617,6 +620,8 @@ Dito em voz alta: este NÃO é o /adm do site. Quem trabalha nos
 
 <script src="{% estatico 'interno/vendor/bootstrap.bundle.min.js' %}"></script>
 <script src="{% estatico 'interno/painel.js' %}"></script>
+{# No celular, todo menu do Bootstrap vira folha de baixo (seção 199). #}
+<script src="{% estatico 'interno/ls-menus.js' %}"></script>
 <script src="{% estatico 'interno/ls-atalhos.js' %}"></script>
 {% comment %}
   A folha que resolve o aviso ali mesmo (LEIA-ME-V10, seção 116): o toque
@@ -714,7 +719,7 @@ Dito em voz alta: este NÃO é o /adm do site. Quem trabalha nos
      só se liga o botão e se guarda a escolha -- e se avisa a barra do
      aparelho, que fica fora do documento e não acompanha CSS.
      --------------------------------------------------------------- */
-  var COR_DA_BARRA = { lua: "#110C1A", sol: "#FFF3E9", eclipse: "#392D47" };
+  var COR_DA_BARRA = { lua: "#110C1A", sol: "#F8EADF", eclipse: "#1D103D" };
   var aparenciaBotao = document.getElementById("lsAparenciaBotao");
   var aparenciaPainel = document.getElementById("lsAparenciaPainel");
   function fecharAparencia(devolverFoco) {

@@ -64,7 +64,7 @@
 .gestao-integrada .ls-content [class$="-kpi"]{
   border:1px solid var(--line)!important;
   border-radius:18px!important;
-  background:linear-gradient(180deg,var(--panel),var(--bg-1))!important;
+  background:var(--panel)!important;
   color:var(--text-2)!important;
   box-shadow:0 12px 32px rgba(var(--sombra-rgb),calc(.22 * var(--sombra-forca)))!important;
 }
@@ -81,7 +81,7 @@
 .gestao-integrada .ls-content .kpi-box{
   border:1px solid var(--line)!important;
   border-radius:18px!important;
-  background:linear-gradient(180deg,var(--panel),var(--bg-1))!important;
+  background:var(--panel)!important;
   color:var(--text-2)!important;
   box-shadow:0 12px 32px rgba(var(--sombra-rgb),calc(.22 * var(--sombra-forca)))!important;
 }
@@ -153,7 +153,7 @@
   padding:10px 14px;
   border:1px solid var(--line-forte)!important;
   border-radius:11px!important;
-  background-color:var(--bg-2)!important;
+  background-color:var(--campo)!important;
   color:var(--text)!important;
   font-size:.95rem;
   box-shadow:none!important;
@@ -162,11 +162,15 @@
 .gestao-integrada .ls-content input::placeholder,
 .gestao-integrada .ls-content textarea::placeholder{color:var(--muted)!important;opacity:1}
 .gestao-integrada .ls-content label{color:var(--text-2);font-weight:700}
-.gestao-integrada .ls-content input:focus,
+/* O campo em foco TEM de acender. A regra antiga pesava menos que a do
+   campo parado (os três `:not()` de cima contam) e nunca ganhava: na gestão
+   inteira, clicar numa busca não mudava nada na tela. */
+.gestao-integrada .ls-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
 .gestao-integrada .ls-content select:focus,
 .gestao-integrada .ls-content textarea:focus{
-  border-color:var(--acento-linha)!important;
+  border-color:var(--acento-texto)!important;
   outline:none!important;
+  box-shadow:0 0 0 3px rgba(var(--acento-rgb),.3)!important;
 }
 .gestao-integrada .ls-content input[type="checkbox"],
 .gestao-integrada .ls-content input[type="radio"]{accent-color:var(--acento);width:19px;height:19px}
@@ -247,17 +251,17 @@
 .gestao-integrada .ls-content [class*="primary"],
 .gestao-integrada .ls-content [class*="salvar"],
 .gestao-integrada .ls-content [class*="-save"]{
-  border-color:var(--green-linha)!important;
+  border:1px solid var(--borda-cheia)!important;
   color:var(--green-tinta)!important;
-  background:linear-gradient(135deg,var(--green),var(--green))!important;
-  box-shadow:0 12px 28px rgba(70,207,152,.2)!important;
+  background:var(--green)!important;
+  box-shadow:0 12px 28px rgba(var(--green-rgb),.2)!important;
 }
 .gestao-integrada .ls-content button[type="submit"]:hover,
 .gestao-integrada .ls-content [class*="primary"]:hover,
 .gestao-integrada .ls-content [class*="salvar"]:hover,
 .gestao-integrada .ls-content [class*="-save"]:hover{
   color:var(--green-tinta)!important;
-  background:linear-gradient(135deg,var(--green),var(--green))!important;
+  background:var(--green)!important;
   transform:translateY(-1px);
 }
 
@@ -363,7 +367,7 @@
 }
 
 .gestao-integrada .ls-content button:disabled,
-.gestao-integrada .ls-content .btn:disabled{opacity:.5;cursor:not-allowed;transform:none!important}
+.gestao-integrada .ls-content .btn:disabled{cursor:not-allowed;transform:none!important}
 
 /* Botão sem rótulo fica quadrado -- mas em `min-width`, e nunca em
    `width`: a tela de brinquedos chama de `icon-btn` um botão que ESCREVE
@@ -542,7 +546,6 @@
 .gestao-integrada .ls-content .modal{
   z-index:1600;
   background:rgba(var(--sombra-rgb),calc(.4 + .32 * var(--sombra-forca)))!important;
-  backdrop-filter:blur(6px);
 }
 
 /* Nos modais escritos à mão, o backdrop e o cartão são irmãos dentro da
@@ -552,7 +555,6 @@
 .gestao-integrada .ls-content [class*="modal-backdrop"]{
   z-index:0;
   background:rgba(var(--sombra-rgb),calc(.4 + .32 * var(--sombra-forca)))!important;
-  backdrop-filter:blur(6px);
 }
 
 .gestao-integrada .ls-content .modal-content,
@@ -573,7 +575,7 @@
 }
 
 .gestao-integrada .ls-content [class*="modal-header"],
-.gestao-integrada .ls-content [class*="modal-head"],
+.gestao-integrada .ls-content [class*="modal-head"]:not([class*="modal-heading"]),
 .gestao-integrada .ls-content [class*="modal-footer"],
 .gestao-integrada .ls-content .modal-actions{
   flex:0 0 auto;
@@ -582,7 +584,7 @@
   border-color:rgba(var(--muted-rgb),.2)!important;
 }
 .gestao-integrada .ls-content [class*="modal-header"],
-.gestao-integrada .ls-content [class*="modal-head"]{border-bottom:1px solid rgba(var(--muted-rgb),.2)!important}
+.gestao-integrada .ls-content [class*="modal-head"]:not([class*="modal-heading"]){border-bottom:1px solid rgba(var(--muted-rgb),.2)!important}
 .gestao-integrada .ls-content [class*="modal-footer"],
 .gestao-integrada .ls-content .modal-actions{
   border-top:1px solid rgba(var(--muted-rgb),.2)!important;
@@ -590,6 +592,10 @@
 }
 .gestao-integrada .ls-content [class*="modal-heading"],
 .gestao-integrada .ls-content [class*="modal-title"]{font-weight:900;letter-spacing:-.02em}
+.gestao-integrada .ls-content [class*="modal-heading"]{flex:1 1 auto;min-width:0}
+/* o nome da janela pesa mais que o texto dela, e a frase de baixo é frase */
+.gestao-integrada .ls-content [class*="modal-head"] :is(h1,h2,h3,h4){font-weight:850;letter-spacing:-.015em}
+.gestao-integrada .ls-content [class*="modal-head"] p{font-weight:600;letter-spacing:0}
 .gestao-integrada .ls-content [class*="modal-body"]{
   flex:1 1 auto;min-height:0;padding:20px;
   overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
@@ -654,7 +660,7 @@
    cores são as do tema (verde = as vezes do objeto; acento = o padrão). */
 .gestao-integrada .ls-content .sj-campo{display:grid;gap:8px;margin:12px 0 4px;min-width:0}
 .gestao-integrada .ls-content .sj-rotulo{font-weight:850;font-size:.92rem;display:flex;align-items:center;gap:6px}
-.gestao-integrada .ls-content .sj-rotulo i{color:var(--green)}
+.gestao-integrada .ls-content .sj-rotulo i{color:var(--green-texto)}
 .gestao-integrada .ls-content .sj-chips{gap:6px}
 .gestao-integrada .ls-content .sj-chip{position:relative;cursor:pointer;margin:0}
 .gestao-integrada .ls-content .sj-chip input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
@@ -688,10 +694,10 @@
 .gestao-integrada .ls-content .sc-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .gestao-integrada .ls-content .sc-kpi{
   display:flex!important;align-items:center;gap:12px;padding:14px 16px!important;min-width:0;
-  border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,var(--panel),var(--bg-1));
+  border:1px solid var(--line);border-radius:18px;background:var(--panel);
 }
-.gestao-integrada .ls-content .sc-kpi>i{font-size:1.4rem;color:var(--acento);flex:0 0 auto}
-.gestao-integrada .ls-content .sc-kpi.is-alerta>i{color:var(--red)}
+.gestao-integrada .ls-content .sc-kpi>i{font-size:1.4rem;color:var(--acento-texto);flex:0 0 auto}
+.gestao-integrada .ls-content .sc-kpi.is-alerta>i{color:var(--red-texto)}
 .gestao-integrada .ls-content .sc-kpi span{display:grid;min-width:0}
 .gestao-integrada .ls-content .sc-kpi strong{font-size:1.5rem;line-height:1.1;color:var(--text)}
 .gestao-integrada .ls-content .sc-kpi small{font-size:.8rem;color:var(--muted)}
@@ -716,7 +722,7 @@
 }
 .gestao-integrada .ls-content .sc-item--login_bloqueado{border-left-color:var(--yellow)}
 .gestao-integrada .ls-content .sc-item--social_recusado{border-left-color:var(--violet)}
-.gestao-integrada .ls-content .sc-item.is-resolvida{border-left-color:var(--green);opacity:.86}
+.gestao-integrada .ls-content .sc-item.is-resolvida{border-left-color:var(--green)}
 .gestao-integrada .ls-content .sc-item-topo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .gestao-integrada .ls-content .sc-tipo{display:inline-flex;align-items:center;gap:6px;font-weight:850;color:var(--text)}
 .gestao-integrada .ls-content .sc-situacao{
@@ -800,3 +806,8 @@
 .gestao-integrada .ls-content .sj-chave-texto{display:grid;gap:2px;min-width:0}
 .gestao-integrada .ls-content .sj-chave-texto strong{font-weight:850;font-size:.92rem;color:var(--text)}
 .gestao-integrada .ls-content .sj-chave-texto small{font-size:.8rem;color:var(--muted);line-height:1.35}
+
+/* o "×" das janelas antigas: do tamanho de um botão de fechar, e não de uma letra */
+.gestao-integrada .ls-content button:is(.close,.fechar,.modal-close,.project-close,.combo-close){
+  display:grid;place-items:center;padding:0!important;font-size:1.5rem;font-weight:500;line-height:1;color:var(--text)!important;
+}

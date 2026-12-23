@@ -65,6 +65,10 @@ class ArquitetoEmNodeTests(SimpleTestCase):
     def test_mexer_nunca_estraga_a_sala(self):
         self.rodar("mexer")
 
+    def test_nada_fica_na_frente_da_entrada_de_um_brinquedo(self):
+        """O guarda-sapatos saiu na frente do arco da área baby. A entrada é lida do desenho, e a régua do teste não é a do programa."""
+        self.rodar("entradas")
+
     def test_o_que_fica_no_alto_tem_subida_e_descida(self):
         self.rodar("ligacoes")
 
@@ -83,3 +87,7 @@ class ArquitetoEmNodeTests(SimpleTestCase):
 
     def test_adesivo_nao_sai_da_parede_nem_cobre_outro(self):
         self.rodar("adesivos")
+
+    def test_o_deck_das_opcoes_cabe_na_folha(self):
+        """A capa, uma folha por opção e a comparação: nada fora da folha nem em cima de outro texto (seção 201)."""
+        self.rodar("deck")

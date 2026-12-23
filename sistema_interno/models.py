@@ -5527,3 +5527,5 @@ from .models_arquiteto import (  # noqa: E402,F401
     ProjetoArquiteto, ProjetoPublicado,
     RevisaoProjeto,
 )
+# As opções guardadas para mostrar ao cliente, lado a lado (LEIA-ME-V10, 201).
+from .models_arquiteto_opcoes import FotoDaOpcao, LinkDasOpcoes, OpcaoDoProjeto  # noqa: E402,F401

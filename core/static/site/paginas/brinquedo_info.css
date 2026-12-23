@@ -199,6 +199,24 @@
 
 .produto-visor3d-aviso[hidden] { display: none; }
 
+/* o objeto desenhado pela IA (LEIA-ME-V10, 200): na medida do cadastro, mas é um desenho */
+.produto-visor3d-nota {
+    background: rgba(8, 42, 94, .78);
+    border-radius: 999px;
+    color: #fff;
+    font-size: .74rem;
+    font-weight: 800;
+    left: 14px;
+    padding: 9px 12px;
+    pointer-events: none;
+    position: absolute;
+    top: 14px;
+    white-space: nowrap;
+}
+
+/* com o controle "Adesivo: A · B" naquele canto, ela desce para baixo do botão Fotos */
+.produto-visor3d[data-adesivos3d] .produto-visor3d-nota { left: auto; right: 14px; top: 58px; }
+
 .produto-visor3d-dica {
     background: rgba(8, 42, 94, .78);
     border-radius: 999px;

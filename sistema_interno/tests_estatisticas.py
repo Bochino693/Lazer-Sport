@@ -11,6 +11,7 @@ O que estes testes protegem (dados SINTÉTICOS):
     entregues com o que ainda está na fábrica.
 """
 
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -108,6 +109,31 @@ class TelaTests(TestCase):
         self.assertNotContains(pagina, "Tudo em paralelo")
         self.entrar("chefe")
         self.assertContains(self.client.get(TELA, **INTERNO), "Tudo em paralelo")
+
+    def test_o_palco_abre_a_tela_na_cor_da_area(self):
+        """Seção 196: um h1 só, o palco no topo, e cada assunto na cor da área dele."""
+        self.entrar("chefe")
+        geral = self.client.get(TELA, **INTERNO)
+        html = geral.content.decode()
+        self.assertEqual((html.count("<h1"), html.count("data-lsa-palco>")), (1, 1))
+        self.assertIn("lsa-palco is-tudo", html)
+        # a grade se arruma pelo número de cartões da área, e o primeiro de cada área vai pintado
+        numeros = [len(g["assuntos"]) for g in geral.context["grupos"]]
+        self.assertEqual([int(n) for n in re.findall(r'data-lsa-n="(\d+)"', html)], numeros)
+        self.assertEqual(len(re.findall(r'class="lsa-tudo-item lsa-tom-\w+ lsa-cheio"', html)), len(numeros))
+        for codigo, tom in (("venda", "acento"), ("producao", "info"), ("brinquedo", "magenta"), ("jogo", "violet")):
+            with self.subTest(assunto=codigo):
+                self.assertRegex(html, rf'lsa-tudo-item lsa-tom-{tom}[^>]*\?assunto={codigo}"')
+                dele = self.client.get(TELA, {"assunto": codigo}, **INTERNO).content.decode()
+                self.assertEqual((dele.count("<h1"), dele.count("data-lsa-palco>")), (1, 1))
+                self.assertIn(f'class="lsa is-solta lsa-tom-{tom}" data-lsa-painel', dele)
+
+    def test_nas_telas_de_gestao_o_painel_segue_sem_palco(self):
+        self.entrar("chefe")
+        html = self.client.get("/site/brinquedos/", **INTERNO).content.decode()
+        self.assertIn('class="lsa lsa-tom-magenta" data-lsa-painel', html)
+        self.assertIn("data-lsa-recolher", html)
+        self.assertNotIn("data-lsa-palco>", html)
 
     def test_sem_entrar_nao_abre(self):
         self.assertEqual(self.client.get(TELA, **INTERNO).status_code, 302)

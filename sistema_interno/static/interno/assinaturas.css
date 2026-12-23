@@ -47,7 +47,7 @@
 .ls-as-chip:hover,.ls-as-chip:focus-visible{border-color:var(--line-forte);color:var(--text);background:rgba(var(--acento-rgb),.1)}
 .ls-as-chip:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
 .ls-as-chip.ativo{border-color:var(--acento);color:var(--acento-texto);background:rgba(var(--acento-rgb),.18)}
-.ls-as-chip.ativo b{color:var(--acento-tinta);background:var(--acento)}
+.ls-as-chip.ativo b{color:var(--acento);background:var(--acento-tinta)}
 
 .ls-as-conta{margin:0 0 12px;color:var(--muted);font-size:.84rem;font-weight:700}
 

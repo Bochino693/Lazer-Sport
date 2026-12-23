@@ -20,8 +20,7 @@ html.ls-osdoc-aberta .ls-abas{display:none!important}
 .ls-osdoc [hidden]{display:none!important}
 .ls-osdoc{position:fixed;inset:0;z-index:1085;display:grid;place-items:center;padding:24px 16px}
 .ls-osdoc-fundo{
-  position:absolute;inset:0;background:rgba(var(--sombra-rgb),.58);backdrop-filter:blur(3px);
-  opacity:0;transition:opacity .2s ease;
+  position:absolute;inset:0;background:rgba(var(--sombra-rgb),.74);  opacity:0;transition:opacity .2s ease;
 }
 .ls-osdoc-cartao{
   position:relative;display:flex;flex-direction:column;width:min(880px,100%);max-height:calc(var(--ls-vh) - 48px);

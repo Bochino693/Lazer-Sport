@@ -15,6 +15,7 @@ import { LINHAS } from "./repertorio.js";
 import { blocoDoConjunto } from "./elementos.js";
 import { temMaquina3d } from "./maquinas3d.js";
 import { criarIdeias } from "./ideias.js";
+import { blocoDasOpcoes } from "./opcoes.js";
 import { el, icone, botao, fichas, campoTexto, secao, janela, avisar } from "./ui.js";
 
 const NIVEIS = ["nada", "pouco", "bom", "muito"], limpo = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -57,7 +58,7 @@ export function painelGerar(E, caixa) {
         secao("Faz de conta solto", fichas({ varias: true, opcoes: Object.entries(M.APOIO).filter(([, a]) => ["fazdeconta", "pequenos"].includes(a.grupo)).map(([v, a]) => ({ v, nome: a.nome })), valor: g.faz || P().faz, aoMudar: (v) => { g.faz = v; guardar(); } })),
         secao("Recepção e pais", fichas({ varias: true, opcoes: Object.entries(M.APOIO).filter(([, a]) => a.grupo === "apoio" || a.grupo === "ilustrativo").map(([v, a]) => ({ v, nome: a.nome })), valor: g.apoio || [...new Set(P().apoio)], aoMudar: (v) => { g.apoio = v; guardar(); } })));
     }
-    caixa.append(el("div", { class: "aq-painel-fim" }, travados ? el("p", { class: "aq-mini", text: `${travados} ${travados === 1 ? "coisa travada fica" : "coisas travadas ficam"} onde ${travados === 1 ? "está" : "estão"}.` }) : null, feitas ? botao({ icone: "bi-collection", texto: feitas === 1 ? "Ver a ideia que eu já fiz" : `Ver as ${feitas} ideias que eu já fiz`, aoClicar: () => ideias.abrir() }) : null, botao({ icone: "bi-stars", texto: feitas ? "Gerar outras 3 ideias" : "Gerar 3 ideias", classe: "aq-botao--magico aq-botao--grande", aoClicar: () => gerar() })));
+    caixa.append(blocoDasOpcoes(E), el("div", { class: "aq-painel-fim" }, travados ? el("p", { class: "aq-mini", text: `${travados} ${travados === 1 ? "coisa travada fica" : "coisas travadas ficam"} onde ${travados === 1 ? "está" : "estão"}.` }) : null, feitas ? botao({ icone: "bi-collection", texto: feitas === 1 ? "Ver a ideia que eu já fiz" : `Ver as ${feitas} ideias que eu já fiz`, aoClicar: () => ideias.abrir() }) : null, botao({ icone: "bi-stars", texto: feitas ? "Gerar outras 3 ideias" : "Gerar 3 ideias", classe: "aq-botao--magico aq-botao--grande", aoClicar: () => gerar() })));
   }
   /** Outro modelo: o que a pessoa disse que não quer continua valendo; o resto volta ao do modelo. */
   function trocarModelo(k) { const nao = Object.fromEntries(Object.entries(g.pesos || {}).filter(([, v]) => v === 0)), p = M.PROGRAMAS[k].pesos, sobra = Object.keys(p).some((x) => !(x in nao)); g.modelo = k; delete g.faz; delete g.apoio; if (sobra && Object.keys(nao).length) g.pesos = nao; else delete g.pesos; guardar(); mostrar(); }

@@ -12,6 +12,7 @@ import { pacoteDoBlender } from "./blender.js";
 import * as P from "./programa.js";
 import { menor } from "./painel-fotos.js";
 import { vistaLivre } from "./estudio.js";
+import { telaDasOpcoes } from "./opcoes.js";
 import { el, icone, botao, fichas, campoTexto, interruptor, secao, janela, avisar, confirmar, baixar, nomeDeArquivo } from "./ui.js";
 
 const voltaDaVista = (E) => { E.palco.mostrarTudo(E.sala()); };
@@ -25,8 +26,8 @@ export function vistasDe(E) {
 
 export function abrirApresentar(E) {
   const j = janela(E.raiz, { titulo: "Apresentar ao cliente", sub: E.dados.nome, classe: "aq-janela--apresentar" }), corpo = el("div", { class: "aq-apresentar" }); let aba = E.abaDaApresentacao || "projeto", vez = 0; const urls = [], url = (b) => { const u = URL.createObjectURL(b); urls.push(u); return u; };
-  const abas = fichas({ classe: "aq-abas", valor: aba, rotulo: "O que mostrar", opcoes: [{ v: "projeto", nome: "Projeto para o cliente", icone: "bi-easel2" }, { v: "fotos", nome: "Fotos", icone: "bi-images" }, { v: "realista", nome: "Foto realista", icone: "bi-camera2" }, { v: "cartaz", nome: "Cartaz", icone: "bi-file-richtext" }, { v: "passeio", nome: "Passeio e link", icone: "bi-link-45deg" }, { v: "site", nome: "No site", icone: "bi-globe2" }], aoMudar: (v) => { E.abaDaApresentacao = aba = v; vez++; mostrar(); } }); j.corpo.append(abas, corpo);
-  const mostrar = () => ({ projeto, fotos, realista, cartaz, passeio, site })[aba](); mostrar();
+  const abas = fichas({ classe: "aq-abas", valor: aba, rotulo: "O que mostrar", opcoes: [{ v: "projeto", nome: "Projeto para o cliente", icone: "bi-easel2" }, { v: "opcoes", nome: "Opções", icone: "bi-columns-gap" }, { v: "fotos", nome: "Fotos", icone: "bi-images" }, { v: "realista", nome: "Foto realista", icone: "bi-camera2" }, { v: "cartaz", nome: "Cartaz", icone: "bi-file-richtext" }, { v: "passeio", nome: "Passeio e link", icone: "bi-link-45deg" }, { v: "site", nome: "No site", icone: "bi-globe2" }].filter((a) => !E.dados.opcao || !["passeio", "site"].includes(a.v)), aoMudar: (v) => { E.abaDaApresentacao = aba = v; vez++; mostrar(); } }); j.corpo.append(abas, corpo);
+  const opcoes = () => corpo.replaceChildren(telaDasOpcoes(E, j.fechar)), mostrar = () => ({ projeto, opcoes, fotos, realista, cartaz, passeio, site })[aba](); mostrar();
 
   /* ------------------------------------------------ o projeto no formato da casa */
   function projeto() {

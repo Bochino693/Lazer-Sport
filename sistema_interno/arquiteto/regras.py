@@ -625,6 +625,33 @@ def licao_do_documento(doc):
     return limpar_licao({"areas": areas, "itens": itens, "apoio": apoio, "ocupacao": min(80, chao / max(1, area_da_sala(doc["espaco"]["contorno"])) * 115), "tema": doc["tema"], "conceito": "", "principal": max(areas, key=areas.get) if areas else ""})
 
 
+#: Os grupos do que tem numa opção guardada para o cliente, na ordem da página dele.
+GRUPOS_DA_OPCAO = ("brinquedo", "maquina", "fazdeconta", "apoio")
+
+
+def limpar_resumo_da_opcao(bruto, doc):
+    """O que o cliente lê de uma opção (LEIA-ME-V10, 201). O nome das coisas vem da tela; a conta das medidas é daqui, do documento já conferido."""
+    bruto = bruto if isinstance(bruto, dict) else {}
+    itens = []
+    for i in (bruto.get("itens") if isinstance(bruto.get("itens"), list) else [])[:40]:
+        nome = texto(i.get("nome"), 80) if isinstance(i, dict) else ""
+        if nome:
+            itens.append({"qtd": max(1, int(numero(i.get("qtd"), 1, 200, 1))), "nome": nome, "medida": texto(i.get("medida"), 60), "grupo": i.get("grupo") if i.get("grupo") in GRUPOS_DA_OPCAO else "apoio"})
+    contorno, objetos = doc["espaco"]["contorno"], doc["objetos"]
+    # menor que 2 m² é um elemento solto (uma palmeira), não um brinquedo sob medida (o mesmo número em opcoes-papel.js)
+    areas = [o for o in objetos if o["tipo"] == "area" and o["w"] * o["d"] >= 2]
+    xs, zs = [p[0] for p in contorno], [p[1] for p in contorno]
+    return {
+        "linha": bruto.get("linha") if bruto.get("linha") in LINHAS else "",
+        "brinca": [t for t in (texto(b, 40) for b in (bruto.get("brinca") if isinstance(bruto.get("brinca"), list) else [])[:16]) if t],
+        "itens": itens, "cores": [c for c in (_cor(c) for c in (bruto.get("cores") if isinstance(bruto.get("cores"), list) else [])[:5]) if c],
+        "uso": int(numero(bruto.get("uso"), 0, 100)), "tema": TEMAS[doc["tema"]],
+        "largura": round(max(xs) - min(xs), 2), "comprimento": round(max(zs) - min(zs), 2), "area": round(area_da_sala(contorno), 1), "pe": doc["espaco"]["pe_direito"],
+        "brinquedos": len(areas), "maquinas": sum(o["tipo"] == "item" for o in objetos),
+        "brincar": round(sum(o["w"] * o["d"] for o in areas), 1),
+    }
+
+
 def limpar_documento(bruto):
     """O documento só com o que se conhece, dentro dos limites. Levanta DocumentoInvalido."""
     if not isinstance(bruto, dict):

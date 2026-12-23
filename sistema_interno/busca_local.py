@@ -14,6 +14,8 @@ na página seguinte" em vez de mentir "nada encontrado".
 
 import unicodedata
 
+from django.db.models import CharField, TextField, Transform
+
 
 def sem_acento(texto):
     """Mesma normalização que o navegador aplica no que é digitado.
@@ -26,6 +28,32 @@ def sem_acento(texto):
     cru = unicodedata.normalize("NFD", str(texto))
     limpo = "".join(letra for letra in cru if not unicodedata.combining(letra))
     return limpo.casefold().strip()
+
+
+_COM_ACENTO = "áàâãäåéèêëíìîïóòôõöúùûüçñýÁÀÂÃÄÅÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑÝ"
+_SEM_ACENTO = "aaaaaaeeeeiiiiooooouuuucny" * 2
+
+
+class SemAcento(Transform):
+    """`nome__sem_acento__contains="joao"` acha "João", "JOÃO" e "joao".
+
+    O banco do site (PostgreSQL) troca letra por letra, sem depender da
+    extensão unaccent; o SQLite dos testes usa a própria `sem_acento`.
+    """
+
+    lookup_name = "sem_acento"
+
+    def as_sql(self, compiler, connection, **extra):
+        dentro, parametros = compiler.compile(self.lhs)
+        if connection.vendor == "sqlite":
+            connection.ensure_connection()
+            connection.connection.create_function("LS_SEM_ACENTO", 1, lambda v: None if v is None else sem_acento(v))
+            return f"LS_SEM_ACENTO({dentro})", parametros
+        return f"TRANSLATE(LOWER({dentro}), '{_COM_ACENTO}', '{_SEM_ACENTO}')", parametros
+
+
+CharField.register_lookup(SemAcento)
+TextField.register_lookup(SemAcento)
 
 
 def montar_indice(registros):

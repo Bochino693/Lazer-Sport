@@ -3,6 +3,7 @@
    brinquedo sozinho, os processos um a um (com a montagem animada), as
    pranchas na tela e o que já foi feito.
    ====================================================================== */
+import { criarEntrada } from "./entrada.js";
 import * as M from "./motor.js";
 import { carregarBibliotecas, criarPalco } from "./palco.js";
 import { criarCena, eIlustrativo } from "./cena.js";
@@ -20,7 +21,7 @@ export async function iniciar(raiz) {
   let libs; try { libs = await carregarBibliotecas(raiz.dataset); } catch (erro) { espera.replaceChildren(el("strong", { text: "O 3D não abriu." }), el("p", { text: "Confira a internet e recarregue a página." })); throw erro; }
   const { T } = libs, estilo = getComputedStyle(raiz), corDe = (v, p) => estilo.getPropertyValue(v).trim() || p, doc = dados.documento, catalogo = dados.catalogo, ilustrativo = (o) => eIlustrativo(o, catalogo);
   const palco = criarPalco(acha("canvas"), libs, { camadaNomes: acha(".aq-nomes"), fundo: corDe("--aq-fundo-3d", "#1b1428"), luzDoChao: "#" + new T.Color(corDe("--aq-luz-3d", "#4a3a6b")).lerp(new T.Color(corDe("--aq-fundo-3d", "#1b1428")), 0.42).getHexString() });
-  const cena = criarCena(T, { ...libs, receitas: new Map(Object.entries(dados.criados || {})), imagens: (id) => (dados.imagens_da_sala || {})[id], aoMudar: () => palco.pedir(true) }), medidas = criarMedidas(T, palco, { cor: corDe("--acento-claro", "#ffbe7a"), corSala: corDe("--text-2", "#cfd6e4") });
+  const cena = criarCena(T, { ...libs, receitas: new Map(Object.entries(dados.criados || {})), imagens: (id) => (dados.imagens_da_sala || {})[id], aoMudar: () => palco.pedir(true), aquecer: (g) => palco.aquecer(g) }), medidas = criarMedidas(T, palco, { cor: corDe("--acento-claro", "#ffbe7a"), corSala: corDe("--text-2", "#cfd6e4") });
   const estruturas = estruturasDo(doc, catalogo), feitos = new Map((dados.feitos || []).map((f) => [f.estrutura + "|" + f.processo, f])), painel = acha(".aq-painel"), lado = acha(".aq-inspetor"), barra = acha(".aq-barra"); let onde = null, montagem = null, espaco = null, daPessoa = false;
   const celular = matchMedia("(max-width: 900px)"), feitosDe = (e) => e.modelo.etapas.filter((p) => feitos.has(e.codigo + "|" + p.codigo)).length;
 
@@ -74,7 +75,9 @@ export async function iniciar(raiz) {
   celular.addEventListener("change", arrumar);
 
   /* ------------------------------------------------ o que aparece no 3D */
-  function desenharEspaco() { const g = new T.Group(), s = cena.desenharSala(doc); g.add(s); for (const o of doc.objetos) { const q = cena.desenharObjeto(o, doc, catalogo); q.userData.id = o.id; g.add(q); } return { g, sala: s.userData.sala }; }
+  const entrada = criarEntrada({ raiz, palco, cena });
+  /** A sala na hora e as coisas uma a uma, por cima dela. */
+  function desenharEspaco() { const g = new T.Group(), s = cena.desenharSala(doc); g.add(s); entrada.entrar({ objetos: doc.objetos, doc, catalogo, por: (o, q) => { q.userData.id = o.id; g.add(q); } }).then(() => { raiz.dataset.pronto = "1"; }); return { g, sala: s.userData.sala }; }
   function verEspaco() { if (montagem) { montagem.soltar(); montagem = null; } onde = null; if (!espaco) espaco = desenharEspaco(); palco.mundo.add(espaco.g); palco.iluminar(espaco.sala, { escuro: temaEscuro(doc.tema) }); medidas.ligar({ sala: true, nomes: true }); medidas.sala(doc); medidas.nomes(doc, catalogo, { ilustrativo }); lado.hidden = true; noPainel(); naBarra(); arrumar(); palco.mostrarTudo(espaco.sala, 0); palco.pedir(true); }
   const tudoDaEtapa = () => { noPainel(); noLado(); naBarra(); };
   function abrirEstrutura(e, i = null) {
@@ -95,7 +98,7 @@ export async function iniciar(raiz) {
   }
 
   /* ------------------------------------------------ começar */
-  noTopo(); const pede = new URLSearchParams(location.search).get("brinquedo"), um = estruturas.find((e) => e.codigo === pede); verEspaco(); if (um) abrirEstrutura(um);
+  noTopo(); const pede = new URLSearchParams(location.search).get("brinquedo"), um = estruturas.find((e) => e.codigo === pede); if (um) abrirEstrutura(um); else verEspaco(); await palco.comecar();
   document.addEventListener("keydown", (e) => { if (!onde || /input|textarea/i.test(e.target.tagName) || raiz.querySelector(".aq-janela")) return; const i = montagem.atual; if (e.key === "ArrowRight" && i < onde.modelo.etapas.length - 1) abrirEtapa(i + 1); else if (e.key === "ArrowLeft" && i > 0) abrirEtapa(i - 1); else if (e.key === " ") { e.preventDefault(); if (montagem.tocando) { montagem.parar(); naBarra(); } else montagem.tocar(); } else if (e.key === "Escape") verEspaco(); });
-  window.fabrica3d = { palco, estruturas, abrirEstrutura, get montagem() { return montagem; } }; raiz.dataset.pronto = "1"; espera.classList.add("aq-abrindo--foi"); setTimeout(() => espera.remove(), 700);
+  window.fabrica3d = { palco, estruturas, abrirEstrutura, get montagem() { return montagem; } }; if (!espaco) raiz.dataset.pronto = "1"; espera.classList.add("aq-abrindo--foi"); setTimeout(() => espera.remove(), 700);
 }

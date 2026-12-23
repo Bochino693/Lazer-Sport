@@ -19,7 +19,7 @@ from django.utils.deconstruct import deconstructible
 
 from rh.armazenamento import ArmazenamentoPrivado, ArquivoSemEnderecoPublico
 
-EXTENSOES = (".jpg", ".jpeg", ".png", ".webp", ".pdf", ".mp4", ".webm")
+EXTENSOES = (".jpg", ".jpeg", ".png", ".webp", ".pdf", ".mp4", ".webm", ".glb")
 
 
 def pasta() -> Path:

@@ -9,7 +9,7 @@
 .ls-rj-bloco{margin:0 0 20px}
 .ls-rj-cabeca{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin:0 0 12px}
 .ls-rj-cabeca h2{display:flex;align-items:center;gap:8px;margin:0;font-size:1.08rem;font-weight:800;color:var(--text)}
-.ls-rj-cabeca h2 i{color:var(--acento)}
+.ls-rj-cabeca h2 i{color:var(--acento-texto)}
 .ls-rj-metricas{margin-bottom:14px}
 
 .ls-rj-cartao{

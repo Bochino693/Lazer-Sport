@@ -104,11 +104,19 @@ PERIODO_PADRAO = "mes"
 MAXIMO_DIAS = 731
 CACHE_SEGUNDOS = 120
 RANKING_TAMANHO = 8
-#: A cor do quadradinho do ícone de cada indicador: sai da ORDEM em que o
-#: tipo declara as métricas (a mesma no painel e na ficha), nunca do valor.
-#: Verde e vermelho ficam de fora (são da variação), e o laranja também: é
-#: a cor da série e da escolha.
-TONS = ("magenta", "violet", "info", "apoio")
+#: A cor de cada indicador, e a do gráfico dele (LEIA-ME, seção 196): a métrica
+#: principal veste a cor do assunto (core.analises_tipos.TOM_DO_ASSUNTO) e as
+#: outras seguem a volta, pela ORDEM em que o tipo as declara -- a mesma no
+#: painel, na ficha e em qualquer período, nunca pelo valor. Verde e vermelho
+#: ficam de fora: são da variação.
+TONS = ("acento", "info", "magenta", "apoio", "violet")
+
+
+def tons_das_metricas(tipo):
+    codigos = [m.codigo for m in tipo.metricas]
+    volta = TONS.index(tipo.tom) - (codigos.index(tipo.principal) if tipo.principal in codigos else 0)
+    return {codigo: TONS[(posicao + volta) % len(TONS)] for posicao, codigo in enumerate(codigos)}
+
 
 MESES = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
 DIAS_DA_SEMANA = ("seg", "ter", "qua", "qui", "sex", "sáb", "dom")
@@ -739,10 +747,10 @@ def calcular(tipo, jan, objeto_id=None, usar_cache=True):
         if not registradas and not alvo.tem_linhas:
             alvo.tem_linhas = any(tem_alguma_linha(fonte, separador) for fonte, separador in alvo.fontes)
 
-    # nomes do ranking, numa consulta por tipo
+    # nomes (e fotos) do ranking, numa consulta por tipo, só de quem aparece nele
     ids = set()
     for alvo in acc.values():
-        ids.update(alvo.ranking)
+        ids.update(objeto for objeto, _ in _primeiros(alvo.ranking))
     nomes = {}
     if ids and tipo.nomes:
         # o nome de quem está no ranking é enfeite: se a consulta dele falhar, o
@@ -754,7 +762,7 @@ def calcular(tipo, jan, objeto_id=None, usar_cache=True):
             log.exception("analises: os nomes do ranking falharam (tipo=%s periodo=%s)", tipo.codigo, jan.codigo)
             houve_falha = True
 
-    tons = {m.codigo: TONS[posicao % len(TONS)] for posicao, m in enumerate(tipo.metricas)}
+    tons = tons_das_metricas(tipo)
     resultado_metricas = []
     for metrica in metricas:
         serializada = _serializar(metrica, acc, baldes, agora_local, jan, nomes)
@@ -770,6 +778,7 @@ def calcular(tipo, jan, objeto_id=None, usar_cache=True):
     resposta = {
         "tipo": tipo.codigo,
         "tipo_rotulo": tipo.rotulo,
+        "tom": tipo.tom,
         "objeto": None,
         "periodo": {
             "codigo": jan.codigo,
@@ -809,6 +818,11 @@ def _motivo(sem_dados, desde, indisponivel=False):
     if desde:
         return f"Registrado desde {timezone.localtime(desde):%d/%m/%Y}: nada neste período."
     return "Sem movimento neste período nem no anterior."
+
+
+def _primeiros(ranking):
+    """[(objeto, valor)] do ranking, do maior para o menor; no empate, sempre a mesma ordem."""
+    return sorted(ranking.items(), key=lambda par: (-float(par[1]), str(par[0])))[:RANKING_TAMANHO]
 
 
 def _serializar(metrica, acc, baldes, agora_local, jan, nomes):
@@ -862,7 +876,7 @@ def _serializar(metrica, acc, baldes, agora_local, jan, nomes):
     alvo = acc[metrica.codigo]
     variacao, direcao = _variacao(alvo.total, alvo.total_anterior)
     ranking = []
-    for objeto, valor in sorted(alvo.ranking.items(), key=lambda par: (-float(par[1]), str(par[0])))[:RANKING_TAMANHO]:
+    for objeto, valor in _primeiros(alvo.ranking):
         nome = nomes.get(objeto, {}) if isinstance(nomes.get(objeto), dict) else {"nome": nomes.get(objeto)}
         item = {
             "id": nome.get("id", objeto),
@@ -870,8 +884,8 @@ def _serializar(metrica, acc, baldes, agora_local, jan, nomes):
             "tipo": nome.get("tipo"),
             "valor": _json_numero(valor, metrica.formato),
         }
-        # o ranking de pessoas (Usuários) leva o avatar e a última vez em que a conta foi vista
-        for extra in ("avatar", "detalhe", "online"):
+        # o ranking de pessoas (Usuários) leva o avatar e a última vez em que a conta foi vista; o de produtos, a foto
+        for extra in ("avatar", "detalhe", "online", "foto"):
             if nome.get(extra) is not None:
                 item[extra] = nome[extra]
         ranking.append(item)
