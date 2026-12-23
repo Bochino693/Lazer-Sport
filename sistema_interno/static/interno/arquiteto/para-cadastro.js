@@ -56,14 +56,18 @@ export async function montar(libs, tarefa, { catalogo, respira = () => dormir(0)
     const op = { cru: true }; if (o.tipo === "area") { const e = pecasDaArea(o, doc.espaco, doc.tema); op.pronto = new T.Group(); op.altura = e.altura; for (const p of e.pecas) { op.pronto.add(cena.desenharPeca(p)); await respira(); } }
     const g = cena.desenharObjeto(o, doc, cat, op); if (g.userData.espera) await Promise.race([g.userData.espera, dormir(20000)]); else if (o.tipo === "item") simples = true; raiz.add(g); await respira();
   }
-  await comAsFotos(raiz);
+  return { cena, simples, ...(await preparar(libs, raiz, respira)) };
+}
+/** Um grupo já desenhado (de `cena.desenharObjeto` com `cru`), pronto para `exportar` e `fotografar`: { raiz, nomes, caixa }. O montador de objeto usa direto. */
+export async function preparar(libs, raiz, respira = () => dormir(0)) {
+  const { T } = libs; await comAsFotos(raiz);
   // o clarão da loja no chão (que soma luz) é um efeito da sala, não do objeto
   const fora = [], instancias = []; raiz.traverse((m) => { if (m.userData.brilho || m.isSprite || m.isLine || m.isPoints || m.userData.aviso || (m.isMesh && m.material.blending === T.AdditiveBlending)) fora.push(m); else if (m.isInstancedMesh) instancias.push(m); });
   for (const m of fora) if (m.parent) m.parent.remove(m); for (const m of instancias) { const p = m.parent; p.remove(m); p.add(semInstancias(T, libs.utilidades, m)); await respira(); }
   // nome em cada malha e em cada material; a imagem opaca vai em JPEG (a recortada, em PNG)
   const nomes = new Map(); let n = 0; raiz.traverse((m) => { if (!m.isMesh) return; m.name = limpar(m.name) || `peca ${++n}`; for (const mt of Array.isArray(m.material) ? m.material : [m.material]) { if (!nomes.has(mt)) { nomes.set(mt, limpar(mt.name) || `${mt.map ? "arte" : "cor " + (mt.color ? mt.color.getHexString() : "")} ${nomes.size + 1}`.trim()); } } });
   raiz.updateMatrixWorld(true); const caixa = new T.Box3().setFromObject(raiz), meio = caixa.getCenter(new T.Vector3()); raiz.userData.centro = [meio.x, caixa.min.y, meio.z]; for (const g of raiz.children) { g.position.x -= meio.x; g.position.y -= caixa.min.y; g.position.z -= meio.z; } raiz.updateMatrixWorld(true);
-  return { raiz, cena, nomes, simples, caixa: new T.Box3().setFromObject(raiz) };
+  return { raiz, nomes, caixa: new T.Box3().setFromObject(raiz) };
 }
 
 /** O .glb (Blob) do que `montar` devolveu. Não mexe no original: as texturas e os materiais são também os da tela. */

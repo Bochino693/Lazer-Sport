@@ -83,13 +83,14 @@ class GuardarAsTresTests(BaseOpcoes):
                 self.assertEqual(r.status_code, 400, r.content[:200])
                 self.assertEqual(set(OpcaoDoProjeto.objects.values_list("pk", flat=True)), antes)
 
-    def test_cabem_seis_e_trocar_tira_as_antigas(self):
-        self.guardar()
-        self.guardar()
+    def test_cabem_doze_e_trocar_tira_as_antigas(self):
+        nomes = lambda parte: {f"nome_{i}": f"{parte} {i}" for i in range(12)}
+        self.guardar(6, **nomes("Manhã"))
+        self.guardar(6, **nomes("Tarde"))
         self.assertEqual(self.enviar("opcoes_guardar", self.ideias(1)).status_code, 400)
-        self.assertEqual(self.enviar("opcoes_guardar", self.ideias(7, trocar="1")).status_code, 400)
+        self.assertEqual(self.enviar("opcoes_guardar", self.ideias(13, trocar="1")).status_code, 400)
         self.assertEqual(self.enviar("opcoes_guardar", {"quantas": 0}).status_code, 400)
-        self.assertEqual(OpcaoDoProjeto.objects.count(), 6)
+        self.assertEqual(OpcaoDoProjeto.objects.count(), 12)
         self.assertEqual(len(self.guardar(2, trocar="1")["opcoes"]), 2)
         self.assertEqual((OpcaoDoProjeto.objects.count(), FotoDaOpcao.objects.count()), (2, 2))
         self.assertEqual(len(self.arquivos()), 4, "as fotos das que saíram ficaram no cofre")

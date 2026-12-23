@@ -9,6 +9,7 @@
    projeta a malha em caixa, triângulo por triângulo, na medida de verdade.
    Nada aqui mexe em DOM ao ser lido.
    ====================================================================== */
+import { registrar } from "./pinturas.js";
 import { mistura, claridade, sorte } from "./pincel.js";
 
 const PI = Math.PI, VOLTA = PI * 2;
@@ -88,7 +89,9 @@ export function ladrilhar(g, w, h, chave, cores, porMetro, escala = 1) { const t
 
 /* ------------------------------------------------ no 3D */
 const mapas = new Map(), feitos = new Map();
-const mapaDe = (T, chave, cores, escala) => { const k = `${chave}|${cores.join()}|${escala}`; let m = mapas.get(k); if (!m) { m = new T.CanvasTexture(telaDaTextura(chave, cores)); m.colorSpace = T.SRGBColorSpace; m.wrapS = m.wrapT = T.RepeatWrapping; const q = 1 / (TEXTURAS[chave].m * escala); m.repeat.set(q, q); m.anisotropy = 8; mapas.set(k, m); while (mapas.size > 60) mapas.delete(mapas.keys().next().value); } return m; };
+/** O navegador apagou as pinturas: quem pedir pinta de novo (pinturas.js). */
+export function esquecerTexturas() { telas.clear(); mapas.clear(); feitos.clear(); }
+const mapaDe = (T, chave, cores, escala) => { const k = `${chave}|${cores.join()}|${escala}`; let m = mapas.get(k); if (!m) { m = registrar(new T.CanvasTexture(telaDaTextura(chave, cores))); m.colorSpace = T.SRGBColorSpace; m.wrapS = m.wrapT = T.RepeatWrapping; const q = 1 / (TEXTURAS[chave].m * escala); m.repeat.set(q, q); m.anisotropy = 8; mapas.set(k, m); while (mapas.size > 60) mapas.delete(mapas.keys().next().value); } return m; };
 /** O material com a textura por cima da cor dele. Vale com UV em metros (`vestir` prepara a malha). */
 export function materialCom(T, material, chave, cores = null, escala = 1) {
   const t = TEXTURAS[chave]; if (!t) return material; const cor = "#" + material.color.getHexString(), cs = cores || coresDaTextura(chave, cor), k = `${material.uuid}|${chave}|${cs.join()}|${escala}`; let m = feitos.get(k); if (m) return m;

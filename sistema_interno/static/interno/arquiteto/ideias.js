@@ -9,17 +9,20 @@
                  em duas ideias ou mais, mescla; numa só, refaz mantendo
      recusar     diz por quê e pensa de novo, sem perder as rodadas de antes
      usar        vira o projeto (um passo do desfazer)
-     guardar     as que quiser, para o cliente escolher (opcoes.js)
+     salvar      um toque guarda as 3 (ou uma), e daí é mandar para o
+                 cliente ou achar depois em "Modelos salvos" (opcoes.js)
 
    Tudo o que a pessoa decide vira lição para as próximas (E.ensinar).
    ====================================================================== */
 import * as M from "./motor.js";
 import * as P from "./pensar.js";
+import { desenharParque, plantaUsada } from "./desenhista.js";
 import { LINHAS } from "./repertorio.js";
 import { TEMAS } from "./casa.js";
 import { plantaSvg } from "./planta.js";
 import { historiaDe } from "./historia.js";
-import { abrirGuardar, olhar } from "./opcoes.js";
+import { abrirGuardar, abrirOpcoes, estaSalva, janelaPorCima, olhar, salvarIdeias } from "./opcoes.js";
+import { abrirMandar } from "./mandar.js";
 import { el, icone, botao, fichas, campoTexto, janela, avisar } from "./ui.js";
 
 /** As etapas do trabalho, na ordem em que a cabeça avisa (`fase`). */
@@ -30,11 +33,11 @@ const FRESCOR = 180, PEQUENAS = ["baby", "kids", "camakids"], CONTRARIAS = { mai
 const maiuscula = (t) => (t ? t[0].toUpperCase() + t.slice(1) : ""), lista = (l) => (l.length > 1 ? l.slice(0, -1).join(", ") + " e " + l.at(-1) : l[0] || ""), plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 export function criarIdeias(E, { montarPedido, aoMudar = () => {} }) {
-  let S = null, j = null, topo = null, vez = 0, vista = "", voltarDaqui = null, camera = Promise.resolve(), relogio = 0;
+  let S = null, j = null, topo = null, vez = 0, vista = "", voltarDaqui = null, camera = Promise.resolve(), relogio = 0, faixa = null;
   const celular = () => matchMedia("(max-width: 900px)").matches, travados = () => E.doc.objetos.filter((o) => o.travado);
   const chaveDaSala = () => JSON.stringify([E.doc.espaco, travados()]);
   /** A conversa desta sala. Mudou a sala (ou o que está travado), as ideias de antes não servem mais. */
-  function conversa() { if (S && S.chave === chaveDaSala()) return S; if (S) for (const r of S.rodadas) for (const i of r.ideias) for (const u of Object.values(i.fotos)) URL.revokeObjectURL(u); S = { chave: chaveDaSala(), rodadas: [], vendo: 0, n: 0, marcas: new Map(), queixas: [], falas: [], recusadas: new Map(), ensinei: new Set() }; return S; }
+  function conversa() { if (S && S.chave === chaveDaSala()) return S; if (S) for (const r of S.rodadas) for (const i of r.ideias) for (const u of Object.values(i.fotos)) URL.revokeObjectURL(u); S = { chave: chaveDaSala(), rodadas: [], salvou: 0, vendo: 0, n: 0, marcas: new Map(), queixas: [], falas: [], recusadas: new Map(), ensinei: new Set() }; return S; }
   const quantas = () => (S && S.chave === chaveDaSala() ? new Set(S.rodadas.flatMap((r) => r.ideias)).size : 0), rodada = () => S.rodadas[S.vendo], todas = () => [...new Set(S.rodadas.flatMap((r) => r.ideias))];
 
   /* ================================================== a janela */
@@ -45,16 +48,16 @@ export function criarIdeias(E, { montarPedido, aoMudar = () => {} }) {
     if (j) return; const s = E.sala(); j = janela(E.raiz, { titulo: "As ideias", sub: `${M.metros(s.x1 - s.x0)} × ${M.metros(s.z1 - s.z0)} m · ${M.m2(s.area)} m² · pé-direito ${M.metros(s.pe)} m`, classe: "aq-janela--gerador", aoFechar: fechou }); topo = el("nav", { class: "aq-gr-rodadas", "aria-label": "As rodadas" }); j.corpo.before(topo);
     window.addEventListener("keydown", tecla, true);
   }
-  function fechou() { const pensava = vista === "pensando"; vez++; clearInterval(relogio); window.removeEventListener("keydown", tecla, true); j = null; vista = ""; if (pensava) { E.parar("pensar"); E.parar("mesclar"); } if (S) ensinarGostos(); aoMudar(); }
+  function fechou() { const pensava = vista === "pensando"; vez++; clearInterval(relogio); window.removeEventListener("keydown", tecla, true); j = null; vista = ""; if (pensava) { E.parar("pensar"); E.parar("mesclar"); } if (S) { S.salvou = 0; ensinarGostos(); } aoMudar(); }
   /** Esc, dentro de uma ideia ou da recusa, volta um passo em vez de fechar tudo. */
-  function tecla(e) { if (e.key !== "Escape" || !voltarDaqui || document.querySelector(".ls-aviso-janela, .modal.show")) return; e.stopPropagation(); e.preventDefault(); voltarDaqui(); }
-  function cena(nome, titulo, { corpo = [], pe = [], volta = null }) { vista = nome; voltarDaqui = volta; j.caixa.dataset.vista = nome; j.caixa.querySelector("h3").textContent = titulo; j.corpo.replaceChildren(...corpo.filter(Boolean)); j.pe.replaceChildren(...pe.filter(Boolean)); j.corpo.scrollTop = 0; mostrarRodadas(); }
+  function tecla(e) { if (e.key !== "Escape" || !voltarDaqui || document.querySelector(".ls-aviso-janela, .modal.show") || [...E.raiz.querySelectorAll(".aq-janela-fundo")].at(-1) !== j.caixa.parentNode) return; e.stopPropagation(); e.preventDefault(); voltarDaqui(); }
+  function cena(nome, titulo, { corpo = [], pe = [], volta = null }) { vista = nome; voltarDaqui = volta; j.caixa.dataset.vista = nome; j.caixa.querySelector("h3").textContent = titulo; j.corpo.replaceChildren(...corpo.filter(Boolean)); j.pe.replaceChildren(...pe.filter(Boolean)); mostrarSalvou(); j.corpo.scrollTop = 0; mostrarRodadas(); }
   function mostrarRodadas() { topo.hidden = !(vista === "ideias" && S.rodadas.length > 1); if (topo.hidden) return; topo.replaceChildren(fichas({ rotulo: "Rodadas", opcoes: S.rodadas.map((r, i) => ({ v: i, nome: `${i + 1}ª rodada`, sub: r.nome })), valor: S.vendo, aoMudar: (v) => { S.vendo = v; mostrarIdeias(); } })); const a = topo.querySelector('[aria-pressed="true"]'); if (a) requestAnimationFrame(() => { a.parentNode.scrollLeft = a.offsetLeft - 16; }); }
 
   /* ================================================== pensando, à vista */
   /** `fazer(tela, vivo)` devolve o pedido pronto (ou null, se já desistiram); `depois(r)` recebe a resposta. */
   async function rodar(tarefa, { titulo, comIA = false, fazer, depois, deNovo }) {
-    moldura(); const minha = ++vez, vivo = () => minha === vez && !!j, tela = mostrarPensando(tarefa, titulo, comIA);
+    moldura(); S.salvou = 0; const minha = ++vez, vivo = () => minha === vez && !!j, tela = mostrarPensando(tarefa, titulo, comIA);
     try { const pedido = await fazer(tela, vivo); if (!vivo() || !pedido) return; const r = await E.pensando(tarefa, pedido, { aoAndar: (m) => { if (vivo()) tela.andar(m); } }); if (!vivo()) return; clearInterval(relogio); depois(r); } catch (e) {
       if (!vivo()) return; clearInterval(relogio); if (e.parado) { if (S.rodadas.length) mostrarIdeias(); else mostrarRecado("bi-stop-circle", "Parei", "Nada foi guardado. Quando quiser, eu começo de novo.", deNovo, "Pensar"); return; }
       console.warn("o gerador parou", e); mostrarRecado("bi-exclamation-triangle", "Não consegui terminar de pensar", "Alguma coisa travou no meio da conta. O seu projeto não mudou, e as ideias que já estavam prontas continuam guardadas.", deNovo, "Tentar de novo");
@@ -101,7 +104,7 @@ export function criarIdeias(E, { montarPedido, aoMudar = () => {} }) {
       ped = await montarPedido(); licoes = await E.licoes(); if (!vivo()) return null; const frase = [ped.obs, ...S.falas].filter(Boolean).join(". "), queixas = [...new Set([...entender(ped.obs), ...S.queixas])], evitar = [...S.recusadas.values()].map((i) => ({ digital: i.digital, principal: i.principal, tema: i.tema, linha: i.linha || "", conceito: i.conceito, nome: i.nome })); let daIA = [];
       if (comIA) {
         tela.etapa("ia", "Mandei a medida da sala, o pedido e o que você escreveu. O cadastro do cliente não vai. Esperando a resposta."); try { const r = await E.pedir("pensar", { pedido: JSON.stringify({ ...ped.paraIA, ...(linha ? { linhas: [linha] } : {}), sala: medidaDaSala(), ja_no_projeto: [...travados(), ...fixos].map((o) => M.nomeDe({ ...o, nome: "" }, E.catalogo)), recusadas: [...S.recusadas.values()].slice(-9).map(resumoParaIA), queixas: queixas.map((k) => P.QUEIXAS[k]), comentario: frase.slice(0, 400) }) }); daIA = r.conceitos || []; ia = { estado: "sim", texto: r.leitura || "", n: daIA.length }; if (vivo()) tela.etapa("ia", `Ela propôs ${plural(daIA.length, "caminho", "caminhos")}: ${lista(daIA.map((c) => c.nome))}.`, "feito"); } catch (e) { ia = { estado: "falhou", texto: e.message }; if (vivo()) tela.etapa("ia", "Não respondeu agora. Sigo com o cérebro da casa.", "falhou"); }
-        if (!vivo()) return null;
+        if (!vivo()) return null; if (ia.estado === "sim") { try { const l = await desenharParque(E, ped, { linhas: linha ? [linha] : ped.linhas, fixos: [...travados(), ...fixos.filter((o) => !o.travado)], disse: frase, vivo, diga: (t) => { if (vivo()) tela.etapa("ia", t); } }); if (l.length) { ped.programa.opcoes.parque = { ...(ped.programa.opcoes.parque || {}), plantas: l }; if (vivo()) tela.etapa("ia", `Ela também desenhou ${plural(l.length, "planta", "plantas")} de parque, e ${l.length > 1 ? "elas passaram" : "ela passou"} na conferência.`, "feito"); } } catch (e) { console.warn("a planta da inteligência artificial não veio", e.message); if (vivo()) tela.etapa("ia", "As ideias vieram, a planta não. Desenho o parque aqui mesmo.", "feito"); } if (!vivo()) return null; }
       }
       const daSala = [...travados(), ...fixos.filter((o) => !o.travado)]; tela.comeco(daSala); return { espaco: E.doc.espaco, programa: programa(ped.programa), fixos: daSala, licoes: licoes.licoes, referencias: licoes.referencias, daIA, linhas: linha ? [linha] : ped.linhas, quantas: linha ? 1 : 3, rodada: S.rodadas.length, folego: Math.min(2.2, 1 + 0.4 * S.rodadas.filter((r) => r.pensada).length), evitar, queixas, comentario: frase, outrosTemas: Object.keys(TEMAS) };
     }, depois: (r) => {
@@ -111,15 +114,15 @@ export function criarIdeias(E, { montarPedido, aoMudar = () => {} }) {
       S.rodadas.push({ nome: nome || (S.rodadas.length ? "outras ideias" : "a primeira"), ideias, passos: r.passos || [], plantas: r.plantas || 0, descartadas: r.descartadas || 0, licoes: r.licoes ?? licoes.licoes.length, ia, queixas: S.queixas.slice(), fala: S.falas.at(-1) || "", pensada: true }); S.vendo = S.rodadas.length - 1; mostrarIdeias();
     } });
   }
-  const gerar = () => { conversa(); S.queixas = []; S.falas = []; pensar(); };
+  const gerar = async () => { if (!(await salvarAntes())) return; conversa(); S.queixas = []; S.falas = []; pensar(); };
   function nadaCoube(r, args) {
     const s = E.sala(), p = (r.passos || []).filter((t) => t && !/^Fiquei com /.test(t)); mostrarRecado("bi-aspect-ratio", args.linha ? "Não achei outra ideia nessa linha" : "Nada coube nesta sala", args.linha ? "Todas as plantas novas ficaram apertadas ou iguais à que você já viu. As ideias de antes continuam guardadas." : `Em ${M.m2(s.area)} m², com pé-direito de ${M.metros(s.pe)} m, nenhuma planta passou na conferência${r.plantas ? `, e eu testei ${r.plantas}` : ""}. Tente um modelo menor, tire um pedido ou confira a medida da sala.`, null, "", [p.length ? comoCheguei({ passos: p, plantas: r.plantas || 0, descartadas: r.descartadas || 0 }) : null, args.linha ? null : botao({ icone: "bi-bounding-box", texto: "Conferir a sala", aoClicar: () => { j.fechar(); E.abrirPainel("espaco"); } })].filter(Boolean));
   }
 
   /* ================================================== a ideia e as partes dela */
   function ideiaNova(d, ped) {
-    const doc = { ...E.doc, tema: d.tema || E.doc.tema, programa: ped.modelo, gerador: ped.gerador, objetos: d.objetos }; delete doc.ambiente; if (d.ambiente || d.ceu) doc.ambiente = { ...(d.ambiente || {}), ...(d.ceu ? { ceu: d.ceu } : {}) };
-    const i = { ...d, linha: LINHAS[d.linha] ? d.linha : "", n: ++S.n, doc, fotos: {}, de: null, avisa: [] }; i.partes = partesDe(i); return i;
+    const doc = { ...E.doc, espaco: JSON.parse(JSON.stringify(E.doc.espaco)), tema: d.tema || E.doc.tema, programa: ped.modelo, gerador: ped.gerador, objetos: d.objetos }; delete doc.ambiente; if (d.ambiente || d.ceu) doc.ambiente = { ...(d.ambiente || {}), ...(d.ceu ? { ceu: d.ceu } : {}) };
+    const dela = plantaUsada(((ped.programa.opcoes || {}).parque || {}).plantas, d.objetos), i = { ...d, ...(dela ? { porque: [dela.ideia, ...(d.porque || [])].filter(Boolean), daIA: true } : {}), linha: LINHAS[d.linha] ? d.linha : "", n: ++S.n, doc, fotos: {}, de: null, avisa: [] }; i.partes = partesDe(i); return i;
   }
   /** As partes que a pessoa pode dizer que gostou: { k, nome, icone, objetos }. */
   function partesDe(i) {
@@ -149,6 +152,8 @@ export function criarIdeias(E, { montarPedido, aoMudar = () => {} }) {
   const nota = (i) => { const n = Math.max(0, Math.min(100, Math.round(i.total ?? i.nota ?? 0))); return el("span", { class: "aq-gr-nota", title: "Junta passagem, uso do espaço, brincadeiras e o que se vê da entrada", dados: { nivel: n >= 80 ? "bom" : n >= 60 ? "medio" : "baixo" } }, el("small", { text: "Nota" }), String(n)); };
   function notas(i) { return el("dl", { class: "aq-gr-notas" }, Object.entries(i.criterios || {}).filter(([k]) => P.CRITERIOS[k]).map(([k, v]) => el("div", { dados: { nivel: v >= 80 ? "bom" : v >= 60 ? "medio" : "baixo" } }, el("dt", { text: P.CRITERIOS[k] }), el("dd", {}, el("i", { estilo: { "--v": `${Math.max(2, v)}%` } }), el("b", { text: String(v) }))))); }
   function brincadeiras(i, ate = 6) { const l = (i.brinca || []).map(maiuscula); return l.length ? el("ul", { class: "aq-gr-brinca", "aria-label": "O que dá para brincar" }, l.slice(0, ate).map((t) => el("li", { text: t })), l.length > ate ? el("li", { class: "aq-gr-resto", title: l.slice(ate).join(", "), text: `e mais ${l.length - ate}` }) : null) : null; }
+  /** O que a pessoa (ou o cliente) pediu e o que desta planta atende: { entrou, faltou } (nichos.js, pedidoNaPlanta). */
+  function doPedido(i) { const p = i.pedido || {}, tem = p.entrou || [], falta = p.faltou || []; if (!tem.length && !falta.length) return null; const min = (l) => lista(l.map((t) => t.toLowerCase())); return el("p", { class: "aq-gr-pediu", dados: { falta: falta.length ? "1" : "" } }, icone(falta.length ? "bi-exclamation-circle" : "bi-check2-circle"), el("span", {}, el("b", { text: falta.length ? "Do pedido, ficou de fora: " : "Tudo o que foi pedido entrou: " }), falta.length ? `${min(falta)}.${tem.length ? ` Entrou: ${min(tem)}.` : ""}` : `${min(tem)}.`)); }
   const naoCoube = (i) => [...new Map((i.fora || []).filter((f) => f.exigido).map((f) => [f.nome, f])).values()];
   function avisos(i, inteiro = false) { const f = naoCoube(i), erros = (i.problemas || []).filter((p) => p.nivel === "erro"); return el("div", { class: "aq-gr-avisos" }, erros.length ? el("p", { dados: { nivel: "erro" } }, icone("bi-exclamation-octagon"), el("span", {}, el("b", { text: "Precisa de acerto: " }), erros[0].texto)) : null, f.length ? el("p", { dados: { nivel: "fora" } }, icone("bi-box-arrow-up-right"), el("span", {}, el("b", { text: "Não coube: " }), inteiro ? f.map((x) => `${x.nome}${x.motivo ? ` (${x.motivo})` : ""}`).join("; ") : lista(f.map((x) => x.nome)))) : null, i.atencao ? el("p", { dados: { nivel: "atencao" } }, icone("bi-eye"), el("span", {}, el("b", { text: "Atenção: " }), i.atencao)) : null); }
   function gostei(i) { return el("div", { class: "aq-gr-gostei" }, el("h5", { text: "Gostei" }), fichas({ varias: true, rotulo: `O que você gostou na ideia ${i.n}`, opcoes: i.partes.map((p) => ({ v: p.k, nome: p.nome, icone: p.icone })), valor: [...marcasDe(i)], aoMudar: (v) => { if (v.length) S.marcas.set(i.n, new Set(v)); else S.marcas.delete(i.n); for (const c of j.corpo.querySelectorAll(`[data-ideia="${i.n}"]`)) c.dataset.gostei = v.length ? "1" : ""; if (vista === "ideias") rodape(); } })); }
@@ -157,13 +162,13 @@ export function criarIdeias(E, { montarPedido, aoMudar = () => {} }) {
     const foto = el("button", { type: "button", class: "aq-gr-foto", dados: { foto: String(i.n) }, title: "Ver de perto", "aria-label": `Ver de perto a ideia ${i.n}: ${i.nome}`, on: { click: () => mostrarUma(i) } }, seloDaLinha(i), nota(i), el("span", { class: "aq-gr-lupa" }, icone("bi-arrows-angle-expand"))); porFoto(foto, i);
     const outra = i.linha && !i.mescla ? botao({ icone: "bi-arrow-repeat", titulo: `Trocar só esta ideia por outra ${LINHAS[i.linha].nome}`, classe: "aq-botao--icone aq-gr-outra", aoClicar: () => mostrarRecusa(i) }) : null, porque = (i.porque || []).filter(Boolean);
     return el("article", { class: "aq-gr-ideia" + (larga ? " aq-gr-ideia--larga" : ""), dados: { linha: i.mescla ? "mescla" : i.linha || "", ideia: String(i.n), gostei: marcasDe(i).size ? "1" : "" } }, foto,
-      el("header", {}, el("b", { class: "aq-gr-n", text: String(i.n) }), el("div", {}, el("h4", { text: i.nome }), el("small", { text: [(TEMAS[i.tema] || {}).nome, i.numeros && `${Math.round(i.numeros.ocupacao)}% do espaço em uso`, i.conceito === "ia" ? "ideia da inteligência artificial" : ""].filter(Boolean).join(" · ") }))),
-      el("div", { class: "aq-gr-porque" }, porque.slice(0, 2).map((t) => el("p", { text: t })), origem(i)), el("div", { class: "aq-gr-meio" }, plantaSvg(i.doc, E.catalogo, { cotas: false, nomes: false }), notas(i)), el("div", { class: "aq-gr-tem" }, brincadeiras(i), avisos(i)), gostei(i),
-      el("footer", {}, botao({ icone: "bi-check2-circle", texto: "Usar esta ideia", classe: "aq-botao--ok aq-gr-usar", aoClicar: (e) => usar(i, e.currentTarget) }), outra));
+      el("header", {}, el("b", { class: "aq-gr-n", text: String(i.n) }), el("div", {}, el("h4", { text: i.nome }), el("small", { text: [(TEMAS[i.tema] || {}).nome, i.numeros && `${Math.round(i.numeros.ocupacao)}% do espaço em uso`, i.daIA ? "planta desenhada pela inteligência artificial" : i.conceito === "ia" ? "ideia da inteligência artificial" : ""].filter(Boolean).join(" · ") }))),
+      el("div", { class: "aq-gr-porque" }, porque.slice(0, 2).map((t) => el("p", { text: t })), origem(i), doPedido(i)), el("div", { class: "aq-gr-meio" }, plantaSvg(i.doc, E.catalogo, { cotas: false, nomes: false }), notas(i)), el("div", { class: "aq-gr-tem" }, brincadeiras(i), avisos(i)), gostei(i),
+      el("footer", {}, botao({ icone: "bi-check2-circle", texto: "Usar esta ideia", classe: "aq-botao--ok aq-gr-usar", aoClicar: (e) => usar(i, e.currentTarget) }), salvarEsta(i), outra));
   }
   function rodape() {
     const m = marcadas(), n = m.reduce((a, i) => a + marcasDe(i).size, 0), fora = m.filter((i) => !rodada().ideias.includes(i)).length, texto = !n ? "Toque no que você gostou em cada ideia: eu junto tudo numa só." : `Gostei: ${lista(m.map((i) => `${lista(comMarca(i).map((p) => p.nome.replace(/^As? cores: /, "as cores ").replace(/^As /, "as ").replace(/^([AO]) /, (_, a) => a.toLowerCase() + " ")))} (ideia ${i.n})`))}.`;
-    j.pe.replaceChildren(el("p", { class: "aq-gr-resumo", title: texto }, icone(n ? "bi-heart-fill" : "bi-heart"), el("span", { text: texto })), ...(n ? [botao({ icone: "bi-x-lg", titulo: `Limpar o que marquei${fora ? " (tem marca em outra rodada)" : ""}`, classe: "aq-botao--icone aq-gr-limpar", aoClicar: () => { S.marcas.clear(); mostrarIdeias(); } })] : []), botao({ icone: "bi-hand-thumbs-down", texto: "Nenhuma ficou boa", classe: "aq-gr-nenhuma", aoClicar: () => mostrarRecusa() }), botao({ icone: "bi-bookmark-heart", texto: rodada().ideias.length > 1 ? `Guardar as ${rodada().ideias.length} para o cliente` : "Guardar para o cliente", classe: "aq-gr-guardar", aoClicar: guardarParaOCliente }), ...(m.length > 1 ? [botao({ icone: "bi-intersect", texto: "Mesclar o que gostei", classe: "aq-botao--magico", aoClicar: mesclar })] : m.length ? [botao({ icone: "bi-stars", texto: "Refazer mantendo o que gostei", classe: "aq-botao--magico", aoClicar: () => refazer(m[0]) })] : []));
+    j.pe.replaceChildren(el("p", { class: "aq-gr-resumo", title: texto }, icone(n ? "bi-heart-fill" : "bi-heart"), el("span", { text: texto })), ...(n ? [botao({ icone: "bi-x-lg", titulo: `Limpar o que marquei${fora ? " (tem marca em outra rodada)" : ""}`, classe: "aq-botao--icone aq-gr-limpar", aoClicar: () => { S.marcas.clear(); mostrarIdeias(); } })] : []), botao({ icone: "bi-hand-thumbs-down", texto: "Nenhuma ficou boa", classe: "aq-gr-nenhuma", aoClicar: () => mostrarRecusa() }), botao({ icone: "bi-send", texto: "Mandar para o cliente", classe: "aq-gr-mandar", aoClicar: mandar }), salvarTodas(), ...(m.length > 1 ? [botao({ icone: "bi-intersect", texto: "Mesclar o que gostei", classe: "aq-botao--magico", aoClicar: mesclar })] : m.length ? [botao({ icone: "bi-stars", texto: "Refazer mantendo o que gostei", classe: "aq-botao--magico", aoClicar: () => refazer(m[0]) })] : []));
   }
 
   /* ================================================== as fotos: uma de cada vez, com a planta no lugar até sair */
@@ -193,7 +198,7 @@ export function criarIdeias(E, { montarPedido, aoMudar = () => {} }) {
     cena("uma", `${i.n}. ${i.nome}`, { volta: mostrarIdeias, corpo: [el("div", { class: "aq-gr-uma", dados: { linha: i.mescla ? "mescla" : i.linha || "", ideia: String(i.n) } },
       el("div", { class: "aq-gr-olhar" }, quadro, fichas({ rotulo: "De onde olhar", opcoes: VISTAS.map(([v, nome, ic]) => ({ v, nome, icone: ic })), valor: k, aoMudar: ver })),
       el("div", { class: "aq-gr-ficha" }, el("p", { class: "aq-gr-selos" }, seloDaLinha(i), nota(i), el("span", { text: [(TEMAS[i.tema] || {}).nome, i.numeros && `${Math.round(i.numeros.ocupacao)}% do espaço em uso`].filter(Boolean).join(" · ") })), el("div", { class: "aq-gr-porque" }, semRepetir(i).map((t) => el("p", { text: t })), origem(i)), ...acontece(i), el("h5", { text: "As notas" }), notas(i), avisos(i, true), el("h5", { text: "O que dá para brincar" }), brincadeiras(i, 40), el("h5", { text: "O que tem" }), el("ul", { class: "aq-lista aq-lista--qtd" }, [...conteudo].map(([n, x]) => el("li", {}, el("b", { text: String(x.n) }), el("span", { text: n }), el("small", { text: x.m })))), gostei(i)))],
-      pe: [botao({ icone: "bi-arrow-left", texto: "Voltar", aoClicar: mostrarIdeias }), l.length > 1 ? el("div", { class: "aq-gr-passa" }, botao({ icone: "bi-chevron-left", titulo: "A ideia anterior", classe: "aq-botao--icone", aoClicar: () => mostrarUma(l[(aqui + l.length - 1) % l.length], k) }), el("span", { text: `${aqui + 1} de ${l.length}` }), botao({ icone: "bi-chevron-right", titulo: "A próxima ideia", classe: "aq-botao--icone", aoClicar: () => mostrarUma(l[(aqui + 1) % l.length], k) })) : null, botao({ icone: "bi-check2-circle", texto: "Usar esta ideia", classe: "aq-botao--ok", aoClicar: (e) => usar(i, e.currentTarget) })] }); ver(k);
+      pe: [botao({ icone: "bi-arrow-left", texto: "Voltar", aoClicar: mostrarIdeias }), l.length > 1 ? el("div", { class: "aq-gr-passa" }, botao({ icone: "bi-chevron-left", titulo: "A ideia anterior", classe: "aq-botao--icone", aoClicar: () => mostrarUma(l[(aqui + l.length - 1) % l.length], k) }), el("span", { text: `${aqui + 1} de ${l.length}` }), botao({ icone: "bi-chevron-right", titulo: "A próxima ideia", classe: "aq-botao--icone", aoClicar: () => mostrarUma(l[(aqui + 1) % l.length], k) })) : null, salvarEsta(i), botao({ icone: "bi-check2-circle", texto: "Usar esta ideia", classe: "aq-botao--ok", aoClicar: (e) => usar(i, e.currentTarget) })] }); ver(k);
   }
 
   /* ================================================== gostei: mesclar ou refazer em volta */
@@ -228,7 +233,7 @@ export function criarIdeias(E, { montarPedido, aoMudar = () => {} }) {
     const mini = (i) => el("figure", { class: "aq-gr-mini", dados: { linha: i.mescla ? "mescla" : i.linha || "", ideia: String(i.n) } }, el("span", { dados: { foto: String(i.n) } }), el("figcaption", {}, el("b", { text: String(i.n) }), el("span", { text: i.nome })));
     const minis = el("div", { class: "aq-gr-minis" }, r.ideias.map(mini)); for (const i of r.ideias) porFoto(minis.querySelector(`[data-foto="${i.n}"]`), i); const pintar = () => { for (const m of minis.children) m.dataset.sai = String(alvo ? m.dataset.ideia === alvo : !marcasDe(r.ideias.find((i) => String(i.n) === m.dataset.ideia)).size); };
     const opcoes = [{ v: "", nome: r.ideias.length > 1 ? "Todas" : "Esta", icone: "bi-stars" }, ...r.ideias.filter((i) => i.linha && !i.mescla && linhas.length > 0 && r.ideias.length > 1).map((i) => ({ v: String(i.n), nome: `Só a ${i.n}: ${LINHAS[i.linha].nome}`, icone: LINHAS[i.linha].icone }))];
-    cena("recusa", so ? "O que não ficou bom nesta?" : "O que não ficou bom?", { volta: mostrarIdeias, corpo: [el("div", { class: "aq-gr-recusa" }, minis, opcoes.length > 1 ? el("section", {}, el("h5", { text: "O que eu penso de novo" }), fichas({ rotulo: "O que pensar de novo", opcoes, valor: alvo, aoMudar: (v) => { alvo = v; pintar(); } })) : null, el("section", {}, el("h5", { text: "Por quê" }), fichas({ varias: true, rotulo: "Por quê", opcoes: Object.entries(P.QUEIXAS).map(([v, nome]) => ({ v, nome })), valor: [], aoMudar: (v, ultima) => { queixas = v; const c = CONTRARIAS[ultima]; if (c && v.includes(ultima) && v.includes(c)) { const b = [...j.corpo.querySelectorAll(".aq-gr-recusa .aq-ficha")].find((x) => x.textContent === P.QUEIXAS[c]); if (b) b.click(); } } })), el("section", {}, texto, entendi), el("p", { class: "aq-mini", text: "As ideias de agora ficam guardadas: dá para voltar a elas nas rodadas." }))],
+    cena("recusa", so ? "O que não ficou bom nesta?" : "O que não ficou bom?", { volta: mostrarIdeias, corpo: [el("div", { class: "aq-gr-recusa" }, minis, opcoes.length > 1 ? el("section", {}, el("h5", { text: "O que eu penso de novo" }), fichas({ rotulo: "O que pensar de novo", opcoes, valor: alvo, aoMudar: (v) => { alvo = v; pintar(); } })) : null, el("section", {}, el("h5", { text: "Por quê" }), fichas({ varias: true, rotulo: "Por quê", opcoes: Object.entries(P.QUEIXAS).map(([v, nome]) => ({ v, nome })), valor: [], aoMudar: (v, ultima) => { queixas = v; const c = CONTRARIAS[ultima]; if (c && v.includes(ultima) && v.includes(c)) { const b = [...j.corpo.querySelectorAll(".aq-gr-recusa .aq-ficha")].find((x) => x.textContent === P.QUEIXAS[c]); if (b) b.click(); } } })), el("section", {}, texto, entendi), porSalvar(r.ideias).length ? el("div", { class: "aq-gr-ainda" }, icone("bi-bookmark"), el("p", { text: `${porSalvar(r.ideias).length === 1 ? "Um destes modelos ainda não foi salvo" : `Estes ${porSalvar(r.ideias).length} modelos ainda não foram salvos`}. Dá para voltar a eles nas rodadas até você sair do projeto.` }), botaoDeSalvar(r.ideias, "")) : null)],
       pe: [botao({ icone: "bi-arrow-left", texto: "Voltar", aoClicar: mostrarIdeias }), botao({ icone: "bi-stars", texto: "Pensar de novo", classe: "aq-botao--magico", aoClicar: () => recusar(alvo ? [r.ideias.find((i) => String(i.n) === alvo)] : l.length ? l : r.ideias, queixas, texto.campo.value.trim(), !!alvo) })] }); pintar();
   }
   function recusar(l, queixas, fala, soUma) {
@@ -238,8 +243,45 @@ export function criarIdeias(E, { montarPedido, aoMudar = () => {} }) {
     if (soUma) pensar({ nome: `outra ideia: ${LINHAS[i.linha].nome}`, linha: i.linha, troca: i, titulo: `Pensando noutra ideia: ${LINHAS[i.linha].nome}` }); else pensar({ nome: novas.length ? lista(novas.map((k) => P.QUEIXAS[k].toLowerCase())) : "outras ideias", titulo: "Pensando de novo" });
   }
 
-  /** As ideias da rodada (e, se quiser, as outras) guardadas para o cliente ver lado a lado. */
-  const guardarParaOCliente = () => { const agora = rodada().ideias; abrirGuardar(E, { agora, antes: todas().filter((i) => !agora.includes(i)).reverse(), foto: (i) => tirarFoto(i), aoGuardar: () => { if (j) j.fechar(); } }); };
+  /* ================================================== salvar: um toque, sem perguntar nada antes */
+  let salvoEm = 0; // o segundo toque de quem tocou duas vezes não pode levar embora da tela
+  const salvando = new Set(), porSalvar = (l) => l.filter((i) => !estaSalva(E, i));
+  const nomeDoSalvar = (l) => (l.some((i) => salvando.has(i)) ? ["bi-hourglass-split", "Salvando…"] : !porSalvar(l).length ? ["bi-bookmark-check-fill", l.length > 1 ? "Salvos" : "Salvo"] : ["bi-bookmark-plus", l.length > 1 ? `Salvar ${porSalvar(l).length === l.length ? `os ${l.length} modelos` : porSalvar(l).length > 1 ? `os outros ${porSalvar(l).length}` : "o que falta"}` : "Salvar este"]);
+  /** O botão de salvar `l`. Salvo, ele diz que está salvo e leva aos modelos salvos. */
+  function botaoDeSalvar(l, classe) {
+    const b = botao({ icone: "bi-bookmark-plus", texto: "Salvar", classe: "aq-gr-salva " + classe, aoClicar: () => { if (porSalvar(l).length) salvar(l); else if (Date.now() - salvoEm > 1200) verSalvos(); } });
+    b.pintar = () => { const [ic, t] = nomeDoSalvar(l), salvo = !porSalvar(l).length; b.querySelector("i").className = "bi " + ic; b.querySelector("span").textContent = t; b.disabled = l.some((i) => salvando.has(i)); b.dataset.salvo = salvo ? "1" : ""; b.title = salvo ? "Ver os modelos salvos" : l.length > 1 ? "Guarda os modelos inteiros neste projeto, com as fotos" : `Guarda a ideia ${l[0].n} inteira neste projeto, com a foto`; }; b.pintar(); return b;
+  }
+  const salvarEsta = (i) => botaoDeSalvar([i], "aq-gr-salva--uma"), salvarTodas = () => botaoDeSalvar(rodada().ideias, rodada().ideias.length > 1 ? "aq-gr-salva--todas aq-botao--ok" : "aq-botao--ok"), pintarSalvar = () => { if (j) for (const b of j.caixa.querySelectorAll(".aq-gr-salva")) b.pintar(); };
+  /** Devolve se `l` ficou salva. Um segundo toque enquanto grava não faz nada. */
+  async function salvar(l) {
+    const novas = porSalvar(l).filter((i) => !salvando.has(i)); if (!novas.length) return !l.some((i) => salvando.has(i));
+    for (const i of novas) salvando.add(i); pintarSalvar(); let n = 0;
+    try { n = await salvarIdeias(E, novas, { pronta: (i) => i.fotos.chega || "", foto: (i) => tirarFoto(i) }); } catch (e) { avisar("erro", novas.length > 1 ? "Os modelos não foram salvos" : "O modelo não foi salvo", e.message, { rotulo: "Tentar de novo", aoClicar: () => salvar(l) }); } finally { for (const i of novas) salvando.delete(i); salvoEm = Date.now(); pintarSalvar(); }
+    if (n < 0) { abrirGuardar(E, { agora: l, antes: todas().filter((i) => !l.includes(i)).reverse(), foto: (i) => tirarFoto(i), aoGuardar: salvou }); return false; }
+    if (n) salvou(n); return n > 0;
+  }
+  /** A confirmação, com o que dá para fazer agora: fica à vista até a pessoa seguir. */
+  function salvou(n) { S.salvou = n; pintarSalvar(); if (j) mostrarSalvou(); else avisar("sucesso", n === 1 ? "Modelo salvo" : `${n} modelos salvos`, "Estão em Modelos salvos, neste projeto.", { rotulo: "Ver salvos", aoClicar: verSalvos }); }
+  function mostrarSalvou() {
+    if (faixa) faixa.remove(); faixa = null; if (!S.salvou || !["ideias", "uma"].includes(vista)) return; const n = S.salvou;
+    faixa = el("div", { class: "aq-gr-salvou", role: "status" }, icone("bi-check-circle-fill"), el("strong", { text: n === 1 ? "Modelo salvo" : `${n} modelos salvos` }), botao({ icone: "bi-bookmark-check", texto: "Ver salvos", aoClicar: verSalvos }), botao({ icone: "bi-send", texto: "Mandar para o cliente", classe: "aq-botao--ok", aoClicar: mandar }), botao({ icone: "bi-x-lg", titulo: "Fechar este aviso", classe: "aq-botao--icone", aoClicar: () => { S.salvou = 0; mostrarSalvou(); } })); j.pe.before(faixa);
+  }
+  function verSalvos() { if (j) j.fechar(); abrirOpcoes(E); }
+  /** Salva o que faltar da rodada e abre a folha de mandar com ela marcada. */
+  async function mandar(ev) {
+    const l = rodada().ideias, b = ev && ev.currentTarget; if (b) b.disabled = true; const ok = await salvar(l); if (b && b.isConnected) b.disabled = false;
+    if (ok || !porSalvar(l).length) abrirMandar(E, { oque: "modelos", ids: l.filter((i) => estaSalva(E, i)).map((i) => i.salva) });
+  }
+  /** Antes de pensar em outras: as que estão na tela ainda não foram salvas. Uma vez por rodada. Devolve se é para seguir. */
+  function salvarAntes() {
+    const r = S && S.rodadas[S.vendo], l = r ? porSalvar(r.ideias) : []; if (!l.length || r.perguntei) return Promise.resolve(true); r.perguntei = true;
+    return new Promise((segue) => {
+      let sim = false; const n = l.length, w = janelaPorCima(E, { titulo: n === 1 ? "Salvar o modelo antes?" : `Salvar os ${n} modelos antes?`, sub: n === 1 ? "Este ainda não foi salvo. Salvando, ele fica guardado no projeto." : "Estes ainda não foram salvos. Salvando, eles ficam guardados no projeto.", classe: "aq-janela--antes", aoFechar: () => segue(sim) });
+      w.corpo.append(el("div", { class: "aq-gr-antes" }, l.map((i) => el("figure", {}, i.fotos.chega ? el("img", { src: i.fotos.chega, alt: "" }) : plantaSvg(i.doc, E.catalogo, { cotas: false, nomes: false }), el("figcaption", { text: i.nome })))));
+      w.pe.append(botao({ texto: "Gerar sem salvar", aoClicar: () => { sim = true; w.fechar(); } }), botao({ icone: "bi-bookmark-plus", texto: n === 1 ? "Salvar e gerar outros" : `Salvar os ${n} e gerar outros`, classe: "aq-botao--ok", aoClicar: async (e) => { const b = e.currentTarget; b.disabled = true; b.querySelector("span").textContent = "Salvando…"; if (await salvar(l)) { sim = true; w.fechar(); } else { b.disabled = false; b.querySelector("span").textContent = "Tentar de novo"; } } }));
+    });
+  }
 
   /* ================================================== usar */
   async function usar(i, b) {
@@ -250,7 +292,7 @@ export function criarIdeias(E, { montarPedido, aoMudar = () => {} }) {
 
   /* ================================================== o que fica de lição (nunca segura a tela) */
   const novo = (i, tipo) => { const k = `${i.n}|${tipo}`; if (S.ensinei.has(k)) return false; S.ensinei.add(k); return true; };
-  function licaoDe(i, tipo, objetos, { tema = "", ocupacao = 0, motivos = [] } = {}) { const l = { tipo, area: Math.round(E.sala().area * 10) / 10, areas: {}, itens: {}, apoio: [], ocupacao: Math.round(ocupacao), tema, conceito: String(i.conceito || ""), linha: i.linha || "", formato: i.formato || "", principal: i.principal || "", motivos }; for (const o of objetos) { if (o.tipo === "area") l.areas[o.area] = Math.round(((l.areas[o.area] || 0) + o.w * o.d) * 10) / 10; else if (o.tipo === "item") l.itens[String(o.ref)] = (l.itens[String(o.ref)] || 0) + 1; else if (o.tipo === "apoio") l.apoio.push(o.apoio); } return l; }
+  function licaoDe(i, tipo, objetos, { tema = "", ocupacao = 0, motivos = [] } = {}) { const l = { tipo, area: Math.round(E.sala().area * 10) / 10, areas: {}, itens: {}, apoio: [], ocupacao: Math.round(ocupacao), tema, conceito: String(i.conceito || ""), linha: i.linha || "", formato: i.formato || "", principal: i.principal || "", motivos }; for (const o of objetos) { if (o.tipo === "area") l.areas[o.area] = Math.round(((l.areas[o.area] || 0) + o.w * o.d) * 10) / 10; else if (o.tipo === "item") l.itens[String(o.ref)] = (l.itens[String(o.ref)] || 0) + 1; else if (o.tipo === "apoio") l.apoio.push(o.apoio); } const parques = objetos.filter((o) => o.area === "parque" && (o.blocos || []).length > 2).slice(0, 2); if (parques.length && tipo !== "recusada") l.parques = parques.map((o) => ({ nx: o.nx, nz: o.nz, blocos: o.blocos })); return l; }
   /** O que ficou marcado como bom, uma vez só por parte: só o que foi marcado, para não aprender o que ninguém disse. */
   function ensinarGostos() { ensinar(marcadas().map((i) => { const p = comMarca(i).filter((x) => novo(i, "gostei-" + x.k)); if (!p.length) return null; const o = p.flatMap((x) => (x.k === "arrumacao" ? [] : x.objetos)), tema = p.some((x) => x.k === "cores") ? i.tema : ""; return o.length || tema ? licaoDe(i, "mesclada", o, { tema }) : null; }).filter(Boolean)); }
   const ensinar = (l) => { if (l.length) Promise.resolve(E.ensinar(l)).catch((e) => console.warn("a lição não foi guardada", e)); };

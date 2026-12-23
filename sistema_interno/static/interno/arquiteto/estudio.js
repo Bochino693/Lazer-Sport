@@ -31,10 +31,10 @@ export function criarEstudio(palco) {
     }
     renderer.clippingPlanes = cortar ? [new T.Plane(new T.Vector3(1, 0, 0), -cortar.x0), new T.Plane(new T.Vector3(-1, 0, 0), cortar.x1), new T.Plane(new T.Vector3(0, 0, 1), -cortar.z0), new T.Plane(new T.Vector3(0, 0, -1), cortar.z1)] : [];
     const k = palco.folego && palco.folego.leve ? Math.min(1, 1400 / Math.max(w, h)) : 1, lw = Math.round(w * k), lh = Math.round(h * k); /* no celular a foto sai menor e é ampliada: a de tamanho cheio não cabe na memória dele */
-    renderer.setPixelRatio(1); renderer.setSize(lw, lh, false); renderer.shadowMap.needsUpdate = true; luz.tamanho(lw, lh, 1); luz.desenhar(cam, 2);
+    renderer.setPixelRatio(1); renderer.setSize(lw, lh, false); renderer.shadowMap.needsUpdate = true; luz.tamanho(lw, lh, 1); luz.desenhar(cam, 2); const perdeu = renderer.getContext().isContextLost();
     const tela = document.createElement("canvas"); tela.width = w; tela.height = h; tela.getContext("2d").drawImage(renderer.domElement, 0, 0, w, h); const vp = new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), em = (p) => { v.set(p[0], p[1], p[2]).applyMatrix4(vp); return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]; };
     // tudo de volta como estava
-    renderer.clippingPlanes = [];    cena.remove(chao); cena.background.copy(antes.fundo); grupos.forEach((g, i) => { if (!antes.pai[i]) mundo.remove(g); }); for (const [x, s] of [...antes.mundo, ...antes.soltos]) x.visible = s; if (luz) { luz.semVinheta = V.vinheta; U.branco.value = V.branco; U.contraste.value = V.contraste; U.vivo.value = V.vivo; luz.bloom.strength = V.brilho; } renderer.setPixelRatio(antes.pr); palco.tamanho(); renderer.shadowMap.needsUpdate = true;
+    renderer.clippingPlanes = [];    cena.remove(chao); cena.background.copy(antes.fundo); grupos.forEach((g, i) => { if (!antes.pai[i]) mundo.remove(g); }); for (const [x, s] of [...antes.mundo, ...antes.soltos]) x.visible = s; if (luz) { luz.semVinheta = V.vinheta; U.branco.value = V.branco; U.contraste.value = V.contraste; U.vivo.value = V.vivo; luz.bloom.strength = V.brilho; } renderer.setPixelRatio(antes.pr); palco.tamanho(); renderer.shadowMap.needsUpdate = true; if (perdeu) throw Object.assign(new Error("O 3D caiu no meio da foto. Tente de novo."), { caiu: true });
     return { tela, em, porMetro, caixa: c, w, h };
   }
   return { fotografar, caixaDe };

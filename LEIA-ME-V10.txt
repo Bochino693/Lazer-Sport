@@ -17428,3 +17428,216 @@ O MAPINHA DO PASSEIO no celular encostava no "Andar por dentro": agora sobra um
 
 Teste: "costas" em tests_js/celular.mjs (tests_celular_3d.py) monta cada máquina
   e olha por trás; com a chapa preta de volta ele acusa 30 máquinas.
+
+204) PROJETO 3D: SALVAR OS 3 MODELOS, MANDAR PARA O CLIENTE E GERAR O ORÇAMENTO
+======================================================================
+Pedidos do dono: "coloque a opção de salvar os 3 modelos gerados"; "ponha opção
+de mandar para o cliente, até no caso o deck de 3 projetos, para ele poder
+visualizar como 3d no link público [...] mandar por wpp também e podemos gerar
+um orçamento em cima de um projeto desse".
+Muda a seção 201 no que está dito aqui: as opções guardadas passam a se chamar
+MODELOS SALVOS na tela da equipe.
+
+SALVAR. Assim que as ideias aparecem, "Salvar os 3 modelos" fica à vista embaixo,
+  sem rolar; em cada uma, "Salvar este". Um toque salva, sem pedir nome nem
+  cliente. A confirmação oferece "Ver salvos" e "Mandar para o cliente". Salvo, o
+  botão diz "Salvos" e leva até eles.
+  - NÃO DUPLICA: a mesma planta com o mesmo nome devolve o modelo que já estava
+    (_ja_salvas, em views_arquiteto_opcoes.py). Os códigos sorteados das peças não
+    contam, então gerar a mesma sala outra vez também não repete.
+  - Gerar outras com as da tela por salvar: a janela pergunta antes, uma vez por
+    rodada. Na tela "Nenhuma ficou boa" há só o lembrete com o botão.
+  - Cabem 12 por projeto (eram 6). Não couberam todos: abre a escolha.
+ACHAR DEPOIS. "Salvos 3" na barra do projeto; a faixa com as fotos no cartão do
+  projeto, na lista; o filtro "Com modelos salvos"; o fim do painel Gerar; e
+  Apresentar > Modelos salvos. O endereço /arquiteto/<id>/?salvos=1 abre direto.
+
+MANDAR PARA O CLIENTE (arquiteto/mandar.js). Na barra do projeto, embaixo das
+  ideias, nos modelos salvos e em Apresentar > Passeio e link. A folha guarda o que
+  mudou, tira as fotos que faltam, liga o link e mostra: abrir como o cliente vê,
+  copiar, PDF e WhatsApp. Se nada mudou, abre pronta.
+  - Vão até 6 modelos, os que a pessoa marcar. O que ficou de fora fecha na hora
+    para o cliente. O endereço continua o mesmo.
+  - WHATSAPP: abre wa.me com o número do cadastro do cliente (seção 202) e a
+    mensagem pronta, que dá para mudar. Sem telefone, digita ou escolhe o contato
+    lá. QUEM ENVIA É A PESSOA. O número digitado e o texto não são guardados.
+
+GERAR O ORÇAMENTO (arquiteto/orcar.js). Na barra e em cada modelo salvo. Mostra o
+  que entra, a pessoa desmarca o que não quer e o rascunho nasce em Orçamentos:
+  o cliente do projeto; as máquinas com o preço do cadastro; cada estrutura sob
+  medida com nome, medida e o que tem dentro (a lista inteira vai nas
+  observações, com o nome do modelo).
+  - PREÇO NÃO SE INVENTA. Sob medida, ou máquina sem preço no cadastro, entra com
+    o valor vazio, em amarelo. Enquanto faltar valor o orçamento não é enviado nem
+    aprovado. Valor zero de propósito: salvar com 0,00 vale como conferido.
+  - O PRAZO também não: o rascunho nasce sem prazo próprio. O "30 dias úteis" que
+    a proposta mostra é a regra da casa (seção 112), igual a qualquer orçamento.
+  - Já existe um deste projeto (ou deste modelo)? Mostra e oferece abrir. "Fazer
+    outro" cria mais um. Refazer uma versão leva a ligação junto.
+  - O orçamento diz de onde saiu e abre o projeto. A proposta do cliente ganha
+    "Veja o seu espaço em 3D" só enquanto o link daquele projeto ou modelo estiver
+    ligado, e a mensagem do envio leva o mesmo endereço.
+  - O nome interno do projeto não vai para a proposta; o do modelo vai.
+
+NO BANCO. OrcamentoDoProjeto (models_arquiteto_orcamento.py), migração 0101, só
+  esquema. Apagar o projeto não apaga o orçamento.
+ARQUIVOS. arquiteto/orcar.py (as linhas, sem banco), orcamento_do_projeto.py (o
+  resto), views_arquiteto_orcamento.py (a ação do editor).
+
+CONFERIDO no navegador em 390 e 1366 px, no tema escuro e no claro, com salas e
+  cliente inventados: os links abrem o 3D sem login, com a decoração do editor. O
+  WhatsApp foi conferido até o endereço; não foi aberto. Não foi testado em
+  celular de verdade.
+  Testes: tests_arquiteto_mandar.py, tests_js/mandar.mjs, tests_arquiteto_orcamento.py
+  e tests_arquiteto_opcoes.py.
+
+205) PROJETO 3D: SALVAR À VISTA, AVISO ANTES DE SAIR E O HISTÓRICO
+======================================================================
+Pedido do dono: avisar para nada ficar sem salvar, e poder voltar à forma
+primária do projeto.
+
+NA BARRA (computador e celular): o botão Salvar com o estado escrito embaixo.
+  "Alterações não salvas" (laranja), "Salvando…", "Salvo às 14:32"; de outro dia,
+  "Salvo em 20/12". Também: "Sem internet: não salvo", "Não salvou" e "Mudou em
+  outro lugar". Ctrl+S salva. Salvar pela mão mostra "Projeto salvo" e deixa uma
+  versão no Histórico; o automático (2,2 s depois de parar de mexer) continua e
+  não avisa nem cria versão.
+
+PARA SAIR com algo por salvar (o voltar, o menu, qualquer link da tela): a janela
+  "Salvar antes de sair?" com Salvar e sair, Sair sem salvar e Continuar aqui.
+  Enquanto ela está aberta nada se salva sozinho. Fechar a aba ou recarregar: quem
+  pergunta é o navegador, com o texto dele.
+SEM INTERNET a planta fica copiada no aparelho (IndexedDB) até o servidor
+  confirmar, e a tela tenta de novo sozinha. Quem sai assim mesmo encontra, ao
+  abrir o projeto de novo NAQUELE aparelho, "Recuperar o que não foi salvo?". A
+  cópia vale 45 dias. Quem deixa para depois acha no Histórico.
+DUAS JANELAS NO MESMO PROJETO: nada passa por cima de nada. A pessoa escolhe entre
+  abrir a mais nova e ficar com a dela; a outra vai para o Histórico.
+  A gravação que chegou sem a resposta voltar não vira conflito: a tela pergunta
+  ao servidor se o que está lá é o que ela mandou.
+
+O HISTÓRICO (o relógio ao lado do Salvar): a forma original, como estava quando
+  abriu hoje e as versões salvas, com a planta pequena, a hora, quem salvou, m²,
+  brinquedos e máquinas. Voltar mostra o antes e o depois, guarda o que está na
+  tela e pode ser desfeito.
+  FORMA ORIGINAL é a primeira planta com objetos. No projeto que já existia, é
+  como ele estava antes da primeira gravação depois desta mudança, e a tela diz
+  isso: o que veio antes não tem como recuperar.
+  Cabem 30 por projeto: as mais velhas saem primeiro; a original e a do começo do
+  dia, nunca. A mesma planta não entra duas vezes.
+  Volta a PLANTA (sala, brinquedos, cores, adesivos). Nome, cliente, fotos e
+  revisões aprovadas não mudam. A imagem apagada do projeto não volta à parede.
+MODELO SALVO aberto para editar (?opcao=): igual, com Histórico só dele. Tirar o
+  modelo tira o Histórico dele.
+
+ONDE FICA. Tabela VersaoDoProjeto (migração 0102, só a tabela). Servidor:
+  arquiteto/versoes.py (as regras) e views_arquiteto_versoes.py (as ações; a rota
+  arquiteto_projeto usa EditorComHistoricoView). Tela: guarda.js (a conta, sem
+  tela), copia-local.js, salvar.js, historico.js e salvar.css.
+  Quem precisa do projeto salvo chama E.guardar() (true se ficou); quem leva a
+  pessoa para outra tela chama E.sair(url), que pergunta se faltar salvar.
+  Se o Histórico falhar, o projeto é salvo do mesmo jeito.
+
+Testes: sistema_interno/tests_arquiteto_versoes.py e tests_js/salvar.mjs.
+  Conferido em 1366 e 390 px com projetos inventados; não em celular de verdade.
+
+206) O GERADOR LÊ O PEDIDO DO CLIENTE, MONTA EM CIMA DO ESBOÇO E DESENHA PARQUES
+======================================================================
+Pedidos do dono: "nos parques de trampolim [...] está bem fraco, preciso realmente
+de uma IA para atender os parâmetros"; "no moderno ele nem seguiu a categoria"; "o
+cliente mandou um esboço, onde eu gostaria de entendimento"; "imbuta uma que sempre
+vai se regenerando"; "cada nicho deve ser aperfeiçoado para seu estilo".
+
+1. COLAR A MENSAGEM (no gerador, em "O cliente mandou alguma coisa?"). Cola o e-mail
+  ou a conversa e o app separa: o que o cliente quer, a área, o pé-direito, a cidade e o
+  que ele perguntou. A pessoa confere e "Usar este pedido" preenche o gerador.
+  Cada ideia diz o que entrou do pedido e o que ficou de fora.
+  RESPOSTA: com o projeto montado, o botão "Resposta" escreve o texto para o
+  cliente, com a altura da peça mais alta e a sobra até o teto tiradas do desenho.
+  Preço, frete, prazo e garantia saem como campo a preencher: o app não inventa.
+  Leitura sem internet em pedido.js; com a chave do Claude, também pelo servidor
+  (acao_ler_pedido). Nome, telefone, e-mail e link saem do texto antes (sem_contato).
+
+2. PLANTA EM QUADRADOS (no mesmo lugar do gerador). A foto do desenho em
+  quadrados coloridos vira uma planta de módulos de 2 m: o app acha a malha, separa
+  as cores e pergunta o que é cada uma. Dá para pintar por cima. As 3 ideias saem
+  com o MESMO desenho no chão; muda o visual. O que o cliente não disse fica como
+  "eu escolho" e varia. A sala começa do tamanho da planta.
+  Código: esboco.js (a conta), esboco-foto.js, painel-esboco.js.
+
+3. PARQUE DE TRAMPOLINS. parque-planta.js monta a planta garantindo o que foi
+  pedido, com as camas em grade, o corredor chegando a tudo e a espuma no fim das
+  corridas. Dois jeitos: o da fábrica e as FAIXAS CONTÍNUAS (almofada comprida e
+  cor do tema), com painel estofado em volta. Tema novo: LUZ NEGRA.
+  Peças novas: paredão, ponte de espuma, escorregador na espuma, trapézio, painel
+  macio, capa de poste.
+  A foto de tema escuro sai com fundo escuro (FUNDO_DA_NOITE, arquiteto.js).
+
+4. A IA QUE DESENHA (desenhista.js e arquiteto/ia_parque.py). Com a chave do Claude
+  no servidor, ela desenha a planta do parque módulo a módulo. O app confere
+  (entrada, corredor, peça na beira, o que foi pedido) e, com defeito, devolve a
+  lista para ela consertar, uma vez. A planta dela disputa com as da casa e entra se
+  a nota ficar perto. Sem a chave, tudo funciona com as da casa.
+  APRENDE com o que a equipe aprova, usa e recusa.
+  DEFEITO QUE ESTAVA NO AR, consertado: o peso do tamanho não somava (a conta tinha
+  ido parar num comentário), então qualquer decisão antiga valia o máximo.
+
+5. A CATEGORIA PEDIDA VALE NAS TRÊS LINHAS. Moderno, Padrão da casa e Temático
+  mudam o jeito, nunca o que foi pedido. Cada nicho tem as regras dele em nichos.js.
+
+Testes: tests_arquiteto_parque.py (servidor, com a IA de mentira) e as partes
+  pedido, esboco, desenhista e nichos de tests_js/arquiteto.mjs. Sempre com salas e
+  pedidos inventados. A IA de verdade não foi chamada nos testes.
+
+207) NO PARQUE DE TRAMPOLINS, TODA CESTA É O SWISH ARENA
+======================================================================
+Pedido do dono: "sempre Swish aqui, com a tela [...] a cesta fica dentro da cesta
+desenhada na tela, veja o jogo". E as máquinas de basquete são individuais: o
+Basquete Home, o Duplo, o Kids, o Street e o Quadrinhos continuam como nas fotos.
+
+COMO É. Em cima da parede inclinada vai o telão 16:9 com uma partida de verdade, o
+  letreiro aceso e o aro de ferro. O aro fica no ponto em que o jogo desenha o dele:
+  no meio da tela, a 83,9 % da altura (de cima para baixo). O teste refaz essa conta
+  a partir da câmera da cena "swish" de basquete.js; se o jogo mudar, ele acusa.
+  A tela é a maior que cabe no módulo e no teto, até 1,78 m de largura. Com teto
+  baixo, a parede inclinada desce; sem altura para o letreiro, ele não entra.
+  Cada telão mostra um momento diferente da partida. Quem pediu menos movimento no
+  aparelho, a foto e o PDF usam a imagem parada.
+NA EXECUÇÃO: "Cesta com o telão do Swish Arena" na lista e uma etapa própria de
+  montagem (colunas, ponto de energia com DR, acerto do aro com o jogo ligado).
+
+ONDE FICA. telao-swish.js (a tela e o letreiro), CESTA_NA_TELA e medidasDoTelao em
+  parque.js, "cesta_parque" em desenhos-parque.js, o movimento "tela" em vida.js.
+  As imagens (maquinas/swish-arena/) são filmadas do jogo do site por
+  ferramentas/tela_do_swish/filmar.js.
+Testes: tests_telas_das_cestas.py e tests_js/telas.mjs.
+
+208) A DECORAÇÃO DA PAREDE NÃO CAI MAIS, E O 3D RODA SEMPRE IGUAL
+======================================================================
+Pedido do dono: "tem vezes que a decoração da parede cai, isso não deve acontecer,
+o 3D deve rodar sempre igual".
+
+A CAUSA. Quando o vídeo do aparelho cai, o navegador apaga também o que já estava
+  pintado (papel de parede, piso, adesivo, letreiro). O 3D voltava mostrando as
+  telas vazias: parede preta e adesivo sumido, sem aviso, e a foto do PDF saía
+  preta. E o que mais empurrava o aparelho para a queda era nosso: cada arrasto
+  deixava um piso na memória de vídeo (um celular ia de 33 a 446 MB em 24 arrastos).
+
+O QUE MUDOU.
+1. DEPOIS DA QUEDA, TUDO É PINTADO DE NOVO (editor, página do cliente e fábrica).
+  O 3D volta uma classe mais leve: pode perder sombra e nitidez, nunca um enfeite.
+  A foto e a folha esperam a volta e nunca saem pretas.
+2. A MEMÓRIA NÃO CRESCE MAIS. Só fica na placa o que está na cena.
+3. A IMAGEM INSISTE. Se a internet pisca, a foto da parede, o adesivo de imagem, a
+  arte da máquina e a letra são pedidos de novo e entram sozinhos.
+4. MAIS UM CANTO, MENOS UM CANTO. Cada parede leva o papel, a cor e os adesivos
+  dela; antes os adesivos apareciam em dobro. Centrar a sala leva os do piso.
+
+PARA QUEM MEXER. pinturas.js explica as regras no começo do arquivo.
+  - Textura nova passa por registrar(); trocar a imagem dela, por trocarImagem().
+  - Módulo que guarda pinturas numa lista exporta uma função que a esvazia, chamada
+    em cena.renascer (cena.js), como esquecerMurais e esquecerTelao.
+  - Tela nova com 3D próprio trata palco.ouvir.voltou, como em arquiteto.js.
+
+Testes: tests_decoracao_3d.py e tests_js/decoracao.mjs. A queda foi forçada no
+  navegador, a 390 e 1366 px, com salas inventadas; não em celular de verdade.

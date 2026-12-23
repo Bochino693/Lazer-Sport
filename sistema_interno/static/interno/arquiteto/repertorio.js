@@ -21,7 +21,7 @@ export const TEMAS_DA_LINHA = {
 const FAMILIAS_DO_TEMA = {
   selva: ["selva", "bichos"], natural: ["bichos", "natureza"], menta: ["natureza", "bichos"], mar: ["mar"], praia: ["mar", "natureza"], vulcao: ["selva", "natureza"], espaco: ["espaco", "robos"], galaxia: ["espaco", "robos"], uva: ["natureza", "monstros"],
   cidade: ["cidade"], minicidade: ["cidade", "natureza"], turbo: ["cidade", "robos"], circo: ["circo"], doces: ["doces", "natureza"], macaron: ["doces", "natureza"], branco: ["doces", "natureza"], colorido: ["bichos", "natureza"], pop: ["formas", "monstros"],
-  neon: ["formas", "esportes"], preto: ["formas", "esportes"], moderno: ["formas", "esportes"], faisca: ["robos", "formas"], laboratorio: ["robos", "monstros"],
+  neon: ["formas", "esportes"], luznegra: ["formas", "esportes"], preto: ["formas", "esportes"], moderno: ["formas", "esportes"], faisca: ["robos", "formas"], laboratorio: ["robos", "monstros"],
 };
 /** O formato cuja história não é a da cor dele. */
 const FAMILIAS_DO_FORMATO = { oficina_dos_robos: ["robos"], dia_de_final: ["esportes", "formas"], estadio: ["esportes", "formas"], quadra: ["esportes", "formas"], jogo_e_circuito: ["esportes", "formas"], campo_e_mar: ["esportes", "formas"], cidade: ["cidade"], rua_de_lojinhas: ["cidade"], cidade_do_faz_de_conta: ["cidade"], fliperama_na_lua: ["espaco"], reino_do_castelo: ["natureza", "bichos"], castelo_da_rainha: ["natureza", "doces"], clareira_dos_ursos: ["bichos", "natureza"], porto_do_tesouro: ["mar"] };

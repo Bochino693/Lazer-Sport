@@ -8,6 +8,8 @@
      sobe    { m, seg, fase }               pulsa   { k, seg, fase }
      pisca   { seg, fase, min }             corre   { u, v }  (voltas por segundo)
      chuva   { modo, n, seg, cores, r, … }  as bolinhas vivas (ver `ondeCai`)
+     tela    {}        a tela que passa um filme: a imagem é uma tira de quadros
+             (`filmar`), e cada tela da sala começa num ponto diferente dele
 
    A posição de cada coisa é uma conta do tempo, sem memória: o mesmo instante
    dá sempre a mesma imagem. A foto, a folha e o pacote do Blender saem no
@@ -41,6 +43,33 @@ function semear(T, g) {
   cores.forEach((c, k) => { const q = Math.floor(n / cores.length) + (k < n % cores.length ? 1 : 0); if (!q) return; const m = new T.InstancedMesh(bola, new T.MeshStandardMaterial({ color: c, roughness: 0.3 }), q); m.frustumCulled = false; m.castShadow = false; m.userData = { semToque: true, bolinhas: k, de: cores.length }; g.add(m); });
 }
 
+/* ------------------------------------------------ a tela que passa um filme */
+const filmes = new WeakMap(), LUGARES = 13;
+/**
+ * Põe um filme num material. `parada` é o material com a imagem de `f.parada` = [colunas, linhas] momentos bonitos: é ela que fica na
+ * foto, na folha, no .glb, para quem pediu menos movimento e enquanto o filme não chega. `f.roda()` devolve o material da tira de
+ * `f.tira` = [colunas, linhas], ou null enquanto ela carrega (a primeira chamada pede o arquivo); `f.roteiro` diz a ordem dos quadros
+ * e `f.fps`, quantos por segundo. Quem anda é só o recorte (o uv) de cada tela: a sala inteira usa um material e uma imagem.
+ */
+export function filmar(parada, f) { filmes.set(parada, { ...f, material: parada }); return parada; }
+/** Que imagem da tira passa no instante `t`, para quem começou no ponto `fase` (0 a 1) do filme. */
+export const quadroDoFilme = (f, t, fase = 0) => f.roteiro[Math.floor(frac((t * f.fps) / f.roteiro.length + fase + 1e-7) * f.roteiro.length)];
+/** O ponto do filme em que a tela `k` do objeto `id` começa: sempre o mesmo para o mesmo objeto, e outro em cada tela dele. */
+const lugarDe = (id) => { let h = 2166136261; for (const c of String(id ?? "")) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822519); return ((h ^ (h >>> 13)) >>> 0) % LUGARES; };
+const comecaEm = (id, k = 0) => { const lugar = (lugarDe(id) + k * 4) % LUGARES; return { lugar, fase: lugar / LUGARES }; };
+/** Mostra na malha a imagem `i` de uma tira de `c` colunas por `l` linhas. O recorte sai do que já está lá: serve para a forma refeita ou copiada. */
+function recortar(g, i, c, l) {
+  const uv = g.attributes.uv; let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (let k = 0; k < uv.count; k++) { const x = uv.getX(k), y = uv.getY(k); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const beira = 0.004, w = (1 - 2 * beira) / c, a = (1 - 2 * beira) / l, dx = ((i % c) + beira) / c, dy = 1 - (Math.floor(i / c) + 1 - beira) / l; for (let k = 0; k < uv.count; k++) uv.setXY(k, dx + ((uv.getX(k) - x0) / (x1 - x0 || 1)) * w, dy + ((uv.getY(k) - y0) / (y1 - y0 || 1)) * a); uv.needsUpdate = true;
+}
+const passando = new WeakMap(); // forma -> a imagem que está nela, para não refazer o recorte à toa
+function projetar(g, t, anda) {
+  const fase = g.userData.vida.fase || 0; g.traverse((m) => {
+    const f = m.isMesh && filmes.get(m.material.userData.fonte || m.material); if (!f) return; const r = anda ? f.roda() : null; if (r && !filmes.has(r)) filmes.set(r, f);
+    const [c, l] = r ? f.tira : f.parada, i = r ? quadroDoFilme(f, t, fase) : Math.floor(fase * c * l) % (c * l), k = `${c}x${l}:${i}`; m.material = r || f.material; if (passando.get(m.geometry) !== k) { recortar(m.geometry, i, c, l); passando.set(m.geometry, k); }
+  });
+}
+
 /* ------------------------------------------------ a pose de um grupo num instante */
 function criarPose(T) {
   const eixo = new T.Vector3(), q = new T.Quaternion(), M = new T.Matrix4(), s = [0, 0, 0, 1], trilhas = new WeakMap();
@@ -48,21 +77,23 @@ function criarPose(T) {
     const unico = (mat) => { if (mat.userData.vivo === m.uuid) return mat; const ud = mat.userData; mat.userData = {}; const n = mat.clone(); mat.userData = ud; n.userData = { ...ud, fonte: ud.fonte || mat, vivo: m.uuid, luz: n.emissiveIntensity, tom: n.color ? n.color.clone() : null }; if (v.t === "corre") for (const k of ["map", "emissiveMap"]) if (n[k]) { n[k] = n[k].clone(); n[k].wrapS = n[k].wrapT = T.RepeatWrapping; n[k].needsUpdate = true; } return n; };
     m.material = Array.isArray(m.material) ? m.material.map(unico) : unico(m.material); return Array.isArray(m.material) ? m.material : [m.material];
   };
-  return function pose(g, t) {
+  /** `parado`: a pose da foto (a tela mostra a imagem parada, e não o filme). */
+  return function pose(g, t, parado = false) {
     const v = g.userData.vida, b = v.base;
     if (v.t === "gira" || v.t === "balanca") { eixo.set(...(EIXOS[v.eixo] || EIXOS.y)); q.setFromAxisAngle(eixo, v.t === "gira" ? ((v.rpm || 4) / 60) * PI2 * t : ((v.graus || 4) * Math.PI) / 180 * onda(t, v)); g.quaternion.fromArray(b.q).multiply(q); }
     else if (v.t === "sobe") g.position.set(b.p[0], b.p[1] + (v.m || 0.05) * onda(t, v), b.p[2]);
     else if (v.t === "pulsa") { const k = 1 + (v.k || 0.05) * (0.5 + 0.5 * onda(t, v)); g.scale.set(b.s[0] * k, b.s[1] * k, b.s[2] * k); }
     else if (v.t === "pisca") { const f = (v.min ?? 0.25) + (1 - (v.min ?? 0.25)) * (0.5 + 0.5 * onda(t, v)); g.traverse((m) => { if (m.isMesh) for (const x of material(m, v)) { if (x.emissive && x.userData.luz > 0) x.emissiveIntensity = x.userData.luz * f; else if (x.isMeshBasicMaterial) x.color.copy(x.userData.tom).multiplyScalar(f); } }); }
     else if (v.t === "corre") g.traverse((m) => { if (m.isMesh) for (const x of material(m, v)) for (const k of ["map", "emissiveMap"]) if (x[k]) x[k].offset.set(frac(t * (v.u || 0)), frac(t * (v.v || 0))); });
+    else if (v.t === "tela") projetar(g, t, !parado);
     else if (v.t === "chuva") { let L = trilhas.get(v); if (L === undefined) { L = trilha(v); trilhas.set(v, L); } const r = v.r || 0.045; for (const m of g.children) { if (m.userData.bolinhas === undefined) continue; for (let i = 0; i < m.count; i++) { ondeCai(v, i * m.userData.de + m.userData.bolinhas, t, s, L); const k = Math.max(0.001, r * s[3]); m.setMatrixAt(i, M.makeScale(k, k, k).setPosition(s[0], s[1], s[2])); } m.instanceMatrix.needsUpdate = true; } }
   };
 }
 
 /** Prepara o que se mexe dentro de `raiz` (um objeto recém-desenhado): guarda a pose de partida, semeia as bolinhas e congela no instante da foto. */
 export function plantar(T, raiz) {
-  const pose = criarPose(T); raiz.traverse((g) => { const v = g.userData.vida; if (!v || v.base) return; g.userData.vida = { ...v, base: { p: g.position.toArray(), q: g.quaternion.toArray(), s: g.scale.toArray() } }; });
-  const l = []; raiz.traverse((g) => { if (g.userData.vida) l.push(g); }); for (const g of l) { if (g.userData.vida.t === "chuva" && !g.children.some((m) => m.userData.bolinhas !== undefined)) semear(T, g); pose(g, INSTANTE); } return l.length;
+  const pose = criarPose(T); let telas = 0; raiz.traverse((g) => { const v = g.userData.vida; if (!v || v.base) return; g.userData.vida = { ...v, ...(v.t === "tela" ? comecaEm(raiz.userData.id, telas++) : {}), base: { p: g.position.toArray(), q: g.quaternion.toArray(), s: g.scale.toArray() } }; });
+  const l = []; raiz.traverse((g) => { if (g.userData.vida) l.push(g); }); for (const g of l) { if (g.userData.vida.t === "chuva" && !g.children.some((m) => m.userData.bolinhas !== undefined)) semear(T, g); pose(g, INSTANTE, true); } return l.length;
 }
 
 /** Quem faz o palco se mexer: { ligada, passo(dt) -> se mexeu, ligar(sim), tem() }. */
@@ -70,7 +101,15 @@ export function criarVida(T, mundo, { ritmo = 30 } = {}) {
   const pose = criarPose(T), guarda = new Map(); let t = INSTANTE, conta = 0, resto = 0, lentos = 0, peso = 0; const calmo = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const V = { ligada: !calmo, cansou: false, get instante() { return t; }, tem() { recolher(); for (const e of guarda.values()) if (e.l.length) return true; return false; }, ligar(sim) { V.ligada = !!sim; V.cansou = false; lentos = peso = 0; }, passo, ir(x) { t = x; recolher(); for (const [g, e] of guarda) if (g.visible) for (const q of e.l) pose(q, t); } };
   /** A lista do que se mexe, por objeto: refeita quando o objeto é redesenhado ou o .glb dele chega. */
-  function recolher() { for (const g of guarda.keys()) if (g.parent !== mundo) guarda.delete(g); for (const g of mundo.children) { const e = guarda.get(g), a = g.children[0]; if (e && e.a === a && e.n === g.children.length) continue; const l = []; g.traverse((q) => { if (q.userData.vida && q.userData.vida.base) l.push(q); }); guarda.set(g, { a, n: g.children.length, l }); } }
+  function recolher() { for (const g of guarda.keys()) if (g.parent !== mundo) guarda.delete(g); for (const g of mundo.children) { const e = guarda.get(g), a = g.children[0]; if (e && e.a === a && e.n === g.children.length) continue; const l = []; g.traverse((q) => { if (q.userData.vida && q.userData.vida.base) l.push(q); }); guarda.set(g, { a, n: g.children.length, l }); } espalhar(); }
+  /**
+   * Duas telas da sala nunca estão no mesmo ponto do filme (até treze delas): quem caiu no ponto que outra já pegou vai para o próximo
+   * livre. A ordem é a do nome do objeto, e não a de chegada: a mesma sala, no mesmo instante, dá sempre a mesma imagem.
+   */
+  function espalhar() {
+    const telas = [...guarda].flatMap(([g, e]) => e.l.filter((q) => q.userData.vida.t === "tela").map((q) => ({ q, id: String(g.userData.id ?? "") }))).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)), usados = new Set();
+    for (const { q } of telas) { const v = q.userData.vida; if (usados.size >= LUGARES) usados.clear(); let k = v.lugar || 0; while (usados.has(k)) k = (k + 5) % LUGARES; usados.add(k); if (v.fase !== k / LUGARES) { v.fase = k / LUGARES; pose(q, t, !V.ligada || V.cansou); } }
+  }
   /** O céu do teto, visto de cima, fica escondido: não gasta quadro. */
   const aVista = (q) => { for (let p = q; p && p !== mundo; p = p.parent) if (!p.visible) return false; return true; };
   /** Anda o relógio. `ritmo` quadros por segundo bastam (30; no celular, 24); num computador fraco ela anda com menos quadros, no mesmo passo, e só para se cada um levar quase um segundo. */

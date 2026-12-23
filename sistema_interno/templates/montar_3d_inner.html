@@ -1,285 +1,46 @@
 {% extends "base_inner.html" %}
 {% load static interno_extras %}
 
-{% block title %}Montar objeto 3D | Lazer & Sport{% endblock %}
-{% block top_title %}Montar objeto 3D{% endblock %}
+{% block title %}Montar um objeto | Montar espaço kids 3D{% endblock %}
+{% block top_title %}Montar um objeto{% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" data-ls-tela="1" href="{% estatico 'interno/montar3d.css' %}">
+  <link rel="stylesheet" data-ls-tela="1" href="{% estatico 'vendor/fontes.css' %}">
+  <link rel="stylesheet" data-ls-tela="1" href="{% estatico 'interno/arquiteto/arquiteto.css' %}">
+  <link rel="stylesheet" data-ls-tela="1" href="{% estatico 'interno/arquiteto/salvar.css' %}">
+  <link rel="stylesheet" data-ls-tela="1" href="{% estatico 'interno/arquiteto/oficina.css' %}">
+  {% adiantar_modulos 'interno/arquiteto/oficina.js' 'vendor/three/three.module.min.js' 'vendor/three/GLTFLoader.js' 'vendor/three/RoomEnvironment.js' 'site/projeto3d/maquinas3d.js' 'site/arena/cores3d.js' %}
 {% endblock %}
 
 {% block content %}
 {% if tabela_ausente %}
 <section class="ls-card p-4">
-  <h2 class="h5 mb-2"><i class="bi bi-hourglass-split me-1"></i> O banco ainda não tem a tabela das montagens</h2>
-  <p class="mb-0 text-muted">A migração roda sozinha na próxima subida (ou com <code>python manage.py migrate</code>).</p>
+  <h2 class="h5 mb-2"><i class="bi bi-hourglass-split me-1"></i> O banco ainda não tem a tabela dos objetos montados</h2>
+  <p class="mb-0 text-muted">A migração roda sozinha na próxima subida.</p>
 </section>
 {% else %}
-{# O editor é um APP: ocupa a janela inteira (como o launcher dos jogos), sem a página rolando atrás. #}
-<div class="mt-app" id="montar3d" data-gaveta=""
+{# A outra metade do Montar espaço kids 3D: a janela inteira é do desenho e os painéis flutuam por cima (oficina.js). #}
+<div class="aq-app of-app" id="oficina3d"
      data-three="{% static 'vendor/three/three.module.min.js' %}"
-     data-gltf="{% static 'vendor/three/GLTFLoader.js' %}"
-     data-exportar="{% static 'vendor/three/GLTFExporter.js' %}"
-     data-controles="{% static 'vendor/three/TransformControls.js' %}"
-     data-motor="{% estatico 'interno/montar3d.js' %}"
-     data-pecas="{% estatico 'interno/montar3d-pecas.js' %}"
-     data-gerador="{% estatico 'interno/montar3d-gerador.js' %}"
+     data-maquinas="{% estatico 'site/projeto3d/maquinas3d.js' %}"
      data-cores="{% estatico 'site/arena/cores3d.js' %}"
-     data-acao="{% url 'montar_3d_inner' %}"
-     data-acao-objetos="{% url 'objetos_3d_inner' %}">
+     data-motor="{% estatico 'interno/arquiteto/oficina.js' %}">
   {% csrf_token %}
+  <canvas class="aq-tela" tabindex="0" aria-label="O objeto em 3D"></canvas>
+  <div class="aq-nomes" aria-hidden="true"></div>
 
-  <header class="mt-topo">
-    <a class="mt-voltar" href="{% url 'objetos_3d_inner' %}#laboratorio" data-no-soft-nav="true" aria-label="Sair de Montar objeto 3D (voltar aos objetos 3D)" title="Sair"><i class="bi bi-x-lg"></i></a>
-    <span class="mt-marca" aria-hidden="true"><i class="bi bi-boxes"></i></span>
-    <label class="mt-nome"><span class="visually-hidden">Nome da montagem</span>
-      <input id="mtNome" maxlength="120" placeholder="Nome da montagem (ex.: Brinquedão 3 torres)" value="{{ atual.nome|default:'' }}" autocomplete="off">
-    </label>
-    <div class="mt-topo-acoes">
-      <button type="button" class="mt-botao mt-botao--magico" id="mtGerar" title="O projetista monta sozinho pela medida e a cor"><i class="bi bi-stars"></i><span>Projetista</span></button>
-      <select id="mtAbrir" class="mt-abrir" aria-label="Abrir outra montagem">
-        <option value="">{% if montagens %}Abrir…{% else %}Nenhuma guardada{% endif %}</option>
-        {% for m in montagens %}<option value="{{ m.id }}"{% if atual and atual.pk == m.id %} selected{% endif %}>{{ m.nome }} · {{ m.pecas }} peça{{ m.pecas|pluralize }}</option>{% endfor %}
-        <option value="nova">+ Nova montagem</option>
-      </select>
-      <button type="button" class="mt-botao mt-botao--ok" id="mtSalvar" title="Guardar a montagem"><i class="bi bi-floppy"></i><span>Guardar</span></button>
-      <button type="button" class="mt-botao mt-botao--usar" id="mtUsar" title="Usar nos brinquedos ou no projeto"><i class="bi bi-box-arrow-up-right"></i><span>Usar em…</span></button>
-      <button type="button" class="mt-botao" id="mtBaixar" title="Baixar o .glb da montagem"><i class="bi bi-download"></i><span>.glb</span></button>
-      <button type="button" class="mt-botao" id="mtTelaCheia" title="Tela cheia" hidden><i class="bi bi-arrows-fullscreen"></i></button>
-    </div>
+  <header class="aq-topo">
+    <div class="aq-topo-meio"><a class="aq-sair" href="{{ voltar }}" data-no-soft-nav="true" aria-label="{{ voltar_texto }}" title="{{ voltar_texto }}"><i class="bi bi-arrow-left" aria-hidden="true"></i></a></div>
+    <div class="aq-topo-fim"></div>
   </header>
+  <nav class="aq-trilho" aria-label="Ferramentas"></nav>
+  <aside class="aq-painel" aria-label="Painel" hidden></aside>
+  <aside class="aq-inspetor" aria-label="O que está escolhido" hidden></aside>
+  <div class="aq-barra" role="toolbar" aria-label="Vistas e ajudas"></div>
 
-  <div class="mt-corpo">
-    <aside class="mt-biblioteca" aria-label="Peças">
-      <div class="mt-abas" role="tablist">
-        <button type="button" class="mt-aba" data-aba="desenhar" aria-selected="true"><i class="bi bi-bounding-box"></i> Peças</button>
-        <button type="button" class="mt-aba" data-aba="guardadas" aria-selected="false"><i class="bi bi-bricks"></i> Guardadas</button>
-        <button type="button" class="mt-aba" data-aba="objetos" aria-selected="false"><i class="bi bi-box-seam"></i> Objetos</button>
-        <button type="button" class="mt-aba" data-aba="aprender" aria-selected="false"><i class="bi bi-mortarboard"></i> Aprender</button>
-      </div>
-      <div class="mt-lista" data-painel="desenhar">
-        <label class="mt-busca"><i class="bi bi-search"></i><span class="visually-hidden">Buscar peça</span>
-          <input type="search" id="mtBuscaPeca" placeholder="Buscar peça (tobogã, colmeia, argolas…)" autocomplete="off">
-        </label>
-        <div class="mt-usadas" id="mtUsadas" hidden>
-          <h6><i class="bi bi-graph-up-arrow"></i> Mais usadas nas montagens</h6>
-          <div class="mt-grade" id="mtUsadasGrade"></div>
-        </div>
-        <div id="mtDesenhar"></div>
-      </div>
-      <div class="mt-lista" data-painel="guardadas" hidden>
-        <p class="mt-dica">As peças do laboratório (.glb). Guarde peças novas em <a href="{% url 'objetos_3d_inner' %}#laboratorio" data-no-soft-nav="true">Objetos 3D &gt; Laboratório</a> ou na aba <strong>Aprender</strong>.</p>
-        <div class="mt-grade" id="mtGuardadas"></div>
-      </div>
-      <div class="mt-lista" data-painel="objetos" hidden>
-        <p class="mt-dica">Os objetos 3D dos brinquedos e dos projetos: monte um espaço inteiro com eles. Escolha um na planta para trocar as cores dele.</p>
-        <div class="mt-grade" id="mtObjetos"></div>
-      </div>
-      <div class="mt-lista" data-painel="aprender" hidden>
-        <p class="mt-dica"><strong>A biblioteca aprende com os arquivos da fábrica.</strong> Mande um .3ds, .dae/.kmz ou .obj: as peças que se repetem nele (colunas, barras, plataformas, redes…) aparecem com a medida, para guardar e usar nas montagens.</p>
-        <input type="file" class="form-control form-control-sm" id="mtAprenderArquivo" accept=".3ds,.dae,.kmz,.obj,.zip">
-        <button type="button" class="btn btn-sm btn-primary w-100 mt-2" id="mtAprender"><i class="bi bi-search"></i> Achar as peças</button>
-        <div class="mt-aprendidas" id="mtAprendidas"></div>
-      </div>
-    </aside>
-
-    <section class="mt-palco" aria-label="Planta da montagem">
-      <div class="mt-ferramentas" role="toolbar" aria-label="Ferramentas">
-        <div class="mt-grupo" role="group" aria-label="Modo">
-          <button type="button" class="mt-ferr" data-modo="mover" aria-pressed="true" title="Mover (G)"><i class="bi bi-arrows-move"></i><span>Mover</span></button>
-          <button type="button" class="mt-ferr" data-modo="girar" aria-pressed="false" title="Girar (R gira 90°)"><i class="bi bi-arrow-clockwise"></i><span>Girar</span></button>
-        </div>
-        <label class="mt-grade-passo" title="O passo da grade: as peças andam e encaixam nele">
-          <i class="bi bi-magnet"></i>
-          <select id="mtPasso" aria-label="Passo da grade">
-            <option value="1">1 m</option><option value="0.5">50 cm</option><option value="0.25" selected>25 cm</option>
-            <option value="0.1">10 cm</option><option value="0.05">5 cm</option><option value="0">livre</option>
-          </select>
-        </label>
-        <div class="mt-grupo" role="group" aria-label="Histórico">
-          <button type="button" class="mt-ferr" id="mtDesfazer" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled><i class="bi bi-arrow-counterclockwise"></i></button>
-          <button type="button" class="mt-ferr" id="mtRefazer" title="Refazer (Ctrl+Shift+Z)" aria-label="Refazer" disabled><i class="bi bi-arrow-clockwise"></i></button>
-        </div>
-        <button type="button" class="mt-ferr" id="mtCotas" aria-pressed="true" title="Mostrar as medidas"><i class="bi bi-rulers"></i><span>Cotas</span></button>
-        <button type="button" class="mt-ferr mt-ferr--tema" id="mtTema" aria-expanded="false" aria-controls="mtTemaPainel" title="Pintar a montagem inteira numa cor-tema"><span class="mt-tema-amostra" id="mtTemaAmostra"></span><span>Cor-tema</span></button>
-      </div>
-      <div class="mt-tela">
-        <canvas id="mtTela" tabindex="0" aria-label="A montagem em 3D: clique numa peça para escolher, arraste o fundo para girar a vista"></canvas>
-        <div class="mt-cotas" id="mtCotasCaixa" aria-hidden="true"></div>
-        <p class="mt-aviso" id="mtAviso">Carregando o desenho 3D…</p>
-        <p class="mt-colocando" id="mtColocando" hidden><i class="bi bi-hand-index"></i> <span></span> · toque na planta para pôr · <button type="button" class="mt-colocando-x" id="mtCancelarColocar">cancelar</button></p>
-
-        {# a vista: os botões ficam em cima do 3D, como no launcher #}
-        <div class="mt-vistas" role="toolbar" aria-label="Vista">
-          <div class="mt-vistas-grupo">
-            <button type="button" data-vista="3d" aria-pressed="true" title="Vista 3D"><i class="bi bi-badge-3d"></i><span>3D</span></button>
-            <button type="button" data-vista="frente" aria-pressed="false" title="De frente"><i class="bi bi-square"></i><span>Frente</span></button>
-            <button type="button" data-vista="lado" aria-pressed="false" title="De lado"><i class="bi bi-layout-sidebar-inset"></i><span>Lado</span></button>
-            <button type="button" data-vista="planta" aria-pressed="false" title="Planta (de cima)"><i class="bi bi-grid-3x3"></i><span>Planta</span></button>
-          </div>
-          <div class="mt-vistas-grupo">
-            <button type="button" data-rodar="-45" title="Girar a vista para a esquerda" aria-label="Girar a vista para a esquerda"><i class="bi bi-arrow-counterclockwise"></i></button>
-            <button type="button" data-rodar="45" title="Girar a vista para a direita" aria-label="Girar a vista para a direita"><i class="bi bi-arrow-clockwise"></i></button>
-            <button type="button" data-zoom="0.8" title="Aproximar" aria-label="Aproximar"><i class="bi bi-zoom-in"></i></button>
-            <button type="button" data-zoom="1.25" title="Afastar" aria-label="Afastar"><i class="bi bi-zoom-out"></i></button>
-            <button type="button" id="mtEnquadrar" title="Ver tudo (F)" aria-label="Ver tudo"><i class="bi bi-bullseye"></i></button>
-          </div>
-        </div>
-        <p class="mt-gestos" id="mtGestos"><i class="bi bi-hand-index-thumb"></i> <span data-gesto-pc>Arraste para girar · botão direito arrasta · rodinha aproxima</span><span data-gesto-toque>1 dedo gira · 2 dedos arrastam e aproximam</span></p>
-
-        {# cor-tema: pinta a montagem inteira (peças desenhadas pelo papel; objetos .glb pelas famílias de cor) #}
-        <div class="mt-tema-painel" id="mtTemaPainel" hidden>
-          <strong>Cor-tema da montagem</strong>
-          <p>Cada peça ganha a cor do seu papel: a estrutura na cor escolhida, os pisos e painéis nas vizinhas, o tobogã no destaque. Os objetos .glb trocam as cores do desenho.</p>
-          <div class="mt-cores mt-cores--tema" id="mtTemaCores"></div>
-          <label class="mt-cor-livre"><input type="color" id="mtTemaLivre" value="#2563eb"> outra cor</label>
-          <div class="mt-tema-acoes">
-            <button type="button" class="mt-botao" id="mtTemaOriginal">Cores de fábrica</button>
-            <button type="button" class="mt-botao mt-botao--ok" id="mtTemaAplicar"><i class="bi bi-palette2"></i> Pintar tudo</button>
-          </div>
-        </div>
-
-        {# o resultado do projetista #}
-        <section class="mt-ideia" id="mtIdeia" hidden aria-live="polite">
-          <header>
-            <span class="mt-ideia-selo"><i class="bi bi-stars"></i> Projetista</span>
-            <button type="button" class="mt-ideia-x" id="mtIdeiaFechar" aria-label="Fechar"><i class="bi bi-x-lg"></i></button>
-          </header>
-          <h3 id="mtIdeiaTitulo"></h3>
-          <ul class="mt-ideia-pecas" id="mtIdeiaResumo"></ul>
-          <details>
-            <summary>As regras que ele seguiu</summary>
-            <ul class="mt-ideia-regras" id="mtIdeiaRegras"></ul>
-          </details>
-          <p class="mt-ideia-nota">Rascunho para conversar com o cliente: o projeto final segue a ABNT NBR 16071 e a engenharia da fábrica.</p>
-          <div class="mt-ideia-acoes">
-            <button type="button" class="mt-botao" id="mtIdeiaAjustar"><i class="bi bi-sliders"></i> Ajustar</button>
-            <button type="button" class="mt-botao mt-botao--magico" id="mtIdeiaOutra"><i class="bi bi-shuffle"></i> Outra ideia</button>
-          </div>
-        </section>
-      </div>
-      <footer class="mt-rodape">
-        <span id="mtResumo">Nenhuma peça ainda: escolha uma à esquerda ou chame o Projetista.</span>
-        <span class="mt-atalhos"><kbd>Del</kbd> apagar · <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicar · <kbd>R</kbd> girar 90° · setas movem · <kbd>PgUp</kbd>/<kbd>PgDn</kbd> sobe/desce · <kbd>F</kbd> ver tudo</span>
-      </footer>
-    </section>
-
-    <aside class="mt-propriedades" id="mtPropriedades" aria-label="A peça escolhida">
-      <div class="mt-vazio" id="mtNada"><i class="bi bi-cursor"></i><p>Escolha uma peça na planta para mudar a medida, a cor, a posição e o giro.</p></div>
-      <div id="mtPeca" hidden>
-        <div class="mt-peca-topo"><strong id="mtPecaNome"></strong><small id="mtPecaMedidas"></small>
-          <button type="button" class="mt-peca-x" id="mtSoltar" aria-label="Soltar a peça" title="Soltar (Esc)"><i class="bi bi-x-lg"></i></button></div>
-        <div class="mt-campos" id="mtCamposMedida"></div>
-        <h6>Posição (m)</h6>
-        <div class="mt-campos mt-campos--3">
-          <label><span>X</span><input type="number" step="0.05" data-pos="0"></label>
-          <label><span>Altura</span><input type="number" step="0.05" data-pos="1"></label>
-          <label><span>Z</span><input type="number" step="0.05" data-pos="2"></label>
-        </div>
-        <h6>Giro</h6>
-        <div class="mt-giro">
-          <input type="number" step="15" id="mtGiro" aria-label="Giro em graus"><span>°</span>
-          <button type="button" class="mt-botao" data-girar="-90">−90°</button>
-          <button type="button" class="mt-botao" data-girar="90">+90°</button>
-        </div>
-        <div id="mtEscalaCaixa" hidden>
-          <h6>Tamanho</h6>
-          <div class="mt-campos"><label><span>Escala</span><input type="number" step="0.05" min="0.05" id="mtEscala"></label></div>
-        </div>
-        <div id="mtCorCaixa">
-          <h6 id="mtCorTitulo">Cor</h6>
-          <div class="mt-cores" id="mtCores"></div>
-          <div class="mt-cor-extra">
-            <label class="mt-cor-livre"><input type="color" id="mtCorLivre" value="#2563eb"> outra cor</label>
-            <button type="button" class="mt-botao" id="mtCorOriginal" hidden>Cores de fábrica</button>
-          </div>
-        </div>
-        <div id="mtCor2Caixa" hidden>
-          <h6>Segunda cor <small>(diagonal, xadrez ou moldura)</small></h6>
-          <div class="mt-cores" id="mtCores2"></div>
-        </div>
-        <div class="mt-peca-acoes">
-          <button type="button" class="mt-botao" id="mtChao"><i class="bi bi-arrow-bar-down"></i> No chão</button>
-          <button type="button" class="mt-botao" id="mtDuplicar"><i class="bi bi-copy"></i> Duplicar</button>
-          <button type="button" class="mt-botao mt-botao--perigo" id="mtApagarPeca"><i class="bi bi-trash3"></i> Apagar</button>
-        </div>
-      </div>
-    </aside>
-  </div>
-
-  {# no celular: a gaveta de baixo alterna entre as peças e a peça escolhida; tocar de novo recolhe #}
-  <nav class="mt-gaveta-abas" aria-label="Painéis">
-    <button type="button" data-gaveta="biblioteca" aria-pressed="false"><i class="bi bi-grid-3x2-gap"></i><span>Peças</span></button>
-    <button type="button" data-gaveta="propriedades" aria-pressed="false"><i class="bi bi-sliders"></i><span>Peça escolhida</span></button>
-    <button type="button" data-gaveta-gerar><i class="bi bi-stars"></i><span>Projetista</span></button>
-  </nav>
+  <div class="aq-abrindo"><img src="{% static 'images/logoofi-512.webp' %}" alt="Lazer &amp; Sport" width="118" height="78"><p>Abrindo o montador…</p></div>
 </div>
-
-{# o projetista automático: tipo de espaço, estilo, medidas e a cor raiz #}
-<div class="modal fade" id="modalGerar" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-scrollable">
-    <div class="modal-content mt-gerar">
-      <div class="modal-header"><div><span class="ls-modal-kicker"><i class="bi bi-stars"></i> Projetista automático</span><h5 class="modal-title">Montar sozinho pela medida e pela cor</h5></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
-      <div class="modal-body">
-        <h6 class="mt-gerar-titulo">1. O que montar</h6>
-        <div class="mt-gerar-tipos" id="gerarTipos" role="radiogroup" aria-label="O que montar"></div>
-        <h6 class="mt-gerar-titulo">2. O estilo</h6>
-        <div class="mt-gerar-estilos" id="gerarEstilos" role="radiogroup" aria-label="Estilo"></div>
-        <h6 class="mt-gerar-titulo">3. O espaço (metros)</h6>
-        <div class="mt-gerar-medidas">
-          <label><span>Largura</span><input type="number" step="0.05" min="2.5" max="60" id="gerarLargura"></label>
-          <label><span>Profundidade</span><input type="number" step="0.05" min="2" max="40" id="gerarProfundidade"></label>
-          <label><span>Pé-direito (altura)</span><input type="number" step="0.05" min="2" max="12" id="gerarAltura"></label>
-        </div>
-        <h6 class="mt-gerar-titulo">4. A cor raiz</h6>
-        <div class="mt-cores mt-cores--tema" id="gerarCores"></div>
-        <label class="mt-cor-livre mt-2"><input type="color" id="gerarCorLivre" value="#2563eb"> outra cor</label>
-        <div class="mt-gerar-paleta" id="gerarPaleta" aria-label="A paleta que sai da cor raiz"></div>
-        <p class="mt-gerar-aprendeu" id="gerarAprendeu" hidden></p>
-        <p class="mt-dica mb-0" id="gerarAviso">A montagem que está na tela é trocada pela ideia nova (Ctrl+Z desfaz).</p>
-      </div>
-      <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-warning" type="button" id="gerarIr"><i class="bi bi-stars"></i> Gerar o projeto</button></div>
-    </div>
-  </div>
-</div>
-
-{# usar a montagem: nos brinquedos e/ou no projeto (a mesma gravação da janela "Criar objeto 3D") #}
-<div class="modal fade" id="modalUsar" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-scrollable">
-    <div class="modal-content">
-      <div class="modal-header"><div><span class="ls-modal-kicker">Usar a montagem</span><h5 class="modal-title">Ligar o 3D da montagem</h5></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
-      <div class="modal-body">
-        <div class="visually-hidden" id="usarErro" role="alert"></div>
-        <p class="small">O .glb da montagem (exatamente o que está na tela) vai para os brinquedos escolhidos (troca o 3D que eles tinham) e/ou para o projeto (a ficha do projeto ganha "Ver em 3D").</p>
-        <label class="form-label" for="usarProjeto">Projeto</label>
-        <select class="form-select mb-3" id="usarProjeto"><option value="">Nenhum projeto</option></select>
-        <label class="form-label" for="usarBusca">Brinquedos da loja <span class="text-muted fw-normal">(um ou vários)</span></label>
-        <input type="search" class="form-control form-control-sm" id="usarBusca" placeholder="Buscar brinquedo…" autocomplete="off">
-        <div class="mt-usar-lista" id="usarBrinquedos"></div>
-        <label class="form-check mt-2"><input class="form-check-input" type="checkbox" id="usarArena" checked><span class="form-check-label">Mostrar na Arena 3D</span></label>
-      </div>
-      <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-success" type="button" id="usarGravar"><i class="bi bi-cloud-check"></i> Gravar</button></div>
-    </div>
-  </div>
-</div>
-
-{# guardar uma peça aprendida no laboratório #}
-<div class="modal fade" id="modalGuardarPeca" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header"><div><span class="ls-modal-kicker">Biblioteca</span><h5 class="modal-title">Guardar a peça</h5></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
-      <div class="modal-body">
-        <div class="visually-hidden" id="guardarErro" role="alert"></div>
-        <label class="form-label" for="guardarNome">Nome</label>
-        <input class="form-control mb-2" id="guardarNome" maxlength="80">
-        <label class="form-label" for="guardarCategoria">Categoria</label>
-        <select class="form-select" id="guardarCategoria">{% for valor, rotulo in categorias_modulo %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}</select>
-      </div>
-      <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-success" type="button" id="guardarPeca">Guardar no laboratório</button></div>
-    </div>
-  </div>
-</div>
-{{ dados|json_script:"montarDados" }}
+{{ dados|json_script:"ofDados" }}
 {% endif %}
 {% endblock %}
 
@@ -287,14 +48,12 @@
 {% if not tabela_ausente %}
 <script>
 LSTela.pronto(function () {
-  "use strict";
-  var raiz = document.getElementById("montar3d");
-  if (!raiz) return;
+  var raiz = document.getElementById("oficina3d");
+  if (!raiz || raiz.dataset.pronto) return;
   import(raiz.dataset.motor).then(function (m) { return m.iniciar(raiz); }).catch(function (erro) {
-    console.error("Montar 3D:", erro);
-    var aviso = document.getElementById("mtAviso");
-    aviso.hidden = false;
-    aviso.textContent = "Não deu para abrir o desenho 3D aqui: " + (erro && erro.message ? erro.message : erro);
+    console.error(erro);
+    var aviso = raiz.querySelector(".aq-abrindo p");
+    if (aviso) aviso.textContent = "O 3D não abriu. Recarregue a página; se continuar, atualize o navegador.";
   });
 });
 </script>

@@ -41,9 +41,9 @@ from core import fotos_do_espaco
 from core.models import PedidoProjeto3D
 from core.objetos_3d import tabela_pronta
 
-from .arquiteto import alimentar, fila_3d, ia, regras, repertorio
+from .arquiteto import alimentar, fila_3d, ia, ia_parque, regras, repertorio
 from . import projetos_no_site
-from .models import ElementoGuardado, FotoDaOpcao, ImagemArquiteto, LicaoDoGerador, ObjetoCriado, ProcessoFeito, ProjetoArquiteto, ProjetoPublicado, RevisaoProjeto
+from .models import ElementoGuardado, FotoDaOpcao, ImagemArquiteto, LicaoDoGerador, ObjetoCriado, OpcaoDoProjeto, ProcessoFeito, ProjetoArquiteto, ProjetoPublicado, RevisaoProjeto
 from .permissoes import AMBULANTE, GESTAO, PRODUCAO, VENDAS
 from .utils import ErroDeFormulario, exigir_confirmacao_exclusao
 from .views import EstoqueInternoRequiredMixin, GestorInternoRequiredMixin, InternoRequiredMixin, RespostaJSONMixin
@@ -78,9 +78,11 @@ def _json_do_pedido(request, campo):
 
 
 def _documento(request):
+    """(o documento limpo, o que veio). O limpo fica em `request.documento_limpo`: o Histórico guarda o mesmo que foi salvo, sem ler de novo."""
     bruto = _json_do_pedido(request, "dados")
     try:
-        return regras.limpar_documento(bruto), bruto
+        request.documento_limpo = regras.limpar_documento(bruto)
+        return request.documento_limpo, bruto
     except regras.DocumentoInvalido as erro:
         raise ErroDeFormulario(str(erro)) from erro
 
@@ -189,26 +191,44 @@ class ArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredMixin, V
         no_site = {}
         if tabela_pronta(ProjetoPublicado):
             no_site = dict(ProjetoPublicado.objects.values_list("projeto_id", "visivel"))
+        com_salvos = set()
+        if tabela_pronta(OpcaoDoProjeto):
+            com_salvos = set(OpcaoDoProjeto.objects.filter(ativo=True).order_by().values_list("projeto_id", flat=True).distinct())
         if situacao == "site":
             projetos = projetos.filter(pk__in=no_site)
+        elif situacao == "salvos":
+            projetos = projetos.filter(pk__in=com_salvos)
         elif situacao in ProjetoArquiteto.Situacao.values:
             projetos = projetos.filter(situacao=situacao)
         else:
             situacao = ""
             projetos = projetos.exclude(situacao=ProjetoArquiteto.Situacao.ARQUIVADO)
         pagina = Paginator(projetos.order_by("-atualizado", "-id"), POR_PAGINA).get_page(request.GET.get("page"))
+        salvos = self._salvos([p.pk for p in pagina.object_list if p.pk in com_salvos])
         for p in pagina.object_list:
             p.site = {None: "", True: "sim", False: "nao"}[no_site.get(p.pk)]
+            p.salvos = salvos.get(p.pk, [])
         parametros = request.GET.copy()
         parametros.pop("page", None)
         return render(request, "arquiteto_lista.html", {
             "page_obj": pagina, "projetos": pagina.object_list, "q": q, "situacao": situacao, "query_sem_pagina": parametros.urlencode(),
             "situacoes": [(v, r, contagem.get(v, 0)) for v, r in ProjetoArquiteto.Situacao.choices],
-            "total": sum(contagem.values()), "no_site": no_site, "total_no_site": len(no_site),
+            "total": sum(contagem.values()), "no_site": no_site, "total_no_site": len(no_site), "total_com_salvos": len(com_salvos),
             "programas": list(regras.PROGRAMAS.items()), "temas": list(regras.TEMAS.items()),
             "campo_cliente": dados_do_campo(),
             "pedidos_antigos": PedidoProjeto3D.objects.count() if tabela_pronta(PedidoProjeto3D) else 0,
         })
+
+    @staticmethod
+    def _salvos(projetos):
+        """{projeto: [{nome, mini}]}: os modelos salvos de cada projeto da página, na ordem deles (seção 204)."""
+        if not projetos:
+            return {}
+        fotos = dict(FotoDaOpcao.objects.filter(opcao__projeto_id__in=projetos, opcao__ativo=True, vista=FotoDaOpcao.Vista.CHEGA).order_by("id").values_list("opcao_id", "id"))
+        salvos = {}
+        for pk, projeto, nome in OpcaoDoProjeto.objects.filter(projeto_id__in=projetos, ativo=True).values_list("pk", "projeto_id", "nome"):
+            salvos.setdefault(projeto, []).append({"nome": nome, "mini": f"{reverse('arquiteto_opcao_foto', args=[fotos[pk]])}?mini=1" if pk in fotos else ""})
+        return salvos
 
     def acao_criar(self, request):
         nome = regras.texto(request.POST.get("nome"), 140)
@@ -320,7 +340,7 @@ def _apagar(arquivo):
 class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredMixin, View):
     rota_padrao = "arquiteto"
     #: A IA demora e não pode segurar uma transação aberta no banco.
-    ACOES_SEM_TRANSACAO = ("conversar", "pensar", "criar_objeto", "ler_fotos", "aprender")
+    ACOES_SEM_TRANSACAO = ("conversar", "pensar", "criar_objeto", "ler_fotos", "aprender", "ler_pedido", "ler_esboco", "desenhar_parque")
 
     def dispatch(self, request, *args, **kwargs):
         self.pk = kwargs.get("pk")
@@ -472,8 +492,10 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         fazer = request.POST.get("fazer")
         if fazer == "desligar":
             projeto.passeio_ligado = False
-        elif fazer in ("ligar", "atualizar"):
+        elif fazer in ("ligar", "atualizar", "mandar"):
             doc = _para_o_publico(_documento(request)[0])
+            if fazer == "mandar" and projeto.passeio_ligado and projeto.passeio_dados == json.loads(json.dumps(doc)):
+                return self.sucesso(request, "", passeio=_passeio_json(projeto), situacao=projeto.situacao)  # o link já mostra isto (seção 204)
             projeto.passeio_dados, projeto.passeio_em, projeto.passeio_ligado = doc, timezone.now(), True
             alimentar.sem_atrapalhar(self.pk, doc, request.user, firmar=True)
             if projeto.situacao == "rascunho":
@@ -762,6 +784,47 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         ImagemArquiteto.objects.filter(pk=fotos[0].pk).update(leitura=leitura)
         return self.sucesso(request, "Fotos lidas. Confira as medidas antes de usar.", leitura=leitura)
 
+    # ------------------------------------------------------------ o pedido do cliente (seção 206)
+    def acao_ler_pedido(self, request):
+        """A mensagem colada vira escolhas do gerador. O contato sai do texto antes de ele ir (ia_parque.sem_contato)."""
+        self._exigir_ia()
+        mensagem = str(request.POST.get("texto") or "").replace("\x00", "").strip()[:4000]
+        if len(mensagem) < 10:
+            raise ErroDeFormulario("Cole a mensagem do cliente primeiro.")
+        try:
+            lido, modelo = ia_parque.ler_pedido(mensagem)
+        except ia.IAIndisponivel as erro:
+            return self._falhou(request, erro, "ler o pedido")
+        return self.sucesso(request, "Pedido lido. Confira antes de usar.", lido=lido, modelo=modelo)
+
+    def acao_ler_esboco(self, request):
+        """A imagem da planta em quadrados vira a grade. A imagem é lida e esquecida: não fica guardada no projeto."""
+        self._exigir_ia()
+        arquivo = request.FILES.get("arquivo")
+        if arquivo is None:
+            raise ErroDeFormulario("Escolha a imagem do desenho.")
+        try:
+            pronta = fotos_do_espaco.preparar_imagem(arquivo, "desenho.jpg")
+        except fotos_do_espaco.ImagemInvalida as erro:
+            raise ErroDeFormulario(str(erro)) from erro
+        try:
+            lido, modelo = ia_parque.ler_esboco("image/jpeg", pronta.read(), regras.texto(request.POST.get("anotacao"), 300))
+        except ia.IAIndisponivel as erro:
+            return self._falhou(request, erro, "ler o desenho")
+        return self.sucesso(request, "Desenho lido. Confira os quadrados antes de usar.", modelo=modelo, **lido)
+
+    def acao_desenhar_parque(self, request):
+        """Uma planta de parque por linha pedida; com `para_consertar`, as mesmas plantas com os problemas que o navegador achou."""
+        self._exigir_ia()
+        pedido = _json_do_pedido(request, "pedido")
+        if not isinstance(pedido, dict) or not regras.numero(pedido.get("nx"), 0, 20) or not regras.numero(pedido.get("nz"), 0, 20):
+            raise ErroDeFormulario("O tamanho do parque não chegou.")
+        try:
+            plantas, modelo = ia_parque.desenhar_parque(pedido, _licoes())
+        except ia.IAIndisponivel as erro:
+            return self._falhou(request, erro, "desenhar a planta")
+        return self.sucesso(request, "Pronto.", plantas=plantas, modelo=modelo)
+
     def acao_aprender(self, request):
         self._exigir_ia()
         i = self._imagem(request)
@@ -792,8 +855,9 @@ def _tem(user, *funcoes):
 
 
 def _para_o_publico(doc):
-    """A cópia que sai da fábrica (o link do cliente e o site): sem as notas e sem os critérios de cálculo."""
+    """A cópia que sai da fábrica (o link do cliente e o site): sem as notas, sem os critérios de cálculo e sem o pedido (a mensagem do cliente)."""
     doc.pop("criterios", None)
+    doc.pop("gerador", None)
     for o in doc["objetos"]:
         o.pop("nota", None)
     return doc

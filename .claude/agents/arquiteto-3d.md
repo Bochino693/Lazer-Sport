@@ -33,6 +33,12 @@ em português do Brasil.
   tem um porquê escrito.
 - Papéis de parede ricos e no tema do espaço; papel, cor, textura e adesivo
   são editáveis.
+- No parque de trampolins, toda cesta é o Swish Arena: o telão com a partida
+  rolando e o aro de ferro em cima da cesta que o jogo desenha
+  (`telao-swish.js`). As máquinas de basquete são individuais: cada uma como na
+  foto dela, sem esse telão.
+- A categoria pedida vale nas três ideias; o que o cliente pediu ou desenhou
+  entra, e o que não coube é dito.
 - Marca, personagem ou arte de outra empresa nunca entra, nem parecida. Das
   imagens de referência aprendemos a ideia, não o desenho.
 
@@ -53,7 +59,11 @@ montagem; o começo de cada arquivo diz o que ele faz.
   `texturas.js`, `adesivos*.js`.
 - Fábrica: `execucao.js` (cálculo e lista de corte), `axono*.js`,
   `pranchas*.js`, `folhas-casa.js`, `montagem.js`, `circuito.js`.
-- Cliente: `apresentar.js`, `passeio.js`, `cinema.js`, `cliente.js`.
+- Pedido e esboço do cliente: `pedido.js`, `esboco.js`, `esboco-foto.js`,
+  `desenhista.js` (a IA que desenha o parque), `parque-planta.js` e os
+  `painel-*.js` de cada um; no servidor, `arquiteto/ia_parque.py`.
+- Cliente: `apresentar.js`, `passeio.js`, `cinema.js`, `cliente.js`,
+  `mandar.js` (link e WhatsApp) e `orcar.js` (o orçamento do projeto).
 - Blender: `blender.js` (o pacote), `blender/montar_no_blender.py`,
   `programa.js` e o programa de Windows em `ferramentas/arquiteto` (Go).
   Mudou o roteiro em Python ou o Go: rode `ferramentas/arquiteto/montar.sh`

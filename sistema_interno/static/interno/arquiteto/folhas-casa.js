@@ -60,9 +60,10 @@ function cota(f, a, b, fora, t, o = {}) {
 
 /** O alvo num canto só dele: os grupos 3D (sem giro, no meio), a caixa e os módulos com nome. */
 async function prepararAlvo(E, alvo) {
+  await E.palco.firme(); await E.cena.adesivos.prontos(9000);
   const T = E.libs.T;
   if (alvo === "sala") {
-    const s = prepararSala(E.doc.espaco), sala = E.cena.desenharSala(E.doc), objs = E.doc.objetos.map((o) => E.cena.desenharObjeto(o, E.doc, E.catalogo)), grupos = [sala, ...objs]; await Promise.race([Promise.all(grupos.map((g) => g.userData.espera).filter(Boolean)), new Promise((r) => setTimeout(r, 9000))]);
+    const s = prepararSala(E.doc.espaco), sala = E.cena.desenharSala(E.doc), objs = E.doc.objetos.map((o) => E.cena.desenharObjeto(o, E.doc, E.catalogo)), grupos = [sala, ...objs]; await Promise.race([Promise.all([...grupos.map((g) => g.userData.espera).filter(Boolean), E.cena.adesivos.prontos(9000)]), new Promise((r) => setTimeout(r, 9000))]);
     return { sala: s, cortar: { x0: s.x0 - 0.06, x1: s.x1 + 0.06, z0: s.z0 - 0.06, z1: s.z1 + 0.06 }, grupos, caixa: new T.Box3(new T.Vector3(s.x0, 0, s.z0), new T.Vector3(s.x1, s.pe, s.z1)), corpo: { x0: s.x0, x1: s.x1, z0: s.z0, z1: s.z1, h: s.pe }, modulos: [], titulo: E.dados.nome, sub: `${metros(s.x1 - s.x0)} × ${metros(s.z1 - s.z0)} m · pé-direito ${m2(s.pe)}` };
   }
   const o = E.objeto(alvo), reto = { ...o, x: 0, z: 0, y: 0, r: 0 }, g = E.cena.desenharObjeto(reto, E.doc, E.catalogo); if (g.userData.espera) await Promise.race([g.userData.espera, new Promise((r) => setTimeout(r, 9000))]);

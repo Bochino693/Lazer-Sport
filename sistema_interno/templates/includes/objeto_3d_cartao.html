@@ -1,0 +1,68 @@
+{# O cartão de QUALQUER objeto do acervo (acervo_3d.cartao): as mesmas ações dos dois lados; as de cada origem ficam no "Mais". Os botões são ligados por delegação em objetos3d.js e objetos3d-ia.js. #}
+<article class="ls-game ls-ac-card ls-ac-card--{{ c.origem }}" data-chave="{{ c.chave }}" data-id="{{ c.id }}" data-origem="{{ c.origem }}" data-lado="{{ c.lado }}" data-tipo="{{ c.tipo }}" data-sit="{{ c.situacoes|join:' ' }}" data-busca3d="{{ c.busca }}" data-nome="{{ c.nome }}" data-url="{{ c.url }}" data-medidas="{{ c.medidas }}" data-url-site="{{ c.url_site }}"{% if c.jogos %} data-jogo-url="{{ c.jogos.0.url }}" data-jogo="{{ c.jogos.0.titulo }}"{% endif %}{% if c.no_site %} data-no-site="1"{% endif %}{% if c.simples %} data-simples="1"{% endif %}>
+  <div class="ls-game-arte ls-3d-arte ls-ac-arte"{% if c.url %} data-ac="ver"{% endif %}>
+    {% if c.foto %}
+      <img class="ls-ac-foto" src="{{ c.foto }}" alt="" loading="lazy" decoding="async">
+    {% else %}
+      <span class="ls-3d-previa cheia"{% if c.url %} data-previa3d="{{ c.url }}"{% endif %} aria-hidden="true"><i class="bi {{ c.tipo_icone }}"></i></span>
+      {% if c.capa %}<span class="ls-ac-capa"><img src="{{ c.capa }}" alt="" loading="lazy" decoding="async"></span>{% endif %}
+    {% endif %}
+    {% if c.selo %}<span class="ls-game-selo ls-ac-selo"><i class="bi {{ c.selo_icone }}" aria-hidden="true"></i> {{ c.selo }}</span>{% endif %}
+    {% if c.estado %}<span class="ls-game-selo ls-ac-selo ls-ac-estado {{ c.estado_tom }}">{{ c.estado }}</span>{% endif %}
+    {% if c.origem == "ia" %}<button class="ls-ia-marca" type="button" data-ia-marcar aria-pressed="false" aria-label="Escolher {{ c.nome }}"><i class="bi bi-check-lg" aria-hidden="true"></i></button>{% endif %}
+  </div>
+  <div class="ls-game-corpo ls-3d-corpo">
+    <strong title="{{ c.nome }}">{{ c.nome }}</strong>
+    <div class="ls-3d-fatos">
+      <span class="ls-3d-fato"><i class="bi {{ c.tipo_icone }}" aria-hidden="true"></i><span>{{ c.tipo_nome }}</span></span>
+      {% if c.origem != "sem" %}<span class="ls-3d-fato"><i class="bi bi-rulers" aria-hidden="true"></i><span>{{ c.medidas|default:"Medidas não lidas" }}</span></span>{% endif %}
+      {% for f in c.fatos %}<span class="ls-3d-fato {{ f.tom }}"{% if f.titulo %} title="{{ f.titulo }}"{% endif %}><i class="bi {{ f.icone }}" aria-hidden="true"></i><span>{% if f.url %}<a href="{{ f.url }}" data-no-soft-nav="true">{{ f.texto }}</a>{% else %}{{ f.texto }}{% endif %}</span></span>{% endfor %}
+      {% for j in c.jogos %}<a class="ls-3d-fato ls-ac-jogo" href="{{ j.url }}" target="_blank" rel="noopener" data-no-soft-nav="true"><i class="bi bi-play-fill" aria-hidden="true"></i><span>Jogar a prévia do {{ j.titulo }}</span></a>{% endfor %}
+      {% with linha=c.linha %}
+      {% if linha.componentes %}<span class="ls-3d-fato" title="Traz dentro"><i class="bi bi-diagram-3" aria-hidden="true"></i><span>Traz dentro: {% for q in linha.componentes %}{% if q.quantidade > 1 %}{{ q.quantidade }}× {% endif %}{{ q.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></span>{% elif linha.sugestoes_conjunto %}<span class="ls-3d-fato"><i class="bi bi-stars" aria-hidden="true"></i><span>{{ linha.sugestoes_conjunto|length }} sugest{{ linha.sugestoes_conjunto|length|pluralize:"ão,ões" }} do que vem dentro</span></span>{% endif %}
+      {% if linha.faz_parte_de %}<span class="ls-3d-fato"><i class="bi bi-puzzle" aria-hidden="true"></i><span>Vem em: {% for q in linha.faz_parte_de %}{{ q.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></span>{% endif %}
+      {% endwith %}
+    </div>
+    {% if c.cores %}<div class="ls-3d-cores">{% for cor in c.cores|slice:":4" %}<span class="ls-3d-cor" data-cor="{{ cor|lower }}"><i></i>{{ cor }}</span>{% endfor %}{% if c.cores|length > 4 %}<span class="ls-3d-cor mais" title="{{ c.cores|join:', ' }}">+{{ c.cores|length|add:"-4" }}</span>{% endif %}</div>{% endif %}
+  </div>
+  <div class="ls-ac-acoes">
+    {% if c.origem == "sem" %}
+      {% if c.sugestao %}<button class="btn btn-sm btn-warning ls-ac-larga" type="button" data-ac="fabrica" data-arquivo="{{ c.sugestao.arquivo }}"><i class="bi bi-link-45deg" aria-hidden="true"></i> Ligar o objeto do site ({{ c.sugestao.titulo }})</button>{% endif %}
+      <a class="btn btn-sm btn-primary" href="{{ c.editar }}" data-no-soft-nav="true"><i class="bi bi-tools" aria-hidden="true"></i> Montar</a>
+      <button class="btn btn-sm btn-outline-primary" type="button" data-ac="trocar"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Enviar</button>
+    {% else %}
+      {% if c.url %}<button class="btn btn-sm ls-3d-ver" type="button" data-ac="ver"><i class="bi bi-badge-3d" aria-hidden="true"></i> Ver em 3D</button>
+      {% elif c.origem == "montagem" %}<a class="btn btn-sm ls-3d-ver" href="{{ c.editar }}" data-no-soft-nav="true"><i class="bi bi-badge-3d" aria-hidden="true"></i> Abrir em 3D</a>
+      {% elif c.origem == "desligado" %}<button class="btn btn-sm ls-3d-ver" type="button" data-ac="trocar"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Enviar .glb</button>
+      {% else %}<button class="btn btn-sm ls-3d-ver" type="button" disabled title="A IA ainda vai fazer o arquivo"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Na fila</button>{% endif %}
+      <a class="btn btn-sm btn-outline-primary" href="{{ c.editar }}" data-no-soft-nav="true" title="Abre no montador{% if c.origem != 'montagem' %}: o de agora continua como está{% endif %}"><i class="bi bi-pencil" aria-hidden="true"></i> Editar</a>
+    {% endif %}
+    <button class="btn btn-sm btn-outline-secondary ls-ac-mais" type="button" data-ac="mais" aria-haspopup="menu" aria-expanded="false" title="Mais" aria-label="Mais ações de {{ c.nome }}"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+    <a class="btn btn-sm btn-outline-secondary ls-ac-larga" href="{{ c.usar }}" data-no-soft-nav="true"><i class="bi bi-building-add" aria-hidden="true"></i> Usar num espaço</a>
+  </div>
+  <template data-ac-menu>
+    {% if c.origem == "ia" %}
+      {% if c.no_site %}<button type="button" data-ac="site" data-mostrar="0"><i class="bi bi-eye-slash"></i><span>Tirar do site<small>o objeto continua aqui</small></span></button>
+      {% else %}<button type="button" data-ac="site" data-mostrar="1"><i class="bi bi-globe2"></i><span>Mostrar no site<small>na página do brinquedo</small></span></button>{% endif %}
+    {% elif c.origem == "desligado" %}<button type="button" data-ac="religar"><i class="bi bi-arrow-counterclockwise"></i><span>Religar<small>volta para a página do brinquedo</small></span></button>
+    {% elif c.origem == "arquivo" %}<button type="button" data-ac="arena"><i class="bi bi-{% if c.na_arena %}eye-slash{% else %}eye{% endif %}"></i><span>{% if c.na_arena %}Tirar da Arena{% else %}Pôr na Arena{% endif %}<small>a página pública em 3D</small></span></button>{% endif %}
+    {% if c.origem != "sem" %}
+      <a href="{{ c.outras_cores }}" data-no-soft-nav="true"><i class="bi bi-palette"></i><span>Duplicar com outras cores<small>este continua como está</small></span></a>
+      {% if c.origem == "fabrica" %}<button type="button" data-ac="fabrica" data-arquivo="{{ c.arquivo_estatico }}"><i class="bi bi-link-45deg"></i><span>Ligar a um brinquedo<small>vira o 3D de um produto do site</small></span></button>
+      {% elif c.url %}<button type="button" data-ac="ligar"><i class="bi bi-link-45deg"></i><span>Ligar a {% if c.origem == "arquivo" or c.origem == "ia" or c.origem == "desligado" %}outro{% else %}um{% endif %} brinquedo<small>vira o 3D de um produto do site</small></span></button>{% endif %}
+      {% if c.url %}<a href="{{ c.url }}" download data-no-soft-nav="true" data-ac="baixar"><i class="bi bi-download"></i><span>Baixar .glb<small>para o Blender ou outro programa</small></span></a>{% endif %}
+    {% else %}
+      <button type="button" data-ac="fotos"><i class="bi bi-camera"></i><span>Criar de fotos<small>ou de um arquivo 3D da fábrica</small></span></button>
+      <button type="button" data-ac="fabrica" data-arquivo=""><i class="bi bi-box-seam"></i><span>Ligar um objeto da fábrica<small>os que vêm com o site</small></span></button>
+      {% if c.ia_recusada %}<button type="button" data-ac="refazer"><i class="bi bi-magic"></i><span>Pedir outro à IA<small>vocês tiraram o primeiro</small></span></button>{% endif %}
+    {% endif %}
+    {% if c.linha.pode_conter %}<button type="button" data-ac="conjunto" data-conjunto="{{ c.id }}"><i class="bi bi-diagram-3"></i><span>O que vem junto<small>os brinquedos que vêm dentro</small></span></button>{% endif %}
+    {% if c.origem == "ia" or c.origem == "arquivo" or c.origem == "desligado" %}<button type="button" data-ac="trocar"><i class="bi bi-cloud-arrow-up"></i><span>Trocar o arquivo<small>enviar outro .glb</small></span></button>{% endif %}
+    {% if c.origem == "guardado" %}<button type="button" data-ac="nome"><i class="bi bi-pencil"></i><span>Mudar o nome</span></button>{% endif %}
+    {% if c.origem == "ia" or c.origem == "guardado" %}<button type="button" data-ac="refazer"><i class="bi bi-arrow-repeat"></i><span>Refazer<small>a IA desenha de novo</small></span></button>{% endif %}
+    {% if c.origem == "projeto" %}<button type="button" data-ac="fotos"><i class="bi bi-arrow-repeat"></i><span>Refazer das fotos<small>do projeto da vitrine</small></span></button>{% endif %}
+    {% if c.url_site and c.origem != "sem" %}<a href="{{ c.url_site }}" target="_blank" rel="noopener" data-no-soft-nav="true"><i class="bi bi-box-arrow-up-right"></i><span>Ver no site</span></a>{% endif %}
+    {% if c.origem == "montagem" %}<button type="button" class="perigo" data-ac="tirar"><i class="bi bi-trash3"></i><span>Tirar do acervo<small>dá para desfazer logo em seguida</small></span></button>
+    {% elif c.origem != "sem" and c.origem != "fabrica" %}<button type="button" class="perigo" data-excluir="{% if c.origem == 'arquivo' or c.origem == 'ia' or c.origem == 'desligado' %}{{ c.id }}{% else %}{{ c.chave }}{% endif %}" data-nome="{{ c.nome }}"><i class="bi bi-trash3"></i><span>Tirar o objeto 3D<small>o brinquedo e o projeto ficam</small></span></button>{% endif %}
+  </template>
+</article>

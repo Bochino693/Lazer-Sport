@@ -124,6 +124,13 @@ export function naParede(f, sala, livre = false) {
   const q = f.q; if (sala.muros.some((m) => Math.min(m[0][0], m[1][0]) < q.x1 && Math.max(m[0][0], m[1][0]) > q.x0 && Math.min(m[0][1], m[1][1]) < q.z1 && Math.max(m[0][1], m[1][1]) > q.z0 && corta(m, q))) return { k: "parede", dist: a3(ateAParede(f, sala)) };
   if (!livre) for (const { o, q } of sala.obstaculos) if (sobrepoe(f.q, q, 0.03)) return { k: "pilar", com: o }; return null;
 }
+/**
+ * A porta da sala que dá direto na escada do parque: quem chega já sobe, e ali não há corredor para reservar. Devolve o número da
+ * porta, ou -1. Vale quando o vão da porta está em cima da escada (a sala do tamanho do parque, como o cliente desenhou).
+ */
+export function portaNaEscada(c, sala) {
+  if (c.o.area !== "parque" || !c.acessos) return -1; for (const [i, p] of sala.portas.entries()) { const [nx, nz] = p.lado.n, [ux, uz] = p.lado.u; for (const f of c.acessos) { if (f.tipo !== "entrada") continue; const dx = f.x - p.meio[0], dz = f.z - p.meio[1], longe = dx * nx + dz * nz, lado = Math.abs(dx * ux + dz * uz), olha = Math.sin(f.dir * RAD) * nx + Math.cos(f.dir * RAD) * nz; if (olha < -0.9 && longe > -0.1 && longe < 0.4 && Math.min(f.largura, p.largura) >= 0.9 && lado + Math.min(f.largura, p.largura) / 2 <= Math.max(f.largura, p.largura) / 2 + 0.25) return i; } } return -1;
+}
 /** Quanto há livre da porta do brinquedo até a parede da frente. */
 function ateAParede(f, sala) { let a = 0, b = f.fundo; for (let i = 0; i < 9; i++) { const m = (a + b) / 2, q = retangulo(f.x, f.z, f.dir, -f.largura / 2, 0, f.largura / 2, Math.max(0.07, m)); if (sala.muros.some((s) => corta(s, q))) b = m; else a = m; } return a; }
 /** "a entrada de Área baby", "a saída do tobogã de Vila". */

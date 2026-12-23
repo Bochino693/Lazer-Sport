@@ -122,6 +122,13 @@
                 <span class="material-sub d-block mt-1">
                   {{ quantidade_itens }} {% if quantidade_itens == 1 %}item{% else %}itens{% endif %}
                 </span>
+                {% if orcamento.ligacao_do_projeto %}
+                  {# Saiu de um projeto 3D (LEIA-ME-V10, seção 204); sem o valor, a proposta ainda não pode ir. #}
+                  <span class="ls-selo-projeto{% if orcamento.itens_sem_valor %} falta{% endif %}" title="Feito a partir do projeto 3D “{{ orcamento.ligacao_do_projeto.nome }}”">
+                    <i class="bi {% if orcamento.itens_sem_valor %}bi-pencil-square{% else %}bi-box-fill{% endif %}" aria-hidden="true"></i>
+                    {% if orcamento.itens_sem_valor %}Falta o valor de {{ orcamento.itens_sem_valor }} {% if orcamento.itens_sem_valor == 1 %}item{% else %}itens{% endif %}{% else %}Projeto 3D{% endif %}
+                  </span>
+                {% endif %}
                 {% if orcamento.data_documento %}
                   {# O documento importado tem a data dele (o contrato de 2016 entrou hoje). #}
                   <span class="material-sub d-block" title="Data do documento importado">

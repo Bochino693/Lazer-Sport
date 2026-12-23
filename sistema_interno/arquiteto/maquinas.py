@@ -1,0 +1,101 @@
+"""As máquinas que o painel sabe desenhar, lidas do próprio desenho (static/interno/arquiteto/maquinas3d.js).
+
+O navegador desenha; o servidor só precisa saber QUAIS existem, para conferir
+o que chega, para dizer de que tipo é cada uma (o acervo, acervo_3d.py) e para
+a galeria de "Montar uma máquina" (oficina-maquina.js). Nada é copiado à mão:
+máquina nova no desenho aparece aqui sozinha.
+
+Dois jeitos de gabinete:
+  * o fiel, de `MAQUINAS` (maquinas3d.js), com as faces tiradas da foto do site;
+  * o ILUSTRATIVO (`SIMPLES`, "simples-garra"), a forma simples do site
+    (core/static/site/projeto3d/maquinas3d.js), para o que ainda não tem
+    desenho próprio: vai sempre marcado como ilustrativo e na medida estimada.
+"""
+
+from __future__ import annotations
+
+import re
+from functools import lru_cache
+from pathlib import Path
+
+from core import arena
+
+ARQUIVO = Path(__file__).resolve().parent.parent / "static" / "interno" / "arquiteto" / "maquinas3d.js"
+_LINHA = re.compile(r'^\s*"?(?P<slug>[a-z0-9][a-z0-9-]*)"?\s*:\s*\{\s*(?:id:\s*"(?P<id>\d*)"\s*,\s*)?(?:id:\s*"[a-z]+"\s*,\s*)?nome:\s*"(?P<nome>[^"]+)"\s*,\s*familia:\s*"(?P<familia>[a-z_]+)"', re.M)
+
+#: Os tipos de máquina, na ordem em que aparecem: (chave, nome, ícone, famílias do desenho, formas do site).
+TIPOS = (
+    ("eletronicos", "Eletrônicos", "bi-joystick", ("totem", "totem_kids", "retro", "gabinete", "console", "mesa_pac", "mesa_matrix", "parede", "martelo", "tiro", "zumbi", "nervo"), ("fliperama", "tiro", "boxe")),
+    ("air_game", "Air game", "bi-disc", ("ar",), ("hockey",)),
+    ("danca", "Dança", "bi-music-note-beamed", (), ("musica",)),
+    ("ursinho", "Ursinho", "bi-gift", (), ("garra",)),
+    ("basquete", "Basquete e chute", "bi-dribbble", ("basquete", "basquete_kids", "basquete_street", "show", "boliche"), ("basquete", "futebol", "boliche")),
+    ("simulador", "Simuladores", "bi-speedometer2", ("corrida_banco", "corrida_mesa", "kart", "carro", "simulador_kids", "jipe"), ("simulador", "montaria", "touro")),
+    ("mesas", "Mesas", "bi-layout-split", ("pebolim", "pinball"), ("pebolim", "pinball")),
+    ("giro", "Giro e faz de conta", "bi-arrow-repeat", ("sorvetes", "roda_doce", "tambor", "lojinha"), ("carrossel",)),
+)
+_DA_FAMILIA = {f: chave for chave, _n, _i, familias, _s in TIPOS for f in familias}
+_DO_DESENHO = {d: chave for chave, _n, _i, _f, formas in TIPOS for d in formas}
+
+#: As formas simples que valem como ponto de partida: {chave: (nome, desenho do site)}.
+SIMPLES = {
+    "simples-fliperama": ("Gabinete simples", "fliperama"), "simples-garra": ("Pega ursinho", "garra"), "simples-musica": ("Máquina de dança", "musica"), "simples-boxe": ("Máquina de soco", "boxe"),
+    "simples-futebol": ("Chute a gol", "futebol"), "simples-touro": ("Touro mecânico", "touro"), "simples-montaria": ("Montaria infantil", "montaria"), "simples-carrossel": ("Carrossel", "carrossel"),
+}
+
+#: O touro com o colchão em volta: a medida do site é só a do bicho.
+_MEDIDA_NOSSA = {"touro": (2.0, 4.0, 4.0)}
+
+
+@lru_cache(maxsize=1)
+def modelos():
+    """{slug: {"slug", "id", "nome", "familia"}} na ordem do arquivo."""
+    texto = ARQUIVO.read_text(encoding="utf-8")
+    return {m["slug"]: {"slug": m["slug"], "id": int(m["id"]) if (m["id"] or "").isdigit() else None, "nome": m["nome"], "familia": m["familia"]} for m in _LINHA.finditer(texto)}
+
+
+def existe(modelo):
+    return modelo in SIMPLES or modelo in modelos()
+
+
+def do_produto(pk):
+    """O slug da máquina que é este produto do cadastro, ou ""."""
+    return next((s for s, m in modelos().items() if m["id"] == pk), "")
+
+
+def tipo_do_modelo(modelo):
+    if modelo in SIMPLES:
+        return _DO_DESENHO.get(SIMPLES[modelo][1], "eletronicos")
+    return _DA_FAMILIA.get((modelos().get(modelo) or {}).get("familia"), "eletronicos")
+
+
+def tipo_do_item(item):
+    """O tipo de uma máquina do cadastro (o item de core/projeto3d.py): pelo gabinete, ou pela forma do site."""
+    pk = str(item.get("id") or "")
+    slug = do_produto(int(pk)) if pk.isdigit() else ""
+    return tipo_do_modelo(slug) if slug else _DO_DESENHO.get(item.get("desenho"), "eletronicos")
+
+
+def tipos():
+    """[{v, nome, icone}] para as fichas da tela."""
+    return [{"v": chave, "nome": nome, "icone": icone} for chave, nome, icone, _f, _s in TIPOS]
+
+
+def galeria(itens):
+    """Os modelos de onde uma máquina pode partir. `itens`: os do catálogo, com a medida e a capa do cadastro.
+
+    A medida é a do cadastro quando o produto está no site; senão é a típica do
+    desenho e vai marcada como estimada.
+    """
+    por_id = {str(i["id"]): i for i in itens}
+    saida = []
+    for m in modelos().values():
+        item = por_id.get(str(m["id"])) if m["id"] else None
+        real = bool(item and len(item.get("medidas") or []) == 3 and item.get("medidas_reais", True))
+        medidas = (item or {}).get("medidas") or ([2.2, 1.7, 2.8] if m["familia"] == "jipe" else list(arena.MEDIDAS_PADRAO[arena.modelo_3d(m["nome"])]))
+        saida.append({"modelo": m["slug"], "nome": m["nome"], "tipo": tipo_do_modelo(m["slug"]), "medidas": [round(float(v), 3) for v in medidas], "estimada": not real, "capa": (item or {}).get("capa") or "", "produto": m["id"] if item else None})
+    for chave, (nome, desenho) in SIMPLES.items():
+        saida.append({"modelo": chave, "nome": nome, "tipo": _DO_DESENHO[desenho], "medidas": [float(v) for v in _MEDIDA_NOSSA.get(desenho) or arena.MEDIDAS_PADRAO[desenho]], "estimada": True, "capa": "", "produto": None, "desenho": desenho})
+    ordem = [t[0] for t in TIPOS]
+    # os em branco primeiro: máquina nova começa por eles
+    return sorted(saida, key=lambda m: (ordem.index(m["tipo"]), "desenho" not in m))

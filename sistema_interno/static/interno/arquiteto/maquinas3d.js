@@ -17,6 +17,7 @@
    ====================================================================== */
 import { kitDeFormas } from "./kit-formas.js";
 import { folego, encolher } from "./folego.js";
+import { insistir, registrar } from "./pinturas.js";
 
 const PASTA = new URL("./maquinas/", import.meta.url).href, VERSAO = "1", PI = Math.PI;
 
@@ -85,13 +86,16 @@ const imagens = new Map();
 function imagem(T, arquivo, cor) {
   if (!imagens.has(arquivo)) {
     const c = document.createElement("canvas"); c.width = c.height = 2; const g = c.getContext("2d"); g.fillStyle = cor; g.fillRect(0, 0, 2, 2);
-    const t = new T.Texture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true;
-    // trocar o tamanho da imagem pede outra textura na placa: por isso o dispose antes
-    t.userData.espera = new Promise((ok) => new T.ImageLoader().load(`${PASTA}${arquivo}.webp?v=${VERSAO}`, (im) => { t.dispose(); t.image = im; if (folego.leve) encolher(t, folego.adesivo); t.needsUpdate = true; ok(); }, undefined, () => ok()));
+    const t = registrar(new T.Texture(c)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true;
+    // trocar o tamanho da imagem pede outra textura na placa: por isso o dispose antes. A arte que não veio é pedida de novo (pinturas.js)
+    t.userData.espera = insistir(() => new T.ImageLoader().loadAsync(`${PASTA}${arquivo}.webp?v=${VERSAO}`), 5).then((im) => { t.dispose(); t.image = im; if (folego.leve) encolher(t, folego.adesivo); t.needsUpdate = true; t.userData.chegou = true; }).catch(() => {});
     imagens.set(arquivo, t);
   }
   return imagens.get(arquivo);
 }
+
+/** O navegador apagou as pinturas: as artes são buscadas de novo (pinturas.js). */
+export function esquecerArtes() { imagens.clear(); }
 
 /* ---------------------------------------------------------------- a oficina: as peças de que todo gabinete é feito */
 const oficinas = new WeakMap();

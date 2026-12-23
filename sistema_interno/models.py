@@ -5529,3 +5529,7 @@ from .models_arquiteto import (  # noqa: E402,F401
 )
 # As opções guardadas para mostrar ao cliente, lado a lado (LEIA-ME-V10, 201).
 from .models_arquiteto_opcoes import FotoDaOpcao, LinkDasOpcoes, OpcaoDoProjeto  # noqa: E402,F401
+# O orçamento que nasceu de um projeto 3D (LEIA-ME-V10, 204).
+from .models_arquiteto_orcamento import OrcamentoDoProjeto  # noqa: E402,F401
+# O Histórico do projeto 3D: a forma original e as versões salvas (LEIA-ME-V10, 205).
+from .models_arquiteto_versoes import VersaoDoProjeto  # noqa: E402,F401

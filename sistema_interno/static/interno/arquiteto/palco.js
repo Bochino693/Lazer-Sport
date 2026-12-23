@@ -25,6 +25,7 @@ import { carregarEfeitos, criarLuz, estudio, fundoDireto, LUZES } from "./luz.js
 import { criarVida } from "./vida.js";
 import { criarDedos } from "./dedos.js";
 import { folego, medirFolego, usar, anotarQueda, nitidez, nitidezParada, aosPoucos } from "./folego.js";
+import { provar, dePe, varrer, sobraHa, insistir } from "./pinturas.js";
 
 const RAD = Math.PI / 180;
 const limitar = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -35,7 +36,7 @@ export async function carregarBibliotecas(dados) {
   const pasta = dados.three.slice(0, dados.three.lastIndexOf("/") + 1);
   const [T, leitor, utilidades, ambiente, maquinas, cores3d] = await Promise.all([import(dados.three), import(pasta + "GLTFLoader.js"), import(pasta + "BufferGeometryUtils.js"), import(pasta + "RoomEnvironment.js"), import(dados.maquinas), import(dados.cores)]); let efeitos = null;
   const gltf = new leitor.GLTFLoader(), guardados = new Map();
-  return { T, /** Os efeitos de luz, baixados só por quem vai usar. */ efeitos: () => (efeitos = efeitos || carregarEfeitos(pasta).catch((e) => { efeitos = null; throw e; })), utilidades, ambiente, cores3d, familias: familiasDaCor, maquinas: maquinas.criarMaquinas, pasta, carregarGlb: (url) => { if (!guardados.has(url)) guardados.set(url, gltf.loadAsync(url)); return guardados.get(url); } };
+  return { T, /** Os efeitos de luz, baixados só por quem vai usar. */ efeitos: () => (efeitos = efeitos || carregarEfeitos(pasta).catch((e) => { efeitos = null; throw e; })), utilidades, ambiente, cores3d, familias: familiasDaCor, maquinas: maquinas.criarMaquinas, pasta, carregarGlb: (url) => { if (!guardados.has(url)) { const p = insistir(() => gltf.loadAsync(url)); p.catch(() => guardados.delete(url)); guardados.set(url, p); } return guardados.get(url); }, /** As pinturas se apagaram: os arquivos são lidos de novo. */ esquecerGlb: () => guardados.clear() };
 }
 
 /** O fundo de toda foto (capa, ideias, cartaz, link): claro e quente, com o clarão embaixo da sala; `fundo: null` deixa o da tela. */
@@ -44,7 +45,7 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
   const { T } = libs;
   const toque = matchMedia("(pointer: coarse)").matches; let renderer, caiu = false, saindo = false;
   try { renderer = new T.WebGLRenderer({ canvas: tela, antialias: true, preserveDrawingBuffer: false, stencil: false, powerPreference: toque ? "default" : "high-performance" }); } catch (e) { recado(tela, "nada"); throw e; }
-  const gl = renderer.getContext(), F = medirFolego(gl); let aperto = 1;
+  const gl = renderer.getContext(), F = medirFolego(gl); let aperto = 1; provar();
   /** Andando, a nitidez que o aparelho aguenta; parada, a melhor que cabe (`nitido`). */
   let nitido = false; const proporcao = (parada = nitido) => (parada ? nitidezParada : nitidez)(tela.clientWidth || 800, tela.clientHeight || 500, window.devicePixelRatio || 1, aperto);
   renderer.setPixelRatio(proporcao()); renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1.14; renderer.debug.checkShaderErrors = false;
@@ -173,7 +174,7 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
   }
 
   /* ------------------------------------------------ os dedos e o mouse */
-  const ouvir = { inicio: null, mover: null, fim: null, clique: null, duplo: null, sobre: null, camera: null, foco: null };
+  const ouvir = { inicio: null, mover: null, fim: null, clique: null, duplo: null, sobre: null, camera: null, foco: null, /** Voltou de uma queda; `apagadas`: o navegador perdeu as pinturas, e quem tem coisas na cena chama `cena.renascer()` e desenha tudo outra vez. */ voltou: null };
   const noQuadro = (e) => { const r = tela.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1]; };
   /** O que está debaixo do ponteiro: { id, grupo, ponto, parede, obstaculo, piso, extra }. */
   function acertar(e, { so = null } = {}) {
@@ -253,10 +254,12 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
   /** Com a sala na tela e ninguém mexendo, entram os efeitos (em quem pode), sem travar nada. */
   async function caprichar() { if (caprichando || luz.teto <= 0 || caiu) return; caprichando = true; if (await luz.preparar(camera, [...mundo.children], aosPoucos)) { if (!comEfeito) pintarFundo(...pintado, true); bonitoEm = 0; sujo = true; } }
 
+  /** Quem arrasta deixa pinturas para trás: a cada instante, sai da placa o que a cena não mostra mais (pinturas.js). */
+  const FAXINA = F.leve ? 200 : 500, faxina = () => { const ha = sobraHa(); if (ha > (montando ? 4000 : FAXINA)) varrer(cena); };
   const aCadaQuadro = new Set(); let antes = performance.now(), vivo = true, abriuEm = 0;
   let segura = false; const soltarNitidez = () => { if (nitido) { nitido = false; tamanho(); sujo = false; } };
   function quadro(agora) {
-    if (!vivo) return; requestAnimationFrame(quadro); if (document.hidden || caiu || segura) { desenhouVida = false; antes = agora; return; } if (!placaLivre(agora)) return;
+    if (!vivo) return; requestAnimationFrame(quadro); if (document.hidden || caiu || segura) { desenhouVida = false; antes = agora; return; } faxina(); if (!placaLivre(agora)) return;
     const real = (agora - antes) / 1000, dt = Math.min(0.1, real); antes = agora; if (desenhouVida) { desenhouVida = false; vida.custou(real); } for (const f of aCadaQuadro) if (f(dt, agora)) sujo = true;
     if (sujo || viagem || modo === "pe") { if (modo !== "planta") vida.passo(dt, 0); } if (dedos.passo(dt)) { talvezDesfocar(); sujo = true; }
     if (viagem) { const t = limitar((agora - viagem.t0) / viagem.ms, 0, 1); viagem.passo(t); if (t >= 1) viagem = null; sujo = true; } if (modo === "pe" && passoAPe(dt)) sujo = true;
@@ -276,24 +279,36 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
   function desenhar() { pintar(nivel ?? (luz.pronto ? luz.teto : 0)); }
   requestAnimationFrame(quadro);
 
-  /** Uma imagem da vista de agora (ou de outra), em w x h: devolve um Blob. Com outra vista é sempre em perspectiva: com a planta aberta a capa saía como um pedaço do chão. */
-  async function foto(w = 1600, h = 1000, { tipo = "image/jpeg", qualidade = 0.9, vista: outra = null, modo: outroModo = null, fundo: papel = FUNDO_DA_FOTO } = {}) {
+  /** Espera o 3D voltar de uma queda, até `ms`. Falso = não voltou. */
+  let esperam = [], repintadas = 0; const firme = (ms = 12000) => (!caiu && !gl.isContextLost() ? Promise.resolve(true) : new Promise((ok) => { const r = setTimeout(() => ok(false), ms); esperam.push(() => { clearTimeout(r); ok(true); }); }));
+  /** Uma imagem da vista de agora (ou de outra), em w x h: devolve um Blob. A foto nunca sai preta: se o 3D caiu, ela espera a volta e é tirada de novo; se as pinturas se perderam, avisa (`caiu`) quem pediu. */
+  async function foto(w, h, op) {
+    for (let n = 0; ; n++) {
+      const eram = repintadas; if (!(await firme())) throw Object.assign(new Error("O 3D parou neste aparelho. Abra a página de novo: está tudo guardado."), { parou: true }); const b = eram === repintadas ? await retratar(w, h, op) : null; if (b) return b;
+      if (eram !== repintadas || n > 2) throw Object.assign(new Error("O 3D caiu no meio da foto. Tente de novo."), { caiu: true });
+    }
+  }
+  /** Com outra vista é sempre em perspectiva: com a planta aberta a capa saía como um pedaço do chão. Nulo = o 3D caiu enquanto desenhava. */
+  async function retratar(w = 1600, h = 1000, { tipo = "image/jpeg", qualidade = 0.9, vista: outra = null, modo: outroModo = null, fundo: papel = FUNDO_DA_FOTO } = {}) {
     if (luz.teto > 0 && !luz.pronto) await luz.preparar(camera); const tela0 = pintado, efeito0 = comEfeito, efeito = luz.pronto; if (papel) pintarFundo(...papel, efeito); if (F.leve) { const k = Math.min(1, 1280 / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k); }
     const g = { alvo: vista.alvo.clone(), giro: vista.giro, inclinacao: vista.inclinacao, distancia: vista.distancia }, m = { ...margens }, mo = modo, aj = ajudas.visible, pr = renderer.getPixelRatio(); margens = { esq: 0, dir: 0, topo: 0, baixo: 0 }; modo = outroModo || (outra ? "volta" : modo); ajudas.visible = false; const L = larg, A = alt; larg = w; alt = h; camera.clearViewOffset(); camera.aspect = w / h; camera.fov = lente(); camera.updateProjectionMatrix(); if (outra) { const o = typeof outra === "function" ? outra() : outra; Object.assign(vista, { giro: o.giro ?? vista.giro, inclinacao: o.inclinacao ?? vista.inclinacao, distancia: o.distancia ?? vista.distancia }); if (o.alvo) vista.alvo.copy(o.alvo); }
-    renderer.setPixelRatio(1); renderer.setSize(w, h, false); viagem = null; posicionar(); fachadas(); semBorda(); luz.tamanho(w, h, 1); luz.desenhar(ativa(), luz.teto); const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(tela, 0, 0);
-    if (papel) pintarFundo(...tela0, efeito0); larg = L; alt = A; modo = mo; margens = m; ajudas.visible = aj; Object.assign(vista, { giro: g.giro, inclinacao: g.inclinacao, distancia: g.distancia }); vista.alvo.copy(g.alvo); renderer.setPixelRatio(pr); tamanho(); desenhar(); return new Promise((ok) => c.toBlob(ok, tipo, qualidade));
+    renderer.setPixelRatio(1); renderer.setSize(w, h, false); viagem = null; posicionar(); fachadas(); semBorda(); luz.tamanho(w, h, 1); luz.desenhar(ativa(), luz.teto); const perdeu = gl.isContextLost(), c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(tela, 0, 0);
+    if (papel) pintarFundo(...tela0, efeito0); larg = L; alt = A; modo = mo; margens = m; ajudas.visible = aj; Object.assign(vista, { giro: g.giro, inclinacao: g.inclinacao, distancia: g.distancia }); vista.alvo.copy(g.alvo); renderer.setPixelRatio(pr); tamanho(); desenhar(); faxina(); return perdeu ? null : new Promise((ok) => c.toBlob(ok, tipo, qualidade));
   }
   /* ------------------------------------------------ se o navegador derrubar o 3D */
   /** A memória de vídeo acabou (ou a placa reiniciou): segura a queda, avisa e volta mais leve. O three.js remonta as peças; o que era só da placa (o ambiente que reflete e a sombra) é refeito aqui. */
   let aviso = null, voltaEm = 0;
-  tela.addEventListener("webglcontextlost", (e) => { e.preventDefault(); caiu = true; cercas.length = 0; if (saindo) return; const n = anotarQueda(); aviso = recado(tela, "caiu"); clearTimeout(voltaEm); voltaEm = setTimeout(() => { if (caiu) { if (aviso) aviso.remove(); aviso = recado(tela, "botao"); } }, n > 1 ? 2500 : 5000); });
+  tela.addEventListener("webglcontextlost", (e) => {
+    // tudo o que era da placa velha é largado agora: solto depois, seria pedido à placa nova, que não o conhece
+    e.preventDefault(); caiu = true; cercas.length = 0; cena.traverse((m) => { if (m.geometry) m.geometry.dispose(); for (const mt of [m.material].flat()) if (mt) { mt.dispose(); for (const k of CAMPOS) if (mt[k]) mt[k].dispose(); } if (m.isInstancedMesh) m.dispose(); }); varrer(); if (cena.environment) cena.environment.dispose(); if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; } if (saindo) return; luz.largar(); const n = anotarQueda(); aviso = recado(tela, "caiu"); clearTimeout(voltaEm); voltaEm = setTimeout(() => { if (caiu) { if (aviso) aviso.remove(); aviso = recado(tela, "botao"); } }, n > 1 ? 2500 : 5000); });
   tela.addEventListener("webglcontextrestored", () => {
     clearTimeout(voltaEm); if (aviso) aviso.remove(); aviso = null; if (!saindo) { usar(F.leve ? "minimo" : "leve"); luz.largar(); nivelBom = 0; aperto = Math.min(aperto, 0.85); if (sol.shadow.map) { sol.shadow.map.dispose(); sol.shadow.map = null; } sol.shadow.mapSize.set(F.sombra || 512, F.sombra || 512); sol.castShadow = sombras && F.sombra > 0; renderer.shadowMap.enabled = sol.castShadow; pintarFundo(...pintado, false); }
-    saindo = false; caiu = false; vezes.fill(0); gasto.fill(0); cena.environment = estudio(T, renderer); renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; tamanho(); if (ouvir.voltou) ouvir.voltou(); sujo = true;
+    saindo = false; caiu = false; vezes.fill(0); gasto.fill(0); cena.environment = estudio(T, renderer); renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; tamanho();
+    const apagadas = !dePe(); if (apagadas) { repintadas++; pintarFundo(...pintado); } if (ouvir.voltou) ouvir.voltou({ apagadas }); sujo = true; for (const f of esperam.splice(0)) f();
   });
   // saindo da página, a memória de vídeo é devolvida na hora; voltando pelo botão do navegador, a sala se remonta sozinha
   const perde = renderer.extensions.get("WEBGL_lose_context"), sai = () => { if (caiu || !perde) return; saindo = true; perde.loseContext(); }, volta = () => { if (saindo && perde && vivo && !document.hidden) perde.restoreContext(); };
-  window.addEventListener("pagehide", sai); window.addEventListener("pageshow", volta);
+  window.addEventListener("pagehide", sai); window.addEventListener("pageshow", volta); document.addEventListener("visibilitychange", volta); // quem volta com a página ainda escondida acorda quando ela aparecer
   /** Prepara as pinturas de `grupo` em segundo plano, para a peça aparecer sem engasgar. */
   const prontas = new WeakSet(), CAMPOS = ["map", "emissiveMap", "alphaMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "bumpMap"];
   async function aquecer(grupo) {
@@ -305,9 +320,9 @@ export function criarPalco(tela, libs, { camadaNomes = null, fundo = "#14171f", 
   async function comecar() { segura = true; try { await aquecer(cena); } finally { segura = false; sujo = true; } await new Promise((ok) => { const r = setTimeout(ok, 1500); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(r); ok(); })); }); }
 
   tamanho();
-  return { T, luz, folego: F, /** A pé: vai andando até o ponto (o dedo no chão ou no mapinha). */ andarAte(x, z) { if (modo !== "pe") return; pe.filme = null; pe.vai = { x, z }; sujo = true; }, /** Os efeitos prontos (em quem os tem), antes de uma foto. */ capricho: () => (luz.teto > 0 && !luz.pronto && !caiu ? luz.preparar(camera, [], aosPoucos).catch(() => {}) : Promise.resolve()), dedos, aquecer, comecar, voarPara, cobertos, folga: () => ({ ...margens }), /** Leva a vista para o ponto, na hora (o dedo passeando no mapinha). */ levar(x, z) { viagem = null; if (foco) desfocar(); vista.alvo.x = x; vista.alvo.z = z; if (ouvir.camera) ouvir.camera(); sujo = true; }, /** Enquanto as peças ainda entram uma a uma, o capricho espera. */ montando(sim) { montando = !!sim; sujo = true; }, /** O que o aparelho está dando conta: para a conferência. */ get saude() { return { classe: F.nome, placa: F.placa, nivel: luz.pronto ? nivelBom : 0, pronto: luz.pronto, gasto: gasto.map((v) => Math.round(v * 10) / 10), aperto, nitidez: renderer.getPixelRatio(), caiu, descansando: performance.now() - tocadoEm > F.descansa * 1000 }; }, get salaVista() { return limites; }, renderer, cena, /** Liga ou desliga o movimento das coisas; sem nada, diz se está ligado. */ vida(sim) { if (sim !== undefined) { vida.ligar(sim); sujo = true; } return vida.ligada && !vida.cansou; }, temVida: () => vida.tem(), /** Põe as coisas no instante `t` (segundos): para gravar quadro a quadro. */ noInstante: (t) => { vida.ir(t); sujo = true; }, camera, vista, mundo, ajudas, ouvir, pe, aCadaQuadro, acertar, noChao, noLado, focar, desfocar, irPara, mostrarTudo, distanciaPara, mudarModo, entrarAPe, sairDoPe, tocar, porNomes, iluminar, foto, tamanho,
+  return { T, luz, folego: F, firme, /** A pé: vai andando até o ponto (o dedo no chão ou no mapinha). */ andarAte(x, z) { if (modo !== "pe") return; pe.filme = null; pe.vai = { x, z }; sujo = true; }, /** Os efeitos prontos (em quem os tem), antes de uma foto. */ capricho: () => (luz.teto > 0 && !luz.pronto && !caiu ? luz.preparar(camera, [], aosPoucos).catch(() => {}) : Promise.resolve()), dedos, aquecer, comecar, voarPara, cobertos, folga: () => ({ ...margens }), /** Leva a vista para o ponto, na hora (o dedo passeando no mapinha). */ levar(x, z) { viagem = null; if (foco) desfocar(); vista.alvo.x = x; vista.alvo.z = z; if (ouvir.camera) ouvir.camera(); sujo = true; }, /** Enquanto as peças ainda entram uma a uma, o capricho espera. */ montando(sim) { montando = !!sim; sujo = true; }, /** O que o aparelho está dando conta: para a conferência. */ get saude() { return { classe: F.nome, placa: F.placa, nivel: luz.pronto ? nivelBom : 0, pronto: luz.pronto, gasto: gasto.map((v) => Math.round(v * 10) / 10), aperto, nitidez: renderer.getPixelRatio(), caiu, descansando: performance.now() - tocadoEm > F.descansa * 1000 }; }, get salaVista() { return limites; }, renderer, cena, /** Liga ou desliga o movimento das coisas; sem nada, diz se está ligado. */ vida(sim) { if (sim !== undefined) { vida.ligar(sim); sujo = true; } return vida.ligada && !vida.cansou; }, temVida: () => vida.tem(), /** Põe as coisas no instante `t` (segundos): para gravar quadro a quadro. */ noInstante: (t) => { vida.ir(t); sujo = true; }, camera, vista, mundo, ajudas, ouvir, pe, aCadaQuadro, acertar, noChao, noLado, focar, desfocar, irPara, mostrarTudo, distanciaPara, mudarModo, entrarAPe, sairDoPe, tocar, porNomes, iluminar, foto, tamanho,
     get modo() { return modo; }, get foco() { return foco; }, get cameraAtiva() { return ativa(); }, margens(m) { margens = { ...margens, ...m }; tamanho(); if (foco) focar(foco, true, foco.userData.lado || 0); }, pedir(sombra) { if (sombra) renderer.shadowMap.needsUpdate = true; sujo = true; }, fundo(c, luzChao) { pintarFundo(c, luzChao); sujo = true; },
-    destruir() { vivo = false; saindo = true; vigia.disconnect(); dedos.limpar(); for (const n of SINAIS) window.removeEventListener(n, tocou); window.removeEventListener("pagehide", sai); window.removeEventListener("pageshow", volta); window.removeEventListener("keydown", desce); window.removeEventListener("keyup", sobe); luz.soltar(); renderer.dispose(); if (perde) perde.loseContext(); } };
+    destruir() { vivo = false; saindo = true; vigia.disconnect(); dedos.limpar(); for (const n of SINAIS) window.removeEventListener(n, tocou); window.removeEventListener("pagehide", sai); window.removeEventListener("pageshow", volta); document.removeEventListener("visibilitychange", volta); window.removeEventListener("keydown", desce); window.removeEventListener("keyup", sobe); luz.soltar(); varrer(); renderer.dispose(); if (perde) perde.loseContext(); } };
 }
 
 /** O recado por cima da tela 3D quando ela não pode desenhar: "caiu" (voltando sozinha), "botao" (não voltou) ou "nada" (o aparelho não tem 3D ligado). */

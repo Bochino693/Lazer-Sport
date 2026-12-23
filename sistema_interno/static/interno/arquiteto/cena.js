@@ -21,18 +21,21 @@ import { desenhosDasFormas } from "./desenhos-formas.js";
 import { desenhosDasPeles } from "./desenhos-peles.js";
 import { pecasDaArea } from "./estruturas.js";
 import { desenhosDaCasa, criarApoio } from "./desenhos.js";
-import { mural, claridade, mistura } from "./murais.js";
+import { mural, claridade, mistura, esquecerMurais } from "./murais.js";
 import { desenharPiso, livreNoChao } from "./piso.js";
 import { criarTeto } from "./teto.js";
 import { criarReceitas, BIBLIOTECA, conferirReceita } from "./receitas.js";
 import { TEMAS, corDoMovel } from "./casa.js";
 import { prepararSala, itemDe, APOIO } from "./motor.js";
 import { desenhosBase, desenhosExtra } from "../montar3d-pecas.js";
-import { maquina3d } from "./maquinas3d.js";
+import { maquina3d, esquecerArtes } from "./maquinas3d.js";
+import { esquecerTelao } from "./telao-swish.js";
+import { esquecerMaquinas } from "./maquina-nossa.js";
 import { criarAdesivos3d } from "./adesivos-3d.js";
-import { vestir } from "./texturas.js";
+import { vestir, esquecerTexturas } from "./texturas.js";
 import { tintasDe } from "./pincel.js";
 import { folego, comMenosLados, encolher } from "./folego.js";
+import { sobrou, registrar } from "./pinturas.js";
 import { criarFundidor } from "./fundir.js";
 
 const RAD = Math.PI / 180;
@@ -59,6 +62,12 @@ export function ambienteDo(doc) {
  * `extras`: { utilidades (BufferGeometryUtils), maquinas (criarMaquinas), carregarGlb: url -> gltf, cores3d, familias, receitas: Map id -> receita, aoMudar(), aquecer(grupo) }
  */
 export function criarCena(biblioteca, extras) {
+  const cena = montarCena(biblioteca, extras);
+  /** Depois de uma queda em que o navegador apagou as pinturas: larga todas as guardadas e nasce de novo. Quem tem coisas na tela desenha tudo outra vez. */
+  cena.renascer = () => { cena.adesivos.parar(); esquecerMurais(); esquecerTexturas(); esquecerArtes(); esquecerTelao(); esquecerMaquinas(); if (extras.esquecerGlb) extras.esquecerGlb(); Object.assign(cena, montarCena(biblioteca, extras)); };
+  return cena;
+}
+function montarCena(biblioteca, extras) {
   const T = comMenosLados(biblioteca, folego.lados), { fundir } = criarFundidor(T); // no celular, as curvas com menos lados: de longe é igual, e a placa agradece
   const base = desenhosBase(T, extras.utilidades), h = base.ferramentas, DESENHOS = { ...base.desenhos, ...desenhosExtra(T, h) };
   Object.assign(DESENHOS, desenhosDaCasa(T, h), desenhosDaVila(T, h));
@@ -155,8 +164,8 @@ export function criarCena(biblioteca, extras) {
 
   /* ------------------------------------------------ um objeto do projeto */
   function daReceita(id) { return (extras.receitas && extras.receitas.get(String(id))) || BIBLIOTECA[id] || null; }
-  /** No aparelho leve, a imagem maior do que a tela mostra vira uma menor. */
-  function aliviar(g, max = folego.leve ? folego.adesivo : 0) { if (max) g.traverse((m) => { if (m.isMesh && !m.userData.piso && m.userData.parede === undefined) for (const mat of Array.isArray(m.material) ? m.material : [m.material]) for (const k of ["map", "emissiveMap", "alphaMap"]) if (mat[k]) encolher(mat[k], max); }); }
+  /** No aparelho leve, a imagem maior do que a tela mostra vira uma menor. O adesivo já nasce do tamanho certo, e a pintura dele pode ser a mesma de um da parede: não se mexe. */
+  function aliviar(g, max = folego.leve ? folego.adesivo : 0) { if (max) g.traverse((m) => { if (m.isMesh && !m.userData.adesivo && !m.userData.piso && m.userData.parede === undefined) for (const mat of Array.isArray(m.material) ? m.material : [m.material]) for (const k of ["map", "emissiveMap", "alphaMap"]) if (mat[k]) encolher(mat[k], max); }); }
   /** O grupo do objeto, no lugar. `op.separado`: cada peça num grupo (a produção anima uma a uma); `op.cru`: sem fundir as cores num material só (o Blender e quem precisa de cada material). */
   /** O mesmo desenho, em pedaços: `respira()` solta a tela entre uma peça e outra da área. */
   async function desenharAosPoucos(o, doc, catalogo, respira) {
@@ -188,6 +197,8 @@ export function criarCena(biblioteca, extras) {
         g.userData.espera = espera;
       }
     }
+    // a peça que traz imagem (o telão do Swish Arena no parque) avisa quando ela chega: a foto espera por ela
+    if (!g.userData.espera) { const esperas = []; dentro.traverse((q) => { if (q.userData.espera) esperas.push(q.userData.espera); }); if (esperas.length) g.userData.espera = Promise.all(esperas).then(() => { if (extras.aoMudar) extras.aoMudar(); }); }
     dentro = op.separado ? dentro : juntar(dentro);
     g.add(dentro); pintar(g, o.pintura); vestirTudo(g, o, doc); plantar(T, g); if (!op.separado && !op.cru) { g.userData.cores = coresDe(g); fundir(dentro); aliviar(g); } posicionar(g, o);
     return g;
@@ -195,12 +206,12 @@ export function criarCena(biblioteca, extras) {
   function posicionar(g, o) { g.position.set(o.x, o.y || 0, o.z); g.rotation.y = (o.r || 0) * RAD; }
 
   /* ------------------------------------------------ a sala: `op` = { semTeto, leve (arrastando uma parede: usa a pintura que já está pronta) } */
-  let ultimoPiso = null;
+  let ultimoPiso = null; // o de quem está arrastando: `leve` só vale para o mesmo projeto (ver uma ideia no meio não troca o piso)
   function desenharSala(doc, op = {}) {
     const s = prepararSala(doc.espaco), amb = ambienteDo(doc), g = new T.Group(), pe = s.pe; g.name = "sala";
     // o piso, com a segunda cor em ondas em volta das áreas
     const manchas = doc.objetos.filter((o) => o.tipo === "area" && !o.base || o.tipo === "apoio" && (APOIO[o.apoio] || {}).grupo === "fazdeconta").map((o) => ({ x: o.x, z: o.z, w: o.w, d: o.d, r: o.r || 0, folga: 0.75 }));
-    const p = (ultimoPiso = op.leve && ultimoPiso || desenharPiso(T, { contorno: s.contorno, piso: amb.piso, manchas, tema: doc.tema, livre: () => livreNoChao(doc) })), forma = new T.Shape(s.contorno.map(([x, z]) => new T.Vector2(x, -z))), geo = new T.ShapeGeometry(forma), pos = geo.attributes.position, uv = geo.attributes.uv;
+    const p = (ultimoPiso = op.leve && ultimoPiso && ultimoPiso.doc === doc && ultimoPiso || { doc, ...desenharPiso(T, { contorno: s.contorno, piso: amb.piso, manchas, tema: doc.tema, livre: () => livreNoChao(doc) }) }), forma = new T.Shape(s.contorno.map(([x, z]) => new T.Vector2(x, -z))), geo = new T.ShapeGeometry(forma), pos = geo.attributes.position, uv = geo.attributes.uv;
     for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - p.x0) / p.L, 1 - (-pos.getY(i) - p.z0) / p.C);
     geo.rotateX(-Math.PI / 2);
     // o piso toma a luz de cima em cheio: um tom a menos no material deixa na tela a cor que a pessoa escolheu, e não um branco
@@ -247,7 +258,7 @@ export function criarCena(biblioteca, extras) {
   let clarao = null;
   /** Uma fita de LED num trecho da parede e o clarão dela na pintura; `para`: 1 sobe, -1 desce, `alto` metros. */
   function fita(l, t0, t1, y, para, { led, escuro }, alto) {
-    if (!clarao) { const c = document.createElement("canvas"); c.width = 4; c.height = 128; const q = c.getContext("2d"), r = q.createLinearGradient(0, 0, 0, 128); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.2, "rgba(255,255,255,.42)"); r.addColorStop(0.55, "rgba(255,255,255,.1)"); r.addColorStop(1, "rgba(255,255,255,0)"); q.fillStyle = r; q.fillRect(0, 0, 4, 128); clarao = new T.CanvasTexture(c); }
+    if (!clarao) { const c = document.createElement("canvas"); c.width = 4; c.height = 128; const q = c.getContext("2d"), r = q.createLinearGradient(0, 0, 0, 128); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.2, "rgba(255,255,255,.42)"); r.addColorStop(0.55, "rgba(255,255,255,.1)"); r.addColorStop(1, "rgba(255,255,255,0)"); q.fillStyle = r; q.fillRect(0, 0, 4, 128); clarao = registrar(new T.CanvasTexture(c)); }
     const c = (t0 + t1) / 2, em = (m, h2, f) => { m.position.set(l.a[0] + l.u[0] * c + l.n[0] * f, h2, l.a[1] + l.u[1] * c + l.n[1] * f); m.rotation.y = l.r * RAD; m.userData.brilho = m.userData.semToque = 1; return m; }, g = new T.PlaneGeometry(t1 - t0, alto); if (para > 0) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, 1 - u.getY(i)); }
     return [em(new T.Mesh(new T.PlaneGeometry(t1 - t0, 0.03), new T.MeshBasicMaterial({ color: new T.Color(led).multiplyScalar(2.4) })), y, 0.022), em(new T.Mesh(g, new T.MeshBasicMaterial({ map: clarao, color: led, transparent: true, opacity: escuro ? 0.5 : 0.26, blending: T.AdditiveBlending, depthWrite: false })), y + (para * alto) / 2, 0.015)];
   }
@@ -258,6 +269,6 @@ export function criarCena(biblioteca, extras) {
     return [bloco(m, pe, 0, mistura(amb.corDaParede(0), "#ffffff", amb.escuro ? 0.12 : 0.35)), bloco(0, m * 0.46, 0.07, e[0], 0.5), bloco(m * 0.46, m * 0.54, 0.09, casa.claro || "#fff7ea", 0.5), bloco(m * 0.54, m, 0.07, e[1 % e.length], 0.5), bloco(m, m + 0.05, 0.1, casa.claro || "#fff7ea", 0.5)];
   }
 
-  function soltar(g) { g.traverse((m) => { if (m.isMesh && !g.userData.glb) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); }); if (g.parent) g.parent.remove(g); }
+  function soltar(g) { g.traverse((m) => { if (m.isMesh && !g.userData.glb) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); }); if (g.parent) g.parent.remove(g); sobrou(); }
   return { adesivos, desenharObjeto, desenharAosPoucos, desenharPeca, juntar, desenharSala, posicionar, pintar, coresDe, soltar, receita, daReceita, ferramentas: h, desenhos: DESENHOS };
 }

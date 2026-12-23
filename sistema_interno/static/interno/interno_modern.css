@@ -5264,6 +5264,23 @@ button.ls-incomplete-chip:focus-visible{outline:3px solid rgba(var(--red-rgb),.3
 .ls-refazer-nota[hidden]{display:none!important}
 .ls-refazer-nota i{color:var(--apoio-texto);flex:0 0 auto;margin-top:1px}
 
+/* O ORÇAMENTO QUE SAIU DE UM PROJETO 3D (LEIA-ME-V10, seção 204): o cartão
+   da janela, o valor que falta (vazio e aceso até alguém escrever) e o selo
+   da lista. */
+.ls-do-projeto strong{display:block;color:var(--text);font-size:.92rem}
+.ls-do-projeto-atalhos{margin-top:8px;display:flex;flex-wrap:wrap;gap:8px}
+.ls-do-projeto-atalhos a{
+  min-height:38px;padding:7px 13px;display:inline-flex;align-items:center;gap:7px;
+  border:1px solid var(--line-forte);border-radius:11px;background:var(--panel);color:var(--text);font-weight:700;text-decoration:none;
+}
+.ls-do-projeto-atalhos a[hidden]{display:none!important}
+.ls-do-projeto-atalhos a:hover{border-color:var(--acento-texto)}
+.ls-body .ls-item-falta .ls-item-valor:placeholder-shown{border-color:var(--yellow)!important;background:rgba(var(--yellow-rgb),.12)!important}
+.ls-body .ls-item-falta .ls-item-valor::placeholder{color:var(--yellow-texto)!important;opacity:1;font-weight:700}
+.ls-selo-projeto{margin-top:4px;display:inline-flex;align-items:center;gap:5px;color:var(--text-2);font-size:.74rem;font-weight:700;white-space:nowrap}
+.ls-selo-projeto.falta{padding:3px 9px;border:1px solid rgba(var(--yellow-rgb),.45);border-radius:999px;background:rgba(var(--yellow-rgb),.12);color:var(--yellow-texto)}
+@media (max-width:760px){.ls-do-projeto-atalhos a{min-height:44px;flex:1 1 auto;justify-content:center}}
+
 
 /* ======================================================================
    O SELETOR DE TEMA

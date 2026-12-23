@@ -56,6 +56,22 @@ class ArquitetoEmNodeTests(SimpleTestCase):
     def test_teto_baixo_tambem_tem_brinquedo(self):
         self.rodar("tetobaixo")
 
+    def test_a_categoria_pedida_vale_nas_tres_linhas(self):
+        """O moderno vinha com mundo de bolinhas para quem pediu trampolim."""
+        self.rodar("nichos")
+
+    def test_o_parque_traz_tudo_que_foi_pedido(self):
+        self.rodar("parque")
+
+    def test_a_mensagem_do_cliente_vira_pedido(self):
+        self.rodar("pedido")
+
+    def test_a_planta_em_quadrados_vira_o_parque(self):
+        self.rodar("esboco")
+
+    def test_a_planta_da_inteligencia_artificial_so_entra_se_passar(self):
+        self.rodar("desenhista")
+
     def test_a_sala_completa_tem_brinquedo_e_eletronicos(self):
         self.rodar("completo")
 

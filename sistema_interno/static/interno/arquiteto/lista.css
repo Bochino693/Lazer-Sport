@@ -102,6 +102,12 @@
 .aql-no-site[aria-checked="true"]::before { border-color: var(--green); background: radial-gradient(circle at calc(100% - 9px) 50%, var(--green-tinta) 0 6px, transparent 6.6px) var(--green); }
 .aql-no-site:disabled { cursor: progress; } .aql-no-site:disabled::before { border-style: dashed; }
 
+/* os modelos salvos: as fotos pequenas e o caminho direto até eles (LEIA-ME-V10, seção 204) */
+.aql-salvos { display: flex; align-items: center; gap: 11px; min-height: 52px; margin: 4px 0 2px; padding: 5px 12px 5px 5px; border: 1px solid var(--line); border-radius: 15px; background: var(--panel-2); color: var(--text); text-decoration: none; transition: border-color .15s, background .15s; }
+.aql-salvos:hover, .aql-salvos:focus-visible { border-color: var(--acento-texto); background: var(--panel-3); color: var(--text); }
+.aql-salvos-fotos { display: flex; flex: none; } .aql-salvos-fotos > * { display: grid; place-items: center; width: 50px; height: 40px; border: 2px solid var(--panel-2); border-radius: 11px; background: var(--panel-3); object-fit: cover; } .aql-salvos-fotos > * + * { margin-left: -15px; }
+.aql-salvos strong { flex: 1; min-width: 0; font-size: .9rem; font-weight: 800; line-height: 1.2; } .aql-salvos > i { color: var(--text-2); }
+
 /* ---------------------------------------------------------------- o programa de Windows */
 .aql-programa { display: flex; align-items: center; gap: 16px; margin: 28px 0 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: 22px; background: var(--panel); }
 .aql-programa > i { display: grid; flex: none; place-items: center; width: 54px; height: 54px; border-radius: 16px; background: var(--info); color: var(--acento-tinta); font-size: 1.6rem; }

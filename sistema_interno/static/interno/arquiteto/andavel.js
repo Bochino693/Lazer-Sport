@@ -31,7 +31,7 @@ export function andavelDe(o, doc) {
 
   if (o.area === "parque") {
     for (const p of P(["plataforma"])) plano(p, p.d.largura, p.d.profundidade, p.p[1] + (p.d.espessura || 0.05), 0);
-    const giram = M.filter((m) => m.tipo === "wipeout"); for (const p of P(["cama_parque"])) if (!giram.some((m) => p.p[0] > m.x0 && p.p[0] < m.x1 && p.p[2] > m.z0 && p.p[2] < m.z1)) plano(p, p.d.largura, p.d.profundidade, p.p[1] + p.d.altura, 0);
+    const giram = M.filter((m) => ["wipeout", "obstaculo"].includes(m.tipo)); for (const p of P(["cama_parque"])) if (!giram.some((m) => p.p[0] > m.x0 && p.p[0] < m.x1 && p.p[2] > m.z0 && p.p[2] < m.z1)) plano(p, p.d.largura, p.d.profundidade, p.p[1] + p.d.altura, 0);
     barra.push(ret(0, 0, o.w, o.d));
     for (const p of P(["escada_parque"])) { const Y = p.d.altura, f = p.d.profundidade; plano(p, p.d.largura - 0.1, f + 0.5, (lx, lz) => Math.max(0, Math.min(Y, Y * (0.5 - lz / f))), 0); const a = { c: Math.cos((p.r || 0) * RAD), s: Math.sin((p.r || 0) * RAD) }, em = (l) => sala(p.p[0] + a.s * l, p.p[2] + a.c * l); if (!porta) porta = { fora: em(f / 2 + 2.2), meio: em(0), dentro: em(-f / 2 - 0.5), y: Y }; }
     return { tipo: "parque", est, barra, pisos, descidas, porta };

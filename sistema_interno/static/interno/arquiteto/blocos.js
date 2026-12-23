@@ -26,7 +26,8 @@
    ====================================================================== */
 import { TEMAS, ARTES, LOJAS_DA_VILA, NOMES_DAS_LOJAS, ESPORTES } from "./casa.js";
 import { sorteio } from "./motor.js";
-import { BLOCOS_DO_PARQUE, MODELOS_DO_PARQUE, MEDIDAS_DO_PARQUE, QUER_NO_PARQUE, montarParque, comporParque } from "./parque.js";
+import { BLOCOS_DO_PARQUE, MODELOS_DO_PARQUE, MEDIDAS_DO_PARQUE, QUER_NO_PARQUE, montarParque } from "./parque.js";
+import { comporParque } from "./parque-planta.js";
 import { BLOCOS_DO_MUNDO, MODELOS_DO_MUNDO, MEDIDAS_DO_MUNDO, QUER_NO_MUNDO, montarMundo, comporMundo } from "./mundo.js";
 
 const a3 = (v) => Math.round(v * 1000) / 1000, cm = (v) => (Math.round(v * 100) / 100).toFixed(2).replace(".", ",");
@@ -95,7 +96,7 @@ export function ajustarMalha(o) {
   const l = o.blocos || [], ux = Math.max(1, ...l.map((b) => b.x + b.w)), uz = Math.max(1, ...l.map((b) => b.z + b.d)); o.nx = certo(o.w, o.nx, ux); o.nz = certo(o.d, o.nz, uz); return o;
 }
 /** Os blocos sozinhos, na família da área. */
-export const comporArea = (area, nx, nz, alto, quer, semente) => (area === "parque" ? comporParque(nx, nz, quer || {}, sorteio(semente * 11 + 5), (b, l) => cabeBloco(b, l, nx, nz)) : area === "mundo" ? comporMundo(nx, nz, quer || {}, sorteio(semente * 13 + 7), (b, l) => cabeBloco(b, l, nx, nz), alto) : comporBlocos(nx, nz, alto, quer, semente));
+export const comporArea = (area, nx, nz, alto, quer, semente) => (area === "parque" ? comporParque(nx, nz, { H: alto, ...(quer || {}) }, semente, sorteio) : area === "mundo" ? comporMundo(nx, nz, quer || {}, sorteio(semente * 13 + 7), (b, l) => cabeBloco(b, l, nx, nz), alto) : comporBlocos(nx, nz, alto, quer, semente));
 export const modelosDa = (area) => (area === "parque" ? MODELOS_DO_PARQUE : area === "mundo" ? MODELOS_DO_MUNDO : MODELOS_DE_BLOCOS);
 export const querDa = (area) => (area === "parque" ? QUER_NO_PARQUE : area === "mundo" ? QUER_NO_MUNDO : QUER);
 /** O mundo de bolinhas a partir da área (o mesmo formato de montarBlocos). */
@@ -105,7 +106,7 @@ export function montarOMundo(W, D, H, semente, op = {}) {
 }
 /** O parque de trampolins a partir da área (o mesmo formato de montarBlocos). */
 export function montarOParque(W, D, H, semente, op = {}) {
-  const nx = op.nx || modulosEm(W, "parque"), nz = op.nz || modulosEm(D, "parque"), lista = op.blocos ? op.blocos : comporArea("parque", nx, nz, H, {}, semente);
+  const nx = op.nx || modulosEm(W, "parque"), nz = op.nz || modulosEm(D, "parque"), lista = op.blocos ? op.blocos : comporArea("parque", nx, nz, H, { malha: op.estilo === "malha" }, semente);
   return montarParque(W, D, H, semente, limparBlocos(lista.filter((b) => (BLOCOS[b.t] || {}).fam === "parque"), nx, nz), nx, nz, op);
 }
 /** O bloco cabe ali (na malha e sem pisar noutro da mesma camada)? */
@@ -321,18 +322,20 @@ export const QUER = { campo: "Campo de futebol", lojas: "Lojinhas", muro: "Muro 
  * Os blocos para uma malha de nx × nz com o que a pessoa quer: `quer` = { itens: [chaves de QUER], lojas: [chaves] }.
  * Sem pedido, escolhe pelo tamanho e pela altura. A mesma semente dá o mesmo brinquedo. Vazio quando não cabe nada.
  */
-export function comporBlocos(nx, nz, alto = 3.2, quer = {}, semente = 1) { return comDescida(comporSo(nx, nz, alto, quer, semente), nx, nz, alto); }
+export function comporBlocos(nx, nz, alto = 3.2, quer = {}, semente = 1) { return comDescida(comporSo(nx, nz, alto, quer, semente), nx, nz, alto, naoVai(quer).has("escorregador")); }
+/** O que a pessoa disse que não quer (`quer.evita`), pelo nome do bloco: a lojinha chama "lojas" no pedido. */
+const naoVai = (quer) => new Set((quer.evita || []).flatMap((k) => (k === "lojas" ? ["lojas", "loja"] : [k])));
 /** Quem sobe tem de descer: sem tobogã nem escorregador, abre lugar para um; se nem assim couber, o brinquedo fica só no térreo. */
-function comDescida(s, nx, nz, alto) {
+function comDescida(s, nx, nz, alto, semEscorregador = false) {
   const doAlto = (b) => camadasDe(b).some((c) => c === 1 || c === 2), certo = (l) => !montarBlocos(vaoDe(nx), vaoDe(nz), alto + 0.05, 1, { blocos: l, nx, nz, alto }).avisos.length; if (!s.some(doAlto) || (s.some((b) => b.t === "toboga" || b.t === "escorregador") && certo(s))) return s;
-  const tenta = (l) => { const alem = l.filter(doAlto), ops = []; for (const n of [2, 3]) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) ops.push([x, z, n, 1, "esq"], [x, z, n, 1, "dir"], [x, z, 1, n, "frente"]); for (const [x, z, w, d, vira] of ops) { const b = { t: "escorregador", x, z, w, d, vira }; if (!cabeBloco(b, l, nx, nz) || alem.some((o) => x < o.x + o.w && x + w > o.x && z < o.z + o.d && z + d > o.z)) continue; const r = [...l, b]; if (certo(r)) return r; } return null; };
+  const tenta = (l) => { if (semEscorregador) return null; const alem = l.filter(doAlto), ops = []; for (const n of [2, 3]) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) ops.push([x, z, n, 1, "esq"], [x, z, n, 1, "dir"], [x, z, 1, n, "frente"]); for (const [x, z, w, d, vira] of ops) { const b = { t: "escorregador", x, z, w, d, vira }; if (!cabeBloco(b, l, nx, nz) || alem.some((o) => x < o.x + o.w && x + w > o.x && z < o.z + o.d && z + d > o.z)) continue; const r = [...l, b]; if (certo(r)) return r; } return null; };
   /** Sem as células que `fora` marca: o bloco comprido encolhe, o que não encolhe sai. */
   const abre = (fora) => s.flatMap((b) => { const c = celulas(b).filter(([i, k]) => !fora(i, k)); if (c.length === b.w * b.d) return [b]; const xs = c.map((q) => q[0]), zs = c.map((q) => q[1]); if (!c.length || b.t === "toboga" || b.t === "loja") return []; const n = { ...b, x: Math.min(...xs), z: Math.min(...zs) }; n.w = Math.max(...xs) - n.x + 1; n.d = Math.max(...zs) - n.z + 1; const B = BLOCOS[b.t]; return n.w * n.d === c.length && Math.max(n.w, n.d) >= Math.max(...B.min) && Math.min(n.w, n.d) >= Math.min(...B.min) ? [n] : []; });
   const sobe = s.find((b) => BLOCOS[b.t].sobe) || s[0], longe = sobe.x + sobe.w / 2 > nx / 2 ? (n) => (i) => i < n : (n) => (i) => i >= nx - n; let r = tenta(s); for (const n of [2, 3]) if (!r && nx > n) r = tenta(abre(longe(n))); for (const n of [2, 3]) if (!r && nz > n) r = tenta(abre((i, k) => k >= nz - n)); if (r) return r;
   const chao = s.filter((b) => BLOCOS[b.t].camada === 0 && b.t !== "escorregador"); return chao.length ? chao : [{ t: nx >= 2 && nz >= 2 ? "piscina" : "percurso", x: 0, z: 0, w: nx, d: nz }];
 }
 function comporSo(nx, nz, alto = 3.2, quer = {}, semente = 1) {
-  const rnd = sorteio(semente * 7 + 3), pede = quer.itens && quer.itens.length ? new Set(quer.itens) : null, q = (k, senao) => (pede ? pede.has(k) : senao), s = [], por = (t, x, z, w, d, e) => { const n = { t, x, z, w, d, ...e }; if (cabeBloco(n, s, nx, nz)) { s.push(n); return true; } return false; };
+  const rnd = sorteio(semente * 7 + 3), pede = quer.itens && quer.itens.length ? new Set(quer.itens) : null, nao = naoVai(quer), q = (k, senao) => !nao.has(k) && (pede ? pede.has(k) : senao), s = [], por = (t, x, z, w, d, e) => { if (nao.has(t)) return false; const n = { t, x, z, w, d, ...e }; if (cabeBloco(n, s, nx, nz)) { s.push(n); return true; } return false; };
   const temAlto = alto >= 3.05, lojas = quer.lojas && quer.lojas.length ? quer.lojas : ["salao", "cozinha", "mercadinho", "oficina", "petshop", "hospital"], pequenos = ["triangulos", "sacos", "rolos", "almofadas", "varas"].sort(() => rnd() - 0.5); let nP = 0;
   /** As brincadeiras de cima entre dois pontos de uma linha: `ao(u, comprimento, tipo, extra)` põe. */
   const recheio = (de, ate, ao) => { let u = de; const longos = [["tunel", q("tunel", true)], ["redev", q("redev", true)], ["ondas", q("ondas", false)]].filter((l) => l[1]).map((l) => l[0]).sort(() => rnd() - 0.5); let n = 0; while (u < ate) { const r = ate - u, L = longos[n % Math.max(1, longos.length)]; if (L && r >= 2 && (n < longos.length || r > 4)) { const c = L === "ondas" ? Math.min(4, r) : 2; ao(u, c, L); u += c; n++; if (u < ate) { ao(u, 1, r > 5 && rnd() < 0.6 ? "piso" : pequenos[nP++ % 5]); u++; } } else { ao(u, 1, pequenos[nP++ % 5]); u++; } } };

@@ -12,16 +12,17 @@ Para o cliente, por link:
   /opcoes/<código>/imagem/<id>/    as imagens coladas na parede de uma opção mandada;
   /opcoes/<código>/gostei/         a marca de "Gostei desta".
 
-UM CONJUNTO POR PROJETO. Guardar de novo troca o conjunto ou junta a ele, como
-a pessoa disser na tela, até MAX_OPCOES. O cliente vê o que foi mandado: mexer
-numa opção, tirar ou trocar todas só muda o link quando a equipe manda as de
-agora. O link segue o do passeio: código aleatório, desliga, troca, fora dos
+UM CONJUNTO POR PROJETO: os modelos salvos, até MAX_OPCOES. Salvar de novo
+junta (ou troca, se a pessoa disser). Vão para o link os que ela escolher, até
+MAX_NO_LINK (seção 204). O cliente vê o que foi mandado: mexer num modelo,
+tirar ou salvar outros só muda o link quando a equipe manda os de agora. O link segue o do passeio: código aleatório, desliga, troca, fora dos
 buscadores, sem notas, sem dados de fábrica e sem o nome do cliente.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import uuid
 from io import BytesIO
 
@@ -46,10 +47,11 @@ from .arquiteto import regras
 from .models import FotoDaOpcao, ImagemArquiteto, LinkDasOpcoes, OpcaoDoProjeto, ProjetoArquiteto
 from .utils import ErroDeFormulario
 from .views import GestorInternoRequiredMixin
+from .views_arquiteto_orcamento import OrcamentoNoEditorMixin
 from .views_arquiteto_publico import _dados_do_3d
 
-#: Mais que isso lado a lado ninguém compara.
-MAX_OPCOES = 6
+#: Quantos modelos cabem salvos num projeto, e quantos vão para o cliente: mais que isso lado a lado ninguém compara.
+MAX_OPCOES, MAX_NO_LINK = 12, 6
 #: As marcas de "Gostei" que um mesmo endereço de internet pode mandar em dez minutos.
 MAX_GOSTEI, JANELA_GOSTEI = 30, 600
 #: As colunas pesadas: a lista nunca as lê.
@@ -88,7 +90,7 @@ def _opcao_json(o):
         # a opção mudou depois das fotos, alguma ainda não saiu ou veio pequena da janela das ideias: a tela tira de novo
         "faltam": [v for v in VISTAS if v not in fotos or o.fotos_da_edicao != o.edicao or fotos[v].largura < FOTO_BOA],
         "mandada": bool(o.no_link) and o.no_link.get("edicao") == o.edicao and o.no_link.get("nome") == o.nome,
-        "editar": f"{reverse('arquiteto_projeto', args=[o.projeto_id])}?opcao={o.pk}",
+        "no_link": bool(o.no_link), "editar": f"{reverse('arquiteto_projeto', args=[o.projeto_id])}?opcao={o.pk}",
     }
 
 
@@ -100,14 +102,15 @@ def _link_json(projeto_id, opcoes):
     return {
         "ligado": link.ligado, "titulo": link.titulo, "url": f"{base._endereco_do_site()}/opcoes/{link.codigo}/",
         "visitas": link.visitas, "em": _quando(link.mandado_em), "visto": _quando(link.visto_em),
-        "mudou": link.ligado and (saiu or not all(o["mandada"] for o in opcoes)),
+        # o modelo salvo que não foi escolhido para o link não conta como mudança
+        "mudou": link.ligado and (saiu or not all(o["mandada"] for o in opcoes if o["no_link"])),
     }
 
 
 def situacao_das_opcoes(projeto_id):
     """O que a tela mostra depois de cada ação: a lista e o link."""
     opcoes = [_opcao_json(o) for o in opcoes_do(projeto_id)]
-    return {"opcoes": opcoes, "link_das_opcoes": _link_json(projeto_id, opcoes), "max_opcoes": MAX_OPCOES}
+    return {"opcoes": opcoes, "link_das_opcoes": _link_json(projeto_id, opcoes), "max_opcoes": MAX_OPCOES, "max_no_link": MAX_NO_LINK}
 
 
 def _apagar_fotos(fotos):
@@ -116,6 +119,18 @@ def _apagar_fotos(fotos):
     arquivos = [a for f in fotos for a in (f.arquivo, f.mini)]
     FotoDaOpcao.objects.filter(pk__in=[f.pk for f in fotos]).delete()
     transaction.on_commit(lambda: [base._apagar(a) for a in arquivos])
+
+
+def _planta(doc):
+    """O documento em texto, sem os códigos sorteados: a mesma ideia gerada de novo dá a mesma planta."""
+    nomes = {}
+
+    def sem_codigo(v):
+        if isinstance(v, dict):
+            return {k: nomes.setdefault(x, len(nomes)) if k in ("id", "grupo") and isinstance(x, str) else sem_codigo(x) for k, x in v.items()}
+        return [sem_codigo(x) for x in v] if isinstance(v, list) else v
+
+    return json.dumps(sem_codigo(doc), sort_keys=True)
 
 
 def _tirar(opcoes, link_ligado):
@@ -153,7 +168,7 @@ def _guardar_foto(opcao, vista, arquivo):
 # ======================================================================
 # O EDITOR, COM AS OPÇÕES
 # ======================================================================
-class EditorDoArquitetoView(base.ProjetoArquitetoView):
+class EditorDoArquitetoView(OrcamentoNoEditorMixin, base.ProjetoArquitetoView):
     """O editor do projeto; com ?opcao=<id>, o mesmo editor aberto numa opção guardada."""
 
     #: O que é só do projeto: numa opção, a pessoa usa a opção como projeto primeiro.
@@ -203,37 +218,56 @@ class EditorDoArquitetoView(base.ProjetoArquitetoView):
         return self.sucesso(request, recado, **situacao_das_opcoes(self.pk), **mais)
 
     def acao_opcoes_guardar(self, request):
-        """Guarda de uma vez as ideias marcadas; `trocar`: as que estavam guardadas saem. Ou entram todas, ou nenhuma."""
+        """Guarda de uma vez as ideias marcadas; `trocar`: as que estavam guardadas saem. Ou entram todas, ou nenhuma.
+
+        A mesma planta com o mesmo nome não entra duas vezes: `novas` traz o modelo que já estava salvo."""
         quantas = int(regras.numero(request.POST.get("quantas"), 0, 99))
         if not quantas:
-            raise ErroDeFormulario("Marque pelo menos uma ideia para guardar.")
+            raise ErroDeFormulario("Marque pelo menos um modelo para salvar.")
         projeto = get_object_or_404(ProjetoArquiteto.objects.select_for_update().only("pk"), pk=self.pk)
         atuais = list(OpcaoDoProjeto.objects.filter(projeto=projeto, ativo=True).defer(*PESADAS))
         trocar = request.POST.get("trocar") == "1"
-        ja = 0 if trocar else len(atuais)
-        if ja + quantas > MAX_OPCOES:
-            raise ErroDeFormulario(f"Cabem até {MAX_OPCOES} opções por projeto{f' e {ja} já estão guardadas' if ja else ''}. Desmarque alguma ou troque as guardadas.")
-        if trocar:
-            _tirar(atuais, self._link_ligado())
-        ordem = max((o.ordem for o in atuais), default=0) if not trocar else 0
-        novas = []
+        pedidas = []
         for i in range(quantas):
             try:
                 doc = regras.limpar_documento(base._json_do_pedido(request, f"dados_{i}"))
             except regras.DocumentoInvalido as erro:
                 raise ErroDeFormulario(str(erro)) from erro
             if not doc["objetos"]:
-                raise ErroDeFormulario("Uma das ideias chegou vazia. Tente guardar de novo.")
-            nome = regras.texto(request.POST.get(f"nome_{i}"), 60) or f"Opção {ordem + i + 1}"
+                raise ErroDeFormulario("Um dos modelos chegou vazio. Tente salvar de novo.")
+            pedidas.append((i, regras.texto(request.POST.get(f"nome_{i}"), 60), base._so_imagens_daqui(doc, self.pk)))
+        iguais = {} if trocar else self._ja_salvas(atuais, pedidas)
+        ja = 0 if trocar else len(atuais)
+        if ja + quantas - len(iguais) > MAX_OPCOES:
+            raise ErroDeFormulario(f"Cabem até {MAX_OPCOES} modelos salvos por projeto{f' e {ja} já estão salvos' if ja else ''}. Desmarque algum ou troque os salvos.")
+        if trocar:
+            _tirar(atuais, self._link_ligado())
+        ordem = max((o.ordem for o in atuais), default=0) if not trocar else 0
+        novas = []
+        for i, nome, doc in pedidas:
+            if i in iguais:
+                novas.append(iguais[i])
+                continue
+            ordem += 1
             opcao = OpcaoDoProjeto.objects.create(
-                projeto=projeto, nome=nome, ordem=ordem + i + 1, dados=base._so_imagens_daqui(doc, self.pk),
+                projeto=projeto, nome=nome or f"Opção {ordem}", ordem=ordem, dados=doc,
                 resumo=regras.limpar_resumo_da_opcao(base._json_do_pedido(request, f"resumo_{i}"), doc), fotos_da_edicao=1, criado_por=request.user,
             )
             foto = request.FILES.get(f"foto_{i}")
             if foto is not None:
                 _guardar_foto(opcao, FotoDaOpcao.Vista.CHEGA, foto)
             novas.append(opcao.pk)
-        return self._resposta(request, "Opção guardada para o cliente." if quantas == 1 else f"{quantas} opções guardadas para o cliente.", novas=novas)
+        return self._resposta(request, "Modelo salvo" if quantas == 1 else f"{quantas} modelos salvos", novas=novas)
+
+    @staticmethod
+    def _ja_salvas(atuais, pedidas):
+        """{índice da pedida: pk}: as que já estão salvas, com o mesmo nome e a mesma planta. Só lê a planta de quem tem o nome igual."""
+        nomes = {nome for _, nome, _ in pedidas if nome}
+        candidatas = [o.pk for o in atuais if o.nome in nomes]
+        if not candidatas:
+            return {}
+        salvas = {(nome, _planta(dados)): pk for pk, nome, dados in OpcaoDoProjeto.objects.filter(pk__in=candidatas).order_by("-ordem", "-pk").values_list("pk", "nome", "dados")}
+        return {i: salvas[(nome, _planta(doc))] for i, nome, doc in pedidas if (nome, _planta(doc)) in salvas}
 
     def acao_opcoes(self, request):
         """Como estão a lista e o link agora (o cliente pode ter marcado uma)."""
@@ -278,7 +312,7 @@ class EditorDoArquitetoView(base.ProjetoArquitetoView):
 
     # ------------------------------------------------------------ o link
     def acao_opcoes_link(self, request):
-        """Liga, manda as de agora, desliga ou troca o endereço."""
+        """Liga, manda os de agora (`quais`: só estes; sem dizer, todos), desliga ou troca o endereço."""
         fazer = request.POST.get("fazer")
         link, _novo = LinkDasOpcoes.objects.get_or_create(projeto_id=get_object_or_404(ProjetoArquiteto.objects.only("pk"), pk=self.pk).pk)
         if fazer == "desligar":
@@ -295,7 +329,14 @@ class EditorDoArquitetoView(base.ProjetoArquitetoView):
             raise ErroDeFormulario("Ação inválida.")
         opcoes = list(OpcaoDoProjeto.objects.filter(projeto_id=self.pk, ativo=True).defer("dados_no_link").prefetch_related("fotos"))
         if not opcoes:
-            raise ErroDeFormulario("Guarde pelo menos uma opção antes de criar o link.")
+            raise ErroDeFormulario("Salve pelo menos um modelo antes de criar o link.")
+        quais = {int(q) for q in (request.POST.get("quais") or "").split(",") if q.isdigit() and len(q) < 10}
+        ficam_fora = [o.pk for o in opcoes if quais and o.pk not in quais]
+        opcoes = [o for o in opcoes if o.pk not in ficam_fora]
+        if quais and len(opcoes) != len(quais):
+            return self.erro(request, "Um dos modelos escolhidos não está mais aqui. Confira e mande de novo.", status=409, conflito=True, **situacao_das_opcoes(self.pk))
+        if len(opcoes) > MAX_NO_LINK:
+            raise ErroDeFormulario(f"Escolha até {MAX_NO_LINK} modelos para mandar: mais que isso o cliente não compara.")
         if any(not o.fotos.all() for o in opcoes):
             raise ErroDeFormulario("Uma das opções ainda está sem foto. Espere as fotos saírem e tente de novo.")
         for o in opcoes:
@@ -304,6 +345,9 @@ class EditorDoArquitetoView(base.ProjetoArquitetoView):
             novas = _recentes(o.fotos.all())
             _apagar_fotos(f for f in o.fotos.all() if novas[f.vista].pk != f.pk)
             FotoDaOpcao.objects.filter(pk__in=[f.pk for f in novas.values()]).update(no_link=True)
+        if ficam_fora:
+            OpcaoDoProjeto.objects.filter(pk__in=ficam_fora).exclude(no_link={}).update(no_link={}, dados_no_link={})
+            FotoDaOpcao.objects.filter(opcao_id__in=ficam_fora, no_link=True).update(no_link=False)
         _tirar(OpcaoDoProjeto.objects.filter(projeto_id=self.pk, ativo=False).defer(*PESADAS), False)
         if "titulo" in request.POST:
             link.titulo = regras.texto(request.POST.get("titulo"), 90)

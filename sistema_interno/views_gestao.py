@@ -66,6 +66,7 @@ from .avisos import contar_juntos
 from .busca_local import montar_indice, sem_acento
 from . import clientes as svc_clientes
 from . import edicao_orcamento
+from . import orcamento_do_projeto
 from . import etapas_padrao
 from . import fragmento
 from .documento_assinatura import situacao_do_cartao
@@ -467,6 +468,7 @@ class OrcamentosInnerView(RespostaJSONMixin, OrcamentoInternoRequiredMixin, View
         # perfeito. Montados aqui, aparecem na hora e não dependem de mais
         # nada; o POST continua existindo, mas só para registrar o envio.
         base_publica = endereco_do_site(request)
+        orcamento_do_projeto.por_ligacoes(orcamentos)  # de que projeto 3D saiu, e se falta valor (seção 204)
         for orcamento in orcamentos:
             avaliacoes = {
                 avaliacao.bloco: avaliacao
@@ -831,6 +833,9 @@ class OrcamentosInnerView(RespostaJSONMixin, OrcamentoInternoRequiredMixin, View
             "forma_envio": orcamento.forma_envio,
             "observacoes": orcamento.observacoes,
             "adendo_contrato": orcamento.adendo_contrato,
+            # DE UM PROJETO 3D (seção 204): o cartão do projeto na janela e,
+            # nas linhas que nasceram sem preço, o valor vazio para preencher.
+            "projeto_3d": orcamento_do_projeto.para_a_janela(orcamento),
             "itens": [
                 {
                     "descricao": item.descricao,
@@ -840,7 +845,10 @@ class OrcamentosInnerView(RespostaJSONMixin, OrcamentoInternoRequiredMixin, View
                     "opcao": OrcamentosInnerView.opcao_do_item(item, tabela),
                     "com_ficha": bool(item.com_moedeiro),
                     "quantidade": item.quantidade,
-                    "valor_unitario": f"{item.valor_unitario:.2f}".replace(".", ","),
+                    "valor_unitario": (
+                        "" if orcamento_do_projeto.sem_valor(orcamento, item)
+                        else f"{item.valor_unitario:.2f}".replace(".", ",")
+                    ),
                 }
                 for item in orcamento.itens.all()
             ],
@@ -1157,6 +1165,7 @@ class OrcamentosInnerView(RespostaJSONMixin, OrcamentoInternoRequiredMixin, View
             # FICAM (seção 123): a aprovada que ganhou um item continua
             # aprovada, a enviada continua esperando o cliente.
             aprovada = orcamento.pk and orcamento.status == Orcamento.Status.APROVADO
+            era_rascunho = not novo and orcamento.status == Orcamento.Status.RASCUNHO
             if novo or orcamento.status == Orcamento.Status.RASCUNHO:
                 orcamento.status = Orcamento.Status.AGUARDANDO_RESPOSTA
             orcamento.validade = self._validade(
@@ -1213,6 +1222,8 @@ class OrcamentosInnerView(RespostaJSONMixin, OrcamentoInternoRequiredMixin, View
             itens_gravados = self._gravar_itens(
                 orcamento, request.POST.get("itens"),
             )
+            if era_rascunho:
+                orcamento_do_projeto.valores_conferidos(orcamento)
 
         comercial_mudou = novo or (
             acesso["orcamentos_editar_comercial"]
@@ -1512,6 +1523,8 @@ class OrcamentosInnerView(RespostaJSONMixin, OrcamentoInternoRequiredMixin, View
         }
         if status not in permitidos:
             raise ErroDeFormulario("Situação inválida para o orçamento.")
+        if status in (Orcamento.Status.APROVADO, Orcamento.Status.EM_NEGOCIACAO):
+            orcamento_do_projeto.exigir_valores(orcamento)
 
         if orcamento.status == Orcamento.Status.SUBSTITUIDO:
             raise ErroDeFormulario(
@@ -1704,6 +1717,7 @@ class OrcamentosInnerView(RespostaJSONMixin, OrcamentoInternoRequiredMixin, View
             ])
             anterior.status = Orcamento.Status.SUBSTITUIDO
             anterior.save(update_fields=["status", "atualizado"])
+            orcamento_do_projeto.herdar(anterior, nova)
             self._reabrir_bloco(nova, AvaliacaoBlocoOrcamento.Bloco.COMERCIAL)
             self._reabrir_bloco(nova, AvaliacaoBlocoOrcamento.Bloco.FINANCEIRO)
             registrar_atividade_orcamento(
@@ -1990,6 +2004,7 @@ class OrcamentosInnerView(RespostaJSONMixin, OrcamentoInternoRequiredMixin, View
             raise ErroDeFormulario(
                 "Este orçamento não tem itens. Adicione ao menos um antes de enviar."
             )
+        orcamento_do_projeto.exigir_valores(orcamento)
 
         # A PROPOSTA SAI ASSINADA (LEIA-ME-V10, seção 174): o fim dela leva a
         # assinatura do representante. Sem uma cadastrada, NADA sai -- nem o
@@ -2464,6 +2479,12 @@ class OrcamentosInnerView(RespostaJSONMixin, OrcamentoInternoRequiredMixin, View
             em_3d = itens_em_3d(orcamento)
         except Exception:  # a mensagem sai de qualquer jeito
             em_3d = 0
+
+        # O ESPAÇO DELE EM 3D (seção 204): a proposta que saiu de um projeto
+        # leva o link que já está ligado para o cliente.
+        espaco_3d = orcamento_do_projeto.para_o_cliente(orcamento)
+        if espaco_3d:
+            linhas.extend(["", "O seu espaço em 3D, para girar e passear por dentro:", espaco_3d])
 
         # O CÓDIGO DO ORÇAMENTO (LEIA-ME-V10, seção 104). O dono: "o
         # cliente fez o orçamento conosco pelo telefone, aí faz o cadastro,

@@ -1,33 +1,24 @@
-"""MONTAR em 3D, como num CAD: o brinquedão ou o espaço peça por peça (/site/objetos-3d/montar/).
+"""MONTAR UM OBJETO em 3D (/site/objetos-3d/montar/): a outra metade do Montar espaço kids 3D.
 
-O passo 2 do laboratório (Objetos 3D > Laboratório). Uma planta com grade, em
-metros, onde se põem:
+O espaço se monta em views_arquiteto.py; aqui, uma coisa só: um palco com quatro postes, um brinquedão, uma
+máquina com a arte da casa. A tela é a oficina (static/interno/arquiteto/oficina.js), em tela cheia, com os
+mesmos desenhos e a mesma língua do projeto do espaço. Por isso um entra no outro:
 
-  * as peças que se desenham sozinhas na medida pedida -- da estrutura
-    (coluna, barra, plataforma, painéis, rede, cerca, telhados, piso de
-    EVA, LED), das brincadeiras (escorregador, tobogã espiral, túneis,
-    rolos, colmeia, bolas penduradas, piscinas, camas, espuma, rampa,
-    degraus, portal) e do esporte e da área ninja (quadra, gol, tabela,
-    escalada, colchão, degraus ninja, trave, argolas, barra de macaco,
-    corda, parede curva) -- o desenho é do navegador
-    (sistema_interno/static/interno/montar3d.js e montar3d-pecas.js);
-  * o PROJETISTA monta sozinho um brinquedão, um espaço esportivo, uma
-    área ninja, um trampolim park ou um espaço baby pela medida, pelo
-    estilo e pela cor raiz (montar3d-gerador.js); a cor-tema pinta a
-    montagem inteira, inclusive os objetos .glb;
-  * as peças guardadas no laboratório (ModuloTresD, .glb);
-  * os objetos 3D que já existem: os dos brinquedos e os dos projetos.
+  * o objeto guardado aparece sozinho em Pôr > Coleção de todos os espaços (arquiteto/oficina.py);
+  * "Pôr num espaço" põe direto num projeto;
+  * do espaço, `?projeto=<id>&grupo=<grupo>` (ou `&objeto=<id>`) abre aqui o que está lá, e "Devolver ao espaço"
+    põe de volta no mesmo lugar.
 
-Cada peça se move na grade, gira, sobe em cima da outra, muda de medida e de
-cor. A montagem é guardada (MontagemTresD: as peças em JSON) e exportada
-num .glb só, que vai para um ou vários brinquedos e/ou para um projeto (a
-mesma gravação da janela "Criar objeto 3D") ou é baixado.
+Os endereços:
+  ?m=<id>            um objeto guardado (`&copia=1`: começa uma cópia dele)
+  ?e=<id>            um item da coleção como ponto de partida
+  ?por=objeto-<id>   um .glb do acervo como ponto de partida (também modulo-<id> e projeto-<id>)
+  ?produto=<id>      um brinquedo ou uma máquina do site como ponto de partida
+  ...&usar=1         já pergunta em que espaço pôr;  ...&cores=1  já abre as cores
+  ?tipo=brinquedao   já pergunta a medida e mostra as ideias (ou `maquina`: já mostra os gabinetes)
 
-A BIBLIOTECA APRENDE. (1) As medidas mais usadas nas montagens viram
-atalhos ("Coluna 3,50 m -- 24 vezes"). (2) "Aprender de um arquivo": as
-peças que se repetem num .3ds/.dae/.obj da fábrica viram peças novas da
-biblioteca, com nome e medida (core/conversor_3d.pecas_que_se_repetem).
-Quanto mais objetos entram, mais peças prontas para montar.
+"Aprender de um arquivo": as peças que se repetem num .3ds/.dae/.obj da fábrica viram peças do Laboratório
+(core/conversor_3d.pecas_que_se_repetem).
 """
 
 from __future__ import annotations
@@ -35,19 +26,18 @@ from __future__ import annotations
 import base64
 import json
 import logging
-import math
-from collections import Counter
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import slugify
 from django.views import View
 
-from core import conversor_3d
+from core import arena, conversor_3d, fotos_do_espaco
 from core.models import (
     Brinquedos,
-    BrinquedosProjeto,
     ModuloTresD,
     MontagemTresD,
     ObjetoTresD,
@@ -55,329 +45,302 @@ from core.models import (
 )
 from core.objetos_3d import tabela_pronta, validar_glb
 
-from .utils import ErroDeFormulario, exigir_confirmacao_exclusao
-from .views import RespostaJSONMixin, SuperusuarioInternoRequiredMixin
+from . import acervo_3d
+from .arquiteto import maquinas, oficina, regras
+from .models import ElementoGuardado, ImagemArquiteto, ProjetoArquiteto
+from .utils import ErroDeFormulario
+from .views import GestorInternoRequiredMixin, RespostaJSONMixin
+from .views_arquiteto import PESADAS, ProjetoArquitetoView, _colecao, _guardado_json, _imagem_json, _json_do_pedido, _objetos_criados, _refs_criadas
 from .views_objetos_3d import TETO_DO_ARQUIVO_3D, _medidas_texto, _titulo_e_texto_do_projeto
 
 log = logging.getLogger("sistema_interno.montar_3d")
 
-#: As peças que o navegador desenha, e as medidas de cada uma (o desenho é do montar3d.js e do
-#: montar3d-pecas.js). As medidas são em metros, menos as de MEDIDAS_ESPECIAIS.
-PARAMETRICAS = {
-    # estrutura
-    "coluna": ("altura", "diametro"),
-    "barra": ("comprimento", "diametro"),
-    "plataforma": ("largura", "profundidade", "espessura"),
-    "painel": ("largura", "altura", "espessura"),
-    "janela": ("largura", "altura", "espessura"),
-    "abaco": ("largura", "altura"),
-    "rede": ("largura", "altura"),
-    "cerca": ("comprimento", "altura"),
-    "telhado": ("largura", "profundidade", "altura"),
-    "teto_arco": ("largura", "profundidade", "altura"),
-    "piso_eva": ("largura", "profundidade"),
-    "led": ("comprimento",),
-    # brincadeiras
-    "escorregador": ("comprimento", "altura", "largura", "fechado"),
-    "toboga": ("altura", "raio", "voltas", "fechado", "espelhado"),
-    "escada": ("altura", "largura", "degraus"),
-    "tunel": ("comprimento", "diametro"),
-    "tunel_rede": ("comprimento", "diametro"),
-    "rolos": ("altura", "largura", "quantidade"),
-    "colmeia": ("largura", "altura", "profundidade"),
-    "pendulos": ("largura", "altura", "quantidade"),
-    "cama": ("largura", "profundidade", "altura"),
-    "piscina": ("largura", "profundidade", "altura"),
-    "piscina_redonda": ("diametro", "altura"),
-    "espuma": ("largura", "profundidade", "altura"),
-    "rampa": ("comprimento", "altura", "largura"),
-    "degraus_espuma": ("largura", "altura", "degraus"),
-    "arco": ("largura", "altura"),
-    # esporte e ninja
-    "quadra": ("largura", "profundidade"),
-    "gol": ("largura", "altura"),
-    "tabela": ("altura",),
-    "escalada": ("largura", "altura"),
-    "colchao": ("largura", "profundidade", "espessura"),
-    "degraus": ("comprimento", "largura"),
-    "trave": ("comprimento", "altura"),
-    "argolas": ("comprimento", "altura", "quantidade"),
-    "macaco": ("comprimento", "altura", "largura"),
-    "corda": ("altura",),
-    "parede_curva": ("largura", "altura"),
-}
-#: As medidas que não são metros: (menor, maior, inteiro?).
-MEDIDAS_ESPECIAIS = {
-    "degraus": (1, 60, True),
-    "quantidade": (1, 60, True),
-    "voltas": (0.25, 6, False),
-    "fechado": (0, 1, True),
-    "espelhado": (0, 1, True),
-}
-#: As que aceitam a segunda cor (a diagonal das plataformas, o xadrez do EVA, a moldura da rede).
-COM_COR2 = {"plataforma", "piso_eva", "rede"}
-#: As que vêm de um .glb: a peça do laboratório, o objeto do brinquedo, o do projeto.
-DE_ARQUIVO = ("modulo", "objeto", "projeto")
-MAXIMO_DE_PECAS = 3000
+
+def _numero_de(valor):
+    """O número de um id que veio do endereço ou do formulário, ou 0."""
+    valor = str(valor or "").strip()
+    return int(valor) if valor.isdigit() and len(valor) < 12 else 0
 
 
-def _numero(valor, menor, maior, padrao=None):
+def _apagar_arquivo(guarda, nome):
     try:
-        numero = float(valor)
-    except (TypeError, ValueError):
-        return padrao
-    if math.isnan(numero) or math.isinf(numero):
-        return padrao
-    return min(maior, max(menor, numero))
+        guarda.delete(nome)
+    except Exception as erro:  # noqa: BLE001 -- sobra no armazenamento é só espaço
+        log.warning("montagem: arquivo %s não apagado: %r", nome, erro)
 
 
-def _cor(valor):
-    cor = str(valor or "")
-    if len(cor) == 7 and cor.startswith("#") and all(c in "0123456789abcdefABCDEF" for c in cor[1:]):
-        return cor.lower()
-    return ""
+def montagens_do_acervo(limite=400):
+    """O que a equipe montou, do mais novo ao mais antigo, com a foto: [{id, nome, pecas, medidas, lado, tipo, foto, url, atualizado}]."""
+    if not tabela_pronta(MontagemTresD):
+        return []
+    lista = list(MontagemTresD.objects.filter(ativo=True)[:limite])
+    fotos = {e.chave: reverse("arquiteto_guardado", args=[e.pk, "foto.jpg"]) + f"?v={e.atualizado:%y%m%d%H%M%S}" for e in ElementoGuardado.objects.filter(chave__in=[oficina.chave_da_montagem(m.pk) for m in lista]).exclude(foto="").only("chave", "atualizado")}
+    return [{
+        "id": m.pk, "nome": m.nome, "pecas": oficina.quantas(m.pecas), "medidas": acervo_3d.medidas_claras(m.medidas), "lado": oficina.lado_de(m.pecas), "tipo": acervo_3d.dos_objetos(m.pecas, m.nome, oficina.lado_de(m.pecas))[1],
+        "foto": fotos.get(oficina.chave_da_montagem(m.pk), ""), "url": m.url, "atualizado": m.atualizado,
+    } for m in lista]
 
 
-def _medida(chave, valor):
-    menor, maior, inteiro = MEDIDAS_ESPECIAIS.get(chave, (0.01, 100, False))
-    numero = _numero(valor, menor, maior, menor if chave in ("fechado", "espelhado") else max(menor, 1.0))
-    return int(round(numero)) if inteiro else round(numero, 4)
-
-
-def limpar_pecas(bruto):
-    """A lista de peças que veio do navegador, conferida peça por peça (o resto é descartado)."""
-    try:
-        pecas = json.loads(bruto or "[]")
-    except ValueError as exc:
-        raise ErroDeFormulario("A montagem veio quebrada.") from exc
-    if not isinstance(pecas, list):
-        raise ErroDeFormulario("A montagem veio quebrada.")
-    if len(pecas) > MAXIMO_DE_PECAS:
-        raise ErroDeFormulario(f"A montagem passa de {MAXIMO_DE_PECAS} peças.")
-    limpas = []
-    for peca in pecas:
-        if not isinstance(peca, dict):
-            continue
-        tipo = str(peca.get("tipo") or "")
-        if tipo not in PARAMETRICAS and tipo not in DE_ARQUIVO:
-            continue
-        p = peca.get("p") or [0, 0, 0]
-        if not isinstance(p, list) or len(p) != 3:
-            p = [0, 0, 0]
-        limpa = {
-            "tipo": tipo,
-            "p": [round(_numero(v, -500, 500, 0.0), 4) for v in p],
-            "r": round(_numero(peca.get("r"), -360, 360, 0.0), 3),
-        }
-        cor = _cor(peca.get("cor"))
-        if cor:
-            limpa["cor"] = cor
-        if tipo in PARAMETRICAS:
-            medidas = peca.get("d") if isinstance(peca.get("d"), dict) else {}
-            limpa["d"] = {chave: _medida(chave, medidas.get(chave))
-                          for chave in PARAMETRICAS[tipo] if medidas.get(chave) is not None}
-            cor2 = _cor(peca.get("cor2")) if tipo in COM_COR2 else ""
-            if cor2:
-                limpa["cor2"] = cor2
-        else:
-            ref = peca.get("ref")
-            if not str(ref).isdigit():
-                continue
-            limpa["ref"] = int(ref)
-            escala = _numero(peca.get("s"), 0.05, 20, 1.0)
-            if escala != 1.0:
-                limpa["s"] = round(escala, 4)
-            tema = _cor(peca.get("tema"))
-            if tema:
-                limpa["tema"] = tema
-        limpas.append(limpa)
-    return limpas
-
-
-def aprendido_das_montagens(minimo=3):
-    """O que o projetista aprende com as montagens guardadas: o módulo e a distância entre os pisos.
-
-    O módulo é a largura de plataforma que mais se repete (arredondada a 5 cm); a distância entre
-    os pisos é o degrau de altura mais comum entre plataformas empilhadas no mesmo lugar. Só vale
-    com `minimo` montagens guardadas -- antes disso o projetista usa as medidas das fábricas.
-    """
-    modulos, niveis, quantas = Counter(), Counter(), 0
-    for pecas in MontagemTresD.objects.filter(ativo=True).values_list("pecas", flat=True)[:300]:
-        plataformas = [p for p in (pecas or []) if p.get("tipo") == "plataforma" and isinstance(p.get("d"), dict)]
-        if not plataformas:
-            continue
-        quantas += 1
-        alturas_por_lugar = {}
-        for p in plataformas:
-            largura = p["d"].get("largura")
-            if isinstance(largura, (int, float)) and 0.8 <= largura <= 1.7:
-                modulos[round(round((largura + 0.04) * 20) / 20, 2)] += 1
-            x, y, z = (p.get("p") or [0, 0, 0])[:3]
-            alturas_por_lugar.setdefault((round(x, 1), round(z, 1)), []).append(y)
-        for alturas in alturas_por_lugar.values():
-            alturas.sort()
-            for de, ate in zip(alturas, alturas[1:]):
-                if 0.6 <= ate - de <= 1.4:
-                    niveis[round(round((ate - de) * 20) / 20, 2)] += 1
-    if quantas < minimo:
-        return {"vezes": quantas}
-    saida = {"vezes": quantas}
-    if modulos:
-        saida["modulo"] = modulos.most_common(1)[0][0]
-    if niveis:
-        saida["nivel"] = niveis.most_common(1)[0][0]
-    return saida
-
-
-def mais_usadas(quantas=10):
-    """As peças desenhadas que mais se repetem nas montagens, com a medida usada: os atalhos.
-
-    É o aprendizado pelo uso: a coluna de 3,50 m que entra em toda montagem
-    aparece pronta no topo da biblioteca.
-    """
-    contagem = Counter()
-    for pecas in MontagemTresD.objects.filter(ativo=True).values_list("pecas", flat=True):
-        for peca in pecas or []:
-            if peca.get("tipo") in PARAMETRICAS and peca.get("d"):
-                chave = (peca["tipo"], tuple(sorted((k, round(float(v), 2)) for k, v in peca["d"].items())))
-                contagem[chave] += 1
-    return [{"tipo": tipo, "d": dict(medidas), "vezes": vezes}
-            for (tipo, medidas), vezes in contagem.most_common(quantas) if vezes >= 2]
-
-
-class MontarTresDView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
+class MontarTresDView(RespostaJSONMixin, GestorInternoRequiredMixin, View):
     rota_padrao = "montar_3d_inner"
     template_name = "montar_3d_inner.html"
+    #: Ler o arquivo da fábrica demora e não grava nada.
+    ACOES_SEM_TRANSACAO = ("aprender",)
+
+    # a coleção da equipe é a mesma do editor de espaço
+    acao_colecao = ProjetoArquitetoView.acao_colecao
+    acao_guardar_elemento = ProjetoArquitetoView.acao_guardar_elemento
+    acao_elemento = ProjetoArquitetoView.acao_elemento
 
     def get(self, request):
         if not tabela_pronta(MontagemTresD):
             return render(request, self.template_name, {"tabela_ausente": True})
-        montagens = list(MontagemTresD.objects.filter(ativo=True).select_related("projeto")[:200])
-        atual = None
-        pedido = (request.GET.get("m") or "").strip()
-        if pedido.isdigit():
-            atual = next((m for m in montagens if m.pk == int(pedido)), None) or MontagemTresD.objects.filter(pk=int(pedido)).first()
-
-        biblioteca = {
-            "modulos": [
-                {"id": m.pk, "nome": m.nome, "categoria": m.categoria, "categoria_nome": m.get_categoria_display(),
-                 "url": m.url, "medidas": list(m.medidas or [])}
-                for m in (ModuloTresD.objects.filter(ativo=True) if tabela_pronta(ModuloTresD) else []) if m.url
-            ],
-            "objetos": [],
-            "projetos": [],
-            "mais_usadas": mais_usadas(),
-        }
-        for objeto in ObjetoTresD.objects.filter(ativo=True, brinquedo__ativo=True).select_related("brinquedo"):
-            if objeto.url:
-                biblioteca["objetos"].append({"id": objeto.brinquedo_id, "nome": objeto.brinquedo.nome_brinquedo,
-                                              "url": objeto.url, "medidas": list(objeto.medidas or [])})
-        projetos_lista = []
-        com_tabela = tabela_pronta(ObjetoTresDProjeto)
-        for projeto in BrinquedosProjeto.objects.order_by("-id"):
-            titulo, _texto = _titulo_e_texto_do_projeto(projeto)
-            projetos_lista.append({"id": projeto.pk, "titulo": titulo})
-            if com_tabela:
-                objeto = ObjetoTresDProjeto.objects.filter(projeto=projeto).first()
-                if objeto and objeto.url:
-                    biblioteca["projetos"].append({"id": projeto.pk, "nome": titulo, "url": objeto.url,
-                                                   "medidas": list(objeto.medidas or [])})
-        brinquedos = [{"id": b.pk, "nome": b.nome_brinquedo, "tem_3d": False}
-                      for b in Brinquedos.objects.filter(ativo=True).order_by("nome_brinquedo")]
-        com_3d = {o["id"] for o in biblioteca["objetos"]}
-        for b in brinquedos:
-            b["tem_3d"] = b["id"] in com_3d
+        espaco = self._do_espaco(request)
+        montagem, partida = (None, {}) if espaco else self._partida(request)
+        objetos = espaco["objetos"] if espaco else (montagem or partida).get("pecas") or []
+        imagens = oficina.imagens_da_casa().order_by("-id")[:300]
+        if espaco:
+            imagens = [*imagens, *ImagemArquiteto.objects.filter(projeto_id=espaco["id"], pk__in=oficina.imagens_do_objeto(objetos))]
+        de = request.META.get("HTTP_REFERER") or ""
+        no_acervo = request.user.is_superuser and reverse("arquiteto") not in de
+        voltar, texto = (espaco["url"], "Voltar ao espaço") if espaco else (reverse("objetos_3d_inner"), "Voltar ao acervo") if no_acervo else (reverse("arquiteto") + "?ver=objetos", "Voltar aos projetos")
         return render(request, self.template_name, {
-            "montagens": [
-                {"id": m.pk, "nome": m.nome, "pecas": len(m.pecas or []), "medidas": _medidas_texto(m.medidas or []),
-                 "atualizado": m.atualizado, "url": m.url}
-                for m in montagens
-            ],
-            "atual": atual,
+            "atual": montagem, "voltar": voltar, "voltar_texto": texto,
             "dados": {
-                "biblioteca": biblioteca,
-                "montagem": {
-                    "id": atual.pk, "nome": atual.nome, "descricao": atual.descricao, "pecas": atual.pecas or [],
-                    "projeto": atual.projeto_id,
-                } if atual else None,
-                "brinquedos": brinquedos,
-                "projetos": projetos_lista,
-                "tipos": {tipo: list(medidas) for tipo, medidas in PARAMETRICAS.items()},
-                "aprendido": aprendido_das_montagens(),
+                "urls": {"montar": reverse("montar_3d_inner"), "objetos": reverse("objetos_3d_inner"), "arquiteto": reverse("arquiteto")},
+                "pode_site": request.user.is_superuser,
+                "catalogo": regras.catalogo(), "criados": _objetos_criados(_refs_criadas({"objetos": [o for o in objetos if isinstance(o, dict)]})),
+                "colecao": [{**_guardado_json(e), "montagem": oficina.montagem_do_guardado(e)} for e in _colecao()],
+                "imagens": [{**_imagem_json(i), "geral": False} for i in imagens],
+                "biblioteca": self._biblioteca(), "maquinas": maquinas.galeria(regras.catalogo()["itens"]), "tipos_de_maquina": maquinas.tipos(),
+                "montagem": montagem, "partida": partida, "espaco": espaco, "usar": request.GET.get("usar") == "1", "cores": request.GET.get("cores") == "1",
+                "montagens": [{k: v for k, v in m.items() if k not in ("url", "atualizado")} for m in montagens_do_acervo()],
+                "brinquedos": self._brinquedos(), "categorias": ModuloTresD.Categoria.choices,
             },
-            "categorias_modulo": ModuloTresD.Categoria.choices,
         })
 
-    # ------------------------------------------------------------ ações
+    # ------------------------------------------------------------ o que a tela lê ao abrir
+    @staticmethod
+    def _biblioteca():
+        """Os .glb que já existem, prontos para pôr, e as medidas que a equipe mais usa."""
+        um = lambda pk, nome, o: {"id": pk, "nome": nome, "url": o.url, "medidas": list(o.medidas or [])}  # noqa: E731
+        projetos = []
+        if tabela_pronta(ObjetoTresDProjeto):
+            for o in ObjetoTresDProjeto.objects.select_related("projeto").order_by("-id"):
+                if o.url:
+                    projetos.append(um(o.projeto_id, _titulo_e_texto_do_projeto(o.projeto)[0], o))
+        return {
+            "modulos": [{**um(m.pk, m.nome, m), "categoria": m.categoria} for m in (ModuloTresD.objects.filter(ativo=True) if tabela_pronta(ModuloTresD) else []) if m.url],
+            "objetos": [um(o.brinquedo_id, o.brinquedo.nome_brinquedo, o) for o in ObjetoTresD.objects.filter(ativo=True, brinquedo__ativo=True).select_related("brinquedo") if o.url],
+            "projetos": projetos,
+            "mais_usadas": oficina.mais_usadas(MontagemTresD.objects.filter(ativo=True).values_list("pecas", flat=True)[:300]),
+        }
+
+    @staticmethod
+    def _brinquedos():
+        com_3d = {o.brinquedo_id for o in ObjetoTresD.objects.filter(ativo=True).only("brinquedo_id", "arquivo", "arquivo_estatico") if o.url}
+        capas = {str(i["id"]): i.get("capa") or "" for i in regras.catalogo()["itens"]}
+        return [{"id": pk, "nome": nome, "tem_3d": pk in com_3d, "capa": capas.get(str(pk), "")} for pk, nome in Brinquedos.objects.filter(ativo=True).order_by("nome_brinquedo").values_list("pk", "nome_brinquedo")]
+
+    def _partida(self, request):
+        """(o objeto guardado que se abre, o ponto de partida de um novo)."""
+        q, pk = request.GET, _numero_de(request.GET.get("m"))
+        if pk:
+            m = MontagemTresD.objects.filter(pk=pk).first()
+            if m and q.get("copia"):
+                return None, {"nome": f"{m.nome} (outro)"[:120], "pecas": m.pecas or []}
+            if m:
+                return {"id": m.pk, "nome": m.nome, "pecas": m.pecas or []}, {}
+        if _numero_de(q.get("e")):
+            e = ElementoGuardado.objects.filter(pk=_numero_de(q.get("e"))).first()
+            montagem = e and oficina.montagem_do_guardado(e)
+            if montagem and (m := MontagemTresD.objects.filter(pk=montagem, ativo=True).first()):
+                return {"id": m.pk, "nome": m.nome, "pecas": m.pecas or []}, {}
+            if e:
+                return None, {"nome": e.nome, "pecas": [{"tipo": "ficha", "v": 2, "tema": e.tema or "selva", "arranjos": {}}, *e.objetos]}
+        de, _, numero = str(q.get("por") or "").partition("-")
+        if de in oficina.DE_ARQUIVO and _numero_de(numero):
+            return None, {"arquivo": {"de": de, "ref": int(numero)}}
+        if de == "site" and any(m["id"] == numero for m in arena.MODELOS_3D):
+            return None, {"produto": f"modelo-{numero}"}  # o objeto do site fora do catálogo tem este id no Arquiteto
+        if _numero_de(q.get("produto")):
+            return None, {"produto": _numero_de(q.get("produto"))}
+        return None, {"tipo": q.get("tipo")} if q.get("tipo") in ("brinquedao", "maquina") else {}
+
+    @staticmethod
+    def _do_espaco(request):
+        """O que está escolhido num projeto do Montar espaço e veio para ser mexido aqui."""
+        pk, grupo, um = _numero_de(request.GET.get("projeto")), request.GET.get("grupo") or "", request.GET.get("objeto") or ""
+        if not pk or not (grupo or um):
+            return None
+        projeto = get_object_or_404(ProjetoArquiteto.objects.only("nome", "dados", "edicao"), pk=pk)
+        doc = projeto.dados or {}
+        objetos = [o for o in doc.get("objetos") or [] if (o.get("grupo") == grupo if grupo else o.get("id") == um)]
+        if not objetos:
+            return None
+        nome = objetos[0].get("nomeGrupo") if grupo else objetos[0].get("nome") or objetos[0].get("rotulo")
+        # o objeto do acervo de onde este saiu: a marca no grupo; sem ela, o de mesmo nome
+        marca, montagem = grupo.partition("-")[0], None
+        if grupo.startswith("mt") and marca[2:].isdigit():
+            montagem = MontagemTresD.objects.filter(pk=int(marca[2:]), ativo=True).first()
+        if montagem is None and nome:
+            montagem = MontagemTresD.objects.filter(nome=nome, ativo=True).first()
+        return {
+            "id": projeto.pk, "projeto": projeto.nome, "url": reverse("arquiteto_projeto", args=[projeto.pk]), "edicao": projeto.edicao, "tema": doc.get("tema") or "selva",
+            "pe": (doc.get("espaco") or {}).get("pe_direito") or 4, "grupo": grupo, "nome": nome or "", "ids": [o["id"] for o in objetos], "objetos": objetos, "livre": any(o.get("livre") for o in objetos),
+            "montagem": {"id": montagem.pk, "nome": montagem.nome, "pecas": montagem.pecas if oficina.quantas(montagem.pecas) >= len(objetos) else []} if montagem else None,
+        }
+
+    # ------------------------------------------------------------ guardar
+    @staticmethod
+    def _montagem(request, **filtro):
+        return get_object_or_404(MontagemTresD, pk=_numero_de(request.POST.get("id")), **filtro)
 
     def acao_salvar(self, request):
-        nome = (request.POST.get("nome") or "").strip()[:120]
+        """As peças e o nome. O .glb e a foto vêm depois, em `arquivo`: guardar não espera o desenho."""
+        nome = regras.texto(request.POST.get("nome"), 120)
         if not nome:
-            raise ErroDeFormulario("Dê um nome à montagem (ex.: Brinquedão 3 torres — shopping).")
-        pecas = limpar_pecas(request.POST.get("pecas"))
-        if not pecas:
-            raise ErroDeFormulario("A montagem está vazia: ponha pelo menos uma peça.")
+            raise ErroDeFormulario("Dê um nome ao objeto (ex.: Palco com 4 postes).", campo="nome")
         try:
-            medidas = [round(float(v), 2) for v in json.loads(request.POST.get("medidas") or "[]")][:3]
-        except (TypeError, ValueError):
-            medidas = []
-        bruto = (request.POST.get("id") or "").strip()
-        montagem = get_object_or_404(MontagemTresD, pk=int(bruto)) if bruto.isdigit() else MontagemTresD(feito_por=request.user.username)
-        projeto_id = (request.POST.get("projeto") or "").strip()
-        montagem.projeto = get_object_or_404(BrinquedosProjeto, pk=int(projeto_id)) if projeto_id.isdigit() else None
-        montagem.nome = nome
-        montagem.descricao = (request.POST.get("descricao") or "").strip()[:2000]
-        montagem.pecas = pecas
-        montagem.medidas = medidas
+            pecas = oficina.limpar(_json_do_pedido(request, "pecas"))
+        except oficina.ObjetoInvalido as erro:
+            raise ErroDeFormulario(str(erro)) from erro
+        montagem = self._montagem(request) if request.POST.get("id") else MontagemTresD(feito_por=request.user.username)
+        conteudo = _json_do_pedido(request, "conteudo")
+        novas, trocadas = self._imagens_para_a_casa(pecas[1:], request.user)
+        if isinstance(conteudo, dict) and isinstance(conteudo.get("objetos"), list):
+            oficina.trocar_imagens([o for o in conteudo["objetos"] if isinstance(o, dict)], trocadas, self._da_casa(pecas[1:]))
+        montagem.nome, montagem.pecas, montagem.ativo = nome, pecas, True
+        medidas = _json_do_pedido(request, "medidas")
+        if isinstance(medidas, list) and len(medidas) == 3:
+            montagem.medidas = [round(regras.numero(v, 0, 200), 2) for v in medidas]
+        montagem.save()
+        item, recado = oficina.por_na_colecao(montagem, conteudo, request.user)
+        log.info("objeto montado %s (%d peças) gravado por %s", nome, len(pecas) - 1, request.user.username)
+        return self.sucesso(
+            request, f"{nome}: guardado.", id=montagem.pk, url=montagem.url, recado=recado, medidas_texto=acervo_3d.medidas_claras(montagem.medidas),
+            item={**_guardado_json(item), "montagem": montagem.pk} if item.ativo else None, trocadas=trocadas, imagens=[{**_imagem_json(i), "geral": False} for i in novas],
+        )
 
+    @staticmethod
+    def _da_casa(objetos):
+        return set(oficina.imagens_da_casa().filter(pk__in=oficina.imagens_do_objeto(objetos)).values_list("pk", flat=True))
+
+    def _imagens_para_a_casa(self, objetos, quem):
+        """A arte que veio de um projeto ganha uma cópia da casa; o objeto passa a usar a cópia. (as novas, {velha: nova})."""
+        usadas = oficina.imagens_do_objeto(objetos)
+        faltam = usadas - self._da_casa(objetos)
+        novas = oficina.copiar_imagens(ImagemArquiteto.objects.filter(pk__in=faltam).exclude(tipo=ImagemArquiteto.Tipo.VIDEO), None, quem) if faltam else {}
+        oficina.trocar_imagens(objetos, novas, (usadas - faltam) | set(novas.values()))
+        return list(ImagemArquiteto.objects.filter(pk__in=novas.values())), novas
+
+    def acao_arquivo(self, request):
+        """O .glb e a foto do objeto que acabou de ser guardado."""
+        montagem = self._montagem(request)
         arquivo = request.FILES.get("arquivo")
-        antigo = montagem.arquivo.name if montagem.arquivo else ""
-        novo = ""
-        if arquivo:
-            try:
-                lido = validar_glb(arquivo)
-            except ValidationError as exc:
-                raise ErroDeFormulario(" ".join(exc.messages)) from exc
-            montagem.medidas = lido["medidas"] or medidas
+        if arquivo is None:
+            raise ErroDeFormulario("O arquivo 3D não chegou.")
         try:
-            with transaction.atomic():
-                if arquivo:
-                    arquivo.seek(0)
-                    montagem.arquivo.save(f"montagem-{slugify(nome) or 'nova'}.glb", arquivo, save=False)
-                    novo = montagem.arquivo.name
-                montagem.save()
+            lido = validar_glb(arquivo)
+        except ValidationError as erro:
+            raise ErroDeFormulario(" ".join(erro.messages)) from erro
+        arquivo.seek(0)
+        guarda, antigo = montagem.arquivo.storage, montagem.arquivo.name
+        montagem.arquivo.save(f"montagem-{slugify(montagem.nome) or 'nova'}.glb", arquivo, save=False)
+        novo = montagem.arquivo.name
+        try:
+            montagem.medidas = lido["medidas"] or montagem.medidas
+            montagem.save(update_fields=["arquivo", "medidas", "atualizado"])
+            foto = self._foto(montagem, request.FILES.get("foto"), lido["medidas"])
         except Exception:
-            if novo:
-                try:
-                    montagem.arquivo.storage.delete(novo)
-                except Exception as erro:  # noqa: BLE001
-                    log.warning("montagem: arquivo órfão não apagado (%s): %r", novo, erro)
+            _apagar_arquivo(guarda, novo)
             raise
-        if novo and antigo and antigo != novo:
-            try:
-                montagem.arquivo.storage.delete(antigo)
-            except Exception as erro:  # noqa: BLE001
-                log.warning("montagem: arquivo antigo não apagado (%s): %r", antigo, erro)
-        log.info("montagem %s (%d peças) gravada por %s", nome, len(pecas), request.user.username)
-        return self.sucesso(request, f"Montagem “{nome}” guardada: {len(pecas)} peça{'s' if len(pecas) > 1 else ''}.",
-                            id=montagem.pk, url=montagem.url)
+        if antigo and antigo != novo:
+            transaction.on_commit(lambda: _apagar_arquivo(guarda, antigo))
+        return self.sucesso(request, "Arquivo 3D guardado.", url=montagem.url, foto=foto)
+
+    @staticmethod
+    def _foto(montagem, foto, medidas):
+        """A miniatura mora no irmão da coleção: é a mesma nos cartões do acervo e dos espaços."""
+        e = ElementoGuardado.objects.defer("objetos").filter(chave=oficina.chave_da_montagem(montagem.pk)).first()
+        if e is None or foto is None:
+            return ""
+        try:
+            pronta = fotos_do_espaco.preparar_imagem(foto, "foto.jpg")
+        except fotos_do_espaco.ImagemInvalida:
+            return ""
+        guarda, antiga, agora = e.foto.storage, e.foto.name, timezone.now()
+        e.foto.save("foto.jpg", pronta, save=False)
+        ElementoGuardado.objects.filter(pk=e.pk).update(foto=e.foto.name, medidas=medidas, atualizado=agora)
+        if antiga:
+            transaction.on_commit(lambda: _apagar_arquivo(guarda, antiga))
+        return reverse("arquiteto_guardado", args=[e.pk, "foto.jpg"]) + f"?v={agora:%y%m%d%H%M%S}"
+
+    def acao_ler(self, request):
+        montagem = self._montagem(request)
+        return self.sucesso(request, "", pecas=montagem.pecas or [], nome=montagem.nome)
+
+    def _mostrar(self, request, sim):
+        montagem = self._montagem(request)
+        MontagemTresD.objects.filter(pk=montagem.pk).update(ativo=sim, atualizado=timezone.now())
+        ElementoGuardado.objects.filter(chave=oficina.chave_da_montagem(montagem.pk)).update(ativo=sim and oficina.quantas(montagem.pecas) <= regras.MAX_CONJUNTO)
+        log.info("objeto montado %s %s por %s", montagem.nome, "voltou" if sim else "saiu do acervo", request.user.username)
+        return montagem
 
     def acao_apagar(self, request):
-        bruto = (request.POST.get("id") or "").strip()
-        if not bruto.isdigit():
-            raise ErroDeFormulario("Escolha a montagem.")
-        montagem = get_object_or_404(MontagemTresD, pk=int(bruto))
-        exigir_confirmacao_exclusao(request)
-        nome, arquivo = montagem.nome, montagem.arquivo.name if montagem.arquivo else ""
-        montagem.delete()
-        if arquivo:
-            try:
-                MontagemTresD._meta.get_field("arquivo").storage.delete(arquivo)
-            except Exception as erro:  # noqa: BLE001
-                log.warning("montagem: arquivo %s não apagado: %r", arquivo, erro)
-        log.warning("montagem %s apagada por %s", nome, request.user.username)
-        return self.sucesso(request, f"A montagem “{nome}” foi apagada.")
+        """Sai do acervo e da coleção. Nada some: `restaurar` traz de volta, e os espaços que já usam continuam iguais."""
+        montagem = self._mostrar(request, False)
+        return self.sucesso(request, f"{montagem.nome}: saiu do acervo.", id=montagem.pk)
 
+    def acao_restaurar(self, request):
+        montagem = self._mostrar(request, True)
+        return self.sucesso(request, f"{montagem.nome}: voltou para o acervo.", id=montagem.pk)
+
+    # ------------------------------------------------------------ as artes
+    def acao_imagem(self, request):
+        prontas = []
+        for arquivo in request.FILES.getlist("arquivos")[:12]:
+            try:
+                pronto = fotos_do_espaco.preparar_imagem(arquivo, "arte.jpg", transparencia=True)
+            except fotos_do_espaco.ImagemInvalida as erro:
+                raise ErroDeFormulario(str(erro)) from erro
+            from PIL import Image
+
+            with Image.open(pronto) as aberta:
+                largura, altura = aberta.size
+            pronto.seek(0)
+            imagem = ImagemArquiteto(projeto=None, tipo=ImagemArquiteto.Tipo.FOTO, legenda=regras.texto(request.POST.get("legenda") or arquivo.name.rsplit(".", 1)[0], 160), largura=largura, altura=altura, leitura={"adesivo": True, "oficina": True}, enviado_por=request.user)
+            imagem.arquivo.save(pronto.name, pronto, save=False)
+            imagem.save()
+            prontas.append(imagem)
+        if not prontas:
+            raise ErroDeFormulario("Escolha pelo menos uma imagem.")
+        return self.sucesso(request, "Arte guardada.", imagens=[{**_imagem_json(i), "geral": False} for i in prontas])
+
+    # ------------------------------------------------------------ os espaços
+    def acao_espacos(self, request):
+        """Os projetos do Montar espaço, do mexido há menos tempo ao mais antigo."""
+        lista = []
+        for p in ProjetoArquiteto.objects.exclude(situacao=ProjetoArquiteto.Situacao.ARQUIVADO).select_related("cliente").defer(*PESADAS).order_by("-atualizado", "-id")[:300]:
+            r = p.resumo or {}
+            medida = f"{regras.numero(r.get('largura'), 0, 500):g} × {regras.numero(r.get('comprimento'), 0, 500):g} m".replace(".", ",") if r.get("largura") else ""
+            lista.append({"id": p.pk, "nome": p.nome, "cliente": p.cliente_texto, "situacao": p.get_situacao_display(), "medidas": medida, "url": reverse("arquiteto_projeto", args=[p.pk]), "capa": reverse("arquiteto_capa", args=[p.pk]) if p.capa else ""})
+        return self.sucesso(request, "", espacos=lista)
+
+    def acao_ler_espaco(self, request):
+        projeto = get_object_or_404(ProjetoArquiteto.objects.only("nome", "dados", "resumo", "edicao"), pk=_numero_de(request.POST.get("projeto")))
+        return self.sucesso(request, "", documento=projeto.dados, resumo=projeto.resumo or {}, edicao=projeto.edicao, nome=projeto.nome)
+
+    def acao_levar_imagens(self, request):
+        """Cada projeto só mostra as imagens dele: as artes da casa ganham uma cópia lá. {velha: nova}."""
+        projeto = get_object_or_404(ProjetoArquiteto.objects.only("pk"), pk=_numero_de(request.POST.get("projeto")))
+        ids = _json_do_pedido(request, "imagens")
+        ids = [i for i in ids[:60] if isinstance(i, int)] if isinstance(ids, list) else []
+        do_projeto = set(ImagemArquiteto.objects.filter(projeto=projeto, pk__in=ids).values_list("pk", flat=True))
+        novas = oficina.copiar_imagens(oficina.imagens_da_casa().filter(pk__in=ids), projeto, request.user)
+        return self.sucesso(request, "", trocadas={**{i: i for i in do_projeto}, **novas})
+
+    # ------------------------------------------------------------ aprender
     def acao_aprender(self, request):
         """As peças que se repetem num arquivo 3D da fábrica (para guardar no laboratório)."""
         arquivo = request.FILES.get("arquivo3d")

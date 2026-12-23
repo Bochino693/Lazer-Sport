@@ -17,7 +17,7 @@ export function pecasDaArea(o, espaco, tema) {
   const k = JSON.stringify([o.area, o.w, o.d, o.semente, o.porte, o.sem, pe, t, cor, o.estilo, o.esporte, o.tela, o.piso, o.piso2, o.lojas, o.texto, o.lado, o.blocos, o.nx, o.nz, o.alto, o.andar, o.base, o.pele]);
   if (guardadas.has(k)) return guardadas.get(k);
   let e;
-  if (DA_CASA[o.area]) e = DA_CASA[o.area](o.w, o.d, pe - 0.02, o.semente || 1, { cores: coresDaCasa(t, o.cor, paletaDaCor), sem: o.sem, esporte: o.esporte, tela: o.tela, piso: o.piso, piso2: o.piso2, lojas: o.lojas, texto: o.texto, lado: o.lado, blocos: o.blocos, nx: o.nx, nz: o.nz, alto: o.alto, andar: o.andar, base: o.base });
+  if (DA_CASA[o.area]) e = DA_CASA[o.area](o.w, o.d, pe - 0.02, o.semente || 1, { cores: coresDaCasa(t, o.cor, paletaDaCor), sem: o.sem, esporte: o.esporte, tela: o.tela, piso: o.piso, piso2: o.piso2, lojas: o.lojas, texto: o.texto, lado: o.lado, blocos: o.blocos, nx: o.nx, nz: o.nz, alto: o.alto, andar: o.andar, base: o.base, estilo: o.estilo });
   else {
     e = gerar(o.area, { largura: o.w, profundidade: o.d, altura: pe }, cor, o.semente || 1, { estilo: o.estilo || TEMAS[t].estilo || "colorido", porte: o.porte, sem: o.sem, paleta: !o.cor || o.cor === TEMAS[t].cor ? paletaDoTema(t) : null });
     e = { ...e, modulos: e.modulos || [], altura: Math.max(0.3, ...e.pecas.map((p) => (p.p[1] || 0) + (p.d.altura || 0))) };

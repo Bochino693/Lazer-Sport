@@ -204,6 +204,11 @@ body{
 }
 .aviso-3d>i{font-size:1.45rem;color:#4f46e5;line-height:1;margin-top:1px}
 .aviso-3d strong{color:var(--marca);display:block}
+/* o espaço inteiro em 3D (a proposta que saiu de um projeto): o mesmo aviso, e ele é o botão */
+.espaco-3d{align-items:center;text-decoration:none;border-width:2px;border-color:#a9b5ff}
+.espaco-3d>span{flex:1}
+.espaco-3d strong{font-size:1.02rem}
+.espaco-3d:hover,.espaco-3d:focus-visible{border-color:#4f46e5}
 .item-foto{position:relative}
 .item-foto--3d{cursor:pointer;border-color:#c7cdfd;box-shadow:0 0 0 3px rgba(79,70,229,.08)}
 .item-foto--3d:focus-visible{outline:3px solid #4f46e5;outline-offset:2px}

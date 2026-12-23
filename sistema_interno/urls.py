@@ -125,7 +125,8 @@ from .views_arquiteto import (
     FilaDoObjeto3DView, ObjetoGuardadoView, ProgramaArquitetoView, ProjetoProducaoView, ProjetosProducaoView, manifesto_arquiteto,
 )
 from .views_arquiteto_cliente import CidadesArquitetoView
-from .views_arquiteto_opcoes import EditorDoArquitetoView, OpcaoFotoArquitetoView
+from .views_arquiteto_opcoes import OpcaoFotoArquitetoView
+from .views_arquiteto_versoes import EditorComHistoricoView
 from .views_pedidos_projeto3d import PedidoProjeto3DView, PedidosProjeto3DView
 from .views_restaurar_fotos import RestaurarFotosView
 from .views_site import LinkSitePublicoView
@@ -246,7 +247,7 @@ urlpatterns = [
     path('arquiteto/programa/', ProgramaArquitetoView.as_view(), name='arquiteto_programa'),
     path('arquiteto/cidades/', CidadesArquitetoView.as_view(), name='arquiteto_cidades'),
     path('arquiteto/app.webmanifest', manifesto_arquiteto, name='arquiteto_manifesto'),
-    path('arquiteto/<int:pk>/', EditorDoArquitetoView.as_view(), name='arquiteto_projeto'),
+    path('arquiteto/<int:pk>/', EditorComHistoricoView.as_view(), name='arquiteto_projeto'),
     path('arquiteto/opcoes/foto/<int:pk>/', OpcaoFotoArquitetoView.as_view(), name='arquiteto_opcao_foto'),
     path('arquiteto/<int:pk>/capa/', CapaArquitetoView.as_view(), name='arquiteto_capa'),
     path('arquiteto/arquivo/<int:pk>/', ArquivoArquitetoView.as_view(), name='arquiteto_arquivo'),

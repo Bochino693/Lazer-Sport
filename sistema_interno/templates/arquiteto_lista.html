@@ -35,10 +35,11 @@
 
   <section class="aql-projetos">
     <header>
-      <h2>{% if situacao == "site" %}Projetos do site{% elif situacao %}{% for v, r, n in situacoes %}{% if v == situacao %}{{ r }}{% endif %}{% endfor %}{% else %}Projetos{% endif %}</h2>
+      <h2>{% if situacao == "site" %}Projetos do site{% elif situacao == "salvos" %}Com modelos salvos{% elif situacao %}{% for v, r, n in situacoes %}{% if v == situacao %}{{ r }}{% endif %}{% endfor %}{% else %}Projetos{% endif %}</h2>
       <nav class="aql-filtros" aria-label="Situação">
         <a href="?{% if q %}q={{ q|urlencode }}{% endif %}"{% if not situacao %} aria-current="true"{% endif %}>Todos</a>
         {% for v, r, n in situacoes %}{% if n or v == situacao %}<a href="?situacao={{ v }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if v == situacao %} aria-current="true"{% endif %}>{{ r }} <b>{{ n }}</b></a>{% endif %}{% endfor %}
+        {% if total_com_salvos %}<a href="?situacao=salvos{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if situacao == "salvos" %} aria-current="true"{% endif %}>Com modelos salvos <b>{{ total_com_salvos }}</b></a>{% endif %}
         {% if total_no_site %}<a href="?situacao=site{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if situacao == "site" %} aria-current="true"{% endif %}>No site <b>{{ total_no_site }}</b></a>{% endif %}
       </nav>
       <form class="aql-busca" method="get" role="search">{% if situacao %}<input type="hidden" name="situacao" value="{{ situacao }}">{% endif %}<i class="bi bi-search" aria-hidden="true"></i><input type="search" name="q" value="{{ q }}" placeholder="Nome, cliente ou cidade" aria-label="Buscar projeto"></form>
@@ -64,6 +65,7 @@
           </div>
           {% if p.cliente_texto or p.local_texto %}<p class="aql-dono">{% if p.cliente_texto %}{{ p.cliente_texto }}{% if p.local_texto %} · {% endif %}{% endif %}{{ p.local_texto }}</p>{% endif %}
           <p class="aql-dados">{{ p.resumo.largura|floatformat:"-2" }} × {{ p.resumo.comprimento|floatformat:"-2" }} m · {{ p.resumo.area|floatformat:"-1" }} m²{% if p.resumo.areas %} · {{ p.resumo.areas }} brinquedo{{ p.resumo.areas|pluralize }}{% endif %}{% if p.resumo.maquinas %} · {{ p.resumo.maquinas }} máquina{{ p.resumo.maquinas|pluralize }}{% endif %}</p>
+          {% if p.salvos %}<a class="aql-salvos" href="{% url 'arquiteto_projeto' p.pk %}?salvos=1" data-no-soft-nav="true"><span class="aql-salvos-fotos" aria-hidden="true">{% for s in p.salvos|slice:":3" %}{% if s.mini %}<img src="{{ s.mini }}" alt="" loading="lazy">{% else %}<i class="bi bi-bookmark"></i>{% endif %}{% endfor %}</span><strong>{{ p.salvos|length }} modelo{{ p.salvos|pluralize }} salvo{{ p.salvos|pluralize }}</strong><i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endif %}
           <div class="aql-pe"><small>{{ p.atualizado|date:"d/m/Y H:i" }}</small>{% if p.site %}<button type="button" class="aql-no-site" role="switch" aria-checked="{% if p.site == 'sim' %}true{% else %}false{% endif %}" data-fazer="site"><span>{% if p.site == "sim" %}Aparece no site{% else %}Fora do site{% endif %}</span></button>{% endif %}</div>
         </div>
       </article>

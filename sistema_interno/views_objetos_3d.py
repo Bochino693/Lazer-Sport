@@ -18,11 +18,11 @@ entra aqui, como na tela dos jogos.
 from __future__ import annotations
 
 import logging
-import unicodedata
 
 from django.core.exceptions import ValidationError
 from django.core.files import File
 from django.db import transaction
+from django.db.models.fields.json import KT
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.template.loader import render_to_string
@@ -44,6 +44,7 @@ from core.models import (
 )
 from core.objetos_3d import ler_glb_do_site, tabela_pronta, validar_glb
 
+from . import acervo_3d
 from .arquiteto import alimentar, fila_3d, regras
 from .models import ElementoGuardado
 from .templatetags.interno_extras import estatico
@@ -102,15 +103,8 @@ def _medidas_texto(medidas):
     return f"{altura:.2f} m × {largura:.2f} m × {profundidade:.2f} m".replace(".", ",")
 
 
-def _texto_de_busca(*partes):
-    """O que a busca da tela compara: tudo junto, minúsculo e sem acento.
-
-    A busca roda no navegador, sem ir ao servidor (ver o script da tela),
-    e tira o acento do que se digita do mesmo jeito: "pião" acha "Pião".
-    """
-    texto = " ".join(str(parte) for parte in partes if parte)
-    sem_acento = "".join(c for c in unicodedata.normalize("NFD", texto) if not unicodedata.combining(c))
-    return " ".join(sem_acento.lower().split())
+#: O que a busca da tela compara: a mesma conta para todos os cartões.
+_texto_de_busca = acervo_3d.limpo
 
 
 def _jogos_do_modelo_do_site(modelo, site):
@@ -137,42 +131,101 @@ def _foto_do_modelo_do_site(modelo):
 # O QUE A IA DESENHOU (LEIA-ME-V10, seção 200): o cartão é o mesmo na tela
 # inteira e na resposta de cada ação (a fila põe um por um, sem recarregar).
 # ======================================================================
+def _categorias(brinquedo):
+    return [c.nome_categoria for c in brinquedo.categorias_brinquedos.all() if c.nome_categoria]
+
+
+def _lado_do_produto(brinquedo):
+    modelo = arena.modelo_da_maquina(brinquedo.nome_brinquedo) or {}
+    return acervo_3d.classificar(brinquedo.nome_brinquedo, pk=brinquedo.pk, categorias=_categorias(brinquedo), grupo=modelo.get("grupo", ""))
+
+
 def _produto_da_ia(brinquedo, objeto, site):
-    return {
-        "alvo": f"produto-{brinquedo.pk}", "id": brinquedo.pk, "nome": brinquedo.nome_brinquedo, "capa": Objetos3DInnerView._capa(brinquedo),
-        "url": objeto.url, "medidas": _medidas_texto(objeto.medidas or []), "no_site": objeto.ativo, "simples": objeto.desenho_ia.endswith(fila_3d.SIMPLES), "url_site": f"{site}/brinquedo/{brinquedo.pk}/#ver-3d",
-        "busca": _texto_de_busca(brinquedo.nome_brinquedo, "feito pela ia ilustrativo", "no site" if objeto.ativo else "so no painel"),
-    }
+    simples = objeto.desenho_ia.endswith(fila_3d.SIMPLES)
+    return acervo_3d.cartao(
+        f"produto-{brinquedo.pk}", "ia", _lado_do_produto(brinquedo), brinquedo.nome_brinquedo, montar=f"produto={brinquedo.pk}", busca=("ilustrativo", "no site" if objeto.ativo else "so no painel"),
+        capa=Objetos3DInnerView._capa(brinquedo), url=objeto.url, medidas=acervo_3d.medidas_claras(objeto.medidas), situacoes=["ia", *(["site"] if objeto.ativo else [])],
+        selo="Feito pela IA", selo_icone="bi-magic", no_site=objeto.ativo, estado="No site" if objeto.ativo else "Só no painel", estado_tom="" if objeto.ativo else "cinza", simples=simples,
+        url_site=f"{site}/brinquedo/{brinquedo.pk}/#ver-3d" if objeto.ativo else "",
+        fatos=[acervo_3d.fato("bi-info-circle", "Forma simples, com a foto do site", "Este produto ainda não tem desenho próprio: é a forma do tipo dele com a foto do site") if simples
+               else acervo_3d.fato("bi-info-circle", "Ilustrativo, na medida do cadastro")],
+    )
 
 
 def _guardado_da_ia(e):
     """O brinquedo que ficou de um projeto. O nome do projeto é lido na hora, da ligação: apagado o projeto, ele some daqui."""
     versao = f"?v={e.desenho_ia[-12:]}" if e.arquivo else ""
     tema = regras.TEMAS.get(e.tema, "")
-    return {
-        "alvo": f"guardado-{e.pk}", "id": e.pk, "nome": e.nome, "guardado": True, "tema": tema,
-        "url": reverse("arquiteto_guardado", args=(e.pk, "objeto.glb")) + versao if e.arquivo else "",
-        "foto": reverse("arquiteto_guardado", args=(e.pk, "foto.jpg")) + versao if e.foto else "",
-        "medidas": _medidas_texto(e.medidas or [e.altura, e.largura, e.fundo]),
-        "projeto": e.projeto.nome if e.projeto else "", "url_projeto": reverse("arquiteto_projeto", args=(e.projeto_id,)) if e.projeto_id else "",
-        "produto": e.produto.nome_brinquedo if e.produto else "",
-        "busca": _texto_de_busca(e.nome, tema, e.projeto.nome if e.projeto else "", e.produto.nome_brinquedo if e.produto else "", "feito pela ia projeto"),
-    }
+    fatos = [acervo_3d.fato("bi-palette", tema or "Cores próprias"),
+             acervo_3d.fato("bi-easel2", e.projeto.nome, "O projeto de onde ele saiu", reverse("arquiteto_projeto", args=(e.projeto_id,))) if e.projeto else acervo_3d.fato("bi-easel2", "O projeto foi apagado; o objeto ficou")]
+    if e.produto:
+        fatos.append(acervo_3d.fato("bi-link-45deg", f"É o 3D de {e.produto.nome_brinquedo}", tom="ligado"))
+    return acervo_3d.cartao(
+        f"guardado-{e.pk}", "guardado", acervo_3d.dos_objetos([{"tipo": e.especie, "area": e.area}], e.nome), e.nome, montar=f"e={e.pk}", busca=("feito pela ia", "projeto"),
+        url=reverse("arquiteto_guardado", args=(e.pk, "objeto.glb")) + versao if e.arquivo else "", foto=reverse("arquiteto_guardado", args=(e.pk, "foto.jpg")) + versao if e.foto else "",
+        medidas=acervo_3d.medidas_claras(e.medidas or [e.altura, e.largura, e.fundo]), situacoes=["ia", "projetos"], selo="De um projeto", selo_icone="bi-easel2", fatos=fatos,
+    )
 
 
 def _guardados():
-    return ElementoGuardado.objects.filter(origem=ElementoGuardado.Origem.PROJETO, ativo=True).select_related("projeto", "produto").defer("objetos", "projeto__dados", "projeto__passeio_dados")
+    # `objetos` é o brinquedo inteiro: a lista só precisa saber que brinquedo é
+    return ElementoGuardado.objects.filter(origem=ElementoGuardado.Origem.PROJETO, ativo=True).select_related("projeto", "produto").defer("objetos", "projeto__dados", "projeto__passeio_dados").annotate(area=KT("objetos__0__area"))
 
 
 def cartao_da_ia(request, tipo, pk):
     """O HTML de um cartão, pronto para a tela trocar; "" se ele não tem mais o que mostrar."""
     if tipo == "guardado":
         e = _guardados().filter(pk=pk).first()
-        o = _guardado_da_ia(e) if e else None
+        c = _guardado_da_ia(e) if e else None
     else:
         objeto = ObjetoTresD.objects.select_related("brinquedo").filter(brinquedo_id=pk, feito_pela_ia=True).first()
-        o = _produto_da_ia(objeto.brinquedo, objeto, endereco_do_site(request).rstrip("/")) if objeto and objeto.arquivo else None
-    return render_to_string("includes/objeto_3d_da_ia.html", {"o": o}, request=request) if o else ""
+        c = _produto_da_ia(objeto.brinquedo, objeto, endereco_do_site(request).rstrip("/")) if objeto and objeto.arquivo else None
+    return render_to_string("includes/objeto_3d_cartao.html", {"c": c}, request=request) if c else ""
+
+
+def _cartao_do_produto(linha, lado):
+    """O brinquedo do cadastro com o .glb de uma pessoa (no ar ou desligado), ou ainda sem nenhum."""
+    o, pk, resto = linha["objeto"], linha["id"], {}
+    if o is None:
+        origem, resto["sugestao"] = "sem", linha["sugestao"]
+        resto.update(situacoes=["sem"], selo="O site já tem o objeto" if linha["sugestao"] else "", selo_icone="bi-lightbulb-fill", ia_recusada=linha["ia_recusada"])
+    else:
+        origem, da_fabrica = "arquivo" if o["no_ar"] else "desligado", o["origem"] == "do site"
+        resto.update(
+            url=o["url"], medidas=acervo_3d.medidas_claras(o["medidas_m"]), cores=o["cores"], na_arena=o["exibir_na_arena"],
+            situacoes=["site" if o["no_ar"] else "desligados", *(["fabrica"] if da_fabrica else [])], selo="Da fábrica" if da_fabrica else "Enviado", selo_icone="bi-box-seam" if da_fabrica else "bi-cloud-check",
+            estado=("Na Arena" if o["exibir_na_arena"] else "Fora da Arena") if o["no_ar"] else "Sem arquivo" if o["ativo"] else "Desligado", estado_tom="" if o["no_ar"] and o["exibir_na_arena"] else "cinza",
+            fatos=[acervo_3d.fato("bi-file-earmark-binary", o["arquivo"])],
+        )
+    return acervo_3d.cartao(f"produto-{pk}", origem, lado, linha["nome"], montar=f"produto={pk}", capa=linha["capa"], jogos=[linha["jogo"]] if linha["jogo"] else [], url_site=linha["url_site"], linha=linha,
+                            busca=(linha["busca"], *(c["nome"] for c in linha["componentes"])), **resto)
+
+
+def _outros_cartoes(montagens, modelos_do_site, modulos, projetos):
+    """O que não é brinquedo do cadastro: o que a equipe montou, o que é da fábrica, o laboratório e os projetos."""
+    um = acervo_3d.cartao
+    for m in montagens:
+        yield um(f"montagem-{m['id']}", "montagem", (m["lado"], m["tipo"]), m["nome"], montar=f"m={m['id']}", url=m["url"], foto=m["foto"], medidas=m["medidas"], situacoes=["montados"], selo="Montado por vocês", selo_icone="bi-tools",
+                 fatos=[acervo_3d.fato("bi-puzzle", f"{m['pecas']} peça{'s' if m['pecas'] != 1 else ''}")])
+    for m in modelos_do_site:
+        # o que já é de um brinquedo aparece no cartão dele; aqui, só o que está livre
+        if not m["usado_por"]:
+            yield um(f"fabrica-{m['id']}", "fabrica", acervo_3d.classificar(m["titulo"], grupo=m["grupo"]), m["titulo"], montar=f"por=site-{m['id']}", url=m["url"], capa=m["foto"], medidas=acervo_3d.medidas_claras(m["medidas_m"]), jogos=m["jogos"],
+                     situacoes=["fabrica"], selo="Da fábrica", selo_icone="bi-box-seam", estado="Livre", estado_tom="cinza", arquivo_estatico=m["arquivo"], fatos=[acervo_3d.fato("bi-link-45deg", "Nenhum brinquedo ainda · na Arena, fora do catálogo")])
+    for m in modulos:
+        yield um(f"modulo-{m['id']}", "peca", (acervo_3d.BRINQUEDOS, "pecas"), m["nome"], montar=f"por=modulo-{m['id']}", url=m["url"], medidas=acervo_3d.medidas_claras(m["medidas_m"]), cores=m["cores"], situacoes=["lab"], selo="Laboratório", selo_icone="bi-puzzle",
+                 fatos=[acervo_3d.fato("bi-tag", m["categoria_nome"], m["descricao"])], busca=(m["descricao"], m["arquivo"]))
+    for p in projetos:
+        o = p["objeto"]
+        if o and o["url"]:
+            fatos = [acervo_3d.fato("bi-stars", o["modo"])] if o["modo"] else []
+            if o["produto_nome"]:
+                fatos.append(acervo_3d.fato("bi-shop", f"Na loja: {o['produto_nome']}", tom="ligado"))
+            lado = acervo_3d.classificar(p["titulo"])
+            # sem nome de máquina, o projeto é um espaço
+            if lado[0] == acervo_3d.MAQUINAS and arena.modelo_3d(p["titulo"]) == arena.PADRAO:
+                lado = (acervo_3d.BRINQUEDOS, "brinquedao")
+            yield um(f"projeto3d-{p['id']}", "projeto", lado, p["titulo"], montar=f"por=projeto-{p['id']}", url=o["url"], capa=p["capa"], medidas=acervo_3d.medidas_claras(o["medidas_m"]), situacoes=["projetos"], selo="Projeto da vitrine", selo_icone="bi-easel2", fatos=fatos)
 
 
 class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
@@ -201,7 +254,7 @@ class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, Vi
                 dentro.setdefault(c.conjunto_id, []).append({"id": c.item_id, "nome": nomes.get(c.item_id, ""), "quantidade": c.quantidade})
                 fora.setdefault(c.item_id, []).append({"id": c.conjunto_id, "nome": nomes.get(c.conjunto_id, "")})
         catalogo = list(nomes.items())
-        linhas = []
+        linhas, cartoes = [], []
         feitos_pela_ia = []
         usados = {}
         usados_ligados = set()
@@ -247,6 +300,7 @@ class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, Vi
                     "url": objeto.url,
                     "cores": list(objeto.cores or []),
                     "medidas": _medidas_texto(objeto.medidas or []),
+                    "medidas_m": list(objeto.medidas or []),
                     "codigo": objeto.codigo,
                     "exibir_na_arena": objeto.exibir_na_arena,
                     "ativo": objeto.ativo,
@@ -259,6 +313,8 @@ class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, Vi
                 linha["sugestao"]["titulo"] if linha["sugestao"] else "",
             )
             linhas.append(linha)
+            if not linha["com_ia"]:
+                cartoes.append(_cartao_do_produto(linha, _lado_do_produto(brinquedo)))
 
         modelos_do_site = []
         for modelo in arena.MODELOS_3D:
@@ -270,6 +326,8 @@ class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, Vi
                 "arquivo_nome": modelo["arquivo"].rsplit("/", 1)[-1],
                 "titulo": modelo["titulo"],
                 "medidas": _medidas_texto(modelo["medidas"]),
+                "medidas_m": list(modelo["medidas"]),
+                "grupo": modelo.get("grupo", ""),
                 "jogo": modelo.get("jogo", ""),
                 "jogos": jogos,
                 "usado_por": usado_por,
@@ -289,11 +347,19 @@ class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, Vi
         desligados = [l for l in linhas if l["objeto"] and not l["objeto"]["no_ar"]]
         sem_objeto_sugeridos = [l for l in linhas if not l["objeto"] and not l["com_ia"] and l["sugestao"]]
         sem_objeto_outros = [l for l in linhas if not l["objeto"] and not l["com_ia"] and not l["sugestao"]]
-        ia_no_site = sum(1 for o in feitos_pela_ia if o["no_site"])
+        ia_no_site = sum(1 for c in feitos_pela_ia if c["no_site"])
         guardados = [_guardado_da_ia(e) for e in _guardados()[:MAXIMO_DE_GUARDADOS]]
         modulos = [self._serializar_modulo(modulo) for modulo in ModuloTresD.objects.all()] if tabela_pronta(ModuloTresD) else []
         projetos = self._projetos()
+        from .views_montar_3d import montagens_do_acervo
+
+        montagens = montagens_do_acervo()
+        cartoes = [*feitos_pela_ia, *guardados, *_outros_cartoes(montagens, modelos_do_site, modulos, projetos), *cartoes]
         return render(request, self.template_name, {
+            "lados": acervo_3d.em_lados(cartoes),
+            "situacoes": acervo_3d.situacoes(cartoes),
+            "ancoras": acervo_3d.ANCORAS,
+            "montagens": montagens,
             "projetos": projetos,
             "projetos_dados": projetos,
             "projetos_com_3d": [p for p in projetos if p["objeto"] and p["objeto"]["url"]],
@@ -344,6 +410,7 @@ class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, Vi
                     objeto = {
                         "url": existente.url,
                         "medidas": _medidas_texto(existente.medidas or []),
+                        "medidas_m": list(existente.medidas or []),
                         "modo": {"paineis": "Painéis", "volume": "Volume", "arquivo": "Arquivo 3D", "montagem": "Montagem"}.get(existente.modo, ""),
                         "produto": existente.produto_id,
                         "produto_nome": existente.produto.nome_brinquedo if existente.produto else "",
@@ -364,6 +431,7 @@ class Objetos3DInnerView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, Vi
             "url": modulo.url,
             "cores": list(modulo.cores or []),
             "medidas": _medidas_texto(modulo.medidas or []),
+            "medidas_m": list(modulo.medidas or []),
             "ativo": modulo.ativo,
             "busca": _texto_de_busca(modulo.nome, modulo.get_categoria_display(), modulo.descricao,
                                      " ".join(modulo.cores or [])),

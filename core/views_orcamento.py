@@ -39,6 +39,7 @@ from .objetos_3d import tabela_pronta
 from sistema_interno.templatetags.interno_extras import estatico
 from core.models import EnderecoEmpresa
 from core.email_utils import cnpj_empresa, dados_bancarios_empresa, nome_empresa
+from sistema_interno import orcamento_do_projeto
 from sistema_interno.models import Orcamento
 from sistema_interno.assinaturas import criar_aceite, documento_mascarado
 from sistema_interno.validacoes import documento_valido, tipo_documento
@@ -148,6 +149,8 @@ def contexto_orcamento(orcamento, *, previsualizacao=False, request=None):
         item.adesivos3d = json.dumps([{"nome": m["nome"], "url": m["url"]} for m in modelos]) if modelos else ""
         if not item.modelo_3d and modelos:
             item.modelo_3d = modelos[0]["url"]
+        # na prévia da equipe, a linha do projeto 3D que ainda espera o valor (seção 204)
+        item.sem_valor = previsualizacao and orcamento_do_projeto.sem_valor(orcamento, item)
     endereco_cliente = (
         orcamento.cliente.endereco_principal
         if orcamento.cliente_id and orcamento.cliente else None
@@ -258,6 +261,8 @@ def contexto_orcamento(orcamento, *, previsualizacao=False, request=None):
         "endereco_cliente": endereco_cliente,
         "responsavel_nome": responsavel,
         "previsualizacao": previsualizacao,
+        # o espaço do cliente em 3D, quando a proposta saiu de um projeto e o link está ligado (seção 204)
+        "espaco_3d": orcamento_do_projeto.para_o_cliente(orcamento),
         "quantidade_itens": sum(item.quantidade for item in itens),
         # quantas linhas abrem em 3D: o aviso no topo dos itens e a janela do visor
         "itens_3d": sum(1 for item in itens if item.modelo_3d),

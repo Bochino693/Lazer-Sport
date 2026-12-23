@@ -48,6 +48,8 @@ const ACABAMENTO = {
     void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); c.rgb = mix(vec3(l), c.rgb, vivo); c.rgb = ((c.rgb - 0.5) * contraste + 0.5) / branco; vec2 q = vUv - 0.5; c.rgb *= 1.0 - vinheta * smoothstep(0.32, 0.82, length(q)); c.rgb += (grao(gl_FragCoord.xy) - 0.5) / 160.0; gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0), 1.0); }`,
 };
 
+/** A malha ainda está nesta cena? (a sala que saiu leva o piso junto: ele tem pai, mas o pai já não está em lugar nenhum) */
+export const naCena = (m, cena) => { for (let q = m; q; q = q.parent) if (q === cena) return true; return false; };
 /** O reflexo do piso. `piso(m)` liga a malha do piso; `desenhar(camera)` atualiza a imagem refletida. */
 export function criarReflexo(T, renderer, cena) {
   const alvo = new T.WebGLRenderTarget(512, 512, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, samples: 0 }), cam = new T.PerspectiveCamera(), u = { tReflexo: { value: alvo.texture }, mReflexo: { value: new T.Matrix4() }, forcaReflexo: { value: 0 } }, pisos = new Set(), meia = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1), virar = new T.Matrix4().makeScale(1, -1, 1);
@@ -65,7 +67,7 @@ export function criarReflexo(T, renderer, cena) {
   }
   const n = new T.Vector3(0, 1, 0), v = new T.Vector3(), olha = new T.Vector3(), cima = new T.Vector3();
   function desenhar(camera, w, h, esconder = []) {
-    for (const m of [...pisos]) if (!m.parent) pisos.delete(m); if (!pisos.size || !camera.isPerspectiveCamera || camera.position.y < 0.02) { u.forcaReflexo.value = 0; return; }
+    for (const m of [...pisos]) if (!naCena(m, cena)) pisos.delete(m); if (!pisos.size || !camera.isPerspectiveCamera || camera.position.y < 0.02) { u.forcaReflexo.value = 0; return; }
     alvo.setSize(Math.max(64, w), Math.max(64, h)); camera.updateMatrixWorld();
     v.setFromMatrixPosition(camera.matrixWorld); olha.set(0, 0, -1).transformDirection(camera.matrixWorld); cima.set(0, 1, 0).transformDirection(camera.matrixWorld); cam.position.set(v.x, -v.y, v.z); olha.reflect(n); cima.reflect(n); cam.up.copy(cima); cam.lookAt(v.x + olha.x, -v.y + olha.y, v.z + olha.z); cam.updateMatrixWorld(); cam.projectionMatrix.copy(camera.projectionMatrix); cam.projectionMatrixInverse.copy(camera.projectionMatrixInverse); void virar;
     u.mReflexo.value.copy(meia).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
@@ -115,6 +117,6 @@ export function criarLuz(T, baixar, renderer, cena, { esconder = () => [], teto 
   }
   /** Joga fora as telas intermediárias (aparelho que não aguentou, ou a página saindo): o desenho segue no nível 0. */
   function largar() { if (!m) return; m.reflexo.soltar(); for (const p of m.comp.passes) if (p.dispose) p.dispose(); m.comp.dispose(); m.alvo.dispose(); m = null; api.pronto = false; api.teto = 0; }
-  const api = { teto, pronto: false, semVinheta: false, reflexo: { piso(p) { if (api.teto <= 0) return; pisos.add(p); if (m) m.reflexo.piso(p); for (const q of [...pisos]) if (!q.parent) pisos.delete(q); } }, preparar, tamanho, desenhar, largar, bloom: brilho, acabamento: U, soltar() { solto = true; largar(); } };
+  const api = { teto, pronto: false, semVinheta: false, reflexo: { piso(p) { if (api.teto <= 0) return; pisos.add(p); if (m) m.reflexo.piso(p); for (const q of [...pisos]) if (q !== p && !naCena(q, cena)) pisos.delete(q); } }, preparar, tamanho, desenhar, largar, bloom: brilho, acabamento: U, soltar() { solto = true; largar(); } };
   return api;
 }

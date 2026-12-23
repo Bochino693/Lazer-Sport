@@ -69,28 +69,8 @@
 }
 .ls-3d-busca input::placeholder { color: var(--muted); opacity: 1; }
 .ls-3d-busca input:focus { border-color: var(--info); box-shadow: 0 0 0 3px rgba(var(--info-rgb),.18); }
-.ls-3d-sem-resultado { margin-top: 22px; }
-
-/* ---------- as seções ---------- */
-.ls-3d-secao[hidden], .ls-3d-secao [hidden], .ls-3d-sem-resultado[hidden] { display: none !important; }
-.ls-3d-nota { margin: -4px 0 10px; color: var(--muted); font-size: .78rem; line-height: 1.5; }
-.ls-3d-grade { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }
-.ls-3d-secao--lab { margin-top: 34px; }
-
-/* ---------- o cartão do objeto ---------- */
-.ls-3d-card { --cor: var(--info); min-width: 0; }
-.ls-3d-card--enviado { --cor: var(--green); }
+/* ---------- a prévia 3D e os fatos do cartão ---------- */
 .ls-3d-arte { cursor: pointer; }
-/* A FOTO DA MÁQUINA INTEIRA, EM FUNDO BRANCO. Com `cover` a foto em pé (a do Strike Kids)
-   era cortada em cima e embaixo -- parecia um zoom -- e, sendo recortada, ficava no fundo escuro
-   do cartão, diferente das outras (fotos de catálogo, em fundo branco). Agora toda foto fica
-   inteira (`contain`) sobre o branco; a em pé fica um pouco à esquerda, longe da janelinha 3D. */
-.ls-3d-arte:has(.ls-3d-foto) { background: var(--text); }
-/* presa ao quadro (absoluta): no fluxo, a foto quadrada media pela largura (356 px num quadro de
-   ~190) e o excesso era cortado -- o "zoom" que se via no Strike Kids */
-.ls-game-arte .ls-3d-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 34% 50%; padding: 8px 10px 6px; box-sizing: border-box; }
-/* sobre o branco, a sombra de baixo é só um toque (com a de antes, a base da máquina sumia) */
-.ls-3d-arte:has(.ls-3d-foto)::after { height: 26%; opacity: .55; }
 /* a janelinha 3D: o mesmo palco do visor, com a foto do objeto quando fica pronta */
 .ls-3d-previa,
 .ls-visor3d {
@@ -119,8 +99,6 @@
 .ls-3d-previa.cheia {
   inset: 0; width: auto; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none;
 }
-.ls-3d-previa.cheia b { top: auto; left: auto; right: 12px; bottom: 10px; font-size: .62rem; }
-.ls-3d-arte:hover .ls-3d-previa:not(.cheia) { transform: translateY(-2px) scale(1.04); border-color: var(--info); }
 @keyframes ls3dPulso { 0%, 100% { opacity: .45; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.06); } }
 
 .ls-3d-corpo { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 14px 14px 4px; }
@@ -131,72 +109,13 @@
 .ls-game-corpo .ls-3d-fato > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: inherit; font-size: inherit; }
 .ls-game-corpo .ls-3d-fato b { color: var(--text); font-weight: 800; }
 .ls-game-corpo .ls-3d-fato.ligado, .ls-game-corpo .ls-3d-fato.ligado i { color: var(--green-texto); }
-.ls-3d-jogos { display: flex; flex-wrap: wrap; gap: 4px; }
-.ls-3d-jogo,
-.ls-game-corpo .ls-3d-jogo {
-  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; justify-self: start;
-  padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(var(--yellow-rgb),.35);
-  background: rgba(var(--yellow-rgb),.1); color: var(--yellow-texto); font-size: .68rem; font-weight: 800;
-  text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-a.ls-3d-jogo:hover { color: var(--yellow-texto); border-color: rgba(var(--yellow-rgb),.7); }
-
-/* as ações: em cima as de olhar (ver, jogar), embaixo as de mexer (arena, trocar, tirar) */
-.ls-3d-acoes { display: grid; gap: 8px; margin-top: auto; padding: 10px 14px 14px; }
-/* o tamanho dos botões é o do painel (.btn-sm, e maior no toque); aqui só não quebram a linha */
-.ls-3d-acoes .btn, .ls-3d-mini-acoes .btn { white-space: nowrap; }
-.ls-3d-acoes-linha { display: flex; flex-wrap: wrap; gap: 6px; }
-.ls-3d-acoes-linha > * { flex: 1 1 auto; justify-content: center; }
-.ls-3d-acoes-linha > .ls-3d-icone { flex: 0 0 auto; }
-.ls-3d-acoes-ajuste { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; }
-.ls-3d-acoes .ls-3d-acoes-ajuste { padding-top: 8px; border-top: 1px solid var(--line); }
-.ls-3d-acoes-ajuste .btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ls-3d-ver.btn {
   display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; font-weight: 900;
   color: var(--acento-tinta); background: var(--info); box-shadow: 0 8px 18px rgba(var(--info-rgb),.25);
 }
 .ls-3d-ver.btn:hover, .ls-3d-ver.btn:focus-visible { color: var(--acento-tinta); filter: brightness(1.08); }
-.ls-3d-acoes .ls-game-jogar { justify-content: center; }
-
-/* ---------- os cartões pequenos: desligados e sem objeto ---------- */
-/* 312px: três por linha em 1366, duas no tablet de 768, uma no celular */
-.ls-3d-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 312px), 1fr)); gap: 10px; }
-.ls-3d-lista--largo { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); }
-.ls-3d-lista + .ls-3d-lista { margin-top: 10px; }
-.ls-3d-mini {
-  display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-areas: "foto texto acoes";
-  align-items: center; gap: 10px 12px; min-width: 0; padding: 10px 12px; border-radius: 16px;
-  border: 1px solid var(--line); background: linear-gradient(170deg, var(--panel), var(--panel) 80%);
-  box-shadow: 0 10px 24px rgba(var(--sombra-rgb),calc(.28 * var(--sombra-forca))); color: var(--text-2);
-}
-.ls-3d-mini.empilhado { grid-template-columns: 48px minmax(0, 1fr); grid-template-areas: "foto texto" "acoes acoes"; }
-.ls-3d-mini-foto {
-  grid-area: foto; width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden;
-  border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: 1.1rem;
-}
+.ls-3d-mini-foto { display: grid; place-items: center; width: 48px; height: 48px; overflow: hidden; border-radius: 12px; background: var(--panel-3); color: var(--muted); }
 .ls-3d-mini-foto img { width: 100%; height: 100%; object-fit: cover; }
-.ls-3d-mini-texto { grid-area: texto; display: grid; gap: 3px; min-width: 0; }
-/* o nome cabe em até duas linhas; o que passar disso termina em reticências */
-.ls-3d-mini-texto strong {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
-  color: var(--text); font-size: .9rem; line-height: 1.25; overflow-wrap: anywhere;
-}
-.ls-3d-mini-texto > span { min-width: 0; color: var(--muted); font-size: .72rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.ls-3d-mini-acoes { grid-area: acoes; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.ls-3d-mini-acoes.ls-3d-acoes-ajuste { display: grid; }
-.ls-3d-etiqueta {
-  display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px;
-  background: var(--panel-3); color: var(--text-2); font-size: .62rem; font-style: normal; font-weight: 900; letter-spacing: .04em; text-transform: uppercase;
-}
-.ls-3d-etiqueta.dica { background: rgba(var(--yellow-rgb),.16); color: var(--yellow-texto); }
-.ls-3d-mini.desligado .ls-3d-mini-foto img { filter: grayscale(1); opacity: .6; }
-.ls-3d-mini.sugerido {
-  border-color: rgba(var(--yellow-rgb),.5);
-  background: radial-gradient(circle at 100% 0, rgba(var(--yellow-rgb),.16), transparent 62%), linear-gradient(170deg, var(--panel), var(--panel) 80%);
-  box-shadow: 0 0 0 1px rgba(var(--yellow-rgb),.16), 0 12px 28px rgba(var(--sombra-rgb),calc(.32 * var(--sombra-forca)));
-}
-.ls-3d-mini.sugerido .ls-3d-mini-acoes { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-.ls-3d-ligar.btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: normal; line-height: 1.25; text-align: left; font-weight: 900; }
 
 /* ---------- o visor (a janela "Ver em 3D") ---------- */
 .ls-visor3d {
@@ -210,7 +129,11 @@ a.ls-3d-jogo:hover { color: var(--yellow-texto); border-color: rgba(var(--yellow
   position: absolute; inset: auto 12px 12px 12px; margin: 0; padding: 8px 12px; border-radius: 10px;
   background: var(--flutua); color: var(--text-2); font-size: .78rem; text-align: center;
 }
-.ls-visor3d-dica { position: absolute; top: 10px; right: 12px; color: var(--muted); font-size: .7rem; }
+.ls-visor3d-dica { position: absolute; bottom: 10px; left: 12px; right: 12px; text-align: center; color: var(--muted); font-size: .74rem; pointer-events: none; }
+.ls-visor3d-medir { position: absolute; z-index: 2; top: 10px; right: 10px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--flutua); color: var(--text); font-size: .84rem; font-weight: 800; }
+.ls-visor3d-medir[aria-pressed="true"] { border-color: var(--acento); color: var(--acento-texto); }
+/* a medida: a linha é do 3D, o número é da página, sempre de frente */
+.ls-visor3d-cota { position: absolute; z-index: 1; left: 0; top: 0; padding: 2px 9px; border-radius: 999px; background: var(--panel); border: 1px solid var(--acento); color: var(--text); font-size: .9rem; font-weight: 900; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
 .ls-visor3d-cores { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
 .ls-visor3d-cores span { font-size: .74rem; color: var(--muted); font-weight: 800; }
 .ls-visor3d-cores button {
@@ -222,42 +145,13 @@ a.ls-3d-jogo:hover { color: var(--yellow-texto); border-color: rgba(var(--yellow
 .ls-visor3d-cores button i { width: 18px; height: 18px; border-radius: 50%; background: var(--amostra, linear-gradient(135deg, var(--info), var(--magenta))); border: 1px solid var(--line); }
 .ls-visor3d-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
-/* ---------- o laboratório (montar brinquedões) ---------- */
-.ls-lab-topo {
-  display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap;
-  margin: 0 0 14px; padding: 14px 18px; border-radius: 18px;
-  border: 1px solid rgba(var(--magenta-rgb),.28); background: linear-gradient(135deg, rgba(var(--magenta-rgb),.12), rgba(var(--yellow-rgb),.08));
-  color: var(--text-2); font-size: .82rem; line-height: 1.55;
-}
-.ls-lab-texto { flex: 1 1 420px; min-width: 0; }
-.ls-lab-texto strong { color: var(--text); }
-/* os três passos: em linha, com a seta entre eles; no celular, um embaixo do outro */
-.ls-lab-passos { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 10px 0 0; padding: 0; list-style: none; color: var(--acento-texto); font-size: .74rem; font-weight: 800; line-height: 1.4; }
-.ls-lab-passos li { display: inline-flex; align-items: baseline; gap: 6px; }
-.ls-lab-passos li + li::before { content: "\2192"; margin-right: 4px; color: var(--muted); }
-.ls-lab-passos i { color: var(--yellow-texto); }
-.ls-game-arte--peca { aspect-ratio: 16 / 8; font-size: 2.4rem; color: var(--yellow-texto); background: radial-gradient(circle at 50% 45%, rgba(var(--magenta-rgb),.35), transparent 60%), var(--panel-3); }
-.ls-game--peca { --cor: var(--magenta); min-width: 0; }
-
 /* ---------- telas menores ---------- */
 @media (max-width: 720px) {
   .ls-3d-barra { padding: 6px; border-radius: 16px; }
   .ls-3d-busca { flex: 1 1 100%; }
   .ls-3d-busca input { min-height: 46px; font-size: 1rem; }
-  .ls-3d-aba { min-height: 40px; padding: 6px 12px; }
-  .ls-3d-aba > i { display: none; }
 }
-@media (max-width: 640px) {
-  .ls-visor3d { min-height: 240px; aspect-ratio: 1; }
-  /* no celular o resumo desce para a linha de baixo, alinhado com o título (ícone de 30px + 10px) */
-  .ls-3d-secao .ls-games-titulo small { flex: 1 0 100%; margin-left: 0; padding-left: 40px; }
-  .ls-lab-passos { flex-direction: column; align-items: flex-start; }
-  .ls-lab-passos li + li::before { content: none; }
-  .ls-games-grade.ls-3d-grade { grid-template-columns: 1fr; gap: 14px; }
-  .ls-3d-card .ls-game-arte { aspect-ratio: 2 / 1; }
-  .ls-3d-corpo { padding: 12px 12px 4px; }
-  .ls-3d-acoes { padding: 10px 12px 12px; }
-}
+@media (max-width: 640px) { .ls-visor3d { min-height: 240px; aspect-ratio: 1; } }
 
 /* ---------- criar objeto 3D (fotos, projeto ou arquivo) ---------- */
 .ls-criar3d-grade { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 22px; align-items: start; }
@@ -414,21 +308,126 @@ a.ls-3d-jogo:hover { color: var(--yellow-texto); border-color: rgba(var(--yellow
   box-shadow: 0 2px 8px rgba(var(--sombra-rgb),calc(.3 * var(--sombra-forca)));
 }
 
+/* ---------- O ACERVO: dois lados, um cartão só (LEIA-ME-V10, seção 209) ---------- */
+.ls-ac-topo { margin-bottom: 14px; padding-block: 18px; }
+.ls-ac-topo p { font-size: .98rem; margin-top: 10px; }
+.ls-ac-barra { position: sticky; z-index: 12; top: var(--ac-topo, 74px); margin-bottom: 12px; }
+.ls-ac-barra .ls-3d-abas { flex: 1 1 100%; order: 3; }
+.ls-ac-barra .ls-3d-aba { min-height: 38px; padding: 5px 12px; font-size: .84rem; }
+.ls-ac-trocar { display: none; }
+
+.ls-ac-lados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+.ls-ac-lados.um-lado { grid-template-columns: minmax(0, 1fr); }
+.ls-ac-lado { --cor: var(--acento); min-width: 0; padding: 14px; border-radius: 24px; border: 1px solid var(--line); border-top: 4px solid var(--cor); background: var(--panel-soft, var(--panel)); }
+.ls-ac-lado--maquinas { --cor: var(--info); }
+.ls-ac-lado[hidden], .ls-ac-lado [hidden], .ls-ac-lista [hidden] { display: none !important; }
+.ls-ac-lado-topo { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ls-ac-lado-topo > div { flex: 1 1 auto; min-width: 0; }
+.ls-ac-lado-topo h2 { margin: 0; color: var(--text); font-size: 1.22rem; font-weight: 900; line-height: 1.15; }
+.ls-ac-lado-topo small { color: var(--muted); font-size: .84rem; }
+.ls-ac-lado-topo small b { color: var(--text); }
+.ls-ac-lado-topo .btn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-weight: 800; white-space: nowrap; }
+.ls-ac-lado-icone { flex: 0 0 auto; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 15px; background: color-mix(in srgb, var(--cor) 20%, transparent); color: var(--cor); font-size: 1.35rem; }
+.ls-ac-so { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 13px; border: 1px solid var(--line); background: transparent; color: var(--muted); }
+.ls-ac-so:hover, .ls-ac-so[aria-pressed="true"] { color: var(--text); border-color: var(--cor); }
+.ls-ac-tipos { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.ls-ac-tipos button, .ls-ac-opcoes button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--text-2); font-size: .82rem; font-weight: 700;
+}
+.ls-ac-tipos button span { color: var(--muted); font-size: .76rem; }
+.ls-ac-tipos button[aria-pressed="true"], .ls-ac-opcoes button[aria-pressed="true"] { border-color: var(--cor, var(--info)); background: color-mix(in srgb, var(--cor, var(--info)) 22%, transparent); color: var(--text); }
+.ls-ac-tipos button:focus-visible, .ls-ac-opcoes button:focus-visible, .ls-ac-menu :focus-visible, .ls-ac-lista button:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.ls-ac-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ls-ac-lados.um-lado .ls-ac-grade { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ls-ac-ver-mais { display: block; width: 100%; min-height: 46px; margin-top: 12px; font-weight: 800; }
+
+.ls-ac-card.ls-game { --cor: var(--acento); display: flex; flex-direction: column; min-width: 0; border-radius: 18px; }
+.ls-ac-card[data-lado="maquinas"].ls-game { --cor: var(--info); }
+.ls-ac-card .ls-ac-arte { aspect-ratio: 16 / 11; overflow: hidden; border-radius: 17px 17px 0 0; }
+.ls-ac-card .ls-ac-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ls-ac-card .ls-3d-previa.cheia { background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--cor) 24%, transparent), transparent 62%), var(--panel-3); font-size: 2.2rem; color: var(--muted); }
+.ls-ac-card .ls-3d-previa.cheia img { padding: 28px 6px 4px; box-sizing: border-box; }
+/* a foto do site: enche a arte enquanto o 3D não chega; pronta a prévia, vira a miniatura do canto, para comparar */
+.ls-ac-capa { position: absolute; z-index: 2; inset: 0; background: var(--text); }
+.ls-ac-card .ls-ac-capa img { width: 100%; height: 100%; padding: 8px; box-sizing: border-box; object-fit: contain; }
+.ls-3d-previa.pronta ~ .ls-ac-capa { inset: auto 8px 8px auto; width: 27%; aspect-ratio: 1; overflow: hidden; border-radius: 11px; border: 2px solid var(--panel); box-shadow: 0 8px 18px rgba(var(--sombra-rgb),calc(.4 * var(--sombra-forca))); }
+.ls-3d-previa.pronta ~ .ls-ac-capa img { padding: 0; }
+.ls-ac-card .ls-ac-selo { z-index: 3; top: 8px; left: 8px; max-width: calc(100% - 16px); padding: 4px 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .7rem; letter-spacing: 0; text-transform: none; }
+.ls-ac-card .ls-ac-estado { top: auto; bottom: 8px; background: var(--green); color: var(--acento-tinta); }
+.ls-ac-card .ls-ac-estado.cinza { background: var(--panel); color: var(--text-2); border: 1px solid var(--line); }
+.ls-ac-card .ls-3d-corpo { flex: 1 1 auto; align-content: start; padding: 12px 12px 4px; gap: 7px; }
+.ls-ac-card .ls-3d-corpo strong { font-size: 1.02rem; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ls-ac-card .ls-3d-fatos { gap: 4px; }
+.ls-ac-card .ls-3d-fato { font-size: .84rem; }
+.ls-ac-card .ls-3d-fato i { color: var(--muted); }
+.ls-ac-card .ls-3d-fato a, .ls-ac-card a.ls-ac-jogo { color: var(--text); font-weight: 800; }
+.ls-ac-card a.ls-ac-jogo { text-decoration: none; }
+.ls-ac-card a.ls-ac-jogo i { color: var(--green-texto); }
+.ls-ac-acoes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 42px; gap: 6px; padding: 8px 12px 12px; }
+.ls-ac-acoes .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 42px; padding: 4px 6px; border-radius: 12px; font-size: .84rem; font-weight: 800; white-space: nowrap; }
+.ls-ac-acoes .ls-ac-larga { grid-column: 1 / -1; white-space: normal; line-height: 1.2; }
+.ls-ac-acoes .ls-ac-mais { padding: 0; font-size: 1.15rem; }
+
+/* o "Mais": um só para a tela; no celular, folha de baixo */
+.ls-ac-menu { position: fixed; inset: auto; width: 290px; max-height: min(76vh, 560px); margin: 0; padding: 8px; overflow: auto; border-radius: 18px; border: 1px solid var(--line); background: var(--panel); color: var(--text); box-shadow: 0 24px 60px rgba(var(--sombra-rgb),calc(.55 * var(--sombra-forca))); }
+.ls-ac-menu > strong { display: block; padding: 6px 10px 8px; color: var(--muted); font-size: .84rem; }
+.ls-ac-menu > button, .ls-ac-menu > a { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 6px 10px; border: 0; border-radius: 12px; background: transparent; color: var(--text); font-size: .95rem; font-weight: 700; line-height: 1.2; text-align: left; text-decoration: none; }
+.ls-ac-menu small { display: block; color: var(--muted); font-size: .78rem; font-weight: 500; }
+.ls-ac-menu i { color: var(--info-texto); font-size: 1.1rem; text-align: center; }
+.ls-ac-menu > button:hover, .ls-ac-menu > a:hover { background: var(--panel-3); }
+.ls-ac-menu > .perigo, .ls-ac-menu > .perigo i { color: var(--red-texto, var(--danger)); }
+
+/* as escolhas no lugar dos <select>: fichas para poucas, lista com busca para muitas */
+.ls-ac-opcoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.ls-ac-opcoes--fichas button { min-height: 30px; padding: 2px 8px; font-size: .74rem; }
+.ls-ac-lista { border: 1px solid var(--line); border-radius: 14px; background: var(--campo, var(--panel)); }
+.ls-ac-lista-valor { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 46px; padding: 6px 14px; border: 0; border-radius: 14px; background: transparent; color: var(--muted); font-size: .95rem; text-align: left; }
+.ls-ac-lista.tem .ls-ac-lista-valor { color: var(--text); font-weight: 700; }
+.ls-ac-lista-corpo { padding: 0 8px 8px; }
+.ls-ac-lista-corpo input { width: 100%; min-height: 42px; margin-bottom: 6px; padding: 4px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-1); color: var(--text); font-size: 1rem; }
+.ls-ac-lista-itens { display: grid; gap: 2px; max-height: 236px; overflow: auto; }
+.ls-ac-lista-itens button { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 42px; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font-size: .92rem; text-align: left; }
+.ls-ac-lista-itens button:hover { background: var(--panel-3); }
+.ls-ac-lista-itens button[aria-pressed="true"] { background: rgba(var(--info-rgb),.2); font-weight: 800; }
+.ls-ac-lista-itens small { flex: 0 0 auto; color: var(--muted); font-size: .76rem; }
+.ls-ac-lista-nada { margin: 0; padding: 10px 12px; color: var(--muted); font-size: .86rem; }
+.ls-ac-certeza { padding: 16px; border-radius: 16px; border: 1px solid var(--yellow); background: rgba(var(--yellow-rgb),.1); }
+.ls-ac-certeza p { color: var(--text); font-size: 1rem; }
+.ls-ac-certeza > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.ls-ac-certeza .btn { min-height: 44px; }
+
+@media (max-width: 1240px) and (min-width: 901px) {
+  .ls-ac-lados:not(.um-lado) .ls-ac-lado-topo { flex-wrap: wrap; }
+  .ls-ac-lados.um-lado .ls-ac-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .ls-ac-topo { padding: 14px; }
+  .ls-ac-topo p, .ls-ac-topo .ls-hero-selo { display: none; }
+  .ls-ac-topo .ls-hero-acoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .ls-ac-topo .ls-hero-acoes > * { padding: 0 8px; font-size: .88rem; }
+  .ls-ac-barra .ls-3d-abas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .ls-ac-trocar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; flex: 1 1 100%; order: 4; }
+  .ls-ac-trocar button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 48px; padding: 4px 8px; border-radius: 13px; border: 1px solid var(--line); background: transparent; color: var(--text-2); font-size: .88rem; font-weight: 800; line-height: 1.1; text-align: left; }
+  .ls-ac-trocar button b { padding: 1px 7px; border-radius: 999px; background: var(--panel-3); font-size: .74rem; }
+  .ls-ac-trocar button[aria-pressed="true"] { border-color: transparent; background: var(--acento); color: var(--acento-tinta); }
+  .ls-ac-trocar button[aria-pressed="true"] b { background: var(--panel); color: var(--text); }
+  .ls-ac-lados { grid-template-columns: minmax(0, 1fr); }
+  .ls-ac-lado { padding: 12px; }
+  .ls-ac-lado-icone, .ls-ac-so { display: none; }
+  .ls-ac-tipos { flex-wrap: nowrap; margin-inline: -12px; padding: 2px 12px; overflow-x: auto; scrollbar-width: none; }
+  .ls-ac-tipos button { flex: 0 0 auto; min-height: 42px; }
+  .ls-ac-lados.um-lado .ls-ac-grade { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+  .ls-ac-acoes .btn { min-height: 46px; font-size: .92rem; }
+  .ls-ac-menu { inset: auto 0 0; width: 100%; max-width: 100%; max-height: 78vh; padding: 10px 12px calc(14px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; }
+  .ls-ac-menu > button, .ls-ac-menu > a { min-height: 52px; font-size: 1.02rem; }
+  .ls-ac-menu::backdrop { background: rgba(var(--sombra-rgb), .55); }
+}
+
 /* ---------- os objetos que a IA desenha (LEIA-ME-V10, seção 200) ---------- */
-.ls-ia-card { --cor: var(--magenta); }
-.ls-ia-card.no-site { --cor: var(--green); }
-.ls-ia-card.no-site .ls-game-selo.direita { background: var(--green); color: var(--acento-tinta); }
-.ls-ia-card.chegou { animation: lsIaChegou .45s cubic-bezier(.2, .8, .3, 1.2) both; }
+.ls-ac-card.chegou { animation: lsIaChegou .45s cubic-bezier(.2, .8, .3, 1.2) both; }
 @keyframes lsIaChegou { from { opacity: 0; transform: translateY(10px) scale(.97); } }
-.ls-ia-card.fazendo .ls-3d-arte { opacity: .55; }
-.ls-game-arte .ls-ia-foto { object-fit: cover; object-position: center; padding: 0; }
-/* o 3D ocupa a arte; a foto do site fica no canto, para comparar */
-.ls-game-arte .ls-ia-capa { position: absolute; z-index: 2; right: 10px; bottom: 10px; width: 26%; aspect-ratio: 1; overflow: hidden; border-radius: 12px; border: 2px solid var(--panel); background: var(--text); box-shadow: 0 8px 18px rgba(var(--sombra-rgb),calc(.4 * var(--sombra-forca))); }
-.ls-game-arte .ls-ia-capa img { width: 100%; height: 100%; object-fit: contain; }
-/* os selos moram no alto da arte: o desenho começa abaixo deles */
-.ls-ia-card .ls-3d-previa.cheia img { padding-top: 32px; box-sizing: border-box; }
-.ls-ia-card .ls-3d-previa.cheia { background: radial-gradient(circle at 50% 30%, rgba(var(--magenta-rgb),.22), transparent 60%), var(--panel-3); }
-.ls-ia-card .ls-3d-fato a { color: var(--text); font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+.ls-ac-card.fazendo .ls-ac-arte { opacity: .55; }
 
 .ls-ia-faixa {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px;
@@ -441,7 +440,7 @@ a.ls-3d-jogo:hover { color: var(--yellow-texto); border-color: rgba(var(--yellow
 .ls-ia-faixa-texto strong { color: var(--text); font-size: .95rem; line-height: 1.25; overflow-wrap: anywhere; }
 .ls-ia-faixa-texto span { color: var(--muted); font-size: .78rem; line-height: 1.45; }
 .ls-ia-faixa-acoes { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
-.ls-ia-faixa [hidden], .ls-ia-lote[hidden], #iaVazio[hidden] { display: none !important; }
+.ls-ia-faixa [hidden], .ls-ia-lote[hidden] { display: none !important; }
 .ls-ia-barra { grid-column: 1 / -1; height: 6px; margin-top: 8px; border-radius: 999px; overflow: hidden; background: var(--panel-3); }
 .ls-ia-barra i { display: block; height: 100%; border-radius: inherit; background: var(--magenta); transition: width .4s ease; }
 
@@ -451,18 +450,17 @@ a.ls-3d-jogo:hover { color: var(--yellow-texto); border-color: rgba(var(--yellow
   position: absolute; z-index: 3; top: 10px; right: 10px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
   border: 2px solid var(--panel); background: rgba(var(--sombra-rgb),.45); color: transparent; font-size: 1.1rem; box-shadow: 0 0 0 1px var(--line);
 }
-.escolhendo .ls-game-selo.direita { top: auto; bottom: 10px; right: auto; left: 10px; }
-.escolhendo .ls-ia-card { cursor: pointer; }
-.escolhendo .ls-ia-card .ls-3d-acoes { opacity: .4; pointer-events: none; }
-.escolhendo .ls-ia-card.escolhido { border-color: var(--green); box-shadow: 0 0 0 3px rgba(var(--green-rgb),.45); }
-.ls-ia-card.escolhido .ls-ia-marca { background: var(--green); color: var(--acento-tinta); }
+.escolhendo .ls-ac-card--ia .ls-ac-selo:not(.ls-ac-estado) { display: none; }
+.escolhendo .ls-ac-card--ia { cursor: pointer; }
+.escolhendo .ls-ac-card--ia .ls-ac-acoes { opacity: .4; pointer-events: none; }
+.escolhendo .ls-ac-card.escolhido { border-color: var(--green); box-shadow: 0 0 0 3px rgba(var(--green-rgb),.45); }
+.ls-ac-card.escolhido .ls-ia-marca { background: var(--green); color: var(--acento-tinta); }
 .ls-ia-lote {
   position: sticky; z-index: 20; bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: fit-content; max-width: 100%;
   margin: 14px auto 0; padding: 10px 12px; border-radius: 18px; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 16px 36px rgba(var(--sombra-rgb),calc(.45 * var(--sombra-forca)));
 }
 .ls-ia-lote strong { padding: 0 6px; color: var(--text); font-size: .88rem; }
 
-.ls-ia-denovo { padding: 0; border: 0; background: none; color: var(--info-texto); font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
 .ls-ia-busca { display: block; margin: 0 0 10px; }
 .ls-ia-produtos { display: grid; gap: 6px; }
 .ls-ia-produto {
@@ -481,4 +479,4 @@ a.ls-3d-jogo:hover { color: var(--yellow-texto); border-color: rgba(var(--yellow
   .ls-ia-lote strong { flex: 1 1 100%; }
   .ls-ia-lote [data-ia-lote] { flex: 1 1 auto; }
 }
-@media (prefers-reduced-motion: reduce) { .ls-ia-card.chegou, .ls-ia-faixa-icone i { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .ls-ac-card.chegou, .ls-ia-faixa-icone i { animation: none !important; } }

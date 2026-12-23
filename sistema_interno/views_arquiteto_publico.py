@@ -38,6 +38,7 @@ def _projeto(codigo):
 
 def _dados_do_3d(nome, doc):
     """O que o 3D da página pública precisa: o documento, só as máquinas usadas nele e os objetos criados."""
+    doc = {c: v for c, v in doc.items() if c != "gerador"}  # o pedido e as notas da equipe não saem, nem das cópias antigas
     usados = {o.get("ref") for o in doc.get("objetos", []) if o.get("tipo") == "item"}
     catalogo, refs = regras.catalogo(), set(_refs_criadas(doc))
     criados = _objetos_criados(refs)

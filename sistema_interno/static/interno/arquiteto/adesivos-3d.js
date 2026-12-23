@@ -7,33 +7,38 @@
    acompanha o caimento do painel, ou a curva, se for curvo.
 
    A tela de cada adesivo é feita uma vez no tamanho que ele tem na sala e
-   fica guardada; quarenta deles pesam pouco. `.glb`, foto, folha e vídeo levam
+   fica guardada; quarenta deles pesam pouco. A foto da parede também: uma
+   só, do tamanho que o aparelho aguenta, e não uma nova a cada desenho.
+   A imagem que ainda não chegou deixa o lugar dela pronto e entra sozinha
+   (pinturas.js); só some o adesivo da imagem que foi apagada. `.glb`, foto, folha e vídeo levam
    as malhas como estão.
    ====================================================================== */
 import { telaDoAdesivo, proporcaoDe, temContorno, coresDaArte, BEIRA } from "./adesivos.js";
 import { contornoDe, daParede, FACES, medidaDaFace } from "./adesivos-lugar.js";
 import { TEXTURAS, telaDaTextura, coresDaTextura } from "./texturas.js";
 import { tintasDe } from "./pincel.js";
+import { folego } from "./folego.js";
+import { novaTela, trocarImagem, buscarImagem, buscarFonte, registrar, expulsar } from "./pinturas.js";
 
-const RAD = Math.PI / 180, NAFRENTE = 0.004, MAX_TELAS = 140;
+const RAD = Math.PI / 180, NAFRENTE = 0.004, MAX_TELAS = 140, MAX_FOTOS = 12;
 const PASSOS = [96, 160, 256, 384, 512, 768, 1024, 1536, 2048];
 /** O maior lado da tela de um adesivo de `m` metros: uns 340 px por metro, sem passar de 1024 (2048 nos gigantes). */
-export const pixelsDe = (m, celular = false) => { const teto = celular ? 768 : m > 4 ? 2048 : 1024; return PASSOS.find((p) => p >= Math.min(teto, m * (celular ? 240 : 340))) || teto; };
+export const pixelsDe = (m, celular = false) => { const teto = celular ? (folego.adesivo < 512 ? 512 : 768) : m > 4 ? 2048 : 1024; return PASSOS.find((p) => p >= Math.min(teto, m * (celular ? 240 : 340))) || teto; };
 
 /** `op`: { imagens: id -> endereço ("" = apagada), aoMudar(), celular }. */
 export function criarAdesivos3d(T, op = {}) {
-  const telas = new Map(), fotos = new Map(), materiais = new Map(), mapas = new Map(), aviso = () => op.aoMudar && op.aoMudar();
-  let fonte = null;
+  const telas = new Map(), fotos = new Map(), materiais = new Map(), mapas = new Map(), quadros = new Map(), semLetra = new Set(), aviso = () => op.aoMudar && op.aoMudar();
+  let fonte = null, esperaLetra = null;
   /** Letreiro desenhado antes de a fonte chegar é refeito quando ela chega. */
-  function esperarFonte() { if (fonte !== null || typeof document === "undefined" || !document.fonts) return; try { if (document.fonts.check("800 40px Poppins")) { fonte = true; return; } fonte = false; document.fonts.load("800 40px Poppins").then((l) => { fonte = true; if (l && l.length) { for (const e of telas.values()) { e.t.image = e.faz(); e.t.needsUpdate = true; } aviso(); } }).catch(() => {}); } catch { fonte = true; } }
-  /** A imagem do projeto: null enquanto carrega ou quando foi apagada. */
-  function imagemDe(id) { const k = String(id); if (!fotos.has(k)) { const e = { img: null, quem: new Set() }; fotos.set(k, e); const url = op.imagens && op.imagens(Number(id)); if (url) { e.espera = new Promise((ok) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => { e.img = i; for (const f of e.quem) f(); e.quem.clear(); aviso(); ok(); }; i.onerror = () => { e.falhou = true; ok(); }; i.src = url; }); } else e.falhou = true; } return fotos.get(k); }
-  /** A imagem foi apagada (ou não é para quem está vendo): o adesivo não aparece. */
-  const sumiu = (a) => a.arte === "imagem" && !!imagemDe(a.imagem).falhou;
+  function esperarFonte() { if (fonte !== null || typeof document === "undefined" || !document.fonts) return; try { if (document.fonts.check("800 40px Poppins")) { fonte = true; return; } fonte = false; esperaLetra = buscarFonte("Poppins", 800).then((veio) => { fonte = true; if (veio) for (const e of semLetra) trocarImagem(e.t, e.faz()); semLetra.clear(); if (veio) aviso(); }).catch(() => {}); } catch { fonte = true; } }
+  /** A imagem do projeto: `img` nula enquanto não chega (a busca insiste) e `apagada` quando ela não existe mais. */
+  function imagemDe(id) { const k = String(id), url = (op.imagens && op.imagens(Number(id))) || "", v = fotos.get(k); if (v && v.url === url) return v; if (v && v.busca) v.busca.parar(); const e = { url, img: null, quem: new Set(), apagada: !url, busca: null }; fotos.set(k, e); if (url) e.busca = buscarImagem(url, (i) => { e.img = i; for (const f of e.quem) f(); e.quem.clear(); aviso(); }); return e; }
+  /** A imagem foi apagada (ou não é para quem está vendo): o adesivo não aparece. A que só não chegou ainda guarda o lugar dela. */
+  const sumiu = (a) => a.arte === "imagem" && imagemDe(a.imagem).apagada;
   function texturaDe(a, tema, maior) {
     const cores = coresDaArte(a.arte, tema, a.cores), k = [a.arte, cores.join(), a.arte === "texto" ? `${a.texto}|${a.letra}|${tema}` : "", a.imagem || "", a.arte === "imagem" ? (+a.prop || 1).toFixed(3) : "", temContorno(a) ? 1 : 0, a.espelho ? 1 : 0, maior].join("~"); let e = telas.get(k); if (e) { telas.delete(k); telas.set(k, e); return e.t; }
-    esperarFonte(); const b = { ...a }, foto = a.arte === "imagem" ? imagemDe(a.imagem) : null, faz = () => telaDoAdesivo(b, tema, maior, { imagem: foto && foto.img, calado: true }), t = new T.CanvasTexture(faz()); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; e = { t, faz }; if (foto && !foto.img) foto.quem.add(() => { t.image = faz(); t.needsUpdate = true; });
-    telas.set(k, e); while (telas.size > MAX_TELAS) { const [k2, v] = telas.entries().next().value; telas.delete(k2); v.t.dispose(); for (const [m, q] of materiais) if (q.map === v.t) { q.dispose(); materiais.delete(m); } } return t;
+    esperarFonte(); const b = { ...a }, foto = a.arte === "imagem" ? imagemDe(a.imagem) : null, faz = () => telaDoAdesivo(b, tema, maior, { imagem: foto && foto.img, calado: true }), t = registrar(new T.CanvasTexture(faz())); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; e = { t, faz }; if (foto && !foto.img) foto.quem.add(() => trocarImagem(t, faz())); if (a.arte === "texto" && fonte === false) semLetra.add(e);
+    telas.set(k, e); while (telas.size > MAX_TELAS) { const [k2, v] = telas.entries().next().value; telas.delete(k2); expulsar(v.t); for (const [m, q] of materiais) if (q.map === v.t) { q.dispose(); materiais.delete(m); } } return t;
   }
   /** `ordem`: quem vem depois na lista fica por cima. Sai antes das redes e dos vidros, que passam na frente. */
   function materialDe(a, tema, maior, ordem) { const map = texturaDe(a, tema, maior), k = map.uuid + "|" + ordem; let m = materiais.get(k); if (!m) { m = new T.MeshStandardMaterial({ map, transparent: true, alphaTest: 0.35, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 - ordem * 2 }); if (a.letra === "neon" && a.arte === "texto") { m.emissive.set("#ffffff"); m.emissiveMap = map; m.emissiveIntensity = m.userData.luz = 0.9; } m.name = "adesivo"; materiais.set(k, m); } return m; }
@@ -46,10 +51,16 @@ export function criarAdesivos3d(T, op = {}) {
     const saida = [], am = doc.ambiente || {}; (am.paredes || []).forEach((p, i) => { const l = sala.lados[i]; if (!p || !p.adesivos || !l || l.tipo === "aberto") return; p.adesivos.forEach((a, n) => { if (sumiu(a)) return; const m = malhaDe(a, doc.tema, n, null, { onde: "parede", i }), [x, z] = daParede(l, a.x, NAFRENTE + n * 0.0004); m.position.set(x, a.y, z); m.rotation.set(0, l.r * RAD, -(a.giro || 0) * RAD); saida.push(m); }); });
     ((am.piso || {}).adesivos || []).forEach((a, n) => { if (sumiu(a)) return; const m = malhaDe(a, doc.tema, n, null, { onde: "piso" }); m.position.set(a.x, 0.003 + n * 0.0002, a.z ?? a.y ?? 0); m.rotation.set(-Math.PI / 2, 0, -(a.giro || 0) * RAD); saida.push(m); }); return saida;
   }
+  /** A foto cortada na medida da parede, na cor dela enquanto não chega. Guardada: redesenhar a sala não leva a foto outra vez para a placa. */
+  function quadroDe(foto, id, razao, cor) {
+    const k = [id, foto.url, razao.toFixed(3), cor].join("|"); let t = quadros.get(k); if (t) { quadros.delete(k); quadros.set(k, t); return t; }
+    const lisa = () => { const c = novaTela(4, 4), g = c.getContext("2d"); g.fillStyle = cor; g.fillRect(0, 0, 4, 4); return c; }, faz = () => { const i = foto.img, w = i.naturalWidth || i.width, a = i.naturalHeight || i.height, L = Math.min(w, a * razao), A = L / razao, q = Math.min(1, folego.mural / Math.max(L, A)), c = novaTela(L * q, A * q), g = c.getContext("2d"); g.fillStyle = cor; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = "high"; g.drawImage(i, (w - L) / 2, (a - A) / 2, L, A, 0, 0, c.width, c.height); return c; };
+    t = registrar(new T.CanvasTexture(foto.img ? faz() : lisa())); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (!foto.img) foto.quem.add(() => trocarImagem(t, faz())); quadros.set(k, t); while (quadros.size > MAX_FOTOS) { const [a, b] = quadros.entries().next().value; quadros.delete(a); expulsar(b); } return t;
+  }
   /** O material da parede com foto ou textura; null = segue o papel ou a cor. */
   function parede(amb, i, L, pe, tema) {
-    const p = (amb.paredes || [])[i] || {}; if (p.foto) { const e = imagemDe(p.foto); if (!e.falhou) { const m = new T.MeshStandardMaterial({ color: e.img ? "#ffffff" : amb.corDaParede(i), roughness: 0.7 }), poe = () => { const t = new T.Texture(e.img); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; const k = e.img.width / e.img.height / (L / pe); if (k > 1) { t.repeat.set(1 / k, 1); t.offset.set((1 - 1 / k) / 2, 0); } else { t.repeat.set(1, k); t.offset.set(0, (1 - k) / 2); } t.needsUpdate = true; m.map = t; m.color.set("#ffffff"); m.needsUpdate = true; }; if (e.img) poe(); else e.quem.add(poe); return m; } }
-    const x = p.textura && TEXTURAS[p.textura]; if (!x) return null; const cs = coresDaTextura(p.textura, amb.corDaParede(i), p.cores, tintasDe(tema).v), k = [p.textura, cs.join(), p.escala || 1, L.toFixed(2), pe].join("|"); let t = mapas.get(k); if (!t) { t = new T.CanvasTexture(telaDaTextura(p.textura, cs)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = T.RepeatWrapping; const m = x.m * (p.escala || 1); t.repeat.set(L / m, pe / m); mapas.set(k, t); while (mapas.size > 40) { const [a, b] = mapas.entries().next().value; mapas.delete(a); b.dispose(); } } return new T.MeshStandardMaterial({ map: t, roughness: x.rug ?? 0.75, metalness: (x.metal || 0) * 0.6 });
+    const p = (amb.paredes || [])[i] || {}; if (p.foto) { const e = imagemDe(p.foto); if (!e.apagada) return new T.MeshStandardMaterial({ map: quadroDe(e, p.foto, L / pe, amb.corDaParede(i)), roughness: 0.7 }); }
+    const x = p.textura && TEXTURAS[p.textura]; if (!x) return null; const cs = coresDaTextura(p.textura, amb.corDaParede(i), p.cores, tintasDe(tema).v), k = [p.textura, cs.join(), p.escala || 1, L.toFixed(2), pe].join("|"); let t = mapas.get(k); if (!t) { t = registrar(new T.CanvasTexture(telaDaTextura(p.textura, cs))); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = T.RepeatWrapping; const m = x.m * (p.escala || 1); t.repeat.set(L / m, pe / m); mapas.set(k, t); while (mapas.size > 40) { const [a, b] = mapas.entries().next().value; mapas.delete(a); expulsar(b); } } return new T.MeshStandardMaterial({ map: t, roughness: x.rug ?? 0.75, metalness: (x.metal || 0) * 0.6 });
   }
 
   /* ------------------------------------------------ a face de um objeto */
@@ -110,9 +121,9 @@ export function criarAdesivos3d(T, op = {}) {
   }
   /** Refaz os adesivos de um grupo já desenhado (o .glb que chegou, a peça que mudou de cor). */
   function noGrupo(o, doc, grupo) { for (const m of [...grupo.children]) if (m.userData.adesivo) { grupo.remove(m); m.geometry.dispose(); } relevos.delete(grupo); if (o.adesivos && o.adesivos.length) for (const m of noObjeto(o, doc, grupo)) grupo.add(m); return grupo; }
-  /** Espera as imagens que ainda estão chegando (as fotos e as folhas chamam antes de fotografar). */
-  const prontos = () => Promise.all([...fotos.values()].map((e) => e.espera).filter(Boolean));
-  return { naSala, noObjeto, noGrupo, apoioDe, parede, imagemDe, prontos, esquecer(id) { fotos.delete(String(id)); } };
+  /** Espera as imagens e a letra que ainda estão chegando, sem passar de `ms` (as fotos e as folhas chamam antes de fotografar). */
+  const prontos = (ms = 6000) => { let r; return Promise.race([Promise.all([...[...fotos.values()].map((e) => e.busca && e.busca.espera), esperaLetra]), new Promise((ok) => { r = setTimeout(ok, ms); })]).finally(() => clearTimeout(r)); };
+  return { naSala, noObjeto, noGrupo, apoioDe, parede, imagemDe, prontos, /** O 3D saiu: para de insistir nas imagens. */ parar() { for (const e of fotos.values()) if (e.busca) e.busca.parar(); }, esquecer(id) { const e = fotos.get(String(id)); if (e && e.busca) e.busca.parar(); fotos.delete(String(id)); } };
 }
 /** Um adesivo solto num plano, para quem monta a própria cena (as fachadas): malha de `a.w` metros virada para +z. */
 export function desenharAdesivos(T, lista, { tema = "selva", imagens = null, aoMudar = null } = {}) { const c = criarAdesivos3d(T, { imagens, aoMudar }); return c.naSala({ tema, ambiente: { paredes: [{ adesivos: lista }] } }, { lados: [{ a: [0, 0], b: [100, 0], L: 100, u: [1, 0], n: [0, 1], r: 0, tipo: "parede" }] }); }

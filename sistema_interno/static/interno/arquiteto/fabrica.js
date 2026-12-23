@@ -79,6 +79,8 @@ export async function iniciar(raiz) {
   /** A sala na hora e as coisas uma a uma, por cima dela. */
   function desenharEspaco() { const g = new T.Group(), s = cena.desenharSala(doc); g.add(s); entrada.entrar({ objetos: doc.objetos, doc, catalogo, por: (o, q) => { q.userData.id = o.id; g.add(q); } }).then(() => { raiz.dataset.pronto = "1"; }); return { g, sala: s.userData.sala }; }
   function verEspaco() { if (montagem) { montagem.soltar(); montagem = null; } onde = null; if (!espaco) espaco = desenharEspaco(); palco.mundo.add(espaco.g); palco.iluminar(espaco.sala, { escuro: temaEscuro(doc.tema) }); medidas.ligar({ sala: true, nomes: true }); medidas.sala(doc); medidas.nomes(doc, catalogo, { ilustrativo }); lado.hidden = true; noPainel(); naBarra(); arrumar(); palco.mostrarTudo(espaco.sala, 0); palco.pedir(true); }
+  // uma queda em que o navegador apagou as pinturas: o que está aberto é pintado outra vez (pinturas.js)
+  palco.ouvir.voltou = ({ apagadas }) => { if (!apagadas) return; entrada.parar(); if (espaco) { palco.mundo.remove(espaco.g); espaco = null; } cena.renascer(); if (onde) abrirEstrutura(onde, montagem && montagem.atual >= 0 ? montagem.atual : null); else verEspaco(); };
   const tudoDaEtapa = () => { noPainel(); noLado(); naBarra(); };
   function abrirEstrutura(e, i = null) {
     if (espaco) palco.mundo.remove(espaco.g); if (montagem) montagem.soltar(); onde = e; daPessoa = false; medidas.ligar({ sala: false }); montagem = criarMontagem({ palco, cena, medidas, estrutura: e }); montagem.aoTrocar(tudoDaEtapa); palco.iluminar(montagem.sala); if (i === null) { montagem.inteira(); tudoDaEtapa(); } else montagem.etapa(i); montagem.enquadrar(0);

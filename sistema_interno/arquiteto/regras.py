@@ -25,7 +25,7 @@ AREAS_DA_CASA = {
     },
     "parque": {
         "nome": "Parque de trampolins", "sub": "Piso elevado com camas, basquete, ninja, escalada, wipe out, tirolesa e piscina de espuma, em módulos de 2 m.",
-        "icone": "bi-grid-3x3", "min": (6.0, 6.0), "min_elemento": (1.7, 1.7), "ideal": (14.0, 12.0), "max": (40.0, 40.0),
+        "icone": "bi-grid-3x3", "min": (5.1, 5.1), "min_elemento": (1.7, 1.7), "ideal": (14.0, 12.0), "max": (40.0, 40.0),
         "seguranca": 0.0, "uso": {"frente": 1.2, "tras": 0.02, "lados": 0.02}, "pe_direito_minimo": 3.2,
     },
     "mundo": {
@@ -64,12 +64,12 @@ ICONES = {"esportivo": "bi-trophy", "brinquedao": "bi-boxes", "baby": "bi-balloo
 
 TEMAS = {"moderno": "Moderno preto e laranja", "colorido": "Colorido", "preto": "Preto com neon", "circo": "Preto colorido", "branco": "Branco colorido", "uva": "Roxo e verde", "mar": "Fundo do mar", "selva": "Selva", "praia": "Praia", "espaco": "Espaço", "neon": "Neon arcade", "doces": "Mundo dos doces", "cidade": "Cidade", "natural": "Natural",
          "minicidade": "Mini cidade à noite", "galaxia": "Galáxia futurista", "macaron": "Macaron", "turbo": "Turbo azul e laranja", "menta": "Menta e areia", "vulcao": "Ilha do vulcão", "pop": "Pop art",
-         "faisca": "Faísca preto e amarelo", "laboratorio": "Laboratório branco"}
+         "faisca": "Faísca preto e amarelo", "laboratorio": "Laboratório branco", "luznegra": "Luz negra"}
 MURAIS = {
     "": "Lisa", "mar": "Fundo do mar", "ondas": "Ondas e peixes", "selva": "Selva", "vulcao": "Ilha do vulcão", "espaco": "Espaço",
     "orbitas": "Planetas e órbitas", "circuito": "Painéis de nave", "neon": "Neon", "doces": "Doces", "arcos": "Arcos e portas", "cidade": "Cidade",
     "noite": "Cidade à noite", "colinas": "Colinas", "menta": "Colinas e nuvens", "baloes": "Balões e nuvens", "pop": "Pop art",
-    "faixas": "Faixas de velocidade", "faiscas": "Raios e círculos", "praia": "Praia de férias", "farol": "Farol e barquinhos",
+    "faixas": "Faixas de velocidade", "faiscas": "Raios e círculos", "zigue": "Zigue-zague de luz negra", "raios": "Raios e saltadores", "praia": "Praia de férias", "farol": "Farol e barquinhos",
     "recife": "Recife de corais", "montanhas": "Montanhas e pinheiros", "bosque": "Bosque encantado", "folhas": "Folhagem tropical",
     "cachoeira": "Cachoeira na mata", "dinos": "Vale dos dinossauros", "pipas": "Pipas e cata-ventos", "castelo": "Castelo nas nuvens",
     "confeitaria": "Serra de sorvete", "vila": "Rua das lojinhas", "rua": "Rua iluminada", "parque": "Parque de diversões", "circo": "Lona do circo",
@@ -279,7 +279,8 @@ BLOCOS_DO_PARQUE = {
     "camas": ("Camas elásticas", 3, 3), "basquete": ("Basquete", 1, 3), "inclinada": ("Cama inclinada", 3, 1), "queimada": ("Queimada", 4, 3),
     "fosso": ("Piscina de espuma", 3, 1), "rampa": ("Pulo com trampolim inclinado", 3, 1), "pulo": ("Pulo da plataforma", 1, 1), "escalada": ("Escalada", 3, 2),
     "ninja": ("Ninja", 1, 2), "wipeout": ("Wipe Out", 2, 2), "cotonete": ("Luta de cotonete", 2, 1), "equilibrio": ("Equilíbrio", 2, 1), "radical": ("Radical", 2, 1),
-    "escorrega": ("Escorregador com bolinhas", 3, 1), "tirolesa": ("Tirolesa", 3, 1), "entrada": ("Entrada", 1, 1), "vao": ("Vão livre", 1, 1),
+    "escorrega": ("Escorregador com bolinhas", 3, 1), "tirolesa": ("Tirolesa", 3, 1), "paredao": ("Paredão de salto", 3, 1),
+    "obstaculo": ("Ponte de espuma", 1, 1), "tobespuma": ("Escorregador na espuma", 3, 1), "trapezio": ("Trapézio na espuma", 2, 1), "entrada": ("Entrada", 1, 1), "vao": ("Vão livre", 1, 1),
 }
 #: Os blocos do mundo de bolinhas (mundo.js, `BLOCOS_DO_MUNDO`): módulos de 1 m.
 BLOCOS_DO_MUNDO = {
@@ -305,7 +306,7 @@ OPCOES_DO_BLOCO = {
 #: As fachadas dos brinquedões (peles.js, `PELES`) e o céu do teto (`ambiente.ceu`, cena.js).
 PELES = ("arcos", "engrenagens", "som", "bicho", "castelo", "robo", "circo", "oceano")
 CEUS = ("estrelas", "nuvens")
-BASES = {"blocos": ("", "grama", "madeira", "azul"), "parque": ("", "rede"), "mundo": ("", "areia", "macio")}
+BASES = {"blocos": ("", "grama", "madeira", "azul"), "parque": ("", "rede", "painel"), "mundo": ("", "areia", "macio")}
 MAX_BLOCOS = 240
 
 
@@ -326,6 +327,8 @@ def _blocos(lista, nx, nz, conhecidos=BLOCOS):
                 q[c] = b[c]
         if b.get("loja") in LOJAS:
             q["loja"] = b["loja"]
+        if texto(b.get("rotulo"), 40):  # o nome que veio do esboço do cliente
+            q["rotulo"] = texto(b["rotulo"], 40)
         if b.get("esporte") in ESPORTES:
             q["esporte"] = b["esporte"]
         _cores(b, ("cor",), q)
@@ -461,6 +464,8 @@ def _objeto(o):
                     s[c] = numero(o[c], a, b)
             if o.get("base") in BASES[s["area"]]:
                 s["base"] = o["base"]
+            if s["area"] == "parque" and isinstance(o.get("pede"), list):  # o que o cliente pediu: refazer em outra medida não esquece
+                s["pede"] = list(dict.fromkeys(c for c in o["pede"][:20] if c in PEDIDOS_DO_PARQUE))
         if not s["area"]:
             return None
     elif o["tipo"] == "item":
@@ -561,18 +566,76 @@ def limpar_gerador(g):
     for c in ("blocos", "parque", "mundo"):
         if isinstance(g.get(c), list):
             s[c] = [k for k in g[c][:20] if _chave(k)]
+    if isinstance(g.get("evita"), list) and g["evita"]:
+        s["evita"] = [k for k in g["evita"][:30] if _chave(k)]
     if isinstance(g.get("linhas"), list) and any(k in LINHAS for k in g["linhas"]):
         s["linhas"] = [k for k in LINHAS if k in g["linhas"]]
     if texto(g.get("obs"), 400):
         s["obs"] = texto(g["obs"], 400)
     if texto(g.get("texto"), 24):
         s["texto"] = texto(g["texto"], 24)
+    pedido, esboco = limpar_pedido_do_cliente(g.get("pedido")), limpar_esboco(g.get("esboco"))
+    if pedido:
+        s["pedido"] = pedido
+    if esboco:
+        s["esboco"] = esboco
     return s
+
+
+#: O que o cliente quer saber além do desenho (COMERCIAL, pedido.js): quem responde é a equipe, nunca a máquina.
+SABER = ("preco", "frete", "montagem", "garantia", "manutencao", "pecas", "prazo", "pagamento", "normas", "altura")
+
+
+def limpar_pedido_do_cliente(p):
+    """A mensagem do cliente que virou pedido. Fica no projeto da equipe e nunca vai para o link público (`_para_o_publico`)."""
+    if not isinstance(p, dict) or not isinstance(p.get("texto"), str) or not p["texto"].strip():
+        return None
+    s = {"texto": p["texto"].replace("\x00", "").strip()[:4000], "saber": [k for k in SABER if k in (p.get("saber") if isinstance(p.get("saber"), list) else ())]}
+    if numero(p.get("m2"), 0, 20000):
+        s["m2"] = round(numero(p["m2"], 0, 20000), 1)
+    if numero(p.get("pe"), 0, 30):
+        s["pe"] = round(numero(p["pe"], 0, 30), 2)
+    return s
+
+
+#: O que se pinta num quadrado do esboço (LEGENDA, esboco.js). "" é o chão livre, "-" a passarela e "?" o brinquedo que a casa escolhe.
+LEGENDA_DO_ESBOCO = ("-", "entrada", "", "camas", "basquete", "inclinada", "paredao", "queimada", "obstaculo", "wipeout", "fosso", "rampa", "pulo:alto", "pulo:medio", "pulo:baixo", "escalada", "tobespuma", "escorrega", "?", "ninja", "cotonete", "equilibrio", "radical", "tirolesa", "trapezio")
+#: Quantas casas a planta em quadrados pode ter de cada lado (TAMANHO, esboco.js).
+LADO_DO_ESBOCO = (2, 20)
+
+
+def limpar_esboco(e):
+    """A planta em quadrados do cliente: o tamanho no limite, as chaves da legenda e nomes curtos. None quando não é uma."""
+    if not isinstance(e, dict) or not isinstance(e.get("casas"), list):
+        return None
+    lado = lambda v: v if isinstance(v, int) and not isinstance(v, bool) and LADO_DO_ESBOCO[0] <= v <= LADO_DO_ESBOCO[1] else 0  # noqa: E731
+    nx, nz = lado(e.get("nx")), lado(e.get("nz"))
+    if not nx or not nz or len(e["casas"]) != nx * nz:
+        return None
+    nomes = {}
+    for casa, nome in list((e.get("nomes") if isinstance(e.get("nomes"), dict) else {}).items())[:400]:
+        x, _, z = str(casa).partition("|")
+        if x.isdigit() and z.isdigit() and int(x) < nx and int(z) < nz and texto(nome, 40):
+            nomes[f"{int(x)}|{int(z)}"] = texto(nome, 40)
+    return {"nx": nx, "nz": nz, "casas": [c if isinstance(c, str) and c in LEGENDA_DO_ESBOCO else "-" for c in e["casas"]], "nomes": nomes}
+
+
+def limpar_parques(lista):
+    """As plantas de parque de uma lição: só a malha e os blocos, sem o nome que veio do cliente."""
+    saida = []
+    for p in lista[:2] if isinstance(lista, list) else ():
+        if not isinstance(p, dict):
+            continue
+        nx, nz = int(numero(p.get("nx"), 0, 40)), int(numero(p.get("nz"), 0, 40))
+        blocos = [{k: v for k, v in b.items() if k != "rotulo" and k != "cor"} for b in _blocos(p.get("blocos"), nx, nz, BLOCOS_DO_PARQUE)] if nx >= 2 and nz >= 2 else []
+        if len(blocos) >= 3:
+            saida.append({"nx": nx, "nz": nz, "blocos": blocos})
+    return saida
 
 
 #: O que se pode pedir dentro do brinquedão de blocos (QUER, blocos.js) e do parque (QUER_NO_PARQUE, parque.js).
 PEDIDOS_DOS_BLOCOS = ("campo", "lojas", "muro", "ondas", "toboga", "escorregador", "piscina", "cama", "tunel", "redev", "maquinas")
-PEDIDOS_DO_PARQUE = ("camas", "basquete", "inclinada", "queimada", "fosso", "rampa", "pulo", "escalada", "ninja", "wipeout", "cotonete", "equilibrio", "radical", "escorrega", "tirolesa")
+PEDIDOS_DO_PARQUE = ("camas", "basquete", "inclinada", "queimada", "fosso", "rampa", "pulo", "escalada", "ninja", "wipeout", "cotonete", "equilibrio", "radical", "escorrega", "tirolesa", "paredao", "obstaculo", "tobespuma", "trapezio")
 PEDIDOS_DO_MUNDO = tuple(k for k in BLOCOS_DO_MUNDO if k not in ("portal", "ponte", "tunelar"))
 #: O que a pessoa diz quando nenhuma ideia ficou boa (QUEIXAS, pensar.js).
 QUEIXAS = {
@@ -603,6 +666,9 @@ def limpar_licao(bruto):
     }
     if bruto.get("linha") in LINHAS:
         s["linha"] = bruto["linha"]
+    parques = limpar_parques(bruto.get("parques"))
+    if parques:  # onde a equipe gosta de cada atração do parque de trampolins
+        s["parques"] = parques
     # "gostei das cores" e "gostei do faz de conta" também ensinam, mesmo sem brinquedo nenhum junto
     return s if s["areas"] or s["itens"] or s["apoio"] or s["tema"] else None
 
@@ -622,7 +688,8 @@ def licao_do_documento(doc):
     if not areas and not itens:
         return None
     # só o chão das coisas: a faixa de uso entra na conta da tela, que é uns 15% maior
-    return limpar_licao({"areas": areas, "itens": itens, "apoio": apoio, "ocupacao": min(80, chao / max(1, area_da_sala(doc["espaco"]["contorno"])) * 115), "tema": doc["tema"], "conceito": "", "principal": max(areas, key=areas.get) if areas else ""})
+    return limpar_licao({"areas": areas, "itens": itens, "apoio": apoio, "ocupacao": min(80, chao / max(1, area_da_sala(doc["espaco"]["contorno"])) * 115), "tema": doc["tema"], "conceito": "", "principal": max(areas, key=areas.get) if areas else "",
+                          "parques": [{"nx": o.get("nx"), "nz": o.get("nz"), "blocos": o.get("blocos")} for o in doc["objetos"] if o["tipo"] == "area" and o["area"] == "parque"]})
 
 
 #: Os grupos do que tem numa opção guardada para o cliente, na ordem da página dele.

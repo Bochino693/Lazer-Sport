@@ -6,6 +6,7 @@
    muitas cores ficarem no tom do resto do espaço.
    ====================================================================== */
 import { kitDeFormas } from "./kit-formas.js";
+import { desenhosDaOficina } from "./desenhos-oficina.js";
 
 export function desenhosDasFormas(T, h) {
   const { vivo, emTorno, luzinhas, janelasLivres, pisoRedondo, pano, brilho, borracha, acrilico, rev, anel, cil, disco, torcer, fofo, parafusos, emRoda, curvaDe, noCaminho, tuboEmGomos, flange, saidaDeTubo, seta, raio, coracao, florDe, engrenagem, nota, letreiro, roda, gomos, barrado, grupo, tela2,
@@ -25,6 +26,7 @@ export function desenhosDasFormas(T, h) {
   const coelho = (c, c2, claro) => [oval(0.25, fibra(c), 0, 0.42, -0.06, 0.88, 0.9, 1.15, 20), bola(0.18, fibra(c), 0, 0.78, 0.16, 18), oval(0.08, fibra(claro), 0, 0.72, 0.31, 1.25, 0.8, 0.7, 12), bola(0.028, fibra(c2), 0, 0.76, 0.375, 8), bola(0.09, fibra(claro), 0, 0.46, -0.36, 12), oval(0.17, fibra(c2), 0, 0.63, -0.08, 0.95, 0.32, 1), ...[-1, 1].flatMap((s) => [oval(0.05, fibra(c), s * 0.085, 1.06, 0.1, 1, 2.9, 0.7, 12), oval(0.03, fibra(c2), s * 0.085, 1.06, 0.128, 1, 3.4, 0.5, 10), ...olhinho(s * 0.075, 0.83, 0.31, 0.03), oval(0.08, fibra(c), s * 0.12, 0.2, 0.12, 0.9, 0.7, 1.7, 12)]), disco(0.12, 0.16, fibra(c2), 0, 0.09, -0.05, 0)];
 
   return {
+    ...desenhosDaOficina(T, h), // as formas livres do montador de objeto
     /* ---------------------------------------------- o carrossel */
     carrossel(d, cor, x) {
       const R = d.diametro / 2, A = d.altura, c2 = x.cor2, claro = x.cor3, cs = cores(cor, x), n = Math.round(d.lugares), f = d.feitio, base = [], yb = d.base || 0.2, g = [], rpm = f === 1 ? 2.2 : 3, sair = () => [...base, vivo({ t: "gira", eixo: "y", rpm }, g)];

@@ -255,6 +255,15 @@ noindex não é detalhe: a página é aberta por link, e um orçamento
       <span>{{ itens|length }} {% if itens|length == 1 %}linha{% else %}linhas{% endif %}</span>
     </div>
 
+    {# O ESPAÇO DO CLIENTE EM 3D (LEIA-ME-V10, 204): a proposta que saiu de um projeto, com o link já ligado. #}
+    {% if espaco_3d %}
+      <a class="aviso-3d espaco-3d nao-imprime" href="{{ espaco_3d }}" target="_blank" rel="noopener">
+        <i class="bi bi-box-fill" aria-hidden="true"></i>
+        <span><strong>Veja o seu espaço em 3D.</strong> Toque para girar, passear por dentro e conferir as medidas.</span>
+        <i class="bi bi-arrow-right-short" aria-hidden="true"></i>
+      </a>
+    {% endif %}
+
     {% if itens_3d %}
       {% comment %}
         O 3D DO QUE ESTÁ NA PROPOSTA. A linha que tem objeto 3D (o mesmo
@@ -318,8 +327,9 @@ noindex não é detalhe: a página é aberta por link, e um orçamento
           </span>
         </span>
         <span class="item-quantidade">{{ item.quantidade }}</span>
-        <span class="item-unitario">R$ {{ item.valor_unitario|moeda }}</span>
-        <span class="item-valor">R$ {{ item.subtotal|moeda }}</span>
+        {% if item.sem_valor %}<span class="item-unitario">a preencher</span>
+        <span class="item-valor">a preencher</span>{% else %}<span class="item-unitario">R$ {{ item.valor_unitario|moeda }}</span>
+        <span class="item-valor">R$ {{ item.subtotal|moeda }}</span>{% endif %}
       </div>
     {% empty %}
       <p style="color:var(--tinta-3);margin:0">Esta proposta ainda não tem itens.</p>

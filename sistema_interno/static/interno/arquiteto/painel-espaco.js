@@ -4,6 +4,7 @@
    ====================================================================== */
 import * as M from "./motor.js";
 import { ambienteDo } from "./cena.js";
+import { maisCanto, menosCanto } from "./cantos.js";
 import { el, icone, botao, fichas, campoMedida, secao, interruptor, confirmar } from "./ui.js";
 
 const a3 = (v) => Math.round(v * 1000) / 1000;
@@ -23,7 +24,8 @@ export function painelEspaco(E, caixa) {
       secao("Acabamento", interruptor({ rotulo: "Luz de LED no alto das paredes", valor: (E.doc.ambiente || {}).sanca !== false, aoMudar: (v) => { const a = (E.doc.ambiente = E.doc.ambiente || {}); if (v) delete a.sanca; else a.sanca = false; E.mudou({ sala: true }); } }), interruptor({ rotulo: "Luz de LED rente ao piso", valor: ambienteDo(E.doc).rodape, aoMudar: (v) => { (E.doc.ambiente = E.doc.ambiente || {}).rodape = v; E.mudou({ sala: true }); } }), interruptor({ rotulo: "Céu no teto", sub: "Estrelas ou nuvens, com peças penduradas", valor: ambienteDo(E.doc).ceu !== "liso", aoMudar: (v) => { const a = (E.doc.ambiente = E.doc.ambiente || {}), escuro = ambienteDo(E.doc).escuro; delete a.ceu; const doTema = ambienteDo(E.doc).ceu; if (!v) a.ceu = "liso"; else if (doTema === "liso") a.ceu = escuro ? "estrelas" : "nuvens"; E.mudou({ sala: true }); } })));
   }
   function bloco(tipo, w, d) { const s = E.sala(); E.doc.espaco.obstaculos = E.doc.espaco.obstaculos || []; E.doc.espaco.obstaculos.push({ id: M.novoId(), tipo, x: a3((s.x0 + s.x1) / 2), z: a3((s.z0 + s.z1) / 2), w, d, r: 0 }); E.mudou({ sala: true }); mostrar(); }
-  function mais() { const e = E.doc.espaco, s = E.sala(), l = [...s.lados].sort((a, b) => b.L - a.L)[0]; e.contorno.splice(l.i + 1, 0, [a3((l.a[0] + l.b[0]) / 2 - l.n[0] * 0.5), a3((l.a[1] + l.b[1]) / 2 - l.n[1] * 0.5)]); e.arestas.splice(l.i + 1, 0, e.arestas[l.i] || "parede"); for (const p of e.portas) { if (p.aresta > l.i) p.aresta++; else if (p.aresta === l.i && p.t > l.L / 2) { p.aresta++; p.t = a3(p.t - l.L / 2); } } if ((E.doc.ambiente || {}).paredes) E.doc.ambiente.paredes.splice(l.i + 1, 0, { ...(E.doc.ambiente.paredes[l.i] || {}) }); E.mudou({ sala: true }); mostrar(); }
-  function menos() { const e = E.doc.espaco, n = e.contorno.length; if (n < 4) return; let m = 0, k = 1e9; for (let i = 0; i < n; i++) { const a = e.contorno[(i + n - 1) % n], b = e.contorno[i], c = e.contorno[(i + 1) % n], ar = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])); if (ar < k) { k = ar; m = i; } } e.contorno.splice(m, 1); e.arestas.splice(m, 1); if ((E.doc.ambiente || {}).paredes) E.doc.ambiente.paredes.splice(m, 1); e.portas = e.portas.filter((p) => p.aresta !== m).map((p) => ({ ...p, aresta: p.aresta > m ? p.aresta - 1 : p.aresta })); E.mudou({ sala: true }); mostrar(); }
+  // os cantos mudam o número das paredes: a decoração vai junto (cantos.js)
+  function mais() { maisCanto(E.doc); E.mudou({ sala: true }); mostrar(); }
+  function menos() { if (menosCanto(E.doc)) { E.mudou({ sala: true }); mostrar(); } }
   mostrar(); E.ao("mudou", () => { if (E.painel === "espaco" && !caixa.contains(document.activeElement)) mostrar(); }); E.ao("painel", (k) => { if (k === "espaco") mostrar(); });
 }

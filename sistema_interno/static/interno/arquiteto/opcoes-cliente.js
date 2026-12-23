@@ -59,7 +59,7 @@ export function iniciar(raiz) {
       espera.replaceChildren(icone(e.fechado ? "bi-link-45deg" : "bi-wifi-off"), el("strong", { text: e.fechado ? "Este link não vale mais" : "O 3D não abriu" }), el("p", { text: e.fechado ? "Peça o link novo para quem atende você." : "Confira a internet e tente de novo. As fotos e a planta continuam na página das opções." }), e.fechado ? "" : el("button", { type: "button", class: "op-botao op-botao--cheio", text: "Tentar de novo", on: { click: () => montar(c) } }));
     }
   }
-  const marca = (c) => `#ver-${c.dataset.n}`, doEndereco = () => cartoes.find((c) => marca(c) === location.hash) || null;
+  const marca = (c) => `#ver-${c.dataset.n}`, doEndereco = () => cartoes.find((c) => marca(c) === location.hash || `#ver-opcao-${c.dataset.opcao}` === location.hash) || null; // o segundo é o do orçamento: o número da ordem muda, o código não
   /** Abre a opção; trocando de uma para outra, o "voltar" do celular continua levando às opções. */
   function ir(c, trocando = false) { history[trocando ? "replaceState" : "pushState"]({ opcoes: 1 }, "", marca(c)); montar(c); }
   function voltar() { if (history.state && history.state.opcoes) history.back(); else { history.replaceState(null, "", location.pathname); fechar(); } }

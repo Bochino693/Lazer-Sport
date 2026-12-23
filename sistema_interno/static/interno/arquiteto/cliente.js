@@ -20,7 +20,7 @@ export async function iniciar(raiz, dados = JSON.parse(document.getElementById("
   let libs; try { libs = await carregarBibliotecas(raiz.dataset); } catch (erro) { espera.replaceChildren(el("strong", { text: "O 3D não abriu." }), el("p", { text: "Confira a internet e abra o link de novo." })); throw erro; }
   if (saida.aborted) return; const { T } = libs, estilo = getComputedStyle(raiz), corDe = (v, p) => estilo.getPropertyValue(v).trim() || p, escuro = temaEscuro(doc.tema);
   const palco = criarPalco(acha("canvas"), libs, { camadaNomes: acha(".aq-nomes"), fundo: corDe("--aq-fundo-3d", "#ffe3c4"), luzDoChao: corDe("--aq-luz-3d", "#fffaf2") }), cena = criarCena(T, { ...libs, receitas: new Map(Object.entries(dados.criados || {})), imagens: (id) => (dados.imagens_da_sala || {})[id], aoMudar: () => palco.pedir(true), aquecer: (g) => palco.aquecer(g) }), medidas = criarMedidas(T, palco, { cor: corDe("--acento", "#f2700f"), corSala: corDe("--cota", "#6a4a35") });
-  const salaG = cena.desenharSala(doc), sala = salaG.userData.sala, grupos = new Map(); palco.mundo.add(salaG); 
+  let salaG = cena.desenharSala(doc); const sala = salaG.userData.sala, grupos = new Map(); palco.mundo.add(salaG);
   // a sala na hora; as coisas entram uma a uma (entrada.js), e a que o cliente pedir antes da vez entra já
   const porNaSala = (o, g) => { g.userData.id = o.id; grupos.set(o.id, g); palco.mundo.add(g); }, grupoDe = (id) => { if (!grupos.has(id)) porNaSala(objeto(id), cena.desenharObjeto(objeto(id), doc, catalogo)); return grupos.get(id); }, entrada = criarEntrada({ raiz, palco, cena });
   palco.iluminar(sala, { escuro }); medidas.sala(doc); medidas.nomes(doc, catalogo, { ilustrativo });
@@ -46,9 +46,12 @@ export async function iniciar(raiz, dados = JSON.parse(document.getElementById("
 
   /* ------------------------------------------------ começar */
   const celular = matchMedia("(max-width: 760px)"), arrumar = () => palco.margens(celular.matches ? { esq: 0, dir: 0, topo: 150, baixo: 215 } : { esq: 0, dir: 0, topo: 96, baixo: 150 }); celular.addEventListener("change", arrumar, { signal: saida }); arrumar(); palco.mostrarTudo(sala, 0);
-  saida.addEventListener("abort", () => { entrada.parar(); if (cinema) cinema.fechar(); palco.destruir(); });
+  saida.addEventListener("abort", () => { entrada.parar(); if (cinema) cinema.fechar(); cena.adesivos.parar(); palco.destruir(); });
   const mapa = criarMapa({ raiz, palco, doc: () => doc, catalogo, focar: (id) => mostrar(ordem.indexOf(id)), tudo: () => { girando = true; tudo(); }, andar: (x, z) => palco.andarAte(x, z) }); mapa.atualizar(); await palco.comecar(); if (saida.aborted) return;
   document.addEventListener("keydown", (e) => { if (cinema || !ordem.length) return; if (e.key === "ArrowRight") mostrar(aqui + 1); else if (e.key === "ArrowLeft") mostrar(aqui < 0 ? ordem.length - 1 : aqui - 1); else if (e.key === "Escape" && aqui >= 0) tudo(); }, { signal: saida });
   void icone; window.passeio3d = { palco, mostrar, passeio, medidas }; espera.classList.add("aq-abrindo--foi"); setTimeout(() => espera.remove(), 700);
-  await entrada.entrar({ objetos: doc.objetos, doc, catalogo, vale: (o) => !grupos.has(o.id), por: porNaSala }); raiz.dataset.pronto = "1";
+  const entram = () => entrada.entrar({ objetos: doc.objetos, doc, catalogo, vale: (o) => !grupos.has(o.id), por: porNaSala });
+  // uma queda em que o navegador apagou as pinturas: a sala e as coisas são pintadas outra vez (pinturas.js)
+  palco.ouvir.voltou = ({ apagadas }) => { if (!apagadas || saida.aborted) return; if (aqui >= 0) tudo(); for (const g of [salaG, ...grupos.values()]) cena.soltar(g); grupos.clear(); cena.renascer(); salaG = cena.desenharSala(doc); palco.mundo.add(salaG); palco.iluminar(sala, { escuro }); entram(); };
+  await entram(); raiz.dataset.pronto = "1";
 }

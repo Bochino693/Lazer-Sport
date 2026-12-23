@@ -73,6 +73,18 @@
           <span class="ls-nota-app-icone" aria-hidden="true"><i class="bi bi-arrow-repeat"></i></span>
           <div class="ls-nota-app-corpo"><span id="orcamentoAvisoEdicaoTexto"></span></div>
         </div>
+        {# DE UM PROJETO 3D (LEIA-ME-V10, seção 204): de onde saiu, o que falta preencher e os dois atalhos. #}
+        <div class="ls-janela-aviso ls-do-projeto" id="orcamentoProjeto" hidden>
+          <span class="ls-nota-app-icone" aria-hidden="true"><i class="bi bi-box-fill"></i></span>
+          <div class="ls-nota-app-corpo">
+            <strong id="orcamentoProjetoTitulo"></strong>
+            <span id="orcamentoProjetoTexto"></span>
+            <span class="ls-do-projeto-atalhos">
+              <a id="orcamentoProjetoEditor" href="#" hidden><i class="bi bi-badge-3d" aria-hidden="true"></i> Abrir o projeto 3D</a>
+              <a id="orcamentoProjetoPublico" href="#" target="_blank" rel="noopener" hidden><i class="bi bi-eye" aria-hidden="true"></i> Ver como o cliente vê</a>
+            </span>
+          </div>
+        </div>
         <div id="orcamentoContexto" class="ls-refazer-nota" hidden></div>
 
         {% comment %}
@@ -2427,7 +2439,14 @@ LSTela.pronto(function () {
       Painel.valor("orcamentoEnvio", orcamento.forma_envio);
       Painel.valor("orcamentoObs", orcamento.observacoes);
       Painel.valor("orcamentoAdendo", orcamento.adendo_contrato || "");
-      orcamento.itens.forEach(novaLinha);
+      orcamento.itens.forEach(function (item) {
+        var linha = novaLinha(item);
+        /* o valor que o projeto 3D não tem como saber: vazio e aceso até alguém escrever (seção 204) */
+        if (orcamento.projeto_3d && orcamento.projeto_3d.faltam && !item.valor_unitario) {
+          linha.classList.add("ls-item-falta");
+          linha.querySelector(".ls-item-valor").placeholder = "Preencher";
+        }
+      });
     }
 
     if (!corpo.children.length) novaLinha(null);
@@ -2451,6 +2470,7 @@ LSTela.pronto(function () {
     recalcular();
     aplicarPermissoesEdicao(!orcamento || orcamento.pode_editar);
     mostrarTrava(orcamento);
+    mostrarProjeto(orcamento);
     Painel.abrir("modalOrcamento");
   }
 
@@ -2488,6 +2508,25 @@ LSTela.pronto(function () {
       aviso.hidden = !texto;
       document.getElementById("orcamentoAvisoEdicaoTexto").textContent = texto;
     }
+  }
+
+  /* O ORÇAMENTO QUE SAIU DE UM PROJETO 3D (LEIA-ME-V10, seção 204) */
+  function mostrarProjeto(orcamento) {
+    var projeto = orcamento && orcamento.projeto_3d;
+    var caixa = document.getElementById("orcamentoProjeto");
+    caixa.hidden = !projeto;
+    if (!projeto) return;
+    caixa.classList.toggle("alerta", !!projeto.faltam);
+    document.getElementById("orcamentoProjetoTitulo").textContent = projeto.faltam
+      ? (projeto.faltam === 1 ? "Falta preencher o valor de 1 item" : "Falta preencher o valor de " + projeto.faltam + " itens")
+      : "Feito a partir de um projeto 3D";
+    document.getElementById("orcamentoProjetoTexto").textContent = "Saiu " + (projeto.opcao ? "do modelo" : "do projeto 3D") + " “" + projeto.nome + "”." +
+      (projeto.faltam ? " O que é sob medida ou está sem preço no cadastro ficou com o valor vazio. Preencha e salve para poder enviar ao cliente." : "");
+    [["orcamentoProjetoEditor", projeto.editor], ["orcamentoProjetoPublico", projeto.publico]].forEach(function (par) {
+      var atalho = document.getElementById(par[0]);
+      atalho.hidden = !par[1];
+      atalho.setAttribute("href", par[1] || "#");
+    });
   }
 
   document.getElementById("orcamentoTravaAcao")?.addEventListener("click", function (evento) {

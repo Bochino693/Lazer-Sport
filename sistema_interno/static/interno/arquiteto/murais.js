@@ -18,6 +18,7 @@ import { PAPEIS } from "./papeis.js";
 import { PAPEIS_DE_FESTA } from "./papeis-festa.js";
 import { PAPEIS_DE_FORMAS } from "./papeis-formas.js";
 import { folego } from "./folego.js";
+import { registrar, expulsar } from "./pinturas.js";
 import { mistura, claridade, sorte, tintasDe, celular, pincel, espalhar, partes, claro, escuro } from "./pincel.js";
 
 const PI = Math.PI, VOLTA = PI * 2;
@@ -217,9 +218,11 @@ const ARTES = {
 };
 ARTES.espaco = ARTES.orbitas;
 
-const guardados = new Map();
-/** Guarda as últimas telas: a que sai da lista solta a memória da placa (se ainda estiver em uso, sobe de novo sozinha). */
-export function guardar(k, faz, maximo = 26) { let t = guardados.get(k); if (t) { guardados.delete(k); guardados.set(k, t); return t; } t = faz(); guardados.set(k, t); while (guardados.size > maximo) { const [a, b] = guardados.entries().next().value; guardados.delete(a); (b.textura || b).dispose(); } return t; }
+const gavetas = new Map(), gaveta = (n) => { if (!gavetas.has(n)) gavetas.set(n, new Map()); return gavetas.get(n); };
+/** Guarda as últimas pinturas de cada `lugar` (o papel, o piso, o teto): trocar o piso não expulsa o papel. A que sai da lista continua inteira enquanto a sala a usa (pinturas.js). */
+export function guardar(k, faz, maximo = 26, lugar = "geral") { const l = gaveta(lugar), t = registrar(l.get(k) || faz()); l.delete(k); l.set(k, t); while (l.size > maximo) { const [a, b] = l.entries().next().value; l.delete(a); expulsar(b); } return t; }
+/** O navegador apagou as pinturas: joga fora todas, e quem pedir pinta de novo. */
+export function esquecerMurais() { gavetas.clear(); grao = null; }
 export const texturaDe = (T, c, repete) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = folego.anisotropia; if (repete) { t.wrapS = T.RepeatWrapping; t.repeat.set(repete, 1); } return t; };
 /** O módulo pintado de um mural, em canvas: `larg` e `alt` em metros. */
 const TODAS = { ...ARTES, ...PAPEIS, ...PAPEIS_DE_FESTA, ...PAPEIS_DE_FORMAS };
@@ -242,8 +245,9 @@ export function mural(T, tipo, larg, alt, cor, semente = 3, tema = "selva", { es
   const a = TODAS[tipo]; if (!a) return guardar(`lisa|${cor}`, () => { const c = document.createElement("canvas"); c.width = c.height = 4; const g = c.getContext("2d"); g.fillStyle = cor; g.fillRect(0, 0, 4, 4); return texturaDe(T, c); });
   // de 10 em 10 cm: arrastar a parede não pinta tudo de novo a cada passo
   const e = Math.min(2, Math.max(0.5, Number(escala) || 1)), s = Math.min(alt * 0.6, Math.max(-alt * 0.6, Number(sobe) || 0)), n = Math.max(1, Math.round(larg / (a.modulo * e))), l = Math.max(1, Math.round((larg / n) * 10) / 10), h = Math.max(1, Math.round(alt * 10) / 10);
-  if (leve) { const de = `mural|${tipo}|`, fim = `|${h}|`, cara = `|${cor}|${tema}|`, k = [...guardados.keys()].reverse().find((q) => q.startsWith(de) && q.includes(fim) && q.includes(cara)); if (k) return guardados.get(k); }
-  return guardar(["mural", tipo, l, h, n, cor, tema, semente % 4, e, s.toFixed(2), (cores || []).join()].join("|"), () => { const t = telaDoMural(tipo, l / e, h / e, cor, tema, semente % 4, { cores }); return texturaDe(T, s ? deslocar(t, s / h) : t, n); }, 16);
+  // arrastando, serve a que já foi pintada noutro comprimento, mas com a MESMA cara: a parede nunca pega as tintas nem o tamanho do papel de outra
+  const cara = ["mural", tipo, h, n, cor, tema, semente % 4, e, s.toFixed(2), (cores || []).join()].join("|") + "|", papeis = gaveta("papel"); if (leve) { const k = [...papeis.keys()].reverse().find((q) => q.startsWith(cara)); if (k) return papeis.get(k); }
+  return guardar(cara + l, () => { const t = telaDoMural(tipo, l / e, h / e, cor, tema, semente % 4, { cores }); return texturaDe(T, s ? deslocar(t, s / h) : t, n); }, 16, "papel");
 }
 /** O papel subido ou descido na parede: a faixa que aparece leva a cor da beira dele e um filete. */
 export function deslocar(t, f) {

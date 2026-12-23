@@ -9,22 +9,21 @@
   <link rel="stylesheet" data-ls-tela="1" href="{% estatico 'interno/objetos3d.css' %}">
 {% endblock %}
 
+{# O ACERVO 3D (LEIA-ME-V10, seção 209): uma lista só, em dois lados. Cada coisa é um cartão de acervo_3d.py; o comportamento está em objetos3d.js. #}
 {% block content %}
-<section class="ls-games-hero ls-games-hero--estudio">
+<section class="ls-games-hero ls-games-hero--estudio ls-ac-topo">
   <div class="ls-hero-cabeca">
     <span class="ls-hero-icone ls-hero-icone--estudio" aria-hidden="true"><i class="bi bi-box"></i></span>
-    <div class="ls-hero-nome">
-      <span class="ls-eyebrow">Estúdio 3D</span>
-      <h1>Objetos 3D &amp; Laboratório</h1>
-    </div>
+    <div class="ls-hero-nome"><span class="ls-eyebrow">Estúdio 3D</span><h1>Objetos 3D</h1></div>
     <span class="ls-hero-selo"><i class="bi bi-shield-lock-fill" aria-hidden="true"></i>Só o superadministrador</span>
   </div>
-  <p>Cada máquina com o seu .glb: as cores e as medidas saem de dentro do arquivo. Ligado, o objeto aparece na página do brinquedo e na Arena 3D — e, se a máquina tem jogo, a prévia abre daqui. Mais abaixo, o <strong>Laboratório</strong>: a biblioteca de peças para montar brinquedões.</p>
+  <p>Tudo o que vocês têm em 3D, num lugar só: brinquedões e espaços de um lado, máquinas do outro. Monte do zero, mude um pronto e use em qualquer espaço.</p>
   {% if not tabela_ausente %}
   <div class="ls-hero-acoes">
-    <button class="btn btn-warning" id="criar3d" type="button"><i class="bi bi-magic"></i> Criar objeto 3D</button>
-    <a class="ls-hero-botao" href="{% url 'montar_3d_inner' %}" data-no-soft-nav="true"><i class="bi bi-bricks"></i> Montar objeto 3D</a>
+    <a class="btn btn-warning" id="montar3d" href="{% url 'montar_3d_inner' %}" data-no-soft-nav="true"><i class="bi bi-tools"></i> Montar</a>
+    <button class="ls-hero-botao" type="button" data-criar3d><i class="bi bi-camera"></i> Criar de fotos</button>
     <button class="ls-hero-botao" id="novoObjeto" type="button"><i class="bi bi-cloud-arrow-up"></i> Enviar .glb pronto</button>
+    {% if tabela_modulos %}<button class="ls-hero-botao" id="novoModulo" type="button"><i class="bi bi-puzzle"></i> Guardar peça</button>{% endif %}
   </div>
   {% endif %}
 </section>
@@ -36,308 +35,63 @@
 </section>
 {% else %}
 
-<section class="ls-metrics">
-  <article class="ls-metric-card blue">
-    <div class="ls-metric-head"><span class="ls-metric-label">Brinquedos ativos</span><span class="ls-metric-icon"><i class="bi bi-controller"></i></span></div>
-    <strong class="ls-metric-value">{{ total }}</strong>
-    <span class="ls-metric-note">No catálogo do site</span>
-  </article>
-  <article class="ls-metric-card green">
-    <div class="ls-metric-head"><span class="ls-metric-label">Com objeto 3D</span><span class="ls-metric-icon"><i class="bi bi-box"></i></span></div>
-    <strong class="ls-metric-value">{{ total_com_objeto }}</strong>
-    <span class="ls-metric-note">{{ total_na_arena }} na Arena 3D</span>
-  </article>
-  <article class="ls-metric-card violet">
-    <div class="ls-metric-head"><span class="ls-metric-label">Com jogo no simulador</span><span class="ls-metric-icon"><i class="bi bi-joystick"></i></span></div>
-    <strong class="ls-metric-value">{{ total_com_jogo }}</strong>
-    <span class="ls-metric-note">A prévia abre pelo botão Jogar</span>
-  </article>
-  <article class="ls-metric-card yellow">
-    <div class="ls-metric-head"><span class="ls-metric-label">Como funciona</span><span class="ls-metric-icon"><i class="bi bi-info-circle"></i></span></div>
-    <span class="ls-metric-note">.glb de até 10 MB, com as cores como variações de material (KHR_materials_variants). Tudo é conferido antes de gravar; gravou, está no ar.</span>
-  </article>
-</section>
-
-{# A barra de cima: o que mostrar e a busca, tudo no navegador (ver `data-busca3d` no script). #}
-<div class="ls-3d-barra" id="barra3d">
+{# A barra de cima: a busca, a situação e, no celular, o lado. Tudo no navegador. #}
+<div class="ls-3d-barra ls-ac-barra" id="barra3d">
+  <label class="ls-3d-busca"><i class="bi bi-search" aria-hidden="true"></i><input type="search" id="busca3d" placeholder="Nome, tipo, cor ou jogo" aria-label="Buscar nos objetos 3D" autocomplete="off" enterkeyhint="search"></label>
   <div class="ls-3d-abas" role="group" aria-label="Mostrar">
-    <button class="ls-3d-aba" type="button" data-filtro3d="todos" aria-pressed="true">Todos</button>
-    <button class="ls-3d-aba" type="button" data-filtro3d="ia" aria-pressed="false"><i class="bi bi-magic" aria-hidden="true"></i> IA nos produtos <span data-ia-conta="produto">{{ feitos_pela_ia|length }}</span></button>
-    <button class="ls-3d-aba" type="button" data-filtro3d="dosprojetos" aria-pressed="false"><i class="bi bi-boxes" aria-hidden="true"></i> IA nos projetos <span data-ia-conta="guardado">{{ guardados|length }}</span></button>
-    <button class="ls-3d-aba" type="button" data-filtro3d="com" aria-pressed="false"><i class="bi bi-badge-3d" aria-hidden="true"></i> Com objeto <span>{{ com_objeto|length }}</span></button>
-    <button class="ls-3d-aba" type="button" data-filtro3d="sem" aria-pressed="false"><i class="bi bi-dash-circle" aria-hidden="true"></i> Sem objeto <span data-conta-sem>{{ total_sem_objeto }}</span></button>
-    <button class="ls-3d-aba" type="button" data-filtro3d="site" aria-pressed="false"><i class="bi bi-box-seam" aria-hidden="true"></i> Do site <span>{{ modelos_do_site|length }}</span></button>
-    <button class="ls-3d-aba" type="button" data-filtro3d="projetos" aria-pressed="false"><i class="bi bi-easel2" aria-hidden="true"></i> Projetos <span>{{ projetos_com_3d|length }}</span></button>
-    <button class="ls-3d-aba" type="button" data-filtro3d="lab" aria-pressed="false"><i class="bi bi-bricks" aria-hidden="true"></i> Laboratório <span>{{ modulos|length }}</span></button>
+    {% for s in situacoes %}<button class="ls-3d-aba" type="button" data-situacao="{{ s.chave }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"><i class="bi {{ s.icone }}" aria-hidden="true"></i> {{ s.nome }} <span>{{ s.quantos }}</span></button>{% endfor %}
   </div>
-  <label class="ls-3d-busca">
-    <i class="bi bi-search" aria-hidden="true"></i>
-    <input type="search" id="busca3d" placeholder="Nome, arquivo, cor ou jogo" aria-label="Buscar nos objetos 3D" autocomplete="off" enterkeyhint="search">
-  </label>
+  <div class="ls-ac-trocar" role="group" aria-label="Qual lado">
+    {% for l in lados %}<button type="button" data-ir-lado="{{ l.chave }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"><i class="bi {{ l.icone }}" aria-hidden="true"></i><span>{{ l.nome }}</span><b data-conta-lado="{{ l.chave }}">{{ l.cartoes|length }}</b></button>{% endfor %}
+  </div>
 </div>
-<div class="ls-game-vazio ls-3d-sem-resultado" id="buscaVazia3d" hidden><i class="bi bi-search"></i><span id="buscaVaziaTexto">Nada encontrado.</span></div>
 
-{# ---- FEITOS PELA IA: os produtos sem .glb de uma pessoa. Nascem guardados no painel; quem põe no site é uma pessoa (LEIA-ME-V10, seção 200) ---- #}
-<section class="ls-3d-secao" data-grupo3d="ia" id="feitosPelaIa">
-  <h2 class="ls-games-titulo rosa"><i class="bi bi-magic"></i> Feitos pela IA <small><span data-ia-conta="produto">{{ feitos_pela_ia|length }}</span> prontos · <span data-ia-conta="no-site">{{ ia_no_site }}</span> no site</small></h2>
-  <div class="ls-ia-faixa" id="iaFaixa" data-estado="espera"
-       data-fila="{% url 'arquiteto_fila_3d' %}" data-acoes="{% url 'objetos_3d_inner' %}" data-csrf="{{ csrf_token }}"
-       data-motor="{% estatico 'interno/arquiteto/para-cadastro.js' %}"
-       data-three="{% static 'vendor/three/three.module.min.js' %}" data-maquinas="{% estatico 'site/projeto3d/maquinas3d.js' %}" data-cores="{% estatico 'site/arena/cores3d.js' %}">
-    <span class="ls-ia-faixa-icone" aria-hidden="true"><i class="bi bi-magic"></i></span>
-    <div class="ls-ia-faixa-texto" role="status" aria-live="polite">
-      <strong id="iaTitulo">Vendo o que falta…</strong>
-      <span id="iaTexto">A IA desenha o 3D dos produtos que ainda não têm e o guarda aqui. No site, só entra o que vocês mandarem.</span>
+{# A IA desenha o 3D dos produtos que ainda não têm e o guarda no painel; quem põe no site é uma pessoa (LEIA-ME-V10, seção 200). #}
+<div class="ls-ia-faixa" id="iaFaixa" data-estado="espera"
+     data-fila="{% url 'arquiteto_fila_3d' %}" data-acoes="{% url 'objetos_3d_inner' %}" data-csrf="{{ csrf_token }}"
+     data-motor="{% estatico 'interno/arquiteto/para-cadastro.js' %}"
+     data-three="{% static 'vendor/three/three.module.min.js' %}" data-maquinas="{% estatico 'site/projeto3d/maquinas3d.js' %}" data-cores="{% estatico 'site/arena/cores3d.js' %}">
+  <span class="ls-ia-faixa-icone" aria-hidden="true"><i class="bi bi-magic"></i></span>
+  <div class="ls-ia-faixa-texto" role="status" aria-live="polite">
+    <strong id="iaTitulo">Vendo o que falta…</strong>
+    <span id="iaTexto">A IA desenha o 3D dos produtos que ainda não têm e o guarda aqui. No site, só entra o que vocês mandarem.</span>
+  </div>
+  <div class="ls-ia-faixa-acoes">
+    <button class="btn btn-sm btn-warning" type="button" id="iaCriar" hidden><i class="bi bi-play-fill" aria-hidden="true"></i> Criar os que faltam</button>
+    <button class="btn btn-sm btn-outline-secondary" type="button" id="iaPausar" hidden><i class="bi bi-pause-fill" aria-hidden="true"></i> Pausar</button>
+    <button class="btn btn-sm btn-outline-primary" type="button" id="iaEscolher"{% if not feitos_pela_ia %} hidden{% endif %}><i class="bi bi-check2-square" aria-hidden="true"></i> Escolher vários para o site</button>
+  </div>
+  <span class="ls-ia-barra" hidden><i></i></span>
+</div>
+
+<div class="ls-ac-lados" id="acervo" data-montar="{% url 'montar_3d_inner' %}" data-acoes="{% url 'objetos_3d_inner' %}" data-csrf="{{ csrf_token }}">
+  {% for l in lados %}
+  <section class="ls-ac-lado ls-ac-lado--{{ l.chave }}" data-lado="{{ l.chave }}" id="lado-{{ l.chave }}" aria-labelledby="titulo-{{ l.chave }}">
+    <header class="ls-ac-lado-topo">
+      <span class="ls-ac-lado-icone" aria-hidden="true"><i class="bi {{ l.icone }}"></i></span>
+      <div><h2 id="titulo-{{ l.chave }}">{{ l.nome }}</h2><small><b data-com3d>{{ l.com }}</b> em 3D · <b data-sem3d>{{ l.sem }}</b> sem 3D ainda</small></div>
+      <a class="btn btn-primary" href="{{ l.url_montar }}" data-no-soft-nav="true"><i class="bi bi-tools" aria-hidden="true"></i> {{ l.botao }}</a>
+      <button class="ls-ac-so" type="button" data-so-lado aria-pressed="false" title="Ver só este lado" aria-label="Ver só {{ l.nome }}"><i class="bi bi-arrows-angle-expand" aria-hidden="true"></i></button>
+    </header>
+    <div class="ls-ac-tipos" role="group" aria-label="Tipo">
+      <button type="button" data-de-tipo="" aria-pressed="true">Todos</button>
+      {% for t in l.tipos %}<button type="button" data-de-tipo="{{ t.chave }}" aria-pressed="false"><i class="bi {{ t.icone }}" aria-hidden="true"></i> {{ t.nome }} <span>{{ t.quantos }}</span></button>{% endfor %}
     </div>
-    <div class="ls-ia-faixa-acoes">
-      <button class="btn btn-sm btn-warning" type="button" id="iaCriar" hidden><i class="bi bi-play-fill" aria-hidden="true"></i> Criar os que faltam</button>
-      <button class="btn btn-sm btn-outline-secondary" type="button" id="iaPausar" hidden><i class="bi bi-pause-fill" aria-hidden="true"></i> Pausar</button>
-      <button class="btn btn-sm btn-outline-primary" type="button" id="iaEscolher"{% if not feitos_pela_ia %} hidden{% endif %}><i class="bi bi-check2-square" aria-hidden="true"></i> Escolher vários</button>
-    </div>
-    <span class="ls-ia-barra" hidden><i></i></span>
-  </div>
-  <div class="ls-games-grade ls-3d-grade" id="iaProdutos">
-    {% for o in feitos_pela_ia %}{% include "includes/objeto_3d_da_ia.html" %}{% endfor %}
-  </div>
-  <div class="ls-game-vazio" id="iaVazio"{% if feitos_pela_ia %} hidden{% endif %}><i class="bi bi-magic"></i>Nenhum ainda. No computador, a IA vai fazendo um por um enquanto esta tela está aberta.</div>
-  <div class="ls-ia-lote" id="iaLote" role="toolbar" aria-label="Os escolhidos" hidden>
-    <strong><span id="iaQuantos">0</span> escolhidos</strong>
-    <button class="btn btn-sm btn-outline-secondary" type="button" id="iaTodos" title="As de forma simples ficam de fora: escolha uma a uma">Todos</button>
-    <button class="btn btn-sm btn-success" type="button" data-ia-lote="1"><i class="bi bi-eye" aria-hidden="true"></i> Mostrar no site</button>
-    <button class="btn btn-sm btn-outline-secondary" type="button" data-ia-lote="0"><i class="bi bi-eye-slash" aria-hidden="true"></i> Tirar do site</button>
-    <button class="btn btn-sm btn-outline-secondary ls-ia-lote-sair" type="button" id="iaSair" aria-label="Parar de escolher"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
-  </div>
-</section>
+    <div class="ls-ac-grade" data-grade="{{ l.chave }}">{% for c in l.cartoes %}{% include "includes/objeto_3d_cartao.html" %}{% endfor %}</div>
+    <div class="ls-game-vazio" data-vazio hidden><i class="bi {{ l.icone }}"></i><span></span></div>
+    <button class="btn btn-outline-secondary ls-ac-ver-mais" type="button" data-ver-mais hidden>Ver mais</button>
+  </section>
+  {% endfor %}
+</div>
 
-{# ---- DOS PROJETOS: os brinquedos que ficaram de cada projeto do Montar espaço, mesmo apagado ---- #}
-<section class="ls-3d-secao" data-grupo3d="dosprojetos" id="dosProjetosDaIa">
-  <h2 class="ls-games-titulo rosa"><i class="bi bi-boxes"></i> Criados pela IA nos projetos <small><span data-ia-conta="guardado">{{ guardados|length }}</span> guardados</small></h2>
-  <p class="ls-3d-nota">Cada brinquedo, loja e móvel de um projeto salvo no Montar espaço kids 3D fica aqui, mesmo que o projeto seja apagado. Está em <strong>Pôr &gt; Coleção</strong> para outro projeto, e pode virar o 3D de um produto. Nada disto aparece no site.</p>
-  <div class="ls-games-grade ls-3d-grade" id="iaGuardados">
-    {% for o in guardados %}{% include "includes/objeto_3d_da_ia.html" %}{% endfor %}
-  </div>
-  {% if not guardados %}<div class="ls-game-vazio"><i class="bi bi-boxes"></i>Nenhum ainda. Salve um projeto no <a href="{% url 'arquiteto' %}" data-no-soft-nav="true">Montar espaço kids 3D</a> e os brinquedos dele entram aqui sozinhos.</div>{% endif %}
-</section>
-
-{# ---- COM OBJETO 3D: os que estão no ar ---- #}
-<section class="ls-3d-secao" data-grupo3d="com" id="comObjeto">
-  <h2 class="ls-games-titulo"><i class="bi bi-badge-3d"></i> Com objeto 3D <small>{{ total_com_objeto }} no ar · {{ total_na_arena }} na Arena 3D</small></h2>
-  <div class="ls-games-grade ls-3d-grade">
-    {% for linha in com_objeto %}
-      <article class="ls-game ls-3d-card{% if linha.objeto.origem == 'enviado' %} ls-3d-card--enviado{% endif %}" data-busca3d="{{ linha.busca }}">
-        <div class="ls-game-arte ls-3d-arte" data-abrir3d="{{ linha.id }}">
-          {% if linha.capa %}<img class="ls-3d-foto" src="{{ linha.capa }}" alt="" loading="lazy" decoding="async">{% endif %}
-          <span class="ls-3d-previa{% if not linha.capa %} cheia{% endif %}" data-previa3d="{{ linha.objeto.url }}" aria-hidden="true"><b>3D</b><i class="bi bi-box"></i></span>
-          <span class="ls-game-selo">{% if linha.objeto.origem == 'enviado' %}<i class="bi bi-cloud-check"></i> Enviado{% else %}<i class="bi bi-box-seam"></i> Do site{% endif %}</span>
-          <span class="ls-game-selo direita{% if not linha.objeto.exibir_na_arena %} cinza{% endif %}">{% if linha.objeto.exibir_na_arena %}Na Arena{% else %}Fora da Arena{% endif %}</span>
-        </div>
-        <div class="ls-game-corpo ls-3d-corpo">
-          <strong title="{{ linha.nome }}">{{ linha.nome }}</strong>
-          <div class="ls-3d-fatos">
-            <span class="ls-3d-fato" title="{{ linha.objeto.arquivo }}"><i class="bi bi-file-earmark-binary" aria-hidden="true"></i><span>{{ linha.objeto.arquivo }}</span></span>
-            <span class="ls-3d-fato"><i class="bi bi-rulers" aria-hidden="true"></i><span>{{ linha.objeto.medidas|default:"Medidas não lidas" }}</span></span>
-          </div>
-          <div class="ls-3d-cores">
-            {% for cor in linha.objeto.cores|slice:":5" %}<span class="ls-3d-cor" data-cor="{{ cor|lower }}"><i></i>{{ cor }}</span>{% empty %}<span class="ls-3d-cor tons" title="O arquivo não traz variações de cor: o visor oferece os tons da adesivagem"><i></i>Tons da adesivagem</span>{% endfor %}
-            {% if linha.objeto.cores|length > 5 %}<span class="ls-3d-cor mais" title="{{ linha.objeto.cores|join:', ' }}">+{{ linha.objeto.cores|length|add:"-5" }}</span>{% endif %}
-          </div>
-          {% if linha.jogo %}<span class="ls-3d-jogo"><i class="bi bi-joystick" aria-hidden="true"></i> Jogo: {{ linha.jogo.titulo }}</span>{% endif %}
-          {% include "includes/conjunto_3d.html" %}
-        </div>
-        <div class="ls-3d-acoes">
-          <div class="ls-3d-acoes-linha">
-            <button class="btn btn-sm ls-3d-ver" type="button" data-ver3d="{{ linha.id }}"><i class="bi bi-badge-3d"></i> Ver em 3D</button>
-            {% if linha.jogo %}<a class="ls-game-jogar" href="{{ linha.jogo.url }}" target="_blank" rel="noopener" data-no-soft-nav="true" title="Jogar a prévia do {{ linha.jogo.titulo }}"><i class="bi bi-play-fill"></i> Jogar a prévia</a>{% endif %}
-          </div>
-          <div class="ls-3d-acoes-ajuste">
-            <button class="btn btn-sm btn-outline-secondary" type="button" data-arena="{{ linha.id }}">{% if linha.objeto.exibir_na_arena %}<i class="bi bi-eye-slash"></i> Tirar da Arena{% else %}<i class="bi bi-eye"></i> Pôr na Arena{% endif %}</button>
-            <button class="btn btn-sm btn-outline-primary" type="button" data-enviar="{{ linha.id }}"><i class="bi bi-cloud-arrow-up"></i> Trocar</button>
-            <button class="btn btn-sm btn-outline-danger" type="button" data-excluir="{{ linha.id }}" data-nome="Objeto 3D de {{ linha.nome }}" title="Tirar o objeto" aria-label="Tirar o objeto 3D de {{ linha.nome }}"><i class="bi bi-trash3"></i></button>
-          </div>
-        </div>
-      </article>
-    {% empty %}
-      <div class="ls-game-vazio"><i class="bi bi-box"></i>Nenhum brinquedo com objeto 3D no ar. Toque em <strong>Enviar objeto 3D</strong> ou ligue um dos objetos que vêm com o site.</div>
-    {% endfor %}
-  </div>
-</section>
-
-{# ---- DESLIGADOS: tirados do brinquedo, voltam com "Religar" ---- #}
-{% if desligados %}
-<section class="ls-3d-secao" data-grupo3d="desligados" id="desligados3d">
-  <h2 class="ls-games-titulo cinza"><i class="bi bi-power"></i> Desligados <small>{{ desligados|length }} · fora do site até religar</small></h2>
-  <div class="ls-3d-lista ls-3d-lista--largo">
-    {% for linha in desligados %}
-      <article class="ls-3d-mini empilhado desligado" data-busca3d="{{ linha.busca }}">
-        <span class="ls-3d-mini-foto">{% if linha.capa %}<img src="{{ linha.capa }}" alt="" loading="lazy" decoding="async">{% else %}<i class="bi bi-box"></i>{% endif %}</span>
-        <div class="ls-3d-mini-texto">
-          <strong title="{{ linha.nome }}">{{ linha.nome }}</strong>
-          <span><em class="ls-3d-etiqueta">{% if linha.objeto.origem == 'enviado' %}Enviado{% else %}Do site{% endif %} · {% if linha.objeto.ativo %}sem arquivo{% else %}desligado{% endif %}</em></span>
-          <span title="{{ linha.objeto.arquivo }}">{{ linha.objeto.arquivo }}{% if linha.objeto.medidas %} · {{ linha.objeto.medidas }}{% endif %}</span>
-        {% include "includes/conjunto_3d.html" %}</div>
-        <div class="ls-3d-mini-acoes ls-3d-acoes-ajuste">
-          <button class="btn btn-sm btn-outline-success" type="button" data-religar="{{ linha.id }}"><i class="bi bi-arrow-counterclockwise"></i> Religar</button>
-          <button class="btn btn-sm btn-outline-primary" type="button" data-enviar="{{ linha.id }}"><i class="bi bi-cloud-arrow-up"></i> Trocar</button>
-          <button class="btn btn-sm btn-outline-danger" type="button" data-excluir="{{ linha.id }}" data-nome="Objeto 3D de {{ linha.nome }}" title="Tirar o objeto" aria-label="Tirar o objeto 3D de {{ linha.nome }}"><i class="bi bi-trash3"></i></button>
-        </div>
-      </article>
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
-
-{# ---- SEM OBJETO: primeiro os que o site já tem pronto ---- #}
-<section class="ls-3d-secao" data-grupo3d="sem" id="semObjeto">
-  <h2 class="ls-games-titulo amarelo"><i class="bi bi-dash-circle"></i> Sem objeto 3D <small><span data-conta-sem>{{ total_sem_objeto }}</span> brinquedo{{ total_sem_objeto|pluralize }}{% if sem_objeto_sugeridos %} · {{ sem_objeto_sugeridos|length }} com objeto pronto no site{% endif %}</small></h2>
-  {% if sem_objeto_sugeridos %}
-  <div class="ls-3d-lista ls-3d-lista--largo">
-    {% for linha in sem_objeto_sugeridos %}
-      <article class="ls-3d-mini empilhado sugerido" data-busca3d="{{ linha.busca }}">
-        <span class="ls-3d-mini-foto">{% if linha.capa %}<img src="{{ linha.capa }}" alt="" loading="lazy" decoding="async">{% else %}<i class="bi bi-image"></i>{% endif %}</span>
-        <div class="ls-3d-mini-texto">
-          <strong title="{{ linha.nome }}">{{ linha.nome }}</strong>
-          <span><em class="ls-3d-etiqueta dica"><i class="bi bi-lightbulb-fill" aria-hidden="true"></i> O site já tem o objeto</em></span>
-          {% if linha.jogo %}<span><a class="ls-3d-jogo" href="{{ linha.jogo.url }}" target="_blank" rel="noopener" data-no-soft-nav="true"><i class="bi bi-play-fill" aria-hidden="true"></i> Jogar {{ linha.jogo.titulo }}</a></span>{% endif %}
-        {% include "includes/conjunto_3d.html" %}</div>
-        <div class="ls-3d-mini-acoes">
-          <button class="btn btn-sm btn-warning ls-3d-ligar" type="button" data-ligar="{{ linha.id }}" data-arquivo="{{ linha.sugestao.arquivo }}"><i class="bi bi-link-45deg"></i> Ligar o objeto do site ({{ linha.sugestao.titulo }})</button>
-          <button class="btn btn-sm btn-outline-primary" type="button" data-enviar="{{ linha.id }}"><i class="bi bi-cloud-arrow-up"></i> Enviar</button>
-        </div>
-      </article>
-    {% endfor %}
-  </div>
-  {% endif %}
-  {% if sem_objeto_outros %}
-  <div class="ls-3d-lista">
-    {% for linha in sem_objeto_outros %}
-      <article class="ls-3d-mini" data-busca3d="{{ linha.busca }}" data-sem3d="produto-{{ linha.id }}">
-        <span class="ls-3d-mini-foto">{% if linha.capa %}<img src="{{ linha.capa }}" alt="" loading="lazy" decoding="async">{% else %}<i class="bi bi-image"></i>{% endif %}</span>
-        <div class="ls-3d-mini-texto">
-          <strong title="{{ linha.nome }}">{{ linha.nome }}</strong>
-          {% if linha.jogo %}<span><a class="ls-3d-jogo" href="{{ linha.jogo.url }}" target="_blank" rel="noopener" data-no-soft-nav="true"><i class="bi bi-play-fill" aria-hidden="true"></i> Jogar {{ linha.jogo.titulo }}</a></span>{% else %}<span>#{{ linha.id }} · sem jogo</span>{% endif %}
-          {% if linha.ia_recusada %}<span>Vocês tiraram o da IA. <button class="ls-ia-denovo" type="button" data-ia-fazer="produto-{{ linha.id }}">Pedir outro</button></span>{% endif %}
-        {% include "includes/conjunto_3d.html" %}</div>
-        <div class="ls-3d-mini-acoes">
-          <button class="btn btn-sm btn-outline-primary" type="button" data-enviar="{{ linha.id }}"><i class="bi bi-cloud-arrow-up"></i> Enviar</button>
-        </div>
-      </article>
-    {% endfor %}
-  </div>
-  {% endif %}
-  {% if not sem_objeto_sugeridos and not sem_objeto_outros %}
-    <div class="ls-game-vazio"><i class="bi bi-check2-circle"></i>{% if linhas %}Todo brinquedo ativo já tem o seu objeto 3D.{% else %}Nenhum brinquedo ativo no catálogo.{% endif %}</div>
-  {% endif %}
-</section>
-
-{# ---- OS OBJETOS QUE VÊM COM O SITE ---- #}
-<section class="ls-3d-secao" data-grupo3d="site" id="doSite">
-  <h2 class="ls-games-titulo"><i class="bi bi-box-seam"></i> Objetos que vêm com o site <small>{{ modelos_do_site|length }} objeto{{ modelos_do_site|length|pluralize }} · arquivos da fábrica</small></h2>
-  <p class="ls-3d-nota">Feitos a partir dos arquivos da fábrica. Enquanto não estão ligados a um brinquedo, a Arena mostra cada um como "fora do catálogo".</p>
-  <div class="ls-games-grade ls-3d-grade">
-    {% for modelo in modelos_do_site %}
-      <article class="ls-game ls-3d-card ls-3d-card--site" data-busca3d="{{ modelo.busca }}">
-        <div class="ls-game-arte ls-3d-arte" data-abrir3d-site="{{ modelo.id }}">
-          {% if modelo.foto %}<img class="ls-3d-foto" src="{{ modelo.foto }}" alt="" loading="lazy" decoding="async">{% endif %}
-          <span class="ls-3d-previa{% if not modelo.foto %} cheia{% endif %}" data-previa3d="{{ modelo.url }}" aria-hidden="true"><b>3D</b><i class="bi bi-box"></i></span>
-          <span class="ls-game-selo"><i class="bi bi-box-seam"></i> Do site</span>
-          <span class="ls-game-selo direita{% if not modelo.usado_ligado %} cinza{% endif %}">{% if modelo.usado_ligado %}Ligado{% elif modelo.usado_por %}Desligado{% else %}Livre{% endif %}</span>
-        </div>
-        <div class="ls-game-corpo ls-3d-corpo">
-          <strong title="{{ modelo.titulo }}">{{ modelo.titulo }}</strong>
-          <div class="ls-3d-fatos">
-            <span class="ls-3d-fato" title="{{ modelo.arquivo }}"><i class="bi bi-file-earmark-binary" aria-hidden="true"></i><span>{{ modelo.arquivo_nome }}</span></span>
-            <span class="ls-3d-fato"><i class="bi bi-rulers" aria-hidden="true"></i><span>{{ modelo.medidas }}</span></span>
-            {% if modelo.usado_por %}
-              <span class="ls-3d-fato{% if modelo.usado_ligado %} ligado{% endif %}" title="{{ modelo.usado_por }}"><i class="bi bi-link-45deg" aria-hidden="true"></i><span>{% if modelo.usado_ligado %}Ligado a{% else %}Desligado de{% endif %} <b>{{ modelo.usado_por }}</b></span></span>
-            {% else %}
-              <span class="ls-3d-fato"><i class="bi bi-link-45deg" aria-hidden="true"></i><span>Nenhum brinquedo · na Arena, fora do catálogo</span></span>
-            {% endif %}
-          </div>
-          {% if modelo.jogos %}<div class="ls-3d-jogos">{% for jogo in modelo.jogos %}<a class="ls-3d-jogo" href="{{ jogo.url }}" target="_blank" rel="noopener" data-no-soft-nav="true"><i class="bi bi-joystick" aria-hidden="true"></i> {{ jogo.titulo }}</a>{% endfor %}</div>{% endif %}
-        </div>
-        <div class="ls-3d-acoes">
-          <div class="ls-3d-acoes-linha">
-            <button class="btn btn-sm ls-3d-ver" type="button" data-ver3d-site="{{ modelo.id }}" data-url="{{ modelo.url }}" data-titulo="{{ modelo.titulo }}" data-medidas="{{ modelo.medidas }}" data-arquivo-nome="{{ modelo.arquivo_nome }}"{% if modelo.jogos %} data-jogo-url="{{ modelo.jogos.0.url }}" data-jogo-titulo="{{ modelo.jogos.0.titulo }}"{% endif %}><i class="bi bi-badge-3d"></i> Ver em 3D</button>
-            <button class="btn btn-sm btn-outline-primary" type="button" data-ligar="" data-arquivo="{{ modelo.arquivo }}"><i class="bi bi-link-45deg"></i> Ligar a um brinquedo</button>
-          </div>
-        </div>
-      </article>
-    {% endfor %}
-  </div>
-</section>
-
-<section class="ls-3d-secao" data-grupo3d="projetos" id="projetos3d">
-  <h2 class="ls-games-titulo verde"><i class="bi bi-easel2"></i> Projetos em 3D <small>{{ projetos_com_3d|length }} de {{ projetos|length }} projeto{{ projetos|length|pluralize }}</small></h2>
-  {% if not tabela_projetos_3d %}
-    <div class="ls-game-vazio"><i class="bi bi-hourglass-split"></i>A tabela do 3D dos projetos ainda não existe no banco: a migração roda na próxima subida.</div>
-  {% else %}
-  <div class="ls-3d-lista ls-3d-lista--largo">
-    {% for p in projetos_com_3d %}
-      <article class="ls-3d-mini empilhado" data-busca3d="{{ p.busca }}">
-        <span class="ls-3d-mini-foto">{% if p.capa %}<img src="{{ p.capa }}" alt="" loading="lazy" decoding="async">{% else %}<i class="bi bi-image"></i>{% endif %}</span>
-        <div class="ls-3d-mini-texto">
-          <strong title="{{ p.titulo }}">{{ p.titulo }}</strong>
-          <span>{% if p.objeto.modo %}<em class="ls-3d-etiqueta">{{ p.objeto.modo }}</em> {% endif %}{{ p.objeto.medidas }}</span>
-          {% if p.objeto.produto_nome %}<span><i class="bi bi-shop" aria-hidden="true"></i> Na loja: {{ p.objeto.produto_nome }}</span>{% endif %}
-        </div>
-        <div class="ls-3d-mini-acoes">
-          <button class="btn btn-sm ls-3d-ver" type="button" data-ver3d-projeto="{{ p.id }}"><i class="bi bi-badge-3d"></i> Ver em 3D</button>
-          <button class="btn btn-sm btn-outline-primary" type="button" data-criar-projeto="{{ p.id }}"><i class="bi bi-arrow-repeat"></i> Refazer</button>
-          <button class="btn btn-sm btn-outline-danger ls-3d-icone" type="button" data-excluir="projeto3d-{{ p.id }}" data-nome="Objeto 3D do projeto {{ p.titulo }}" title="Apagar o 3D do projeto" aria-label="Apagar o objeto 3D do projeto {{ p.titulo }}"><i class="bi bi-trash3"></i></button>
-        </div>
-      </article>
-    {% empty %}
-      <div class="ls-game-vazio"><i class="bi bi-easel2"></i>Nenhum projeto em 3D ainda. Toque em <strong>Criar objeto 3D</strong> &gt; <strong>De um projeto</strong>: as fotos do projeto viram o objeto, e o site mostra se ele já existe na loja.</div>
-    {% endfor %}
-  </div>
-  {% endif %}
-</section>
-
-<section id="laboratorio" class="ls-3d-secao ls-3d-secao--lab" data-grupo3d="lab">
-  <h2 class="ls-games-titulo rosa"><i class="bi bi-bricks"></i> Laboratório: montar brinquedões <small>{{ modulos|length }} peça{{ modulos|length|pluralize }} na biblioteca</small></h2>
-  <div class="ls-lab-topo">
-    <div class="ls-lab-texto">
-      <strong>A ideia:</strong> os brinquedões são feitos de peças que se repetem — torre, plataforma, escorregador, rede, túnel, piscina de bolinhas. Aqui vocês vão guardando essas peças em 3D (.glb), com o tempo. Cada peça chega com as medidas e as cores lidas do arquivo, e abre no visor.
-      <ol class="ls-lab-passos">
-        <li><i class="bi bi-1-circle-fill" aria-hidden="true"></i> Guardar as peças (já funciona)</li>
-        <li><i class="bi bi-2-circle-fill" aria-hidden="true"></i> <a href="{% url 'montar_3d_inner' %}" data-no-soft-nav="true">Montar: encaixar as peças numa planta, como num CAD, e ver o brinquedão inteiro (já funciona)</a></li>
-        <li><i class="bi bi-3-circle-fill" aria-hidden="true"></i> Orçar pela montagem e mostrar ao cliente na Arena</li>
-      </ol>
-    </div>
-    {% if tabela_modulos %}<div class="d-flex flex-wrap gap-2"><button class="btn btn-warning" id="novoModulo" type="button"><i class="bi bi-plus-lg me-1"></i> Guardar peça 3D</button><a class="btn btn-primary" href="{% url 'montar_3d_inner' %}" data-no-soft-nav="true"><i class="bi bi-bricks me-1"></i> Montar</a></div>{% endif %}
-  </div>
-  {% if not tabela_modulos %}
-    <div class="ls-game-vazio"><i class="bi bi-hourglass-split"></i>A tabela das peças ainda não existe no banco: a migração roda na próxima subida.</div>
-  {% else %}
-  <div class="ls-games-grade ls-3d-grade">
-    {% for modulo in modulos %}
-      <article class="ls-game ls-game--peca" data-busca3d="{{ modulo.busca }}">
-        <div class="ls-game-arte ls-game-arte--peca">
-          <i class="bi {% if modulo.categoria == 'torre' %}bi-building{% elif modulo.categoria == 'escorregador' %}bi-tsunami{% elif modulo.categoria == 'rede' %}bi-grid-3x3{% elif modulo.categoria == 'tunel' %}bi-circle{% elif modulo.categoria == 'piscina' %}bi-droplet-fill{% elif modulo.categoria == 'escada' %}bi-ladder{% elif modulo.categoria == 'cercado' %}bi-shield{% elif modulo.categoria == 'decoracao' %}bi-palette{% else %}bi-box{% endif %}"></i>
-          <span class="ls-game-selo">{{ modulo.categoria_nome }}</span>
-        </div>
-        <div class="ls-game-corpo ls-3d-corpo">
-          <strong title="{{ modulo.nome }}">{{ modulo.nome }}</strong>
-          <div class="ls-3d-fatos">
-            <span class="ls-3d-fato" title="{{ modulo.arquivo }}"><i class="bi bi-file-earmark-binary" aria-hidden="true"></i><span>{{ modulo.arquivo }}</span></span>
-            {% if modulo.medidas %}<span class="ls-3d-fato"><i class="bi bi-rulers" aria-hidden="true"></i><span>{{ modulo.medidas }}</span></span>{% endif %}
-          </div>
-          {% if modulo.descricao %}<em>{{ modulo.descricao|truncatechars:80 }}</em>{% endif %}
-          {% if modulo.cores %}<div class="ls-3d-cores">{% for cor in modulo.cores %}<span class="ls-3d-cor" data-cor="{{ cor|lower }}"><i></i>{{ cor }}</span>{% endfor %}</div>{% endif %}
-        </div>
-        <div class="ls-3d-acoes">
-          <div class="ls-3d-acoes-linha">
-            <button class="btn btn-sm ls-3d-ver" type="button" data-ver3d-modulo="{{ modulo.id }}"><i class="bi bi-badge-3d"></i> Ver em 3D</button>
-            <button class="btn btn-sm btn-outline-danger ls-3d-icone" type="button" data-excluir="modulo-{{ modulo.id }}" data-nome="Peça {{ modulo.nome }}" title="Apagar a peça" aria-label="Apagar a peça {{ modulo.nome }}"><i class="bi bi-trash3"></i></button>
-          </div>
-        </div>
-      </article>
-    {% empty %}
-      <div class="ls-game-vazio"><i class="bi bi-bricks"></i>Nenhuma peça guardada ainda. Toque em <strong>Guardar peça 3D</strong> e suba a primeira torre, escorregador ou rede (.glb de até 10 MB).</div>
-    {% endfor %}
-  </div>
-  {% endif %}
-</section>
+<div class="ls-ia-lote" id="iaLote" role="toolbar" aria-label="Os escolhidos" hidden>
+  <strong><span id="iaQuantos">0</span> escolhidos</strong>
+  <button class="btn btn-sm btn-outline-secondary" type="button" id="iaTodos" title="Os de forma simples ficam de fora: escolha um a um">Todos</button>
+  <button class="btn btn-sm btn-success" type="button" data-ia-lote="1"><i class="bi bi-eye" aria-hidden="true"></i> Mostrar no site</button>
+  <button class="btn btn-sm btn-outline-secondary" type="button" data-ia-lote="0"><i class="bi bi-eye-slash" aria-hidden="true"></i> Tirar do site</button>
+  <button class="btn btn-sm btn-outline-secondary ls-ia-lote-sair" type="button" id="iaSair" aria-label="Parar de escolher"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+</div>
+<div class="ls-ac-menu" id="acMenu" role="menu" aria-label="Mais ações" popover="auto"></div>
 
 <div class="modal fade" id="modalModulo" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-scrollable">
@@ -347,8 +101,8 @@
       <div class="modal-body">
         <div class="visually-hidden" id="moduloErro" role="alert"></div>
         <div class="row g-3">
-          <div class="col-12 col-md-7"><label class="form-label" for="moduloNome">Nome da peça</label><input class="form-control" id="moduloNome" name="nome" maxlength="80" required data-rotulo="nome" placeholder="Ex.: Torre 2 andares"></div>
-          <div class="col-12 col-md-5"><label class="form-label" for="moduloCategoria">Categoria</label><select class="form-select" id="moduloCategoria" name="categoria" required data-rotulo="categoria">{% for valor, rotulo in categorias_modulo %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}</select></div>
+          <div class="col-12"><label class="form-label" for="moduloNome">Nome da peça</label><input class="form-control" id="moduloNome" name="nome" maxlength="80" required data-rotulo="nome" placeholder="Ex.: Torre 2 andares"></div>
+          <div class="col-12"><span class="form-label" id="moduloCategoriaRotulo">Categoria</span><div class="ls-ac-opcoes" data-escolha="moduloCategoria" role="group" aria-labelledby="moduloCategoriaRotulo"><input type="hidden" id="moduloCategoria" name="categoria" value="{{ categorias_modulo.0.0 }}" data-rotulo="categoria">{% for valor, rotulo in categorias_modulo %}<button type="button" data-valor="{{ valor }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{{ rotulo }}</button>{% endfor %}</div></div>
           <div class="col-12"><label class="form-label" for="moduloArquivo">Arquivo .glb <span class="text-muted fw-normal">(até 10 MB)</span></label><input type="file" class="form-control" id="moduloArquivo" name="arquivo" accept=".glb,model/gltf-binary" required data-rotulo="arquivo .glb"><span class="form-text">As cores e as medidas são lidas do arquivo antes de gravar.</span></div>
           <div class="col-12"><label class="form-label" for="moduloDescricao">Descrição <span class="text-muted fw-normal">(opcional)</span></label><textarea class="form-control" id="moduloDescricao" name="descricao" rows="2" placeholder="Material, capacidade, onde encaixa…"></textarea></div>
         </div>
@@ -367,11 +121,11 @@
         <div class="visually-hidden" id="objetoErro" role="alert"></div>
         <div class="row g-3">
           <div class="col-12">
-            <label class="form-label" for="objetoBrinquedo">Brinquedo</label>
-            <select class="form-select" id="objetoBrinquedo" name="brinquedo" required data-rotulo="brinquedo">
-              <option value="">Escolha o brinquedo…</option>
-              {% for linha in linhas %}<option value="{{ linha.id }}">{{ linha.nome }}{% if linha.objeto %} (já tem objeto — vai trocar){% endif %}</option>{% endfor %}
-            </select>
+            <span class="form-label" id="objetoBrinquedoRotulo">Brinquedo</span>
+            <div class="ls-ac-lista" data-escolha="objetoBrinquedo" data-vazio="Escolha o brinquedo…"><input type="hidden" id="objetoBrinquedo" name="brinquedo" value="" data-rotulo="brinquedo">
+              <button class="ls-ac-lista-valor" type="button" aria-expanded="false" aria-labelledby="objetoBrinquedoRotulo objetoBrinquedoValor"><span id="objetoBrinquedoValor">Escolha o brinquedo…</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+              <div class="ls-ac-lista-corpo" hidden><input type="search" placeholder="Buscar o brinquedo" aria-label="Buscar o brinquedo" autocomplete="off"><div class="ls-ac-lista-itens">{% for linha in linhas %}<button type="button" data-valor="{{ linha.id }}" data-busca="{{ linha.busca }}"><span>{{ linha.nome }}</span>{% if linha.objeto %}<small>já tem objeto, vai trocar</small>{% endif %}</button>{% endfor %}</div><p class="ls-ac-lista-nada" hidden>Nada com esse nome.</p></div>
+            </div>
           </div>
           <div class="col-12">
             <div class="d-flex flex-wrap gap-3">
@@ -385,12 +139,11 @@
             <span class="form-text">As cores vêm das variações de material do arquivo; as medidas, do tamanho dele. Os dois são lidos antes de gravar.</span>
           </div>
           <div class="col-12 d-none" id="caixaSite">
-            <label class="form-label" for="objetoEstatico">Objeto do site</label>
-            <select class="form-select" id="objetoEstatico" name="arquivo_estatico_escolha">
-              <option value="">Escolha…</option>
-              {% for modelo in modelos_do_site %}<option value="{{ modelo.arquivo }}">{{ modelo.titulo }} — {{ modelo.medidas }}</option>{% endfor %}
-            </select>
-            <input type="hidden" name="arquivo_estatico" id="objetoEstaticoValor">
+            <span class="form-label" id="objetoEstaticoRotulo">Objeto que vem com o site</span>
+            <div class="ls-ac-lista" data-escolha="objetoEstatico" data-vazio="Escolha…"><input type="hidden" id="objetoEstatico" name="arquivo_estatico" value="" data-rotulo="objeto do site">
+              <button class="ls-ac-lista-valor" type="button" aria-expanded="false" aria-labelledby="objetoEstaticoRotulo objetoEstaticoValor"><span id="objetoEstaticoValor">Escolha…</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+              <div class="ls-ac-lista-corpo" hidden><input type="search" placeholder="Buscar o objeto" aria-label="Buscar o objeto" autocomplete="off"><div class="ls-ac-lista-itens">{% for modelo in modelos_do_site %}<button type="button" data-valor="{{ modelo.arquivo }}" data-busca="{{ modelo.busca }}"><span>{{ modelo.titulo }}</span><small>{{ modelo.medidas }}</small></button>{% endfor %}</div><p class="ls-ac-lista-nada" hidden>Nada com esse nome.</p></div>
+            </div>
           </div>
           <div class="col-12 col-md-6">
             <label class="form-label" for="objetoCodigo">Código na Arena <span class="text-muted fw-normal">(opcional)</span></label>
@@ -434,11 +187,11 @@
             </div>
 
             <div class="ls-criar3d-painel" data-painel-origem="projeto" hidden>
-              <label class="form-label" for="criarProjeto">Projeto</label>
-              <select class="form-select" id="criarProjeto" name="projeto">
-                <option value="">Escolha o projeto…</option>
-                {% for p in projetos %}<option value="{{ p.id }}">{{ p.titulo }} · {{ p.fotos }} foto{{ p.fotos|pluralize }}{% if p.objeto and p.objeto.url %} · já tem 3D{% endif %}</option>{% empty %}<option value="" disabled>Nenhum projeto cadastrado</option>{% endfor %}
-              </select>
+              <span class="form-label" id="criarProjetoRotulo">Projeto</span>
+              <div class="ls-ac-lista" data-escolha="criarProjeto" data-vazio="Escolha o projeto…"><input type="hidden" id="criarProjeto" name="projeto" value="" data-rotulo="projeto">
+              <button class="ls-ac-lista-valor" type="button" aria-expanded="false" aria-labelledby="criarProjetoRotulo criarProjetoValor"><span id="criarProjetoValor">Escolha o projeto…</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+              <div class="ls-ac-lista-corpo" hidden><input type="search" placeholder="Buscar o projeto" aria-label="Buscar o projeto" autocomplete="off"><div class="ls-ac-lista-itens">{% for p in projetos %}<button type="button" data-valor="{{ p.id }}" data-busca="{{ p.busca }}"><span>{{ p.titulo }}</span><small>{{ p.fotos }} foto{{ p.fotos|pluralize }}{% if p.objeto and p.objeto.url %} · já tem 3D{% endif %}</small></button>{% empty %}<p class="ls-ac-lista-nada">Nenhum projeto cadastrado</p>{% endfor %}</div><p class="ls-ac-lista-nada" hidden>Nada com esse nome.</p></div>
+            </div>
               <p class="form-text" id="criarProjetoDica">Diga qual foto é cada vista (a legenda da foto já ajuda: "lateral direita", "costas"…). Fotos sem vista ficam de fora.</p>
               <div class="ls-criar3d-fotos-projeto" id="criarFotosProjeto"></div>
               <div class="ls-criar3d-paralelo" id="criarParalelo" hidden>
@@ -454,8 +207,8 @@
               <input type="file" class="form-control" id="criarArquivo3d" name="arquivo3d" accept=".glb,.gltf,.zip,.obj,.stl,.3ds,.dae,.kmz">
               <span class="form-text">O .obj com o .mtl e as texturas, e o .gltf com o .bin, vão juntos num .zip. Do SketchUp: Arquivo &gt; Exportar &gt; Modelo 3D &gt; COLLADA (.dae). Do Blender: Exportar &gt; glTF (.glb).</span>
               <div class="row g-2 mt-1">
-                <div class="col-6"><label class="form-label" for="criarEixo">Lado de cima</label><select class="form-select" id="criarEixo" name="eixo"><option value="auto">Automático (pelo formato)</option><option value="y">Y para cima</option><option value="z">Z para cima (SketchUp, 3ds Max)</option></select></div>
-                <div class="col-6"><label class="form-label" for="criarUnidade">Unidade</label><select class="form-select" id="criarUnidade" name="unidade"><option value="auto">Automática</option><option value="m">metros</option><option value="cm">centímetros</option><option value="mm">milímetros</option><option value="pol">polegadas</option></select></div>
+                <div class="col-12"><span class="form-label" id="criarEixoRotulo">Lado de cima</span><div class="ls-ac-opcoes" data-escolha="criarEixo" role="group" aria-labelledby="criarEixoRotulo"><input type="hidden" id="criarEixo" name="eixo" value="auto"><button type="button" data-valor="auto" aria-pressed="true">Automático</button><button type="button" data-valor="y" aria-pressed="false">Y para cima</button><button type="button" data-valor="z" aria-pressed="false">Z para cima (SketchUp, 3ds Max)</button></div></div>
+                <div class="col-12"><span class="form-label" id="criarUnidadeRotulo">Unidade</span><div class="ls-ac-opcoes" data-escolha="criarUnidade" role="group" aria-labelledby="criarUnidadeRotulo"><input type="hidden" id="criarUnidade" name="unidade" value="auto"><button type="button" data-valor="auto" aria-pressed="true">Automática</button><button type="button" data-valor="m" aria-pressed="false">metros</button><button type="button" data-valor="cm" aria-pressed="false">centímetros</button><button type="button" data-valor="mm" aria-pressed="false">milímetros</button><button type="button" data-valor="pol" aria-pressed="false">polegadas</button></div></div>
               </div>
               <label class="form-check mt-2"><input class="form-check-input" type="checkbox" name="limpar" checked><span class="form-check-label">Tirar peças soltas longe do conjunto (cotas, linhas, pessoas de escala)</span></label>
             </div>
@@ -493,11 +246,11 @@
 
             <div class="ls-criar3d-destino" id="criarDestino" hidden>
               <h6><i class="bi bi-link-45deg" aria-hidden="true"></i> Ligar a</h6>
-              <label class="form-label" for="criarDestinoProjeto">Projeto <span class="text-muted fw-normal">(a ficha do projeto ganha "Ver em 3D")</span></label>
-              <select class="form-select form-select-sm mb-2" id="criarDestinoProjeto">
-                <option value="">Nenhum projeto</option>
-                {% for p in projetos %}<option value="{{ p.id }}">{{ p.titulo }}{% if p.objeto and p.objeto.url %} (já tem 3D: troca){% endif %}</option>{% endfor %}
-              </select>
+              <span class="form-label" id="criarDestinoProjetoRotulo">Projeto <span class="text-muted fw-normal">(a ficha do projeto ganha "Ver em 3D")</span></span>
+              <div class="ls-ac-lista" data-escolha="criarDestinoProjeto" data-vazio="Nenhum projeto"><input type="hidden" id="criarDestinoProjeto" value="" data-rotulo="projeto">
+              <button class="ls-ac-lista-valor" type="button" aria-expanded="false" aria-labelledby="criarDestinoProjetoRotulo criarDestinoProjetoValor"><span id="criarDestinoProjetoValor">Nenhum projeto</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+              <div class="ls-ac-lista-corpo" hidden><input type="search" placeholder="Buscar o projeto" aria-label="Buscar o projeto" autocomplete="off"><div class="ls-ac-lista-itens"><button type="button" data-valor="" data-busca=""><span>Nenhum projeto</span></button>{% for p in projetos %}<button type="button" data-valor="{{ p.id }}" data-busca="{{ p.busca }}"><span>{{ p.titulo }}</span>{% if p.objeto and p.objeto.url %}<small>já tem 3D: troca</small>{% endif %}</button>{% endfor %}</div><p class="ls-ac-lista-nada" hidden>Nada com esse nome.</p></div>
+            </div>
               <label class="form-label" for="criarBuscaBrinquedo">Brinquedos da loja <span class="text-muted fw-normal">(um ou vários)</span></label>
               <input type="search" class="form-control form-control-sm" id="criarBuscaBrinquedo" placeholder="Buscar brinquedo…" autocomplete="off">
               <div class="ls-criar3d-brinquedos" id="criarBrinquedos">
@@ -513,15 +266,16 @@
   </div>
 </div>
 
-<div class="modal fade" id="modalLigarIa" tabindex="-1" aria-hidden="true" aria-labelledby="ligarIaTitulo">
+<div class="modal fade" id="modalLigar" tabindex="-1" aria-hidden="true" aria-labelledby="ligarTitulo">
   <div class="modal-dialog modal-dialog-scrollable">
     <div class="modal-content">
-      <div class="modal-header"><div><span class="ls-modal-kicker">Ligar a um produto</span><h5 class="modal-title" id="ligarIaTitulo">Objeto</h5></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+      <div class="modal-header"><div><span class="ls-modal-kicker">Ligar a um brinquedo</span><h5 class="modal-title" id="ligarTitulo">Objeto</h5></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
       <div class="modal-body">
-        <p class="text-muted small">Este desenho vira o Objeto 3D do produto que você tocar, guardado no painel até alguém mostrar no site. Os que têm o 3D de uma pessoa não aparecem.</p>
-        <label class="ls-3d-busca ls-ia-busca"><i class="bi bi-search" aria-hidden="true"></i><input type="search" id="ligarIaBusca" placeholder="Nome do produto" aria-label="Buscar o produto" autocomplete="off" enterkeyhint="search"></label>
-        <div class="ls-ia-produtos" id="ligarIaLista"></div>
-        <p class="text-muted small mb-0" id="ligarIaVazio" hidden>Nenhum produto com esse nome.</p>
+        <p class="text-muted small" id="ligarNota"></p>
+        <label class="ls-3d-busca ls-ia-busca"><i class="bi bi-search" aria-hidden="true"></i><input type="search" id="ligarBusca" placeholder="Nome do brinquedo" aria-label="Buscar o brinquedo" autocomplete="off" enterkeyhint="search"></label>
+        <div class="ls-ia-produtos" id="ligarLista"></div>
+        <p class="text-muted small mb-0" id="ligarVazio" hidden>Nenhum brinquedo com esse nome.</p>
+        <div class="ls-ac-certeza" id="ligarCerteza" role="alertdialog" aria-labelledby="ligarCertezaTexto" hidden><p id="ligarCertezaTexto"></p><div><button class="btn btn-outline-secondary" type="button" id="ligarNao">Escolher outro</button><button class="btn btn-warning" type="button" id="ligarSim">Trocar</button></div></div>
       </div>
     </div>
   </div>
@@ -529,7 +283,7 @@
 <div class="modal fade" id="modalNomeIa" tabindex="-1" aria-hidden="true" aria-labelledby="nomeIaTitulo">
   <div class="modal-dialog modal-sm">
     <form class="modal-content" id="formNomeIa" autocomplete="off">
-      <div class="modal-header"><div><span class="ls-modal-kicker">Objeto da IA</span><h5 class="modal-title" id="nomeIaTitulo">Trocar o nome</h5></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+      <div class="modal-header"><div><span class="ls-modal-kicker">Objeto de um projeto</span><h5 class="modal-title" id="nomeIaTitulo">Trocar o nome</h5></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
       <div class="modal-body"><label class="form-label" for="nomeIa">Nome</label><input class="form-control" id="nomeIa" maxlength="80" required></div>
       <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-success" type="submit">Trocar</button></div>
     </form>
@@ -544,13 +298,16 @@
         <div class="ls-visor3d" id="visor3d" data-three="{% static 'vendor/three/three.module.min.js' %}" data-gltf="{% static 'vendor/three/GLTFLoader.js' %}" data-cores3d="{% estatico 'site/arena/cores3d.js' %}">
           <canvas id="visor3dTela" tabindex="0" aria-label="Objeto 3D: arraste para girar, role ou pince para aproximar"></canvas>
           <span class="ls-visor3d-dica" aria-hidden="true"><i class="bi bi-hand-index"></i> Arraste para girar · role para aproximar · toque duplo volta</span>
+          <button class="ls-visor3d-medir" id="visorMedir" type="button" aria-pressed="true"><i class="bi bi-rulers" aria-hidden="true"></i> Medidas</button>
           <p class="ls-visor3d-aviso" id="visor3dAviso">Carregando o 3D…</p>
         </div>
         <div class="ls-visor3d-cores" id="visor3dCores" role="group" aria-label="Cores do objeto 3D"></div>
         <p class="text-muted small mt-2 mb-0" id="visorMedidas"></p>
         <div class="ls-visor3d-acoes">
+          <a class="btn btn-sm btn-primary d-none" id="visorEditar" href="#" data-no-soft-nav="true"><i class="bi bi-pencil"></i> Editar</a>
+          <a class="btn btn-sm btn-outline-secondary d-none" id="visorUsar" href="#" data-no-soft-nav="true"><i class="bi bi-building-add"></i> Usar num espaço</a>
           <a class="btn btn-sm btn-warning d-none" id="visorJogar" href="#" target="_blank" rel="noopener" data-no-soft-nav="true"><i class="bi bi-play-fill"></i> Jogar a prévia</a>
-          <a class="btn btn-sm btn-outline-light" id="visorSite" href="#" target="_blank" rel="noopener" data-no-soft-nav="true"><i class="bi bi-box-arrow-up-right"></i> Ver na página do brinquedo</a>
+          <a class="btn btn-sm btn-outline-secondary d-none" id="visorSite" href="#" target="_blank" rel="noopener" data-no-soft-nav="true"><i class="bi bi-box-arrow-up-right"></i> Ver na página do brinquedo</a>
         </div>
       </div>
     </div>
@@ -585,956 +342,17 @@
   </div>
 </div>
 {{ linhas_dados|json_script:"objetosDados" }}
-{{ modulos_dados|json_script:"modulosDados" }}
 {{ projetos_dados|json_script:"projetosDados" }}
+{{ ancoras|json_script:"ancorasDoAcervo" }}
 {% endif %}
 {% endblock %}
 
 {% block scripts %}
 {% if not tabela_ausente %}
 <script src="{% estatico 'interno/medidas-nas-fotos.js' %}"></script>
-<script>
-LSTela.pronto(function () {
-  "use strict";
-  var linhas = JSON.parse(document.getElementById("objetosDados").textContent || "[]");
-  var form = document.getElementById("formObjeto");
-  function achar(id) { return linhas.find(function (l) { return Number(l.id) === Number(id); }); }
-
-  /* ---- a janela de envio ---- */
-  function fonte(valor) {
-    document.getElementById("fonteArquivo").checked = valor === "arquivo";
-    document.getElementById("fonteSite").checked = valor === "site";
-    document.getElementById("caixaArquivo").classList.toggle("d-none", valor !== "arquivo");
-    document.getElementById("caixaSite").classList.toggle("d-none", valor !== "site");
-    document.getElementById("objetoArquivo").required = valor === "arquivo";
-    if (valor !== "site") { Painel.valor("objetoEstatico", ""); Painel.valor("objetoEstaticoValor", ""); }
-  }
-  function abrir(brinquedoId, arquivoDoSite) {
-    form.reset(); Painel.erro("objetoErro", "");
-    Painel.valor("objetoBrinquedo", brinquedoId || "");
-    fonte(arquivoDoSite ? "site" : "arquivo");
-    if (arquivoDoSite) { Painel.valor("objetoEstatico", arquivoDoSite); Painel.valor("objetoEstaticoValor", arquivoDoSite); }
-    var linha = brinquedoId ? achar(brinquedoId) : null;
-    Painel.valor("objetoCodigo", linha && linha.objeto ? linha.objeto.codigo : "");
-    document.getElementById("objetoArena").checked = linha && linha.objeto ? linha.objeto.exibir_na_arena : true;
-    document.getElementById("objetoTitulo").textContent = linha ? (linha.objeto ? "Trocar o objeto 3D de " : "Objeto 3D de ") + linha.nome : "Enviar objeto 3D";
-    Painel.abrir("modalObjeto");
-  }
-  document.querySelectorAll('[name="fonte"]').forEach(function (r) { r.addEventListener("change", function () { fonte(this.value); }); });
-  document.getElementById("objetoEstatico").addEventListener("change", function () { Painel.valor("objetoEstaticoValor", this.value); });
-  document.getElementById("novoObjeto").addEventListener("click", function () { abrir("", ""); });
-  document.querySelectorAll("[data-enviar]").forEach(function (b) { b.addEventListener("click", function () { abrir(b.dataset.enviar, ""); }); });
-  document.querySelectorAll("[data-ligar]").forEach(function (b) { b.addEventListener("click", function () { abrir(b.dataset.ligar, b.dataset.arquivo); }); });
-  document.querySelectorAll("[data-arena]").forEach(function (b) { b.addEventListener("click", function () { Painel.valor("arenaId", b.dataset.arena); document.getElementById("formArena").requestSubmit(); }); });
-  document.querySelectorAll("[data-religar]").forEach(function (b) { b.addEventListener("click", function () { Painel.valor("religarId", b.dataset.religar); document.getElementById("formReligar").requestSubmit(); }); });
-  Painel.ligar({
-    form: "formObjeto", erro: "objetoErro", rotuloCarregando: "Conferindo e gravando…",
-    antes: function (f) {
-      var usaArquivo = document.getElementById("fonteArquivo").checked;
-      if (usaArquivo && !f.querySelector("#objetoArquivo").files.length) return "Escolha o arquivo .glb.";
-      if (!usaArquivo && !document.getElementById("objetoEstaticoValor").value) return "Escolha o objeto do site.";
-      if (!usaArquivo) f.querySelector("#objetoArquivo").value = "";
-      return null;
-    }
-  });
-  /* ---------------- o que vem junto (core/composicao.py) ---------------- */
-  var conjunto = { linha: null, itens: [] };
-  var porNome = {};
-  linhas.forEach(function (l) { porNome[l.nome.toLowerCase()] = l; });
-  function linhaDe(id) { return linhas.find(function (l) { return Number(l.id) === Number(id); }); }
-  function pintarConjunto() {
-    var lista = document.getElementById("conjuntoLista"); lista.innerHTML = "";
-    conjunto.itens.forEach(function (item, i) {
-      var l = linhaDe(item.id) || {};
-      var li = document.createElement("li"); li.className = "ls-3d-componente";
-      var foto = document.createElement("span"); foto.className = "ls-3d-componente-foto";
-      if (l.capa) { var img = document.createElement("img"); img.src = l.capa; img.alt = ""; foto.appendChild(img); } else { foto.innerHTML = '<i class="bi bi-image"></i>'; }
-      var nome = document.createElement("span"); nome.className = "ls-3d-componente-nome"; nome.textContent = item.nome || l.nome || "";
-      var qtd = document.createElement("input"); qtd.type = "number"; qtd.min = "1"; qtd.max = "99"; qtd.value = item.quantidade; qtd.className = "form-control form-control-sm"; qtd.setAttribute("aria-label", "Quantidade de " + nome.textContent);
-      qtd.addEventListener("input", function () { item.quantidade = Math.max(1, Math.min(99, parseInt(qtd.value, 10) || 1)); });
-      var tirar = document.createElement("button"); tirar.type = "button"; tirar.className = "btn btn-sm btn-outline-danger"; tirar.innerHTML = '<i class="bi bi-x-lg"></i>'; tirar.setAttribute("aria-label", "Tirar " + nome.textContent);
-      tirar.addEventListener("click", function () { conjunto.itens.splice(i, 1); pintarConjunto(); });
-      li.appendChild(foto); li.appendChild(nome); li.appendChild(qtd); li.appendChild(tirar);
-      lista.appendChild(li);
-    });
-    if (!conjunto.itens.length) lista.innerHTML = '<li class="text-muted small">Nenhum brinquedo ligado ainda. Use as sugestões ou busque no catálogo.</li>';
-    document.getElementById("conjuntoContagem").textContent = conjunto.itens.length ? "(" + conjunto.itens.length + ")" : "";
-    var dentro = conjunto.itens.map(function (i) { return Number(i.id); });
-    var sugestoes = (conjunto.linha.sugestoes_conjunto || []).filter(function (s) { return dentro.indexOf(Number(s.id)) < 0; });
-    var caixa = document.getElementById("conjuntoSugestoes"); caixa.innerHTML = "";
-    sugestoes.forEach(function (s) {
-      var li = document.createElement("li"); li.className = "ls-3d-sugestao";
-      var texto = document.createElement("span"); texto.innerHTML = "<strong></strong> <small></small>";
-      texto.firstChild.textContent = (s.quantidade > 1 ? s.quantidade + "× " : "") + s.nome; texto.lastChild.textContent = "— " + s.motivo;
-      var ligar = document.createElement("button"); ligar.type = "button"; ligar.className = "btn btn-sm btn-outline-success"; ligar.textContent = "Ligar";
-      ligar.addEventListener("click", function () { conjunto.itens.push({ id: s.id, nome: s.nome, quantidade: s.quantidade }); pintarConjunto(); });
-      li.appendChild(texto); li.appendChild(ligar); caixa.appendChild(li);
-    });
-    document.getElementById("conjuntoSugestoesCaixa").classList.toggle("d-none", !sugestoes.length);
-    document.getElementById("conjuntoLigarTodas").onclick = function () {
-      sugestoes.forEach(function (s) { conjunto.itens.push({ id: s.id, nome: s.nome, quantidade: s.quantidade }); }); pintarConjunto();
-    };
-  }
-  function abrirConjunto(linha) {
-    Painel.erro("conjuntoErro", "");
-    conjunto.linha = linha;
-    conjunto.itens = (linha.componentes || []).map(function (c) { return { id: c.id, nome: c.nome, quantidade: c.quantidade }; });
-    Painel.valor("conjuntoId", linha.id);
-    document.getElementById("conjuntoTitulo").textContent = "O que vem junto · " + linha.nome;
-    document.getElementById("conjuntoBusca").value = "";
-    pintarConjunto();
-    Painel.abrir("modalConjunto");
-  }
-  function adicionarDaBusca() {
-    var texto = document.getElementById("conjuntoBusca").value.trim().toLowerCase();
-    var achado = porNome[texto] || linhas.find(function (l) { return l.nome.toLowerCase().indexOf(texto) >= 0; });
-    if (!texto || !achado) { Painel.erro("conjuntoErro", "Não achei esse brinquedo no catálogo."); return; }
-    if (Number(achado.id) === Number(conjunto.linha.id)) { Painel.erro("conjuntoErro", "Um conjunto não vem dentro dele mesmo."); return; }
-    if (conjunto.itens.some(function (i) { return Number(i.id) === Number(achado.id); })) { Painel.erro("conjuntoErro", "“" + achado.nome + "” já está na lista."); return; }
-    Painel.erro("conjuntoErro", "");
-    conjunto.itens.push({ id: achado.id, nome: achado.nome, quantidade: 1 });
-    document.getElementById("conjuntoBusca").value = "";
-    pintarConjunto();
-  }
-  document.getElementById("conjuntoAdicionar").addEventListener("click", adicionarDaBusca);
-  document.getElementById("conjuntoBusca").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); adicionarDaBusca(); } });
-  document.querySelectorAll("[data-conjunto]").forEach(function (botao) {
-    botao.addEventListener("click", function () { var l = linhaDe(botao.dataset.conjunto); if (l) abrirConjunto(l); });
-  });
-  Painel.ligar({
-    form: "formConjunto", erro: "conjuntoErro", rotuloCarregando: "Salvando o conjunto…",
-    antes: function () {
-      Painel.valor("conjuntoItens", JSON.stringify(conjunto.itens.map(function (i) { return { id: i.id, quantidade: i.quantidade }; })));
-      return null;
-    }
-  });
-
-  Painel.ligar({ form: "formArena" });
-  Painel.ligar({ form: "formReligar" });
-  Painel.ligarExclusao();
-
-  /* ---- o laboratório: guardar peças ---- */
-  var botaoModulo = document.getElementById("novoModulo");
-  if (botaoModulo) {
-    botaoModulo.addEventListener("click", function () {
-      document.getElementById("formModulo").reset(); Painel.erro("moduloErro", "");
-      Painel.abrir("modalModulo");
-    });
-    Painel.ligar({ form: "formModulo", erro: "moduloErro", rotuloCarregando: "Conferindo e guardando…" });
-  }
-
-  /* ---- o que mostrar e a busca: no navegador, sem recarregar ----
-     As abas escolhem os grupos; a busca compara com o `data-busca3d` de cada
-     cartão (minúsculo e sem acento, feito no servidor). A escolha fica na aba
-     do navegador por meia hora: depois de gravar, a lista volta do servidor
-     e a tela continua mostrando o que se estava vendo. */
-  var barra = document.getElementById("barra3d");
-  if (barra) {
-    var CHAVE_FILTRO = "ls-objetos3d-filtro";
-    var GRUPOS = { todos: null, ia: ["ia"], dosprojetos: ["dosprojetos"], com: ["com", "desligados"], sem: ["sem"], site: ["site"], projetos: ["projetos"], lab: ["lab"] };
-    var campoBusca = document.getElementById("busca3d");
-    var abas = barra.querySelectorAll("[data-filtro3d]");
-    var secoes = document.querySelectorAll("[data-grupo3d]");
-    var semResultado = document.getElementById("buscaVazia3d");
-    var estado = { filtro: "todos", termo: "" };
-    try {
-      var salvo = JSON.parse(sessionStorage.getItem(CHAVE_FILTRO) || "null");
-      if (salvo && Object.prototype.hasOwnProperty.call(GRUPOS, salvo.filtro) && Date.now() - (salvo.quando || 0) < 30 * 60 * 1000) {
-        estado = { filtro: salvo.filtro, termo: String(salvo.termo || "") };
-      }
-    } catch (erro) { /* armazenamento bloqueado: começa do "Todos" */ }
-    campoBusca.value = estado.termo;
-
-    var semAcento = function (texto) {
-      return String(texto || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-    };
-    var filtrar = function () {
-      var termo = semAcento(estado.termo), grupos = GRUPOS[estado.filtro], achados = 0;
-      abas.forEach(function (aba) { aba.setAttribute("aria-pressed", aba.dataset.filtro3d === estado.filtro ? "true" : "false"); });
-      secoes.forEach(function (secao) {
-        var noFiltro = !grupos || grupos.indexOf(secao.dataset.grupo3d) !== -1, visiveis = 0;
-        secao.querySelectorAll("[data-busca3d]").forEach(function (item) {
-          var cabe = !termo || (item.dataset.busca3d || "").indexOf(termo) !== -1;
-          item.hidden = !cabe;
-          if (cabe) visiveis += 1;
-        });
-        // as sublistas (os sugeridos, o resto) somem quando a busca as esvazia
-        secao.querySelectorAll(".ls-3d-lista").forEach(function (lista) {
-          lista.hidden = !!termo && !lista.querySelector("[data-busca3d]:not([hidden])");
-        });
-        secao.hidden = !noFiltro || (!!termo && visiveis === 0);
-        if (noFiltro) achados += visiveis;
-      });
-      semResultado.hidden = !(termo && achados === 0);
-      if (!semResultado.hidden) document.getElementById("buscaVaziaTexto").textContent = "Nada com “" + estado.termo.trim() + "”" + (grupos ? " nesta aba." : " nos objetos 3D.");
-      try { sessionStorage.setItem(CHAVE_FILTRO, JSON.stringify({ filtro: estado.filtro, termo: estado.termo, quando: Date.now() })); } catch (erro) { /* só não lembra */ }
-    };
-    abas.forEach(function (aba) { aba.addEventListener("click", function () { estado.filtro = aba.dataset.filtro3d; filtrar(); }); });
-    campoBusca.addEventListener("input", function () { estado.termo = campoBusca.value; filtrar(); });
-    campoBusca.addEventListener("search", function () { estado.termo = campoBusca.value; filtrar(); });
-    filtrar();
-  }
-
-  /* ---- o visor: o mesmo desenho da página do brinquedo, dentro da janela ---- */
-  var visor = document.getElementById("visor3d");
-  var tela = document.getElementById("visor3dTela");
-  var aviso = document.getElementById("visor3dAviso");
-  var coresCaixa = document.getElementById("visor3dCores");
-  var motor = null;   // { parar() } do objeto aberto agora
-  var modulos = null; // three, leitor e cores, baixados uma vez
-  var VISTA_INICIAL = { giro: 0.55, inclinacao: 0.22, perto: 1 };
-
-  function limitar(v, a, b) { return Math.min(b, Math.max(a, v)); }
-
-  /* O que o visor e as prévias dos cartões têm em comum: os módulos, a luz
-     da cena, o objeto de pé no centro e a câmera olhando para ele. */
-  async function carregarModulos() {
-    if (!modulos) {
-      var m = await Promise.all([import(visor.dataset.three), import(visor.dataset.gltf), import(visor.dataset.cores3d)]);
-      modulos = { T: m[0], leitor: m[1], cores3d: m[2] };
-    }
-    return modulos;
-  }
-  function montarCena(T) {
-    var cena = new T.Scene();
-    cena.add(new T.HemisphereLight("#ffffff", "#9aa8bd", 1.6));
-    var sol = new T.DirectionalLight("#ffffff", 2.2); sol.position.set(4, 9, 7); cena.add(sol);
-    var contra = new T.DirectionalLight("#cfe0ff", 0.9); contra.position.set(-6, 4, -8); cena.add(contra);
-    return cena;
-  }
-  function centrar(T, objeto) {
-    var caixa = new T.Box3().setFromObject(objeto);
-    var tamanho = caixa.getSize(new T.Vector3());
-    objeto.position.x -= (caixa.min.x + caixa.max.x) / 2;
-    objeto.position.z -= (caixa.min.z + caixa.max.z) / 2;
-    objeto.position.y -= caixa.min.y;
-    return { raio: Math.max(tamanho.length() / 2, 0.01), alvo: new T.Vector3(0, tamanho.y / 2, 0) };
-  }
-  function distanciaDaCamera(camera, raio) { return raio / Math.sin(((camera.fov / 2) * Math.PI) / 180); } // a esfera inteira no quadro: a máquina alta não perde o letreiro nem o pé
-  function apontarCamera(camera, alvo, vista, d) {
-    camera.position.set(alvo.x + Math.sin(vista.giro) * Math.cos(vista.inclinacao) * d, alvo.y + Math.sin(vista.inclinacao) * d, alvo.z + Math.cos(vista.giro) * Math.cos(vista.inclinacao) * d);
-    camera.lookAt(alvo);
-  }
-
-  /* `onde`: outra tela para o mesmo desenho (a prévia da janela "Criar
-     objeto 3D"): { tela, aviso, cores }. Sem ele, é o visor. */
-  async function carregar(url, onde) {
-    var tela = (onde && onde.tela) || document.getElementById("visor3dTela");
-    var aviso = (onde && onde.aviso) || document.getElementById("visor3dAviso");
-    var coresCaixa = (onde && onde.cores) || document.getElementById("visor3dCores");
-    if (!onde && motor) { motor.parar(); motor = null; }
-    coresCaixa.replaceChildren();
-    aviso.hidden = false; aviso.textContent = "Carregando o 3D…";
-    await carregarModulos();
-    var T = modulos.T;
-    var renderer = new T.WebGLRenderer({ canvas: tela, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.toneMapping = T.ACESFilmicToneMapping;
-    renderer.outputColorSpace = T.SRGBColorSpace;
-    renderer.setClearColor(0x000000, 0);
-    var cena = montarCena(T);
-    var camera = new T.PerspectiveCamera(32, 1, 0.01, 100);
-    var gltf = await new modulos.leitor.GLTFLoader().loadAsync(url);
-    var objeto = gltf.scene;
-    var quadro = centrar(T, objeto);
-    cena.add(objeto);
-    var raio = quadro.raio;
-    var alvo = quadro.alvo;
-    camera.near = raio / 100; camera.far = raio * 30;
-    var vista = Object.assign({}, VISTA_INICIAL), meta = Object.assign({}, VISTA_INICIAL);
-    var distanciaBase = distanciaDaCamera(camera, raio);
-    var vivo = true, sozinho = true, parado = 0, sujo = true, anterior = 0, fotografado = false;
-    function posicionar() {
-      apontarCamera(camera, alvo, vista, distanciaBase * vista.perto * (camera.aspect < 1 ? 1.25 : 1));
-    }
-    function medir() {
-      var r = tela.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      renderer.setSize(r.width, r.height, false);
-      camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); sujo = true;
-    }
-    function passo(agora) {
-      if (!vivo) return;
-      requestAnimationFrame(passo);
-      var dt = Math.min(0.05, (agora - (anterior || agora)) / 1000); anterior = agora;
-      if (!sozinho && (parado += dt) > 5) sozinho = true;
-      if (sozinho) meta.giro += dt * 0.25;
-      var k = 1 - Math.exp(-dt * 12);
-      var antes = vista.giro + vista.inclinacao + vista.perto;
-      vista.giro += (meta.giro - vista.giro) * k; vista.inclinacao += (meta.inclinacao - vista.inclinacao) * k; vista.perto += (meta.perto - vista.perto) * k;
-      if (Math.abs(vista.giro + vista.inclinacao + vista.perto - antes) > 1e-5) sujo = true;
-      if (!sujo) return;
-      sujo = false; posicionar(); renderer.render(cena, camera);
-      if (!fotografado && !onde) { fotografado = true; fotoDoVisor(url, tela); }
-    }
-    var dedos = new Map(), pinca = 0;
-    function mexeu() { sozinho = false; parado = 0; }
-    var ouvintes = {
-      pointerdown: function (e) { tela.setPointerCapture(e.pointerId); dedos.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (dedos.size === 2) { var p = Array.from(dedos.values()); pinca = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); } mexeu(); },
-      pointermove: function (e) {
-        var a = dedos.get(e.pointerId); if (!a) return;
-        var b = { x: e.clientX, y: e.clientY }; dedos.set(e.pointerId, b);
-        if (dedos.size === 1) { var largura = tela.clientWidth || 1; meta.giro -= ((b.x - a.x) / largura) * Math.PI * 1.6; meta.inclinacao = limitar(meta.inclinacao + ((b.y - a.y) / largura) * Math.PI, -0.05, 1.25); }
-        else if (dedos.size === 2) { var p = Array.from(dedos.values()); var d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); if (pinca) meta.perto = limitar(meta.perto * (pinca / d), 0.45, 2.2); pinca = d; }
-        mexeu();
-      },
-      pointerup: function (e) { dedos.delete(e.pointerId); pinca = 0; },
-      pointercancel: function (e) { dedos.delete(e.pointerId); pinca = 0; },
-      wheel: function (e) { e.preventDefault(); meta.perto = limitar(meta.perto * Math.exp(e.deltaY * 0.0012), 0.45, 2.2); mexeu(); },
-      dblclick: function () { meta.giro = Math.round(meta.giro / (Math.PI * 2)) * Math.PI * 2 + 0.55; meta.inclinacao = 0.22; meta.perto = 1; mexeu(); }
-    };
-    Object.keys(ouvintes).forEach(function (n) { tela.addEventListener(n, ouvintes[n], n === "wheel" ? { passive: false } : undefined); });
-    var observador = new ResizeObserver(medir); observador.observe(tela);
-    var cores = modulos.cores3d.coresDoObjeto(gltf);
-    if (cores.length > 1) {
-      var rotulo = document.createElement("span"); rotulo.textContent = "Cores:";
-      var corAtual = 0, corAnterior = 0;
-      var botoes = cores.map(function (cor, i) {
-        var botao = document.createElement("button"); botao.type = "button"; botao.setAttribute("aria-pressed", i === 0 ? "true" : "false");
-        var amostra = modulos.cores3d.amostraDaCor(gltf, cor); if (amostra) botao.style.setProperty("--amostra", amostra);
-        var bolinha = document.createElement("i"); bolinha.setAttribute("aria-hidden", "true");
-        botao.append(bolinha, document.createTextNode(cor.nome));
-        botao.addEventListener("click", async function () {
-          // tocar de novo na cor escolhida volta para a anterior (ou para a original)
-          var k = i;
-          if (k === corAtual) { if (k === 0) return; k = corAnterior === k ? 0 : corAnterior; }
-          corAnterior = corAtual; corAtual = k;
-          botoes.forEach(function (x, j) { x.setAttribute("aria-pressed", j === k ? "true" : "false"); });
-          await modulos.cores3d.aplicarCor(gltf, cores[k]); sujo = true;
-        });
-        return botao;
-      });
-      coresCaixa.replaceChildren.apply(coresCaixa, [rotulo].concat(botoes));
-    }
-    aviso.hidden = true;
-    medir(); requestAnimationFrame(passo);
-    var este = { parar: function () {
-      vivo = false; observador.disconnect();
-      Object.keys(ouvintes).forEach(function (n) { tela.removeEventListener(n, ouvintes[n]); });
-      renderer.dispose();
-    } };
-    if (!onde) motor = este;
-    return este;
-  }
-
-  document.querySelectorAll("[data-ver3d]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var linha = achar(b.dataset.ver3d);
-      if (!linha || !linha.objeto) return;
-      document.getElementById("visorTitulo").textContent = linha.nome;
-      document.getElementById("visorMedidas").textContent = (linha.objeto.medidas ? "Medidas lidas do arquivo: " + linha.objeto.medidas + ". " : "") + "Arquivo: " + linha.objeto.arquivo;
-      var jogar = document.getElementById("visorJogar");
-      jogar.classList.toggle("d-none", !linha.jogo);
-      if (linha.jogo) { jogar.href = linha.jogo.url; jogar.lastChild.textContent = " Jogar a prévia do " + linha.jogo.titulo; }
-      document.getElementById("visorSite").href = linha.url_site;
-      Painel.abrir("modalVisor3d");
-      carregar(linha.objeto.url).catch(function (erro) {
-        console.error("Visor 3D:", erro);
-        aviso.hidden = false; aviso.textContent = "Não deu para abrir o 3D aqui: " + (erro && erro.message ? erro.message : erro);
-      });
-    });
-  });
-  // `modulos` já é o nome dos módulos do three.js aqui dentro: as peças são `pecas`
-  var pecas = JSON.parse((document.getElementById("modulosDados") || { textContent: "[]" }).textContent || "[]");
-  document.querySelectorAll("[data-ver3d-modulo]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var peca = pecas.find(function (m) { return Number(m.id) === Number(b.dataset.ver3dModulo); });
-      if (!peca) return;
-      document.getElementById("visorTitulo").textContent = peca.nome + " · " + peca.categoria_nome;
-      document.getElementById("visorMedidas").textContent = (peca.medidas ? "Medidas lidas do arquivo: " + peca.medidas + ". " : "") + "Arquivo: " + peca.arquivo;
-      document.getElementById("visorJogar").classList.add("d-none");
-      document.getElementById("visorSite").classList.add("d-none");
-      Painel.abrir("modalVisor3d");
-      carregar(peca.url).catch(function (erro) {
-        console.error("Visor 3D:", erro);
-        aviso.hidden = false; aviso.textContent = "Não deu para abrir a peça aqui: " + (erro && erro.message ? erro.message : erro);
-      });
-    });
-  });
-  // os objetos que vêm com o site: abrem no mesmo visor (não têm página de brinquedo)
-  document.querySelectorAll("[data-ver3d-site]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      document.getElementById("visorTitulo").textContent = b.dataset.titulo + " · objeto do site";
-      document.getElementById("visorMedidas").textContent = (b.dataset.medidas ? "Medidas: " + b.dataset.medidas + ". " : "") + "Arquivo: " + b.dataset.arquivoNome;
-      var jogar = document.getElementById("visorJogar");
-      jogar.classList.toggle("d-none", !b.dataset.jogoUrl);
-      if (b.dataset.jogoUrl) { jogar.href = b.dataset.jogoUrl; jogar.lastChild.textContent = " Jogar a prévia do " + b.dataset.jogoTitulo; }
-      document.getElementById("visorSite").classList.add("d-none");
-      Painel.abrir("modalVisor3d");
-      carregar(b.dataset.url).catch(function (erro) {
-        console.error("Visor 3D:", erro);
-        aviso.hidden = false; aviso.textContent = "Não deu para abrir o 3D aqui: " + (erro && erro.message ? erro.message : erro);
-      });
-    });
-  });
-  document.querySelectorAll("[data-ver3d]").forEach(function (b) { b.addEventListener("click", function () { document.getElementById("visorSite").classList.remove("d-none"); }); });
-  document.getElementById("modalVisor3d").addEventListener("hidden.bs.modal", function () { if (motor) { motor.parar(); motor = null; } });
-  // foto do brinquedo que não carregou (arquivo sumido): sai, e a prévia 3D ocupa a arte toda
-  function semFoto(img) {
-    var arte = img.closest(".ls-3d-arte"), miniatura = img.closest(".ls-3d-mini-foto");
-    img.remove();
-    var caixa = arte && arte.querySelector(".ls-3d-previa");
-    if (caixa) caixa.classList.add("cheia");
-    if (miniatura && !miniatura.querySelector("i")) { var icone = document.createElement("i"); icone.className = "bi bi-image"; miniatura.appendChild(icone); }
-  }
-  document.querySelectorAll(".ls-3d-foto, .ls-3d-mini-foto img").forEach(function (img) {
-    if (img.complete && !img.naturalWidth) semFoto(img);
-    else img.addEventListener("error", function () { semFoto(img); });
-  });
-  // tocar na arte do cartão é o mesmo que "Ver em 3D"
-  document.querySelectorAll("[data-abrir3d], [data-abrir3d-site]").forEach(function (arte) {
-    arte.addEventListener("click", function () {
-      var botao = arte.closest(".ls-3d-card").querySelector("[data-ver3d], [data-ver3d-site]");
-      if (botao) botao.click();
-    });
-  });
-
-  /* ---- a prévia 3D dos cartões ----
-     Uma foto do objeto, tirada UMA vez por aparelho e guardada no navegador
-     (localStorage, pelo endereço do arquivo -- trocou o .glb, o endereço muda).
-     Sai de dois jeitos, e nenhum deles baixa nada duas vezes:
-       * ao abrir "Ver em 3D": o primeiro quadro do visor vira a foto, sem
-         baixar mais nada (o objeto já está carregado);
-       * sozinha, quando o cartão chega perto da tela: um desenhista só (um
-         WebGLRenderer fora da página), um objeto por vez, e o .glb baixado
-         com limite -- 4 MB, ou 1 MB com a economia de dados da hospedagem
-         ligada (`data-ls-economia`). Passou do limite, o download para no
-         meio e o cartão fica com o cubo. Com "economizar dados" no aparelho,
-         nada é baixado sozinho.
-     Tudo o que falha aqui só deixa o cubo no lugar: a tela não depende disso. */
-  var PREFIXO_DA_PREVIA = "ls-previa3d:";
-  var LARGURA_DA_PREVIA = 480, ALTURA_DA_PREVIA = 300;
-  var economiaDaHospedagem = !!document.body && document.body.getAttribute("data-ls-economia") === "1";
-  var LIMITE_DA_PREVIA = (economiaDaHospedagem ? 1 : 4) * 1024 * 1024;
-  var conexao = navigator.connection || {};
-  var pouparDados = !!conexao.saveData || /2g/.test(conexao.effectiveType || "");
-  var previas = window.LSPrevias3D || (window.LSPrevias3D = { fotos: {}, pedidos: {}, fila: Promise.resolve(), pendentes: 0, desenhista: null });
-
-  function caixasDoArquivo(url) {
-    return Array.prototype.filter.call(document.querySelectorAll("[data-previa3d]"), function (caixa) { return caixa.dataset.previa3d === url; });
-  }
-  function fotoGuardada(url) {
-    if (previas.fotos[url]) return previas.fotos[url];
-    try { return localStorage.getItem(PREFIXO_DA_PREVIA + url) || ""; } catch (erro) { return ""; }
-  }
-  function mostrarPrevia(caixa, foto) {
-    if (caixa.querySelector("img")) return;
-    var img = new Image();
-    img.alt = ""; img.decoding = "async";
-    img.onload = function () { caixa.classList.remove("carregando", "sem-previa"); caixa.classList.add("pronta"); caixa.removeAttribute("title"); };
-    img.onerror = function () { caixa.classList.remove("carregando"); img.remove(); };
-    img.src = foto;
-    caixa.appendChild(img);
-  }
-  function guardarFoto(url, foto) {
-    if (!foto) return;
-    previas.fotos[url] = foto;
-    try { localStorage.setItem(PREFIXO_DA_PREVIA + url, foto); } catch (erro) {
-      // cheio: as prévias antigas saem (as de arquivos trocados ficariam para sempre)
-      try {
-        Object.keys(localStorage).forEach(function (chave) { if (chave.indexOf(PREFIXO_DA_PREVIA) === 0) localStorage.removeItem(chave); });
-        localStorage.setItem(PREFIXO_DA_PREVIA + url, foto);
-      } catch (erro2) { /* bloqueado: fica só na memória desta aba */ }
-    }
-    caixasDoArquivo(url).forEach(function (caixa) { mostrarPrevia(caixa, foto); });
-  }
-  // o primeiro quadro do visor, reduzido para o cartão (chamado logo depois de desenhar)
-  function fotoDoVisor(url, origem) {
-    if (fotoGuardada(url) || !caixasDoArquivo(url).length || !origem.width || !origem.height) return;
-    try {
-      var quadro = document.createElement("canvas");
-      quadro.width = LARGURA_DA_PREVIA; quadro.height = ALTURA_DA_PREVIA;
-      var escala = Math.min(LARGURA_DA_PREVIA / origem.width, ALTURA_DA_PREVIA / origem.height);
-      var w = origem.width * escala, h = origem.height * escala;
-      quadro.getContext("2d").drawImage(origem, (LARGURA_DA_PREVIA - w) / 2, (ALTURA_DA_PREVIA - h) / 2, w, h);
-      guardarFoto(url, quadro.toDataURL("image/webp", 0.82));
-    } catch (erro) { /* sem foto: o cartão fica com o cubo */ }
-  }
-  function grande() { var erro = new Error("arquivo grande para a prévia"); erro.grande = true; return erro; }
-  async function baixarComLimite(url, limite) {
-    var controle = new AbortController();
-    var resposta = await fetch(url, { signal: controle.signal });
-    if (!resposta.ok) throw new Error("HTTP " + resposta.status);
-    if (Number(resposta.headers.get("content-length") || 0) > limite) { controle.abort(); throw grande(); }
-    if (!resposta.body || !resposta.body.getReader) {
-      var inteiro = await resposta.arrayBuffer();
-      if (inteiro.byteLength > limite) throw grande();
-      return inteiro;
-    }
-    var leitor = resposta.body.getReader(), partes = [], lidos = 0;
-    for (;;) {
-      var pedaco = await leitor.read();
-      if (pedaco.done) break;
-      lidos += pedaco.value.byteLength;
-      if (lidos > limite) { controle.abort(); throw grande(); }
-      partes.push(pedaco.value);
-    }
-    var junto = new Uint8Array(lidos), posicao = 0;
-    partes.forEach(function (parte) { junto.set(parte, posicao); posicao += parte.byteLength; });
-    return junto.buffer;
-  }
-  function descartar(raiz) {
-    raiz.traverse(function (no) {
-      if (no.geometry) no.geometry.dispose();
-      (Array.isArray(no.material) ? no.material : (no.material ? [no.material] : [])).forEach(function (material) {
-        Object.keys(material).forEach(function (chave) { if (material[chave] && material[chave].isTexture) material[chave].dispose(); });
-        material.dispose();
-      });
-    });
-  }
-  async function fotografar(url) {
-    if (fotoGuardada(url)) return fotoGuardada(url); // o visor pode ter chegado antes
-    await carregarModulos();
-    var T = modulos.T;
-    var dados = await baixarComLimite(url, LIMITE_DA_PREVIA);
-    var base = url.split(/[?#]/)[0].replace(/[^/]*$/, "");
-    var gltf = await new Promise(function (ok, falha) { new modulos.leitor.GLTFLoader().parse(dados, base, ok, falha); });
-    if (!previas.desenhista) {
-      var desenhista = new T.WebGLRenderer({ canvas: document.createElement("canvas"), antialias: true, alpha: true, preserveDrawingBuffer: true });
-      desenhista.setPixelRatio(1);
-      desenhista.setSize(LARGURA_DA_PREVIA, ALTURA_DA_PREVIA, false);
-      desenhista.toneMapping = T.ACESFilmicToneMapping;
-      desenhista.outputColorSpace = T.SRGBColorSpace;
-      desenhista.setClearColor(0x000000, 0);
-      previas.desenhista = desenhista;
-    }
-    var objeto = gltf.scene;
-    try {
-      var cena = montarCena(T);
-      var quadro = centrar(T, objeto);
-      cena.add(objeto);
-      var camera = new T.PerspectiveCamera(32, LARGURA_DA_PREVIA / ALTURA_DA_PREVIA, quadro.raio / 100, quadro.raio * 30);
-      // um pouco mais perto que o visor: na janelinha o objeto precisa encher o quadro (no cartão da IA a prévia é a arte toda: cabe inteiro)
-      var inteira = caixasDoArquivo(url).some(function (caixa) { return caixa.closest(".ls-ia-card"); });
-      apontarCamera(camera, quadro.alvo, VISTA_INICIAL, distanciaDaCamera(camera, quadro.raio) * (inteira ? 1 : 0.7));
-      previas.desenhista.render(cena, camera);
-      return previas.desenhista.domElement.toDataURL("image/webp", 0.82);
-    } finally {
-      descartar(objeto);
-    }
-  }
-  function soltarDesenhista() {
-    // a fila esvaziou: devolve o contexto WebGL (o visor tem o dele)
-    setTimeout(function () {
-      if (previas.pendentes || !previas.desenhista) return;
-      previas.desenhista.dispose(); previas.desenhista.forceContextLoss(); previas.desenhista = null;
-    }, 1500);
-  }
-  function pedirFoto(url) {
-    if (!previas.pedidos[url]) {
-      previas.pendentes += 1;
-      var pedido = previas.fila.then(function () { return fotografar(url); });
-      previas.pedidos[url] = pedido.then(function (foto) { guardarFoto(url, foto); return foto; }, function (erro) {
-        if (!erro || !erro.grande) delete previas.pedidos[url]; // falha de rede: tenta de novo na próxima vez
-        throw erro;
-      });
-      previas.fila = pedido.catch(function () {}).then(function () { previas.pendentes -= 1; if (!previas.pendentes) soltarDesenhista(); });
-    }
-    return previas.pedidos[url];
-  }
-  function tirarPrevia(caixa) {
-    if (caixa.querySelector("img")) return; // outro cartão do mesmo arquivo já trouxe a foto
-    caixa.classList.add("carregando");
-    pedirFoto(caixa.dataset.previa3d).then(function () { caixa.classList.remove("carregando"); }, function (erro) {
-      caixa.classList.remove("carregando");
-      if (caixa.querySelector("img")) return;
-      caixa.classList.add("sem-previa");
-      caixa.title = erro && erro.grande ? "Arquivo grande para a prévia: abra em Ver em 3D e ela fica pronta" : "Sem prévia aqui: abra em Ver em 3D";
-      if (!(erro && erro.grande)) console.warn("Prévia 3D:", caixa.dataset.previa3d, erro);
-    });
-  }
-  if (window.LSPrevias3DObservador) { window.LSPrevias3DObservador.disconnect(); window.LSPrevias3DObservador = null; }
-  function ligarPrevias(raiz) {
-    raiz.querySelectorAll("[data-previa3d]").forEach(function (caixa) {
-      if (!caixa.dataset.previa3d) return;
-      var guardada = fotoGuardada(caixa.dataset.previa3d);
-      if (guardada) { mostrarPrevia(caixa, guardada); return; }
-      if (pouparDados) { caixa.title = "Economia de dados no aparelho: abra em Ver em 3D e a prévia fica pronta"; return; }
-      if (!("IntersectionObserver" in window)) return;
-      if (!window.LSPrevias3DObservador) {
-        window.LSPrevias3DObservador = new IntersectionObserver(function (entradas, observador) {
-          entradas.forEach(function (entrada) {
-            if (!entrada.isIntersecting) return;
-            observador.unobserve(entrada.target);
-            tirarPrevia(entrada.target);
-          });
-        }, { rootMargin: "240px 0px" });
-      }
-      window.LSPrevias3DObservador.observe(caixa);
-    });
-  }
-  ligarPrevias(document);
-
-  /* O que a seção dos objetos da IA (interno/objetos3d-ia.js) usa desta tela. */
-  window.LSObjetos3D = {
-    linhas: linhas, previas: ligarPrevias, enviar: function (id) { abrir(id, ""); },
-    filtrar: function () { if (barra) filtrar(); },
-    ver: function (o) {
-      document.getElementById("visorTitulo").textContent = o.nome;
-      document.getElementById("visorMedidas").textContent = "Desenhado pela IA, ilustrativo. Medidas: " + o.medidas + ".";
-      document.getElementById("visorJogar").classList.add("d-none");
-      document.getElementById("visorSite").classList.toggle("d-none", !o.urlSite);
-      if (o.urlSite) document.getElementById("visorSite").href = o.urlSite;
-      Painel.abrir("modalVisor3d");
-      carregar(o.url).catch(function (erro) {
-        console.error("Visor 3D:", erro);
-        aviso.hidden = false; aviso.textContent = "Não deu para abrir o 3D aqui: " + (erro && erro.message ? erro.message : erro);
-      });
-    }
-  };
-
-  /* ================= CRIAR OBJETO 3D (fotos, projeto ou arquivo) =================
-     A prévia vem do servidor como .glb (acao "gerar": nada é gravado) e abre no
-     mesmo desenho do visor, na tela da janela. "Gravar" manda ESSE .glb, com os
-     destinos: um ou vários brinquedos e/ou o projeto (core/modelo_fotos.py,
-     core/conversor_3d.py, core/produtos_parecidos.py). */
-  (function () {
-    var formCriar = document.getElementById("formCriar3d");
-    if (!formCriar) return;
-    var projetos = JSON.parse((document.getElementById("projetosDados") || { textContent: "[]" }).textContent || "[]");
-    var el = function (id) { return document.getElementById(id); };
-    var estado = { origem: "fotos", glb: null, url: "", info: null, motor: null, projeto: null, paralelo: "" };
-    var PRECISAO = {
-      paineis: '<i class="bi bi-bullseye"></i> <strong>Precisão dos Painéis:</strong> de frente e de cada lado é a própria foto, na medida informada. Nas diagonais aparecem os painéis em quina e o meio fica vazio. Ótimo para mostrar e para a Arena; não serve para medir peça por peça.',
-      volume: '<i class="bi bi-bullseye"></i> <strong>Precisão do Volume:</strong> o contorno de cada vista fica certo, na medida, com erro de uma fatia (1/128 do lado maior: 3 cm num brinquedo de 4 m). Entre as vistas é sólido: vãos, redes e o miolo ficam cheios, e não se anda por dentro. Foto em perspectiva deforma o contorno: quanto mais de frente, melhor.',
-      arquivo: '<i class="bi bi-bullseye"></i> <strong>Precisão do Arquivo 3D:</strong> exata. É a forma do arquivo ponto por ponto, só posta de pé no chão e no centro; tubos, redes e vãos ficam como no projeto. O tamanho vem da unidade (a do arquivo, a escolhida ou a altura informada).'
-    };
-    function modo() { var m = formCriar.querySelector('[name="modo"]:checked'); return m ? m.value : "paineis"; }
-    function pintarPrecisao() {
-      el("criarPrecisao").innerHTML = PRECISAO[estado.origem === "arquivo" ? "arquivo" : modo()];
-      el("criarMedidasDica").textContent = estado.origem === "arquivo"
-        ? "opcional: a altura informada ajusta a escala (o objeto não deforma)"
-        : "o que faltar sai da proporção das fotos";
-    }
-    function escolherOrigem(origem) {
-      estado.origem = origem;
-      el("criarOrigem").value = origem;
-      formCriar.querySelectorAll("[data-origem]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.origem === origem ? "true" : "false"); });
-      formCriar.querySelectorAll("[data-painel-origem]").forEach(function (p) { p.hidden = p.dataset.painelOrigem !== origem; });
-      el("criarModos").hidden = origem === "arquivo";
-      pintarPrecisao();
-      pintarOcr();
-    }
-    formCriar.querySelectorAll("[data-origem]").forEach(function (b) { b.addEventListener("click", function () { escolherOrigem(b.dataset.origem); }); });
-    formCriar.querySelectorAll('[name="modo"]').forEach(function (r) { r.addEventListener("change", pintarPrecisao); });
-
-    // as fotos de cada vista: a miniatura aparece no quadrinho
-    formCriar.querySelectorAll(".ls-criar3d-vista input[type=file]").forEach(function (campo) {
-      campo.addEventListener("change", function () {
-        var caixa = campo.closest(".ls-criar3d-vista");
-        var img = caixa.querySelector(".ls-criar3d-vista-img");
-        var arquivo = campo.files && campo.files[0];
-        caixa.classList.toggle("tem-foto", !!arquivo);
-        if (!arquivo) { img.innerHTML = '<i class="bi bi-image"></i>'; return; }
-        var foto = document.createElement("img"); foto.alt = ""; foto.src = URL.createObjectURL(arquivo);
-        img.replaceChildren(foto);
-        olharFoto(arquivo, caixa.dataset.vista, caixa);
-      });
-    });
-
-    /* ---- AS MEDIDAS ESCRITAS NAS FOTOS (medidas-nas-fotos.js): cada foto escolhida é lida no
-       navegador; as medidas achadas preenchem só os campos vazios (ou os que ela mesma
-       preencheu) e a janela pergunta só o que faltar. Cada foto também é conferida (pequena,
-       escura, borrada, fundo bagunçado) e o aviso aparece na própria vista. ---- */
-    var NOMES_VISTA = { frente: "frente", direita: "lado direito", costas: "costas", esquerda: "lado esquerdo", cima: "de cima" };
-    var lidas = {};          // vista/foto -> medidas achadas
-    var lendo = 0;
-    function metrosBr(v) { return (Math.round(v * 100) / 100).toFixed(2).replace(".", ","); }
-    function pintarOcr() {
-      var caixa = el("criarOcr");
-      if (!window.LSMedidasNasFotos || estado.origem === "arquivo") { caixa.hidden = true; return; }
-      var junto = { largura: null, profundidade: null, altura: null }, de = {};
-      Object.keys(lidas).forEach(function (onde) {
-        ["largura", "profundidade", "altura"].forEach(function (k) {
-          var v = lidas[onde][k];
-          if (v && (!junto[k] || v > junto[k])) { junto[k] = v; de[k] = onde; }
-        });
-      });
-      // preenche: o campo vazio, ou o que a leitura já tinha preenchido (a pessoa digitou: fica)
-      ["largura", "profundidade", "altura"].forEach(function (k) {
-        var campo = formCriar.querySelector('[name="' + k + '"]');
-        if (junto[k] && (!campo.value || campo.dataset.lido === "1")) {
-          campo.value = metrosBr(junto[k]);
-          campo.dataset.lido = "1";
-          campo.classList.add("ls-criar3d-lido");
-        }
-      });
-      var partes = [];
-      ["largura", "profundidade", "altura"].forEach(function (k) {
-        if (junto[k]) partes.push('<span class="ls-criar3d-lida"><b>' + k.charAt(0).toUpperCase() + k.slice(1) + "</b> " + metrosBr(junto[k]) + " m <small>(" + (NOMES_VISTA[de[k]] || de[k]) + ")</small></span>");
-      });
-      var faltam = ["largura", "profundidade", "altura"].filter(function (k) { return !formCriar.querySelector('[name="' + k + '"]').value; });
-      var html = "";
-      if (lendo) html += '<p class="ls-criar3d-ocr-lendo"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Lendo as medidas escritas nas fotos…</p>';
-      if (partes.length) html += '<p class="ls-criar3d-ocr-achou"><i class="bi bi-magic" aria-hidden="true"></i> Achei nas fotos: ' + partes.join(" ") + ' <small>Confira antes de gerar.</small></p>';
-      else if (!lendo && Object.keys(lidas).length) html += '<p class="ls-criar3d-ocr-nada"><i class="bi bi-search" aria-hidden="true"></i> Nenhuma medida escrita nas fotos.</p>';
-      if (!lendo && faltam.length && Object.keys(lidas).length) {
-        html += '<p class="ls-criar3d-ocr-falta"><i class="bi bi-question-circle" aria-hidden="true"></i> Falta' + (faltam.length > 1 ? "m" : "") + ": <b>" + faltam.join(", ") + "</b> — digite " + (faltam.length > 1 ? "as que souber" : "se souber") + "; o que ficar vazio sai da proporção das fotos.</p>";
-        faltam.forEach(function (k) { formCriar.querySelector('[name="' + k + '"]').classList.add("ls-criar3d-falta"); });
-      }
-      caixa.innerHTML = html;
-      caixa.hidden = !html;
-    }
-    formCriar.querySelectorAll(".ls-criar3d-medidas input").forEach(function (campo) {
-      campo.addEventListener("input", function () { campo.dataset.lido = ""; campo.classList.remove("ls-criar3d-lido", "ls-criar3d-falta"); });
-    });
-    function olharFoto(fonte, onde, caixaDaVista) {
-      if (!window.LSMedidasNasFotos || !fonte) return;
-      // a conferência da foto: o aviso fica na própria vista
-      if (caixaDaVista) {
-        caixaDaVista.classList.remove("tem-aviso");
-        caixaDaVista.removeAttribute("title");
-        LSMedidasNasFotos.conferir(fonte).then(function (avisos) {
-          if (!avisos.length) return;
-          caixaDaVista.classList.add("tem-aviso");
-          caixaDaVista.title = "Atenção: " + avisos.join("; ");
-        }).catch(function () { /* sem conferir */ });
-      }
-      lendo++;
-      pintarOcr();
-      LSMedidasNasFotos.ler(fonte).then(function (r) {
-        lidas[onde] = r.medidas;
-      }).catch(function () { /* sem leitura: segue com o que a pessoa digitar */ }).then(function () {
-        lendo--;
-        pintarOcr();
-      });
-    }
-
-    // ---- de um projeto: as fotos com a vista de cada uma, e o paralelo com a loja ----
-    var OPCOES_VISTA = [["", "Não usar"], ["frente", "Frente"], ["direita", "Lado direito"], ["costas", "Costas"], ["esquerda", "Lado esquerdo"], ["cima", "De cima"]];
-    function vistasEscolhidas() {
-      var saida = {};
-      el("criarFotosProjeto").querySelectorAll("select[data-foto]").forEach(function (s) { if (s.value) saida[s.dataset.foto] = s.value; });
-      return saida;
-    }
-    function pintarSugestoes(dados) {
-      var lista = el("criarSugestoes"); lista.innerHTML = "";
-      estado.paralelo = dados.atual && dados.atual.produto ? String(dados.atual.produto) : "";
-      var nenhum = document.createElement("li");
-      nenhum.innerHTML = '<label class="ls-criar3d-sugestao ls-criar3d-sugestao--nenhum"><input type="radio" name="paralelo" value=""><span><strong>Nenhum</strong><small>é um projeto único, sem par na loja</small></span></label>';
-      (dados.sugestoes || []).forEach(function (s) {
-        var li = document.createElement("li");
-        var rotulo = document.createElement("label"); rotulo.className = "ls-criar3d-sugestao";
-        var radio = document.createElement("input"); radio.type = "radio"; radio.name = "paralelo"; radio.value = String(s.id);
-        var foto = document.createElement("span"); foto.className = "ls-criar3d-sugestao-foto";
-        if (s.capa) { var img = document.createElement("img"); img.src = s.capa; img.alt = ""; img.loading = "lazy"; foto.appendChild(img); } else { foto.innerHTML = '<i class="bi bi-image"></i>'; }
-        var texto = document.createElement("span");
-        var nome = document.createElement("strong"); nome.textContent = s.nome;
-        var nota = document.createElement("em"); nota.className = "ls-criar3d-nota"; nota.textContent = s.nota + "%";
-        nota.style.setProperty("--nota", s.nota + "%");
-        var motivo = document.createElement("small"); motivo.textContent = (s.motivos || []).join(" · ") + (s.tem_3d ? " · já tem 3D" : "");
-        texto.append(nome, nota, motivo);
-        rotulo.append(radio, foto, texto); li.appendChild(rotulo); lista.appendChild(li);
-      });
-      lista.appendChild(nenhum);
-      if (!(dados.sugestoes || []).length) {
-        var vazio = document.createElement("li"); vazio.className = "small text-muted mb-1";
-        vazio.textContent = "Nada parecido no catálogo: pelo nome, pela descrição e pelas medidas, este projeto não tem par na loja.";
-        lista.insertBefore(vazio, lista.firstChild);
-      }
-      lista.querySelectorAll('[name="paralelo"]').forEach(function (r) {
-        r.checked = r.value === estado.paralelo;
-        r.addEventListener("change", function () { estado.paralelo = r.value; });
-      });
-      el("criarParalelo").hidden = false;
-    }
-    function carregarProjeto(id) {
-      estado.projeto = null;
-      el("criarFotosProjeto").innerHTML = "";
-      el("criarParalelo").hidden = true;
-      if (!id) return Promise.resolve();
-      el("criarFotosProjeto").innerHTML = '<p class="small text-muted mb-0"><i class="bi bi-hourglass-split"></i> Buscando as fotos e comparando com a loja…</p>';
-      var dados = new FormData(); dados.set("action", "projeto_dados"); dados.set("projeto", id);
-      dados.set("csrfmiddlewaretoken", formCriar.querySelector("[name=csrfmiddlewaretoken]").value);
-      return fetch(formCriar.getAttribute("action"), { method: "POST", body: dados, headers: { "X-Requested-With": "XMLHttpRequest" }, credentials: "same-origin" })
-        .then(function (r) { return r.json(); })
-        .then(function (json) {
-          if (json.status !== "sucesso") throw new Error(json.msg || "Não deu para abrir o projeto.");
-          estado.projeto = json;
-          var caixa = el("criarFotosProjeto"); caixa.innerHTML = "";
-          if (!json.fotos.length) caixa.innerHTML = '<p class="small text-warning mb-0">Este projeto não tem fotos: cadastre as fotos em Projetos, ou use "Fotos e medidas".</p>';
-          json.fotos.forEach(function (f) {
-            var item = document.createElement("div"); item.className = "ls-criar3d-foto-projeto";
-            var img = document.createElement("img"); img.src = f.url; img.alt = f.legenda || ""; img.loading = "lazy";
-            var sel = document.createElement("select"); sel.className = "form-select form-select-sm"; sel.dataset.foto = String(f.id);
-            sel.setAttribute("aria-label", "Vista da foto " + (f.legenda || f.id));
-            OPCOES_VISTA.forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); });
-            sel.value = f.vista || "";
-            item.classList.toggle("usada", !!sel.value);
-            sel.addEventListener("change", function () { item.classList.toggle("usada", !!sel.value); });
-            item.append(img, sel);
-            if (f.legenda) { var leg = document.createElement("small"); leg.textContent = f.legenda; item.appendChild(leg); }
-            caixa.appendChild(item);
-          });
-          ["largura", "profundidade", "altura"].forEach(function (chave) {
-            var campo = formCriar.querySelector('[name="' + chave + '"]');
-            if (json.medidas && json.medidas[chave] && !campo.value) campo.value = String(json.medidas[chave]).replace(".", ",");
-          });
-          el("criarDestinoProjeto").value = String(id);
-          // as fotos do projeto também são lidas (as plantas com as cotas costumam vir junto)
-          lidas = {};
-          (json.fotos || []).slice(0, 8).forEach(function (f) { olharFoto(f.url, f.legenda || ("foto " + f.id), null); });
-          pintarSugestoes(json);
-        })
-        .catch(function (erro) { el("criarFotosProjeto").innerHTML = ""; Painel.erro("criarErro", erro.message); });
-    }
-    el("criarProjeto").addEventListener("change", function () { Painel.erro("criarErro", ""); carregarProjeto(this.value); });
-
-    el("criarSoParalelo").addEventListener("click", function () {
-      var botao = this;
-      if (!estado.projeto) return;
-      var dados = new FormData(); dados.set("action", "projeto_paralelo"); dados.set("projeto", el("criarProjeto").value); dados.set("produto", estado.paralelo || "");
-      dados.set("csrfmiddlewaretoken", formCriar.querySelector("[name=csrfmiddlewaretoken]").value);
-      botao.disabled = true;
-      fetch(formCriar.getAttribute("action"), { method: "POST", body: dados, headers: { "X-Requested-With": "XMLHttpRequest" }, credentials: "same-origin" })
-        .then(function (r) { return r.json(); })
-        .then(function (json) { if (json.status !== "sucesso") throw new Error(json.msg); Painel.aviso(json.msg, "ok"); })
-        .catch(function (erro) { Painel.erro("criarErro", erro.message || "Não deu para guardar."); })
-        .then(function () { botao.disabled = false; });
-    });
-
-    // ---- a prévia ----
-    function limparPrevia() {
-      if (estado.motor) { estado.motor.parar(); estado.motor = null; }
-      if (estado.url) { URL.revokeObjectURL(estado.url); estado.url = ""; }
-      estado.glb = null; estado.info = null;
-      el("criarDestino").hidden = true;
-      el("criarInfo").textContent = ""; el("criarAvisos").innerHTML = "";
-    }
-    function mb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
-    function medidasTexto(m) { return m && m.length === 3 ? m[1].toFixed(2).replace(".", ",") + " m de largura × " + m[2].toFixed(2).replace(".", ",") + " m de profundidade × " + m[0].toFixed(2).replace(".", ",") + " m de altura" : ""; }
-    function validar() {
-      if (estado.origem === "fotos" && !(formCriar.querySelector('[name="foto_frente"]').files || []).length) return "Escolha pelo menos a foto da FRENTE.";
-      if (estado.origem === "projeto") {
-        if (!el("criarProjeto").value) return "Escolha o projeto.";
-        var vistas = vistasEscolhidas(), usadas = Object.keys(vistas).map(function (k) { return vistas[k]; });
-        if (usadas.indexOf("frente") < 0) return "Marque qual foto do projeto é a FRENTE.";
-        if (usadas.length !== new Set(usadas).size) return "Duas fotos com a mesma vista: deixe uma só em cada.";
-      }
-      if (estado.origem === "arquivo" && !(el("criarArquivo3d").files || []).length) return "Escolha o arquivo 3D.";
-      return null;
-    }
-    el("criarGerar").addEventListener("click", function () {
-      var botao = this, problema = validar();
-      Painel.erro("criarErro", problema || "");
-      if (problema) return;
-      el("criarVistas").value = JSON.stringify(vistasEscolhidas());
-      var dados = new FormData(formCriar);
-      dados.set("action", "gerar");
-      // só vai o que a origem usa (as fotos não sobem junto com o arquivo 3D, e vice-versa)
-      if (estado.origem !== "fotos") ["frente", "direita", "costas", "esquerda", "cima"].forEach(function (v) { dados.delete("foto_" + v); });
-      if (estado.origem !== "arquivo") dados.delete("arquivo3d");
-      dados.delete("brinquedos");
-      limparPrevia();
-      botao.disabled = true;
-      botao.innerHTML = '<span class="spinner-border spinner-border-sm"></span> ' + (estado.origem === "arquivo" ? "Convertendo…" : "Recortando as fotos e montando…");
-      el("criarAviso").hidden = false; el("criarAviso").textContent = estado.origem === "arquivo" ? "Lendo e convertendo o arquivo (os grandes levam alguns segundos)…" : "Recortando o fundo e montando o objeto…";
-      fetch(formCriar.getAttribute("action"), { method: "POST", body: dados, headers: { "X-Requested-With": "XMLHttpRequest" }, credentials: "same-origin" })
-        .then(function (resposta) {
-          var tipo = resposta.headers.get("Content-Type") || "";
-          if (tipo.indexOf("model/gltf-binary") !== 0) {
-            return resposta.json().catch(function () { return null; }).then(function (json) {
-              throw new Error((json && json.msg) || "O servidor não conseguiu montar o objeto (" + resposta.status + ").");
-            });
-          }
-          var info = {};
-          try { info = JSON.parse(resposta.headers.get("X-Objeto3D-Info") || "{}"); } catch (e) { info = {}; }
-          return resposta.blob().then(function (blob) { return { blob: blob, info: info }; });
-        })
-        .then(function (r) {
-          estado.glb = r.blob; estado.info = r.info;
-          estado.url = URL.createObjectURL(r.blob);
-          return carregar(estado.url, { tela: el("criarTela"), aviso: el("criarAviso"), cores: el("criarCores") }).then(function (m) {
-            estado.motor = m;
-            var partes = [];
-            var med = medidasTexto(r.info.medidas); if (med) partes.push(med);
-            if (r.info.triangulos) partes.push(Number(r.info.triangulos).toLocaleString("pt-BR") + " triângulos");
-            if (r.info.unidade) partes.push("unidade: " + r.info.unidade);
-            if (r.info.vistas) partes.push("vistas: " + r.info.vistas.join(", "));
-            partes.push(mb(r.info.tamanho || r.blob.size));
-            el("criarInfo").textContent = partes.join(" · ");
-            var avisos = el("criarAvisos"); avisos.innerHTML = "";
-            (r.info.avisos || []).forEach(function (a) { var li = document.createElement("li"); li.textContent = a; avisos.appendChild(li); });
-            el("criarDestino").hidden = false;
-            if (estado.origem === "projeto") el("criarDestinoProjeto").value = el("criarProjeto").value;
-          });
-        })
-        .catch(function (erro) {
-          console.error("Criar 3D:", erro);
-          el("criarAviso").hidden = false; el("criarAviso").textContent = "Sem prévia: " + (erro.message || erro);
-          Painel.erro("criarErro", erro.message || String(erro));
-        })
-        .then(function () { botao.disabled = false; botao.innerHTML = '<i class="bi bi-magic"></i> Gerar de novo'; });
-    });
-
-    // ---- gravar ----
-    el("criarBuscaBrinquedo").addEventListener("input", function () {
-      var termo = this.value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-      el("criarBrinquedos").querySelectorAll("[data-busca]").forEach(function (item) {
-        item.hidden = !!termo && item.dataset.busca.indexOf(termo) < 0 && !item.querySelector("input").checked;
-      });
-    });
-    el("criarSalvar").addEventListener("click", function () {
-      var botao = this;
-      if (!estado.glb) { Painel.erro("criarErro", "Gere a prévia antes de gravar."); return; }
-      var marcados = Array.prototype.map.call(el("criarBrinquedos").querySelectorAll("input:checked"), function (c) { return c.value; });
-      var projeto = el("criarDestinoProjeto").value;
-      if (!marcados.length && !projeto) { Painel.erro("criarErro", "Escolha onde o objeto vai: um ou mais brinquedos e/ou o projeto."); return; }
-      var dados = new FormData();
-      dados.set("csrfmiddlewaretoken", formCriar.querySelector("[name=csrfmiddlewaretoken]").value);
-      dados.set("action", "gerado_salvar");
-      dados.set("arquivo", estado.glb, "objeto-3d.glb");
-      marcados.forEach(function (id) { dados.append("brinquedos", id); });
-      if (projeto) {
-        dados.set("projeto", projeto);
-        if (estado.origem === "projeto" && projeto === el("criarProjeto").value && estado.projeto) dados.set("produto", estado.paralelo || "");
-      }
-      if (el("criarArena").checked) dados.set("exibir_na_arena", "on");
-      dados.set("origem", estado.origem);
-      dados.set("modo", estado.origem === "arquivo" ? "arquivo" : modo());
-      botao.disabled = true; botao.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Gravando…';
-      fetch(formCriar.getAttribute("action"), { method: "POST", body: dados, headers: { "X-Requested-With": "XMLHttpRequest" }, credentials: "same-origin" })
-        .then(function (r) { return r.json().catch(function () { return null; }); })
-        .then(function (json) {
-          if (!json || json.status !== "sucesso") throw new Error((json && json.msg) || "Não deu para gravar agora.");
-          Painel.aviso(json.msg, "ok");
-          Painel.fechar("modalCriar3d");
-          setTimeout(function () { location.reload(); }, 900);
-        })
-        .catch(function (erro) { Painel.erro("criarErro", erro.message); })
-        .then(function () { botao.disabled = false; botao.innerHTML = '<i class="bi bi-cloud-check"></i> Gravar o objeto 3D'; });
-    });
-
-    function abrirCriar(projetoId) {
-      Painel.erro("criarErro", "");
-      limparPrevia();
-      el("criarAviso").hidden = false;
-      el("criarAviso").innerHTML = '<i class="bi bi-arrow-repeat"></i> A prévia aparece aqui, girando. Nada é gravado antes de você confirmar.';
-      escolherOrigem(projetoId ? "projeto" : estado.origem);
-      Painel.abrir("modalCriar3d");
-      if (projetoId) { el("criarProjeto").value = String(projetoId); carregarProjeto(String(projetoId)); }
-    }
-    el("criar3d").addEventListener("click", function () { abrirCriar(""); });
-    document.querySelectorAll("[data-criar-projeto]").forEach(function (b) { b.addEventListener("click", function () { abrirCriar(b.dataset.criarProjeto); }); });
-    el("modalCriar3d").addEventListener("hidden.bs.modal", function () { if (estado.motor) { estado.motor.parar(); estado.motor = null; } });
-    document.querySelectorAll("[data-ver3d-projeto]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        var p = projetos.find(function (x) { return Number(x.id) === Number(b.dataset.ver3dProjeto); });
-        if (!p || !p.objeto || !p.objeto.url) return;
-        document.getElementById("visorTitulo").textContent = p.titulo + " · projeto";
-        document.getElementById("visorMedidas").textContent = (p.objeto.medidas ? "Medidas: " + p.objeto.medidas + ". " : "") + (p.objeto.produto_nome ? "Na loja: " + p.objeto.produto_nome + "." : "");
-        document.getElementById("visorJogar").classList.add("d-none");
-        document.getElementById("visorSite").classList.add("d-none");
-        Painel.abrir("modalVisor3d");
-        carregar(p.objeto.url).catch(function (erro) {
-          aviso.hidden = false; aviso.textContent = "Não deu para abrir o 3D aqui: " + (erro && erro.message ? erro.message : erro);
-        });
-      });
-    });
-    pintarPrecisao();
-  })();
-});
-</script>
+<script src="{% estatico 'interno/objetos3d-visor.js' %}"></script>
+<script src="{% estatico 'interno/objetos3d.js' %}"></script>
+<script src="{% estatico 'interno/objetos3d-criar.js' %}"></script>
 <script src="{% estatico 'interno/objetos3d-ia.js' %}"></script>
 {% endif %}
 {% endblock %}

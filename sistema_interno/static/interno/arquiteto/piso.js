@@ -72,7 +72,7 @@ const DESENHO = {
 export function desenharPiso(T, { contorno, piso, manchas, tema, livre }) {
   const xs = contorno.map((q) => q[0]), zs = contorno.map((q) => q[1]), x0 = Math.min(...xs), z0 = Math.min(...zs), L = Math.max(...xs) - x0, C = Math.max(...zs) - z0, vaos = ["circulos", "curvas", "caminho", "hexagonos"].includes(piso.desenho) ? livre() : { vaos: [], ruas: [] }, f3 = (q) => q.map((v) => Math.round(v * 100) / 100);
   const k = JSON.stringify(["piso", f3([x0, z0, L, C]), piso, tema, piso.desenho === "liso" ? 0 : manchas.map((m) => f3([m.x, m.z, m.w, m.d, m.r])), vaos.vaos.map((q) => f3([q.x, q.z, q.r])), vaos.ruas.length]);
-  return { textura: guardar(k, () => texturaDe(T, pintar()), 34), x0, z0, L, C };
+  return { textura: guardar(k, () => texturaDe(T, pintar()), 4, "piso"), x0, z0, L, C };
   function pintar() {
     const r = sorte(11), p = pincel(L, C, folego.piso, r, 150), { g } = p, t = tintasDe(tema); g.translate(-x0, -z0); g.fillStyle = piso.cor; g.fillRect(x0, z0, L, C);
     /** O contorno redondo de cada brinquedo com uma onda larga: o desenho de piso da casa. `fio` > 0: só a linha. */
