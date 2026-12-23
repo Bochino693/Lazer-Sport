@@ -1,5 +1,5 @@
 /* ======================================================================
-   AS PEÇAS NOVAS DO "MONTAR EM 3D" (o editor é o montar3d.js).
+   AS PEÇAS NOVAS DO "MONTAR EM 3D" (o editor é o arquiteto/oficina.js).
 
    Tiradas do que se vê nos playgrounds indoor, nos espaços esportivos kids
    e nas áreas ninja de verdade (só o padrão do ramo, nenhum desenho

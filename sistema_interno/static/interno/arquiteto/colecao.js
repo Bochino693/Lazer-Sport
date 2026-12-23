@@ -12,6 +12,7 @@
 import * as M from "./motor.js";
 import * as L from "./elementos.js";
 import { lugarFora } from "./espaco.js";
+import { blocoNoEspaco } from "./oficina-pecas.js";
 import { criarEstudio } from "./estudio.js";
 import { el, botao, campoTexto, avisar, confirmar, janela } from "./ui.js";
 
@@ -63,7 +64,7 @@ export function criarColecao(E) {
   });
   /** O que foi guardado, posto na sala: no melhor lugar para o conjunto inteiro. */
   E.porDaColecao = async (id) => {
-    const [g] = await E.daColecao([id]); if (!g) return null; const n = L.blocoDoConjunto(g, E.catalogo); let r = M.encaixar(E.doc, n, E.catalogo, 1 + E.doc.objetos.length).objeto, apertado = false; if (!r) { const p = L.lugarPelaMedida(E.doc, n); apertado = true; const s = E.sala(); r = { ...n, ...(p || { x: (s.x0 + s.x1) / 2, z: (s.z0 + s.z1) / 2, r: 0 }) }; if (!p) { avisar("aviso", `${g.nome} não cabe agora`, "Não há lugar livre para o conjunto inteiro.", { rotulo: "Ver o que cabe", aoClicar: () => E.oQueCabe() }); return null; } avisar("aviso", "Coube justo", "Entrou pela medida, sem toda a faixa livre em volta."); }
+    const [g] = await E.daColecao([id]); if (!g) return null; const n = blocoNoEspaco(L, g, E.catalogo); let r = M.encaixar(E.doc, n, E.catalogo, 1 + E.doc.objetos.length).objeto, apertado = false; if (!r) { const p = L.lugarPelaMedida(E.doc, n); apertado = true; const s = E.sala(); r = { ...n, ...(p || { x: (s.x0 + s.x1) / 2, z: (s.z0 + s.z1) / 2, r: 0 }) }; if (!p) { avisar("aviso", `${g.nome} não cabe agora`, "Não há lugar livre para o conjunto inteiro.", { rotulo: "Ver o que cabe", aoClicar: () => E.oQueCabe() }); return null; } avisar("aviso", "Coube justo", "Entrou pela medida, sem toda a faixa livre em volta."); }
     void apertado; const novos = L.desempacotar(g, r); return E.porJunto(novos);
   };
   E.tirarDaColecao = async (id) => { const g = E.colecao.get(String(id)); if (!g || !(await confirmar({ titulo: "Tirar da coleção?", texto: `${g.nome} sai da lista de todos. Os projetos que já usam continuam iguais.`, confirmar: "Tirar", cancelar: "Deixar" }))) return false; try { await E.pedir("elemento", { elemento: id, tirar: "1" }); E.colecao.delete(String(id)); E.avisa("colecao"); return true; } catch (e) { avisar("erro", "Não deu para tirar", e.message); return false; } };

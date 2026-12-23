@@ -1,5 +1,5 @@
 {% extends "base_inner.html" %}
-{% load static interno_extras %}
+{% load static interno_extras oficina_extras %}
 
 {% block title %}Montar espaço kids 3D | Lazer & Sport{% endblock %}
 {% block top_title %}Montar espaço kids 3D{% endblock %}
@@ -15,6 +15,7 @@
 {% else %}
 <div class="aql" id="arquitetoLista" data-motor="{% estatico 'interno/arquiteto/lista.js' %}" data-url="{% url 'arquiteto' %}">
   {% csrf_token %}{{ campo_cliente|json_script:"aqlCampoCliente" }}
+  {% espaco_ou_objeto %}
   <section class="aql-novo">
     <form class="aql-form" id="aqlNovo" novalidate autocomplete="off">
       <div class="aql-form-cabeca"><h1>Novo projeto</h1><p>Diga a medida: o Arquiteto monta três ideias com as máquinas do site.</p></div>

@@ -370,6 +370,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
             "revisoes": [_revisao_json(r) for r in projeto.revisoes.defer("dados").select_related("aprovado_por")],
             "campo_cliente": dados_do_campo(projeto),
             "pode_producao": request.user.is_superuser or _tem(request.user, PRODUCAO, GESTAO),
+            "montador": request.user.is_superuser,  # "Editar este objeto" abre views_montar_3d.py
         }
 
     # ------------------------------------------------------------ guardar

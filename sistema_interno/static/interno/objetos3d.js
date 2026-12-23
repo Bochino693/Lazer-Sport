@@ -67,7 +67,7 @@ LSTela.pronto(function () {
       todos("[data-de-tipo]", lado).forEach(function (b) { var t = b.dataset.deTipo, q = porTipo[t] || 0; b.setAttribute("aria-pressed", String(t === tipo)); if (t) { b.hidden = !q && t !== tipo; b.lastElementChild.textContent = q; } });
       var so = lado.querySelector("[data-so-lado]"), aberto = estado.so === chave; so.setAttribute("aria-pressed", String(aberto)); so.title = aberto ? "Ver os dois lados" : "Ver só este lado"; so.setAttribute("aria-label", so.title); so.firstElementChild.className = "bi bi-arrows-angle-" + (aberto ? "contract" : "expand");
       var mais = lado.querySelector("[data-ver-mais]"); mais.hidden = n <= teto; mais.textContent = "Ver mais " + Math.min(passo, n - teto) + " de " + (n - teto);
-      var vazio = lado.querySelector("[data-vazio]"); vazio.hidden = n > 0; vazio.lastElementChild.textContent = termo ? "Nada com “" + estado.termo.trim() + "” deste lado." : "Nada aqui com esta escolha.";
+      var vazio = lado.querySelector("[data-vazio]"); vazio.hidden = n > 0; vazio.querySelector("span").textContent = termo ? "Nada com “" + estado.termo.trim() + "” deste lado." : "Nada aqui com esta escolha."; vazio.querySelector("button").hidden = estado.sit === "todos" && !tipo;
     });
     fichas.forEach(function (b) { b.lastElementChild.textContent = contas[b.dataset.situacao] || 0; });
     todos("[data-ir-lado]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.irLado === estado.lado)); });
@@ -79,6 +79,7 @@ LSTela.pronto(function () {
   todos("[data-ir-lado]").forEach(function (b) { b.addEventListener("click", function () { estado.lado = b.dataset.irLado; filtrar(); }); });
   lados.forEach(function (lado) {
     var chave = lado.dataset.lado; lado.querySelector(".ls-ac-tipos").addEventListener("click", function (e) { var b = e.target.closest("[data-de-tipo]"); if (b) { estado.tipos[chave] = b.dataset.deTipo; estado.quantos[chave] = 0; filtrar(); } });
+    lado.querySelector("[data-vazio] button").addEventListener("click", function () { estado.sit = "todos"; estado.tipos[chave] = ""; filtrar(); });
     lado.querySelector("[data-so-lado]").addEventListener("click", function () { estado.so = estado.so === chave ? "" : chave; estado.lado = chave; estado.quantos = {}; filtrar(); });
     lado.querySelector("[data-ver-mais]").addEventListener("click", function () { var passo = estado.so === chave && !celular.matches ? 24 : 12; estado.quantos[chave] = (estado.quantos[chave] || passo) + passo; filtrar(); });
   });
@@ -110,17 +111,17 @@ LSTela.pronto(function () {
   };
 
   /* ---------------------------------------------------- o "Mais": um menu só; no celular, folha de baixo */
-  var menu = el("acMenu"), doMenu = null, botaoDoMenu = null;
+  var menu = el("acMenu"), doMenu = null, botaoDoMenu = null, alturaDaTela = 0;
   function abrirMenu(cartao, botao) {
     menu.replaceChildren(criar("strong", "", cartao.dataset.nome), cartao.querySelector("template[data-ac-menu]").content.cloneNode(true)); todos("button, a", menu).forEach(function (b) { b.setAttribute("role", "menuitem"); });
-    doMenu = cartao; botaoDoMenu = botao; botao.setAttribute("aria-expanded", "true"); menu.showPopover(); menu.scrollTop = 0; if (celular.matches) { menu.style.left = menu.style.top = ""; return; }
+    doMenu = cartao; botaoDoMenu = botao; botao.setAttribute("aria-expanded", "true"); menu.showPopover(); menu.scrollTop = 0; alturaDaTela = scrollY; if (celular.matches) { menu.style.left = menu.style.top = ""; return; }
     var r = botao.getBoundingClientRect(), w = menu.offsetWidth, a = menu.offsetHeight, y = r.bottom + 6; if (y + a > innerHeight - 8) y = Math.max(8, r.top - a - 6);
     menu.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + "px"; menu.style.top = y + "px"; var um = menu.querySelector("[role=menuitem]"); if (um) um.focus({ preventScroll: true });
   }
   menu.addEventListener("toggle", function (e) { if (e.newState === "closed" && botaoDoMenu) botaoDoMenu.setAttribute("aria-expanded", "false"); });
   menu.addEventListener("keydown", function (e) { if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return; e.preventDefault(); var l = todos("[role=menuitem]", menu), i = l.indexOf(document.activeElement); l[(i + (e.key === "ArrowDown" ? 1 : -1) + l.length) % l.length].focus(); });
   menu.addEventListener("click", function (e) { var b = e.target.closest("button, a"); if (!b) return; var c = doMenu; menu.hidePopover(); if (b.dataset.ac && c) agir(b.dataset.ac, c, b); });
-  addEventListener("scroll", function () { if (!celular.matches && menu.matches(":popover-open")) menu.hidePopover(); }, { passive: true });
+  addEventListener("scroll", function () { /* a rolagem que ainda vinha andando não conta */ if (!celular.matches && Math.abs(scrollY - alturaDaTela) > 80 && menu.matches(":popover-open")) menu.hidePopover(); }, { passive: true });
 
   /* ---------------------------------------------------- as ações de um cartão */
   function agir(acao, c, botao) {

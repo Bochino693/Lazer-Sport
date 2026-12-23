@@ -56,7 +56,7 @@ export async function iniciar(raiz) {
   };
   window.oficina3d = E; // para quem confere pelo console
   const comEspaco = (doc) => ({ ...doc, espaco: M.salaRetangular(24, 24, dados.pe || 6) });
-  if (dados.espaco) { const v = P.doEspaco(dados.espaco.objetos); E.ancora = v.ancora; E.doc = comEspaco({ tema: dados.espaco.tema || "selva", arranjos: {}, objetos: v.objetos }); if (dados.espaco.montagem) P.religar(E.doc, dados.espaco.montagem.pecas); } else E.doc = comEspaco(P.abrir((dados.montagem || dados.partida || {}).pecas || []));
+  if (dados.espaco) { const v = P.doEspaco(dados.espaco.objetos); E.ancora = v.ancora; E.doc = comEspaco({ tema: dados.espaco.tema || "selva", arranjos: {}, objetos: v.objetos }); if (dados.espaco.montagem) P.religar(E.doc, dados.espaco.montagem.pecas); } else if ((dados.partida || {}).do_espaco) E.doc = comEspaco({ tema: dados.partida.tema || "selva", arranjos: {}, objetos: P.doEspaco(dados.partida.pecas).objetos }); else E.doc = comEspaco(P.abrir((dados.montagem || dados.partida || {}).pecas || []));
   const cena = E.cena = criarCenaDaOficina(T, { ...libs, receitas, imagens: (id) => ((dados.imagens || []).find((i) => i.id === id) || {}).url, aoMudar: () => palco.pedir(true), aquecer: (g) => palco.aquecer(g) }, (o, op) => E.desenhar(o, op));
   /** A "sala" para a luz e a câmera: o tamanho do que está montado, com folga. */
   E.total = () => { const l = E.corpos(); return l.length ? A.envolve(l) : { x0: -2, x1: 2, y0: 0, y1: 1.5, z0: -2, z1: 2, cx: 0, cy: 0.75, cz: 0, w: 4, h: 1.5, d: 4 }; };
@@ -81,7 +81,7 @@ export async function iniciar(raiz) {
   }
   /** A foto num cartão; sem foto (ou com o arquivo perdido), o ícone. */
   E.miniatura = (src, ic) => { const i = icone(ic); if (!src) return i; const f = el("img", { src, alt: "", loading: "lazy" }); f.addEventListener("error", () => f.replaceWith(i), { once: true }); return f; };
-  E.fonteDe = (o) => ((dados.biblioteca[{ modulo: "modulos", objeto: "objetos", projeto: "projetos", aprendida: "aprendidas" }[o.de]] || []).find((x) => String(x.id) === String(o.ref))) || null;
+  E.fonteDe = (o) => ((dados.biblioteca[{ modulo: "modulos", objeto: "objetos", projeto: "projetos", fabrica: "fabrica", aprendida: "aprendidas" }[o.de]] || []).find((x) => String(x.id) === String(o.ref))) || null;
   const originais = new Map(), roupas = new Map(); cena.aoRenascer(() => { originais.clear(); roupas.clear(); });
   /** O .glb do laboratório, de um brinquedo ou de um projeto: de pé, no meio, com a escala e a cor-tema da peça. */
   function desenharArquivo(o, { aoChegar = null } = {}) {
@@ -186,23 +186,28 @@ export async function iniciar(raiz) {
     const d = o.peca.d, c = A.caixaDe(E.corpo(o)), t = eixo === "x" ? c.x1 - c.x0 : eixo === "z" ? c.z1 - c.z0 : c.y1 - c.y0; if (d.rx || d.rz || d.sobe) return null; const k = EIXOS[eixo].find((n) => d[n] !== undefined && Math.abs(d[n] * (n === "raio" ? 2 : 1) - t) < 0.06); return k ? "d." + k : null;
   };
   E.lerMedida = (o, k) => (k.startsWith("d.") ? o.peca.d[k.slice(2)] : o[k]); E.porMedida = (o, k, v) => { if (k.startsWith("d.")) { o.peca.d[k.slice(2)] = v; if (k === "d.diametro" && o.peca.d.diametro_cima !== undefined) o.peca.d.diametro_cima = v; } else o[k] = v; };
-  let toque = null, medicao = null;
+  let toque = null, medicao = null, pxMarcado = 0;
   function marcar() {
-    limpar(marcas); const l = E.escolhidos(), um = l.length === 1 ? l[0] : null, nomes = [], cm = (v) => (v < 1 ? `${String(Math.round(v * 1000) / 10).replace(".", ",")} cm` : `${m2(v)} m`), rot = (texto, p, classe = "aq-rotulo--cota", x = {}) => nomes.push({ texto, p: new T.Vector3(...p), classe, foge: true, ...x });
+    limpar(marcas); pxMarcado = porPx(); const l = E.escolhidos(), um = l.length === 1 ? l[0] : null, nomes = [], cm = (v) => (v < 1 ? `${String(Math.round(v * 1000) / 10).replace(".", ",")} cm` : `${m2(v)} m`), rot = (texto, p, classe = "aq-rotulo--cota", x = {}) => nomes.push({ texto, p: new T.Vector3(...p), classe, foge: true, ...x });
     if (l.length <= 60) for (const o of l) marcas.add(contorno(o, mSel)); if (um) for (const q of P.ligadas(E.doc, um)) if (!q.oculto) marcas.add(contorno(q, mLigada));
     const cota = (q, a, b, texto, x) => { const [p0, p1] = [a, b].map(([u, y, v]) => { const [X, Z] = A.noMundo(q, u, v); return [X, y, Z]; }); marcas.add(linha([p0, p1], mCota)); rot(texto, [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2], "aq-rotulo--cota aq-rotulo--escolhido", x); };
     if (E.mostra.medidas && l.length && !medicao) {
       const q = um ? E.corpo(um) : { x: 0, y: 0, z: 0, r: 0 }, c = um ? A.caixaDe(q) : A.envolve(l.map(E.corpo)), y = (um ? q.y : 0) + c.y0 + 0.01, f = 0.14, topo = (um ? q.y : 0) + c.y1;
-      cota(q, [c.x0, y, c.z1 + f], [c.x1, y, c.z1 + f], cm(c.x1 - c.x0), { forte: true });
+      // de longe, a peça miúda: uma etiqueta só, fora do anel, para não tapar a peça
+      const px = porPx(), miuda = Math.max(c.x1 - c.x0, c.z1 - c.z0, palco.modo === "planta" ? 0 : c.y1 - c.y0) < 46 * px, e = um ? A.limites(q) : c;
+      if (miuda) rot([...new Set([cm(c.x1 - c.x0), cm(c.z1 - c.z0)])].join(" × ") + ` · alt. ${cm(c.y1 - c.y0)}`, [e.cx, y, e.cz - 88 * px], "aq-rotulo--cota aq-rotulo--escolhido", { forte: true });
+      else cota(q, [c.x0, y, c.z1 + f], [c.x1, y, c.z1 + f], cm(c.x1 - c.x0), { forte: true });
       // o poste e a viga: a grossura numa etiqueta só, senão as medidas tapam a peça
-      const fina = c.x1 - c.x0 < 0.3 && c.z1 - c.z0 < 0.3 && c.y1 - c.y0 > 0.6; if (!fina) cota(q, [c.x1 + f, y, c.z0], [c.x1 + f, y, c.z1], cm(c.z1 - c.z0), { forte: true }); cota(q, [c.x1 + f, y, c.z1 + f], [c.x1 + f, topo, c.z1 + f], `alt. ${cm(c.y1 - c.y0)}`, { forte: true });
+      const fina = c.x1 - c.x0 < 0.3 && c.z1 - c.z0 < 0.3 && c.y1 - c.y0 > 0.6; if (!fina && !miuda) cota(q, [c.x1 + f, y, c.z0], [c.x1 + f, y, c.z1], cm(c.z1 - c.z0), { forte: true }); if (!miuda) cota(q, [c.x1 + f, y, c.z1 + f], [c.x1 + f, topo, c.z1 + f], `alt. ${cm(c.y1 - c.y0)}`, { forte: true });
     } else if (E.mostra.medidas && E.doc.objetos.length && !medicao) { const c = E.total(), f = 0.22, w = { x: 0, z: 0, r: 0 }; cota(w, [c.x0, 0.01, c.z1 + f], [c.x1, 0.01, c.z1 + f], cm(c.w)); cota(w, [c.x1 + f, 0.01, c.z0], [c.x1 + f, 0.01, c.z1], cm(c.d)); cota(w, [c.x1 + f, 0.01, c.z1 + f], [c.x1 + f, c.y1, c.z1 + f], `alt. ${cm(c.y1)}`); }
     if (um && !um.travado && !toque) {
-      const q = E.corpo(um), c = A.caixaDe(q), L = A.limites(q), R = Math.max(0.22, Math.hypot(L.w, L.d) / 2 + 0.3), y = L.y0 + 0.02, anel = new T.Mesh(new T.RingGeometry(R - 0.02, R + 0.02, 72), mAnel); anel.rotation.x = -Math.PI / 2; anel.position.set(L.cx, y, L.cz); anel.renderOrder = 18; anel.userData.alca = { tipo: "giro", id: um.id, c: [L.cx, L.cz] }; marcas.add(anel);
-      const s = Math.sin((um.r || 0) * RAD), k = Math.cos((um.r || 0) * RAD); marcas.add(alca(L.cx + s * R, y, L.cz + k * R, { tipo: "giro", id: um.id, c: [L.cx, L.cz] }, 1.1));
-      const meioX = (c.x0 + c.x1) / 2, meioZ = (c.z0 + c.z1) / 2, meioY = q.y + (c.y0 + c.y1) / 2, por = (e, lado, u, v) => { const m = E.medidaDoEixo(um, e); if (!m) return; const [X, Z] = A.noMundo(q, u, v); marcas.add(alca(X, Math.min(meioY, L.y0 + 1.2), Z, { tipo: "lado", id: um.id, eixo: e, lado, m }, 0.72, true)); };
+      const q = E.corpo(um), c = A.caixaDe(q), L = A.limites(q), R = Math.max(0.22, Math.hypot(L.w, L.d) / 2 + 0.3), y = L.y0 + 0.02, anel = new T.Mesh(new T.RingGeometry(R - 0.02, R + 0.02, 72), mAnel); anel.rotation.x = -Math.PI / 2; anel.position.set(L.cx, y, L.cz); anel.renderOrder = 18; anel.userData.alca = { tipo: "giro", id: um.id, c: [L.cx, L.cz] }; anel.userData.raio = R; marcas.add(anel);
+      // peça pequena na tela: as alças se afastam do meio dela, para o dedo ainda pegar a peça
+      const longe = (g, px) => { g.userData.casa = { c: [L.cx, L.cz], v: [g.position.x - L.cx, g.position.z - L.cz], px }; return g; }, planta = palco.modo === "planta";
+      const s = Math.sin((um.r || 0) * RAD), k = Math.cos((um.r || 0) * RAD); marcas.add(longe(alca(L.cx + s * R, y, L.cz + k * R, { tipo: "giro", id: um.id, c: [L.cx, L.cz] }, 1.1), 66));
+      const meioX = (c.x0 + c.x1) / 2, meioZ = (c.z0 + c.z1) / 2, meioY = q.y + (c.y0 + c.y1) / 2, por = (e, lado, u, v) => { const m = E.medidaDoEixo(um, e); if (!m) return; const [X, Z] = A.noMundo(q, u, v); marcas.add(longe(alca(X, Math.min(meioY, L.y0 + 1.2), Z, { tipo: "lado", id: um.id, eixo: e, lado, m }, 0.72, true), 32)); };
       por("x", 1, c.x1, meioZ); por("x", -1, c.x0, meioZ); por("z", 1, meioX, c.z1); por("z", -1, meioX, c.z0);
-      const [X, Z] = A.noMundo(q, meioX, meioZ), h = E.medidaDoEixo(um, "y"); if (h) marcas.add(alca(X, L.y1, Z, { tipo: "alto", id: um.id, m: h }, 0.72, true)); marcas.add(alca(X, L.y1 + (celular.matches ? 0.4 : 0.32) * Math.max(1, palco.vista.distancia / 12), Z, { tipo: "sobe", id: um.id }, 0.9));
+      const [X, Z] = A.noMundo(q, meioX, meioZ), h = !planta && E.medidaDoEixo(um, "y"); if (h) marcas.add(alca(X, L.y1, Z, { tipo: "alto", id: um.id, m: h }, 0.72, true)); if (!planta) marcas.add(alca(X, L.y1 + (celular.matches ? 0.4 : 0.32) * Math.max(1, palco.vista.distancia / 12), Z, { tipo: "sobe", id: um.id }, 0.9));
     } else if (l.length > 1 && !toque) { const c = A.envolve(l.map(E.corpo)), R = Math.hypot(c.w, c.d) / 2 + 0.35, anel = new T.Mesh(new T.RingGeometry(R - 0.02, R + 0.02, 72), mAnel); anel.rotation.x = -Math.PI / 2; anel.position.set(c.cx, c.y0 + 0.02, c.cz); anel.renderOrder = 18; anel.userData.alca = { tipo: "giro", c: [c.cx, c.cz] }; marcas.add(anel, alca(c.cx, c.y0 + 0.02, c.cz + R, { tipo: "giro", c: [c.cx, c.cz] }, 1.1), alca(c.cx, c.y1 + 0.35, c.cz, { tipo: "sobe" }, 0.9)); }
     if (toque) for (const p of toque.pontos) marcas.add(alca(p[0], p[1], p[2], { tipo: "nada" }, 0.7));
     if (medicao) { const [a, b] = medicao, m = A.medir(a, b); marcas.add(linha([a, b], mMedir), alca(...a, { tipo: "nada" }, 0.6), alca(...b, { tipo: "nada" }, 0.6)); rot(cm(m.reta), a.map((v, i) => (v + b[i]) / 2), "aq-rotulo--cota aq-rotulo--escolhido", { forte: true, sub: [m.x && `lado ${cm(m.x)}`, m.z && `fundo ${cm(m.z)}`, m.y && `altura ${cm(m.y)}`].filter(Boolean).length > 1 ? [m.x && `lado ${cm(m.x)}`, m.z && `fundo ${cm(m.z)}`, m.y && `altura ${cm(m.y)}`].filter(Boolean).join("\n") : "" }); }
@@ -213,7 +218,13 @@ export async function iniciar(raiz) {
   let guiasAgora = [];
   function porGuias(l, y) { limpar(guias); guiasAgora = l; for (const g of l) { const p = g.eixo === "x" ? [[g.em, y, g.de - 0.4], [g.em, y, g.ate + 0.4]] : [[g.de - 0.4, y, g.em], [g.ate + 0.4, y, g.em]]; g.meio = p[0].map((v, i) => (v + p[1][i]) / 2); guias.add(linha(p, mGuia)); } }
   /** As alças têm o mesmo tamanho na tela, de perto ou de longe. */
-  function escalar() { const c = palco.cameraAtiva, planta = palco.modo === "planta", v = new T.Vector3(), f = matchMedia("(pointer: coarse)").matches ? 1.3 : 1; for (const a of marcas.children) if (a.userData.tamanho) { a.getWorldPosition(v); a.scale.setScalar(a.userData.tamanho * f * (planta ? palco.vista.distancia * 0.032 : Math.max(0.06, v.distanceTo(c.position) * 0.062))); } }
+  function escalar() {
+    const c = palco.cameraAtiva, px = porPx(), planta = palco.modo === "planta", v = new T.Vector3(), f = matchMedia("(pointer: coarse)").matches ? 1.3 : 1;
+    for (const a of marcas.children) {
+      const h = a.userData.casa, r = a.userData.raio; if (r) a.scale.setScalar(Math.max(1, (66 * f * px) / r)); if (h) { const t = Math.hypot(...h.v) || 1, k = Math.max(1, (h.px * f * px) / t); a.position.x = h.c[0] + h.v[0] * k; a.position.z = h.c[1] + h.v[1] * k; }
+      if (!a.userData.tamanho) continue;  a.getWorldPosition(v); a.scale.setScalar(a.userData.tamanho * f * (planta ? palco.vista.distancia * 0.032 : Math.max(0.06, v.distanceTo(c.position) * 0.062)));
+    }
+  }
   palco.ouvir.desenhou = escalar;
 
   /* ------------------------------------------------ as ferramentas que esperam um toque */
@@ -235,8 +246,15 @@ export async function iniciar(raiz) {
   /* ================================================== arrastar, girar, esticar */
   let arrasto = null, desenhouEm = 0; E.varias = false; const quadro = el("div", { class: "of-quadro", hidden: true }); raiz.append(quadro);
   const inteiro = (doc) => JSON.parse(doc), refaz = (de) => { E.doc.objetos = inteiro(de); };
+  /** O dedo em cima (ou quase) da peça miúda que já está escolhida pega ela, e não a base que está debaixo. */
+  function pertoDoEscolhido(e, folga) {
+    if (sel.size !== 1) return null; const o = E.escolhidos()[0], r = tela.getBoundingClientRect(), v = new T.Vector3(), c = o && !o.oculto && A.limites(E.corpo(o)); if (!c) return null; const b = [1e9, 1e9, -1e9, -1e9];
+    for (const x of [c.x0, c.x1]) for (const y of [c.y0, c.y1]) for (const z of [c.z0, c.z1]) { v.set(x, y, z).project(palco.cameraAtiva); const X = ((v.x + 1) / 2) * r.width + r.left, Y = ((1 - v.y) / 2) * r.height + r.top; b[0] = Math.min(b[0], X); b[1] = Math.min(b[1], Y); b[2] = Math.max(b[2], X); b[3] = Math.max(b[3], Y); }
+    if (Math.min(b[2] - b[0], b[3] - b[1]) > folga * 1.6 || Math.max(b[2] - b[0], b[3] - b[1]) > folga * 6) return null; const fora = Math.hypot(Math.max(b[0] - e.clientX, 0, e.clientX - b[2]), Math.max(b[1] - e.clientY, 0, e.clientY - b[3])); if (fora > folga * 0.75) return null;
+    const a = palco.acertar(e); if (a && (a.alca || a.id === o.id)) return a; const p = palco.noChao(e, c.y1) || [c.cx, c.cz]; return { id: o.id, ponto: new T.Vector3(p[0], c.y1, p[1]) };
+  }
   palco.ouvir.inicio = (e, op = {}) => {
-    if (toque) return false; if (medicao) { medicao = null; marcar(); } const espera = op.toque && !op.segurou, a = palco.acertar(e), veio = () => JSON.stringify(E.doc.objetos);
+    if (toque) return false; if (medicao) { medicao = null; marcar(); } const espera = op.toque && !op.segurou, a = pertoDoEscolhido(e, op.toque ? 30 : 16) || palco.acertar(e), veio = () => JSON.stringify(E.doc.objetos);
     if (!a || (!a.id && !a.alca)) { if (!((e.shiftKey && !op.toque) || E.varias)) return false; arrasto = { tipo: "quadro", x: e.clientX, y: e.clientY }; return true; }
     if (a.alca) { if (a.alca.tipo === "nada") return false; const o = a.alca.id && E.objeto(a.alca.id); arrasto = { ...a.alca, de: veio(), o0: o && copiar(o), y0: e.clientY, ini: palco.noChao(e, a.ponto.y), alt: a.ponto.y, mexeu: false }; tela.style.cursor = "grabbing"; return true; }
     const o = E.objeto(a.id); if (!o) return false; if (espera) return "segure"; if (!sel.has(a.id)) { if (op.toque) { E.escolher(a.id, { soma: sel.size > 0 }); arrasto = { tipo: "nada" }; return true; } if (palco.modo !== "planta") return false; E.escolher(a.id); }
@@ -245,7 +263,7 @@ export async function iniciar(raiz) {
     const deFrente = palco.modo === "volta" && palco.vista.inclinacao < 0.24, g = palco.vista.giro, plano = deFrente ? { n: [Math.sin(g), Math.cos(g)], a: [a.ponto.x, a.ponto.z] } : null, ini = plano ? palco.noLado(e, plano) : palco.noChao(e, a.ponto.y); if (!ini) return false;
     const c = A.envolve(E.escolhidos().map(E.corpo)), corpos = E.corpos().filter((q) => !ids.includes(q.id)), so = [...sel].map((id) => E.corpo(E.objeto(id))), y = c.y0; arrasto = { tipo: "mover", ids, ini, plano, y: a.ponto.y, c, outros: corpos, apoiado: Math.abs(y - A.apoio({ id: "", x: 0, z: 0, r: 0, y: 0, caixa: c }, corpos, y + 0.01)) < 0.012, de: ids.map((id) => { const q = E.objeto(id); return { id, x: q.x, y: q.y || 0, z: q.z }; }), mexeu: false }; void so; tela.style.cursor = "grabbing"; return true;
   };
-  const porPx = () => (palco.modo === "planta" ? (palco.vista.distancia * 0.36) / tela.clientHeight : (palco.vista.distancia * 2 * Math.tan(20 * RAD)) / tela.clientHeight);
+  function porPx() { return (palco.modo === "planta" ? (palco.vista.distancia * 0.36) / tela.clientHeight : (palco.vista.distancia * 2 * Math.tan(20 * RAD)) / tela.clientHeight); }
   palco.ouvir.mover = (e, andou) => {
     const a = arrasto; if (!a || a.tipo === "nada") return; if (a.tipo === "quadro") { const r = raiz.getBoundingClientRect(), x = Math.min(a.x, e.clientX), y = Math.min(a.y, e.clientY); a.x2 = e.clientX; a.y2 = e.clientY; quadro.hidden = false; Object.assign(quadro.style, { left: `${x - r.left}px`, top: `${y - r.top}px`, width: `${Math.abs(e.clientX - a.x)}px`, height: `${Math.abs(e.clientY - a.y)}px` }); return; }
     if (!a.mexeu && andou < 5) return; a.mexeu = true; const solto = e.altKey || !E.mostra.ima, passo = e.altKey ? 0.001 : E.passo || 0.001, no = (v) => Math.round(v / passo) * passo, raio = Math.min(0.5, Math.max(0.02, porPx() * 11));
@@ -280,7 +298,7 @@ export async function iniciar(raiz) {
   };
   palco.ouvir.duplo = (e) => { const a = palco.acertar(e, { so: [palco.mundo] }); if (!a || !a.id) { E.enquadrar(); return; } const o = E.objeto(a.id); if (o && o.grupo && sel.size > 1) { solo = true; E.escolher(a.id, { solta: true }); avisar("info", "Só esta peça do grupo", "Toque no vazio para voltar ao grupo."); return; } E.escolher(a.id); E.enquadrar(520, [a.id]); };
   palco.ouvir.sobre = (e) => { const a = palco.acertar(e); tela.style.cursor = toque ? "crosshair" : a && a.alca ? "grab" : a && a.id ? (sel.has(a.id) || palco.modo === "planta" ? "move" : "pointer") : ""; };
-  let mexeuNaVista = false; palco.ouvir.camera = () => { mexeuNaVista = true; if (vistas) for (const b of vistas.children) b.setAttribute("aria-pressed", String(b === vistas.children[1] && palco.modo === "planta")); }; tela.addEventListener("wheel", () => { mexeuNaVista = true; }, { passive: true });
+  let mexeuNaVista = false; palco.ouvir.camera = () => { mexeuNaVista = true; if (sel.size && !arrasto && Math.abs(porPx() / pxMarcado - 1) > 0.12) marcar(); if (vistas) for (const b of vistas.children) b.setAttribute("aria-pressed", String(b === vistas.children[1] && palco.modo === "planta")); }; tela.addEventListener("wheel", () => { mexeuNaVista = true; }, { passive: true });
   /** Do cartão para o desenho, segurando (no mouse): `fazer()` devolve a peça. */
   E.arrastarNovo = (e, fazer, aoSoltar = () => {}) => {
     if (e.button !== 0 || e.pointerType === "touch") return; const x0 = e.clientX, y0 = e.clientY; let ids = null, saiu = false;

@@ -181,6 +181,12 @@ export function doEspaco(objetos) {
   const r = objetos.length === 1 ? objetos[0].r || 0 : giroDoConjunto(objetos), q = { x: 0, z: 0, r }, c = A.envolve(objetos.map((o) => ({ ...o })), q), [x, z] = A.noMundo(q, c.cx, c.cz), y = Math.max(0, a3(c.y0)), ancora = { x: a3(x), y, z: a3(z), r };
   return { ancora, objetos: objetos.map((o) => { const [u, v] = A.noQuadro({ x, z, r }, o.x, o.z), n = { ...(o.tipo === "peca" && String(o.peca.tipo).startsWith("mq_") ? daMq(o) : copiar(o)), x: a3(u), y: a3((o.y || 0) - y), z: a3(v), r: ((((o.r || 0) - r) % 360) + 360) % 360 }; delete n.grupo; delete n.nomeGrupo; return n; }) };
 }
+/** O conjunto como o motor procura lugar para ele, com a frente das máquinas livre: a máquina sozinha vai como as do site, de costas para a parede; no meio de outras peças, a faixa de quem joga conta. */
+export function blocoNoEspaco(L, g, catalogo) {
+  const mq = (o) => o.tipo === "peca" && String(o.peca.tipo).startsWith("mq_"), modelo = (catalogo.itens || []).find((i) => i.tipo !== "grande" && i.parede), b = L.blocoDoConjunto(g, catalogo); if (!modelo || !g.objetos.some(mq)) return b;
+  if (g.objetos.length === 1 && !((g.objetos[0].r || 0) % 360)) return { id: b.id, tipo: "item", ref: String(modelo.id), nome: g.nome, w: g.w, d: g.d, h: g.h };
+  return { ...b, uso: L.usoDoConjunto({ ...g, objetos: g.objetos.map((o) => (mq(o) ? { ...o, tipo: "item", ref: String(modelo.id) } : o)) }, catalogo) };
+}
 /** De volta: no lugar e no giro de onde saiu, num grupo só. */
 export function deVolta(objetos, ancora, grupo, nome) {
   const um = objetos.length === 1, c = A.envolve(objetos), g = grupo || novoId();

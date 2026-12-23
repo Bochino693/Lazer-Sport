@@ -17641,3 +17641,69 @@ PARA QUEM MEXER. pinturas.js explica as regras no começo do arquivo.
 
 Testes: tests_decoracao_3d.py e tests_js/decoracao.mjs. A queda foi forçada no
   navegador, a 390 e 1366 px, com salas inventadas; não em celular de verdade.
+
+209) UM ARQUITETO SÓ: ESPAÇO E OBJETO, UM ENTRANDO NO OUTRO
+======================================================================
+Pedido do dono: "ponha brinquedões entre outros 3d de um lado e do outro as máquinas
+[...] quebre as redundâncias" e "essa montagem não está em tela cheia, com poucas
+ferramentas úteis: como alinha certinho nas 4 pontas o mesmo elemento? [...] um só
+arquiteto, onde um pode se aplicar ao outro, e tudo editável".
+
+DUAS PORTAS NO MENU, e mais nenhuma:
+  * Montar espaço kids 3D: a sala inteira;
+  * Objetos 3D: o acervo, em dois lados, BRINQUEDÕES E ESPAÇOS e MÁQUINAS.
+  "Montar objeto 3D" deixou de ser aplicativo: é o botão "Montar" de cada lado.
+
+1. O ACERVO (/site/objetos-3d/). Eram oito listas, e o mesmo brinquedo podia estar em
+  três. Agora cada coisa é UM cartão (acervo_3d.cartao), com as mesmas ações: Ver em
+  3D, Editar, Usar num espaço, Duplicar com outras cores, Ligar a um brinquedo, Baixar
+  .glb. O que é só daquela origem fica no "Mais". Busca, tipo e situação ("Sem 3D",
+  "Da IA", "Laboratório"...). Os links antigos (#semObjeto, #laboratorio...) abrem na
+  situação certa.
+
+2. O MONTADOR (/site/objetos-3d/montar/), em tela cheia. Três começos:
+  * BRINQUEDÃO: diz a medida e o que quer; vêm as ideias do MESMO gerador do Montar
+    espaço, abertas em peças. O "Projetista" antigo, que era outro gerador, saiu.
+  * MÁQUINA: um gabinete do cadastro ou em branco; medida (a do cadastro, ou marcada
+    como estimada), cor da chapa, borda, luz, nome e a arte de cada face.
+  * DO ZERO: base, poste, viga, teto, formas e as peças antigas, todas.
+  As ferramentas: nos 4 cantos, nas 2 pontas, nos meios, em toda a volta; por dentro,
+  na borda ou por fora; trocar só um dos cantos; as cópias são LIGADAS (muda uma, mudam
+  todas; "Soltar só esta"); alinhar, distribuir, linha, grade, roda, espelhar, viga
+  entre 2 pontos, ímã com a linha guia (Alt solta), grupo, travar, esconder, trocar
+  iguais, medir, a árvore das peças, desfazer e os atalhos (tecla "?").
+  Continuam: Aprender de um arquivo, o Laboratório e as montagens guardadas. As de
+  antes não foram convertidas no banco: quem as lê é a tela (oficina-pecas.js, deAntes).
+
+3. UM ENTRA NO OUTRO. O objeto guardado ganha um irmão na coleção da equipe
+  (ElementoGuardado, chave "montagem-<id>") e aparece em todos os espaços. "Pôr num
+  espaço" escolhe o projeto e já acha o lugar livre, com as regras da casa. "Editar este
+  objeto", no espaço, abre o montador e devolve no mesmo lugar, perguntando "só neste
+  projeto" ou "no acervo também". A arte ganha uma cópia de cada lado: apagar o projeto
+  não tira a arte do acervo.
+
+QUEM ENTRA. O montador e o acervo continuam só do superadministrador, porque mexem no que
+  vai para o site. O resto da equipe (gestão, vendas, ambulante) monta espaços, usa os
+  objetos guardados e tem "Repetir", "Alinhar" e "Distribuir" no editor; só não vê os
+  botões que abrem o montador (`dados.montador` no editor e a tag espaco_ou_objeto).
+
+PARA QUEM MEXER.
+  - alinhar.js é conta pura, sem tela: "Nos 4 cantos" e "Alinhar" dão o mesmo número,
+    no milímetro. Ferramenta nova começa por ali, com a conta no teste.
+  - A peça do montador é a do espaço (mesma forma, `regras._objeto`), mais os dois tipos
+    só de lá: "arquivo" (um .glb) e "maquina". No espaço a máquina vira a peça
+    "mq_<modelo>", com cores e artes em números (maquina-nossa.js, paraNumeros).
+  - montagem-no-espaco.js leva as ferramentas para o painel do editor do espaço.
+  - montar3d-gerador.js e montar3d-pecas.js ficaram: são biblioteca do espaço, do site e
+    da Arena. montar3d.js e montar3d.css (a tela antiga) saíram.
+  - A folha guardada na memória que guarda pintura esvazia em cena.renascer
+    (esquecerMaquinas), como manda a seção 208.
+
+O QUE O APP NÃO RESOLVE SOZINHO. O objeto montado é um desenho com medida, não um
+  cálculo. Estrutura, fundação, partes móveis e elétrica pedem a revisão e a assinatura
+  do engenheiro responsável, e a NBR 16071 vale para o que for brinquedo.
+
+Testes: tests_oficina.py e tests_js/oficina.mjs (as contas), tests_montar_3d.py (a tela e
+  o que se guarda) e tests_objetos_3d.py (o acervo). Conferido a 1366 e 390 px com
+  objetos inventados: base de 6 x 6 m, um poste nos 4 cantos, mudar a altura de todos,
+  pôr o teto, guardar e pôr num espaço.

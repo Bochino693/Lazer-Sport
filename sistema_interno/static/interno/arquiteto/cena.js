@@ -69,7 +69,7 @@ export function criarCena(biblioteca, extras) {
 }
 function montarCena(biblioteca, extras) {
   const T = comMenosLados(biblioteca, folego.lados), { fundir } = criarFundidor(T); // no celular, as curvas com menos lados: de longe é igual, e a placa agradece
-  const base = desenhosBase(T, extras.utilidades), h = base.ferramentas, DESENHOS = { ...base.desenhos, ...desenhosExtra(T, h) };
+  const base = desenhosBase(T, extras.utilidades), h = Object.assign(base.ferramentas, { imagens: extras.imagens, aoMudar: () => extras.aoMudar && extras.aoMudar() }), DESENHOS = { ...base.desenhos, ...desenhosExtra(T, h) };
   Object.assign(DESENHOS, desenhosDaCasa(T, h), desenhosDaVila(T, h));
   const novos = desenhosDosBlocos(T, h), painel = DESENHOS.painel_arte; Object.assign(DESENHOS, novos, desenhosDoParque(T, h), desenhosDoMundo(T, h), desenhosDasFormas(T, h), desenhosDasPeles(T, h), { painel_arte: (d, cor, extra) => (d.furo ? novos.boca_do_painel(d, cor, extra) : painel(d, cor, extra)) });
   const { desenharTeto } = criarTeto(T, extras.utilidades), apoio = criarApoio(T, h), receita = criarReceitas(T, h), maquina = extras.maquinas(T, () => extras.aoMudar && extras.aoMudar());

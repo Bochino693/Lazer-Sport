@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from django.db.models import F
 from django.urls import reverse
 from django.utils import timezone
 
@@ -63,8 +64,18 @@ def _editor(v):
     return f"{url}?opcao={v['opcao_id']}" if v["opcao_id"] else url
 
 
+def com_ligacoes(consulta):
+    """A ligação junto da própria consulta da lista: a tela de orçamentos não paga outra ida ao banco (seção 209)."""
+    return consulta.annotate(**{f"lig_{c}": F(f"do_projeto__{c}") for c in CAMPOS}) if tabela_pronta(OrcamentoDoProjeto) else consulta
+
+
 def por_ligacoes(orcamentos):
-    """Marca em cada orçamento da página de que projeto ele saiu, com uma consulta para todos."""
+    """Marca em cada orçamento da página de que projeto ele saiu: do que veio em `com_ligacoes`, ou com uma consulta para todos."""
+    if orcamentos and all("lig_orcamento_id" in o.__dict__ for o in orcamentos):
+        for o in orcamentos:
+            o.ligacao_do_projeto = {c: getattr(o, f"lig_{c}") for c in CAMPOS} if o.lig_orcamento_id else None
+            o.itens_sem_valor = itens_sem_valor(o)
+        return
     achados = {}
     if orcamentos and tabela_pronta(OrcamentoDoProjeto):
         achados = {v["orcamento_id"]: v for v in OrcamentoDoProjeto.objects.filter(orcamento_id__in=[o.pk for o in orcamentos]).values(*CAMPOS)}
@@ -200,6 +211,6 @@ def criar(user, projeto, doc, linhas, *, nome, opcao=None):
 
 
 __all__ = [
-    "com_preco", "criar", "existentes", "exigir_valores", "herdar", "itens_sem_valor", "janela_do", "linha_json", "para_a_janela", "para_o_cliente",
+    "com_ligacoes", "com_preco", "criar", "existentes", "exigir_valores", "herdar", "itens_sem_valor", "janela_do", "linha_json", "para_a_janela", "para_o_cliente",
     "por_ligacoes", "sem_valor", "valores_conferidos",
 ]

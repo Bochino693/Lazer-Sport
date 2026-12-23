@@ -5,6 +5,8 @@
 //   ima         o ímã gruda na borda certa, solta longe e mostra a linha
 //   documento   a arrumação se refaz quando a base ou a peça muda, trocar um canto não mexe nos outros, e a montagem de antes abre inteira
 //   espaco      o objeto vai para a sala, volta para o mesmo lugar e não perde peça
+//   lugar       a máquina feita aqui entra na sala de costas para a parede, com a frente livre; no meio de outras peças, a frente dela também conta
+//   noespaco    dentro do editor de espaço: nos 4 cantos da peça de baixo e da sala, sem sair do lugar na conferência e sem pôr nada fora da sala em L
 //   queda       o vídeo do aparelho caiu e o navegador apagou as pinturas: a placa, a arte e a cor de cada face voltam; a arte que falhou é pedida de novo
 import { readFileSync } from "node:fs";
 const D = new URL("../static/interno/arquiteto/", import.meta.url), traz = (f) => import(new URL(f, D));
@@ -89,6 +91,39 @@ const PARTES = {
     const guardada = [{ tipo: "ficha", v: 2, arranjos: dono.arranjos }, ...dono.objetos], volta = { arranjos: {}, objetos: dono.objetos.map((o, i) => { const n = copia(o); n.id = "v" + i; delete n.liga; delete n.arr; delete n.lugar; return n; }) };
     const outra = copia(volta), pouca = { arranjos: {}, objetos: copia(volta.objetos.slice(1)) }; ok(P.religar(volta, guardada) && volta.objetos.slice(1).every((o) => o.liga === "L" && o.arr === "a") && volta.arranjos.a.base === "v0", "não religou os postes na volta do espaço");
     outra.objetos[2].peca.cor = "#000000"; ok(P.religar(outra, guardada) && !outra.objetos.some((o) => o.liga), "religou peças que já não são iguais"); ok(!P.religar(pouca, guardada) && !Object.keys(pouca.arranjos).length, "religou com peça faltando");
+  },
+  async lugar() {
+    const P = await traz("oficina-pecas.js"), M = await traz("motor.js"), L = await traz("elementos.js"), catalogo = { areas: {}, componentes: {}, fixos: [], itens: [{ id: "7", nome: "Fliperama", tipo: "maquina", desenho: "fliperama", medidas: [1.75, 0.7, 0.85], uso: { frente: 0.9, lados: 0.1 }, parede: true }] };
+    const maquina = { id: "m", tipo: "peca", nome: "A nossa", x: 0, y: 0, z: 0, r: 0, w: 0.7, d: 0.85, h: 1.75, peca: { tipo: "mq_simples-fliperama", d: { largura: 0.7, altura: 1.75, profundidade: 0.85 }, cor: "#2563eb" } }, so = { id: 1, nome: "A nossa", w: 0.7, d: 0.85, h: 1.75, objetos: [maquina] };
+    const par = P.conjunto([{ ...maquina, id: "a", x: -0.6 }, { ...maquina, id: "b", x: 0.6 }], "Dupla");
+    // o vão até a parede em frente da máquina
+    const frente = (o, w, d) => { const s = Math.sin(o.r * Math.PI / 180), c = Math.cos(o.r * Math.PI / 180), v = []; if (Math.abs(s) > 0.5) v.push(w / 2 - s * o.x); if (Math.abs(c) > 0.5) v.push(d / 2 - c * o.z); return Math.min(...v) - o.d / 2; }, costas = (o, w, d) => { const s = Math.sin(o.r * Math.PI / 180), c = Math.cos(o.r * Math.PI / 180), v = []; if (Math.abs(s) > 0.5) v.push(w / 2 + s * o.x); if (Math.abs(c) > 0.5) v.push(d / 2 + c * o.z); return Math.min(...v) - o.d / 2; };
+    let antes = 0; for (const [w, d] of [[6, 6], [5, 4], [8, 5], [4, 9], [12, 10], [3.2, 6]]) for (const semente of [1, 2, 3]) {
+      const doc = { espaco: M.salaRetangular(w, d, 4), objetos: [] }, onde = M.encaixar(doc, P.blocoNoEspaco(L, so, catalogo), catalogo, semente).objeto; ok(!!onde, `sem lugar em ${w} x ${d}`); if (!onde) continue; const [o] = M.desempacotar(so, onde);
+      ok(o.r % 90 === 0 && frente(o, w, d) >= 0.899 && costas(o, w, d) < 0.25, `${w} x ${d}: frente a ${frente(o, w, d).toFixed(2)} m, costas a ${costas(o, w, d).toFixed(2)} m`);
+      const q = M.encaixar(doc, P.blocoNoEspaco(L, par, catalogo), catalogo, semente).objeto; ok(!q || M.desempacotar(par, q).every((x) => frente(x, w, d) >= 0.899), `a dupla em ${w} x ${d} ficou de cara para a parede`);
+      const velho = M.encaixar(doc, L.blocoDoConjunto(so, catalogo), catalogo, semente).objeto; if (velho && frente(M.desempacotar(so, velho)[0], w, d) < 0.6) antes++;
+    }
+    ok(antes > 0, "a conta de antes não punha de cara para a parede: este teste não prova nada"); const pecas = P.conjunto([P.novaPeca("base")], "Só a base"); ok(P.blocoNoEspaco(L, pecas, catalogo).tipo === "conjunto", "sem máquina, vale a conta de sempre");
+  },
+  async noespaco() {
+    globalThis.document = globalThis.document || { createElement: () => ({ style: {}, dataset: {}, setAttribute() {}, append() {}, addEventListener() {} }), documentElement: {}, addEventListener() {} }; const N = await traz("montagem-no-espaco.js"), M = await traz("motor.js"), S = await traz("espaco.js"), P = await traz("oficina-pecas.js"), copia = (v) => JSON.parse(JSON.stringify(v));
+    const catalogo = { areas: {}, componentes: {}, fixos: [], itens: [{ id: "7", nome: "Fliperama", tipo: "maquina", desenho: "fliperama", medidas: [1.75, 0.7, 0.85], uso: { frente: 0.9, lados: 0.1 }, parede: true }] };
+    const peca = (id, x, y, z, w, h, d, r = 0) => ({ id, tipo: "peca", x, y, z, r, w, d, h, peca: { tipo: "coluna", d: {}, cor: "#2563eb" } }), base = peca("base", 1.2, 0, -0.7, 6, 0.12, 4, 30), poste = peca("p", 0.4, 0.12, -0.2, 0.12, 3.5, 0.12, 30), doc = { espaco: M.salaRetangular(12, 10, 4), objetos: [base, poste] };
+    // em cima da peça de baixo: as quatro iguais no milímetro, e a conferência do espaço não tira nenhuma do lugar
+    const p = N.planoNaBase(doc, [poste], {}); ok(p.base === base && p.novas.length === 3, `a base não é a peça de baixo: ${p.base && p.base.id}, ${p.novas.length} novas`); const todos = [{ ...poste, ...p.mover.p }, ...p.novas];
+    for (const o of todos) { const f = A.folgas(o, base); ok(Math.abs(Math.min(f.esq, f.dir)) <= 0.001 && Math.abs(Math.min(f.fundo, f.frente)) <= 0.001 && perto(o.y, 0.12) && o.w === 0.12 && o.h === 3.5, `no espaço: ${JSON.stringify(f)}`); } ok(new Set(todos.map((o) => o.id)).size === 4, "ids repetidos");
+    const depois = { ...doc, objetos: [base, ...todos] }, antes = copia(depois), r = S.acertar(depois, copia(doc), catalogo, {}); ok(!r.sairam.length && depois.objetos.length === 5 && depois.objetos.every((o, i) => o.x === antes.objetos[i].x && o.z === antes.objetos[i].z), `a conferência mexeu nos postes: ${JSON.stringify(r).slice(0, 200)}`);
+    // sem peça embaixo, os cantos são os da sala; a máquina vira de costas para a parede e nada sai do lugar
+    const maq = { id: "m", tipo: "item", ref: "7", nome: "Fliperama", x: -4, y: 0, z: -3, r: 0, w: 0.7, d: 0.85, h: 1.75 }, encara = (o, W, D) => { const s = Math.sin(o.r * Math.PI / 180), c = Math.cos(o.r * Math.PI / 180); return Math.abs(o.x + s * 1.3) > W / 2 || Math.abs(o.z + c * 1.3) > D / 2; };
+    for (const tipo of ["cantos", "meios", "pontas", "volta"]) for (const [x, z, r] of [[-4, -3, 0], [3.5, 2.9, 0], [-3, 2.8, 180], [0.1, 0.2, 90], [4, -2.9, 270]]) for (const eu of [{ ...maq, x, z, r }, { ...maq, tipo: "peca", peca: { tipo: "mq_simples-fliperama", d: {} }, x, z, r }]) { const v = N.planoNaBase({ espaco: M.salaRetangular(9, 7, 4), objetos: [eu] }, [eu], { tipo, onde: "sala", cada: 1.4 }), l = [{ ...eu, ...v.mover.m }, ...v.novas]; ok(l.length >= 2 && !l.some((o) => encara(o, 9, 7)), `${tipo}, vindo de ${[x, z, r]}: ${JSON.stringify(l.filter((o) => encara(o, 9, 7)).map((o) => [o.x, o.z, o.r]))}`); }
+    const sala = { espaco: M.salaRetangular(9, 7, 4), objetos: [maq] }, q = N.planoNaBase(sala, [maq], {}); ok(!q.base && q.novas.length === 3, "a máquina não foi para os cantos da sala");
+    const na = [{ ...maq, ...q.mover.m }, ...q.novas], cheia = { ...sala, objetos: copia(na) }, z = S.acertar(cheia, copia(sala), catalogo, {}); ok(!z.sairam.length && cheia.objetos.length === 4, "a conferência tirou uma máquina"); for (const o of na) { const s = Math.sin(o.r * Math.PI / 180), c = Math.cos(o.r * Math.PI / 180), frente = [o.x + s * 1.3, o.z + c * 1.3]; ok(Math.abs(frente[0]) < 4.5 && Math.abs(frente[1]) < 3.5, `de frente para a parede: ${JSON.stringify([o.x, o.z, o.r])}`); }
+    // a sala em L: o canto que falta fica sem
+    const emL = { contorno: [[-5, -4], [1, -4], [1, 0], [5, 0], [5, 4], [-5, 4]], arestas: Array(6).fill("parede"), portas: [], obstaculos: [], pe_direito: 4 }, so = peca("so", 0, 0, 2, 0.2, 2, 0.2), l = N.planoNaBase({ espaco: emL, objetos: [so] }, [so], { recuo: 0.05 }), ficam = [{ ...so, ...l.mover.so }, ...l.novas]; ok(ficam.length === 3 && !ficam.some((o) => o.x > 1 && o.z < 0), `na sala em L: ${JSON.stringify(ficam.map((o) => [o.x, o.z]))}`);
+    // um conjunto anda inteiro: as peças de cada cópia mantêm a distância entre elas e ganham um grupo só delas
+    const g = [{ ...peca("a", 0, 0, 0, 0.4, 1, 0.4), grupo: "g" }, { ...peca("b", 0.5, 1, 0.1, 0.2, 0.5, 0.2), grupo: "g" }], c = N.planoNaBase({ espaco: M.salaRetangular(8, 8, 4), objetos: g }, g, { onde: "sala" }); ok(c.novas.length === 6 && new Set(c.novas.map((o) => o.grupo)).size === 3 && !c.novas.some((o) => o.grupo === "g"), "o conjunto se misturou"); for (let i = 0; i < 6; i += 2) ok(perto(Math.hypot(c.novas[i].x - c.novas[i + 1].x, c.novas[i].z - c.novas[i + 1].z), Math.hypot(0.5, 0.1), 2e-3), "o conjunto abriu");
+    void P;
   },
   async queda() {
     // o mínimo do navegador: telas que lembram se têm tinta (a queda apaga) e imagens que chegam ou falham quando o teste manda; o relógio anda 50 vezes mais rápido

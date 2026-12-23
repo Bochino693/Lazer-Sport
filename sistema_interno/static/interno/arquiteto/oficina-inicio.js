@@ -26,7 +26,7 @@ export function novoBrinquedo(E, k, w = 0, d = 0, pe = 4, semente = 3, quer = {}
 export async function abrirInicio(E, forcar = false) {
   const d = E.dados; if (!forcar) {
     if (d.espaco || E.doc.objetos.length) return; const p = d.partida || {};
-    if (p.produto) { await doProduto(E, p.produto); return; } if (p.arquivo) { const f = E.fonteDe(p.arquivo); if (f) { const t = f.medidas || []; E.porNova({ id: M.novoId(), tipo: "arquivo", de: p.arquivo.de, ref: p.arquivo.ref, nome: f.nome, x: 0, y: 0, z: 0, r: 0, w: t[1] || 1, d: t[2] || 1, h: t[0] || 1 }); E.guardar.batizar(f.nome); return; } } if (p.tipo === "maquina") { maquina(); return; } if (p.tipo === "brinquedao") { abrirBrinquedao(E); return; }
+    if (p.produto) { await doProduto(E, p.produto); return; } if (p.arquivo) { const f = E.fonteDe(p.arquivo); if (f) { const t = f.medidas || []; E.porNova({ id: M.novoId(), tipo: "arquivo", de: p.arquivo.de, ref: p.arquivo.ref, nome: f.nome, x: 0, y: 0, z: 0, r: 0, w: t[1] || 1, d: t[2] || 1, h: t[0] || 1 }); E.guardar.batizar(f.nome); return; } } if (p.tipo === "maquina") { maquina(); return; } if (p.tipo === "brinquedao") { abrirBrinquedao(E); return; } if (p.tipo === "zero") { E.abrirPainel("por", { aba: "prontas" }); return; }
   }
   const j = janela(E.raiz, { titulo: forcar ? "Abrir ou começar outro" : "O que vamos montar?", sub: "Tudo entra em peças, na medida, e serve em qualquer espaço.", classe: "of-inicio" }), novo = (f) => async () => { if (forcar && !(await E.guardar.podeSair())) return; j.fechar(); if (forcar) { E.guardar.zerar(); } f(); };
   function maquina() { abrirGaleria(E, { aoEscolher: (k) => { E.porNova(novaMaquina(E, k)); E.guardar.batizar(); } }); }

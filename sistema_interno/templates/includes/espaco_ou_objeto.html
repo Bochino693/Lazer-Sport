@@ -1,0 +1,29 @@
+{% load static interno_extras %}
+{# Espaço ou objeto: a porta única de montar (tag espaco_ou_objeto, em oficina_extras.py). O que é do projeto continua no arquiteto_lista.html. #}
+{% if pode %}
+<link rel="stylesheet" data-ls-tela="1" href="{% estatico 'interno/arquiteto/espaco-ou-objeto.css' %}">
+<div class="eoo" id="espacoOuObjeto" data-objetos="{% if objetos %}1{% else %}0{% endif %}">
+  <div class="eoo-troca" role="tablist" aria-label="O que montar">
+    <button type="button" role="tab" data-eoo="0" aria-selected="{% if objetos %}false{% else %}true{% endif %}"><i class="bi bi-building" aria-hidden="true"></i><span><strong>Espaço</strong><small>a sala inteira, com as máquinas</small></span></button>
+    <button type="button" role="tab" data-eoo="1" aria-selected="{% if objetos %}true{% else %}false{% endif %}"><i class="bi bi-box" aria-hidden="true"></i><span><strong>Objeto</strong><small>um brinquedão ou uma máquina</small></span></button>
+  </div>
+  <section class="eoo-objetos" id="eooObjetos"{% if not objetos %} hidden{% endif %}>
+    <div class="eoo-portas">
+      <a href="{% url 'montar_3d_inner' %}?tipo=brinquedao" data-no-soft-nav="true"><i class="bi bi-bricks" aria-hidden="true"></i><span><strong>Montar brinquedão</strong><small>Diga a medida e receba ideias prontas para mexer</small></span></a>
+      <a href="{% url 'montar_3d_inner' %}?tipo=maquina" data-no-soft-nav="true"><i class="bi bi-joystick" aria-hidden="true"></i><span><strong>Montar máquina</strong><small>Gabinete, medida, cores, luz e a arte de cada face</small></span></a>
+      <a href="{% url 'montar_3d_inner' %}?tipo=zero" data-no-soft-nav="true"><i class="bi bi-tools" aria-hidden="true"></i><span><strong>Do zero</strong><small>Base, postes, vigas e teto, peça por peça</small></span></a>
+    </div>
+    <header><h2>Montados por vocês{% if total %} <b>{{ total }}</b>{% endif %}</h2><a href="{% url 'objetos_3d_inner' %}?ver=montados">Ver todos</a></header>
+    <div class="eoo-grade">
+      {% for m in montagens %}
+      <article>
+        <a class="eoo-foto" href="{% url 'montar_3d_inner' %}?m={{ m.id }}" data-no-soft-nav="true" aria-label="Abrir {{ m.nome }}">{% if m.foto %}<img src="{{ m.foto }}" alt="" loading="lazy">{% else %}<i class="bi {% if m.lado == 'maquinas' %}bi-joystick{% else %}bi-bricks{% endif %}" aria-hidden="true"></i>{% endif %}</a>
+        <strong title="{{ m.nome }}">{{ m.nome }}</strong><small>{{ m.medidas|default:"Medida ainda não lida" }}</small>
+        <div><a href="{% url 'montar_3d_inner' %}?m={{ m.id }}" data-no-soft-nav="true"><i class="bi bi-pencil" aria-hidden="true"></i> Editar</a><a href="{% url 'montar_3d_inner' %}?m={{ m.id }}&amp;usar=1" data-no-soft-nav="true"><i class="bi bi-building-add" aria-hidden="true"></i> Pôr num espaço</a></div>
+      </article>
+      {% empty %}<p>Nenhum ainda. O que vocês montarem aparece aqui e entra em qualquer espaço com um toque.</p>{% endfor %}
+    </div>
+  </section>
+</div>
+<script src="{% estatico 'interno/arquiteto/espaco-ou-objeto.js' %}"></script>
+{% endif %}

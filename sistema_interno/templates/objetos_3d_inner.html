@@ -35,14 +35,11 @@
 </section>
 {% else %}
 
-{# A barra de cima: a busca, a situação e, no celular, o lado. Tudo no navegador. #}
+{# A barra de cima: a busca e a situação. Tudo no navegador. #}
 <div class="ls-3d-barra ls-ac-barra" id="barra3d">
   <label class="ls-3d-busca"><i class="bi bi-search" aria-hidden="true"></i><input type="search" id="busca3d" placeholder="Nome, tipo, cor ou jogo" aria-label="Buscar nos objetos 3D" autocomplete="off" enterkeyhint="search"></label>
   <div class="ls-3d-abas" role="group" aria-label="Mostrar">
     {% for s in situacoes %}<button class="ls-3d-aba" type="button" data-situacao="{{ s.chave }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"><i class="bi {{ s.icone }}" aria-hidden="true"></i> {{ s.nome }} <span>{{ s.quantos }}</span></button>{% endfor %}
-  </div>
-  <div class="ls-ac-trocar" role="group" aria-label="Qual lado">
-    {% for l in lados %}<button type="button" data-ir-lado="{{ l.chave }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"><i class="bi {{ l.icone }}" aria-hidden="true"></i><span>{{ l.nome }}</span><b data-conta-lado="{{ l.chave }}">{{ l.cartoes|length }}</b></button>{% endfor %}
   </div>
 </div>
 
@@ -64,12 +61,16 @@
   <span class="ls-ia-barra" hidden><i></i></span>
 </div>
 
+{# no celular aparece um lado de cada vez #}
+<div class="ls-ac-trocar" role="group" aria-label="Qual lado">
+  {% for l in lados %}<button type="button" data-ir-lado="{{ l.chave }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"><i class="bi {{ l.icone }}" aria-hidden="true"></i><span>{{ l.nome }}</span><b data-conta-lado="{{ l.chave }}">{{ l.cartoes|length }}</b></button>{% endfor %}
+</div>
 <div class="ls-ac-lados" id="acervo" data-montar="{% url 'montar_3d_inner' %}" data-acoes="{% url 'objetos_3d_inner' %}" data-csrf="{{ csrf_token }}">
   {% for l in lados %}
   <section class="ls-ac-lado ls-ac-lado--{{ l.chave }}" data-lado="{{ l.chave }}" id="lado-{{ l.chave }}" aria-labelledby="titulo-{{ l.chave }}">
     <header class="ls-ac-lado-topo">
       <span class="ls-ac-lado-icone" aria-hidden="true"><i class="bi {{ l.icone }}"></i></span>
-      <div><h2 id="titulo-{{ l.chave }}">{{ l.nome }}</h2><small><b data-com3d>{{ l.com }}</b> em 3D · <b data-sem3d>{{ l.sem }}</b> sem 3D ainda</small></div>
+      <div><h2 id="titulo-{{ l.chave }}">{{ l.nome }}</h2><small><b data-com3d>{{ l.com }}</b> em 3D · <b data-sem3d>{{ l.sem }}</b> sem 3D</small></div>
       <a class="btn btn-primary" href="{{ l.url_montar }}" data-no-soft-nav="true"><i class="bi bi-tools" aria-hidden="true"></i> {{ l.botao }}</a>
       <button class="ls-ac-so" type="button" data-so-lado aria-pressed="false" title="Ver só este lado" aria-label="Ver só {{ l.nome }}"><i class="bi bi-arrows-angle-expand" aria-hidden="true"></i></button>
     </header>
@@ -78,14 +79,14 @@
       {% for t in l.tipos %}<button type="button" data-de-tipo="{{ t.chave }}" aria-pressed="false"><i class="bi {{ t.icone }}" aria-hidden="true"></i> {{ t.nome }} <span>{{ t.quantos }}</span></button>{% endfor %}
     </div>
     <div class="ls-ac-grade" data-grade="{{ l.chave }}">{% for c in l.cartoes %}{% include "includes/objeto_3d_cartao.html" %}{% endfor %}</div>
-    <div class="ls-game-vazio" data-vazio hidden><i class="bi {{ l.icone }}"></i><span></span></div>
+    <div class="ls-game-vazio" data-vazio hidden><i class="bi {{ l.icone }}"></i><span></span> <button class="btn btn-sm btn-outline-primary" type="button">Procurar em todos</button></div>
     <button class="btn btn-outline-secondary ls-ac-ver-mais" type="button" data-ver-mais hidden>Ver mais</button>
   </section>
   {% endfor %}
 </div>
 
 <div class="ls-ia-lote" id="iaLote" role="toolbar" aria-label="Os escolhidos" hidden>
-  <strong><span id="iaQuantos">0</span> escolhidos</strong>
+  <strong>Escolhidos: <span id="iaQuantos">0</span></strong>
   <button class="btn btn-sm btn-outline-secondary" type="button" id="iaTodos" title="Os de forma simples ficam de fora: escolha um a um">Todos</button>
   <button class="btn btn-sm btn-success" type="button" data-ia-lote="1"><i class="bi bi-eye" aria-hidden="true"></i> Mostrar no site</button>
   <button class="btn btn-sm btn-outline-secondary" type="button" data-ia-lote="0"><i class="bi bi-eye-slash" aria-hidden="true"></i> Tirar do site</button>
@@ -297,10 +298,10 @@
       <div class="modal-body">
         <div class="ls-visor3d" id="visor3d" data-three="{% static 'vendor/three/three.module.min.js' %}" data-gltf="{% static 'vendor/three/GLTFLoader.js' %}" data-cores3d="{% estatico 'site/arena/cores3d.js' %}">
           <canvas id="visor3dTela" tabindex="0" aria-label="Objeto 3D: arraste para girar, role ou pince para aproximar"></canvas>
-          <span class="ls-visor3d-dica" aria-hidden="true"><i class="bi bi-hand-index"></i> Arraste para girar · role para aproximar · toque duplo volta</span>
           <button class="ls-visor3d-medir" id="visorMedir" type="button" aria-pressed="true"><i class="bi bi-rulers" aria-hidden="true"></i> Medidas</button>
           <p class="ls-visor3d-aviso" id="visor3dAviso">Carregando o 3D…</p>
         </div>
+        <p class="ls-visor3d-dica" aria-hidden="true"><i class="bi bi-hand-index"></i> Arraste para girar · role para aproximar · toque duplo volta</p>
         <div class="ls-visor3d-cores" id="visor3dCores" role="group" aria-label="Cores do objeto 3D"></div>
         <p class="text-muted small mt-2 mb-0" id="visorMedidas"></p>
         <div class="ls-visor3d-acoes">

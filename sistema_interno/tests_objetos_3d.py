@@ -7,6 +7,7 @@ arquivo não fica órfão); ligar um objeto do site só aceita os que existem;
 tirar exige a palavra de confirmação, apaga o enviado e só desliga o do
 site, que pode ser religado.
 """
+import re
 import shutil
 import tempfile
 from unittest import mock
@@ -22,6 +23,12 @@ from core.tests_objetos_3d import caixa, glb
 from .permissoes import atribuir_funcoes
 
 HOST = "interno.testserver"
+
+
+def html_dos_cartoes(resposta):
+    """{chave: o HTML daquele cartão}."""
+    partes = re.split(r'(?=<article class="ls-game ls-ac-card)', resposta.content.decode())[1:]
+    return {re.search(r'data-chave="([^"]+)"', p).group(1): p.split("</article>")[0] for p in partes}
 
 
 def glb_colorido():
@@ -92,20 +99,31 @@ class CartoesTests(BaseTela):
         self.assertEqual(ids("sem_objeto_outros"), [aquario.pk])
         self.assertEqual(resposta.context["total_sem_objeto"], 2)
 
-        # cada grupo é uma seção com os botões de sempre
-        self.assertContains(resposta, 'data-grupo3d="com"')
-        self.assertContains(resposta, 'data-grupo3d="desligados"')
-        self.assertContains(resposta, 'data-grupo3d="sem"')
-        self.assertContains(resposta, 'data-grupo3d="site"')
-        self.assertContains(resposta, 'data-ver3d="%d"' % self.pembolim.pk)
-        self.assertContains(resposta, 'data-arena="%d"' % self.pembolim.pk)
-        self.assertContains(resposta, 'data-religar="%d"' % self.strike.pk)
-        self.assertContains(resposta, 'data-ligar="%d" data-arquivo="site/arena/modelos/strike-kids.glb"' % boliche.pk)
-        self.assertContains(resposta, "Ligar o objeto do site (Strike Kids)")
-        self.assertContains(resposta, 'data-enviar="%d"' % aquario.pk)
-        # o objeto no ar ganha a janelinha da prévia 3D, pelo endereço do arquivo
-        objeto = ObjetoTresD.objects.get(brinquedo=self.pembolim)
-        self.assertContains(resposta, 'data-previa3d="%s"' % objeto.url)
+        # cada brinquedo é UM cartão, no lado dele, e o cartão diz em que situação está
+        cartoes = {c["chave"]: c for lado in resposta.context["lados"] for c in lado["cartoes"]}
+        self.assertEqual([cartoes[f"produto-{b.pk}"]["origem"] for b in (self.pembolim, self.strike, boliche, aquario)], ["arquivo", "desligado", "sem", "sem"])
+        self.assertEqual(len([c for lado in resposta.context["lados"] for c in lado["cartoes"]]), len(cartoes))
+        # com as mesmas ações: ver, editar, usar num espaço, outras cores, ligar; no "Mais", as de cada um
+        pagina = html_dos_cartoes(resposta)
+        for chave, esperados in ((f"produto-{self.pembolim.pk}", ("ver", "arena", "ligar", "trocar", "baixar")), (f"produto-{self.strike.pk}", ("religar", "trocar", "ligar")),
+                                 (f"produto-{boliche.pk}", ("fabrica", "trocar", "fotos")), (f"produto-{aquario.pk}", ("trocar", "fotos", "fabrica"))):
+            for acao in esperados:
+                self.assertIn(f'data-ac="{acao}"', pagina[chave], (chave, acao))
+            self.assertIn("&amp;usar=1", pagina[chave])
+        self.assertNotIn('data-ac="religar"', pagina[f"produto-{self.pembolim.pk}"])
+        self.assertIn('data-ac="fabrica" data-arquivo="site/arena/modelos/strike-kids.glb"', pagina[f"produto-{boliche.pk}"])
+        self.assertIn("Ligar o objeto do site (Strike Kids)", pagina[f"produto-{boliche.pk}"])
+        self.assertNotIn("Ligar o objeto do site", pagina[f"produto-{aquario.pk}"])
+        # o objeto no ar abre pelo endereço do arquivo
+        self.assertIn('data-url="%s"' % ObjetoTresD.objects.get(brinquedo=self.pembolim).url, pagina[f"produto-{self.pembolim.pk}"])
+
+    def test_os_dois_lados_com_a_maquina_de_um_e_o_brinquedao_do_outro(self):
+        castelo = Brinquedos.objects.create(pk=99001, nome_brinquedo="Brinquedão Castelo", descricao="kids", avaliacao=5, voltz="110V")
+        lados = {lado["chave"]: {c["chave"]: c for c in lado["cartoes"]} for lado in self.abrir().context["lados"]}
+        self.assertEqual(list(lados), ["brinquedos", "maquinas"])
+        self.assertIn(f"produto-{castelo.pk}", lados["brinquedos"])
+        self.assertIn(f"produto-{self.pembolim.pk}", lados["maquinas"])
+        self.assertFalse(set(lados["brinquedos"]) & set(lados["maquinas"]))
 
     def test_a_busca_compara_sem_acento_nome_arquivo_cores_e_jogo(self):
         self.enviar({"action": "salvar", "brinquedo": self.pembolim.pk, "arquivo": glb_colorido()})
@@ -138,8 +156,14 @@ class CartoesTests(BaseTela):
         pagina = self.abrir()
         strike = {m["arquivo"]: m for m in pagina.context["modelos_do_site"]}["site/arena/modelos/strike-kids.glb"]
         self.assertEqual((strike["usado_por"], strike["usado_ligado"]), ("Strike Kids", False))
-        self.assertContains(pagina, "Desligado de <b>Strike Kids</b>", html=False)
-        self.assertContains(pagina, 'data-ver3d-site="strike-kids"')
+        # e aparece uma vez só: no cartão do Strike Kids, desligado, com o "Religar"
+        cartoes = html_dos_cartoes(pagina)
+        self.assertNotIn("fabrica-strike-kids", cartoes)
+        self.assertIn('data-ac="religar"', cartoes[f"produto-{self.strike.pk}"])
+        self.assertIn('data-ac="ligar"', cartoes[f"produto-{self.strike.pk}"])
+        # o que ninguém usa tem cartão próprio, com as mesmas ações
+        self.assertIn('data-ac="fabrica"', cartoes["fabrica-espaco-esportivo-modelo-1"])
+        self.assertIn("?por=fabrica-espaco-esportivo-modelo-1&amp;usar=1", cartoes["fabrica-espaco-esportivo-modelo-1"])
 
 
 class CadastroTests(BaseTela):
@@ -251,7 +275,7 @@ class LaboratorioTests(BaseTela):
         pagina = self.abrir()
         self.assertContains(pagina, "Torre 2 andares")
         self.assertContains(pagina, "Laboratório")
-        self.assertContains(pagina, 'data-ver3d-modulo="%d"' % peca.pk)
+        self.assertIn("?por=modulo-%d" % peca.pk, html_dos_cartoes(pagina)["modulo-%d" % peca.pk])
 
     def test_recusa_sem_nome_categoria_errada_ou_arquivo_ruim(self):
         from core.models import ModuloTresD

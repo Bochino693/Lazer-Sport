@@ -58,7 +58,7 @@
   color: var(--acento-tinta); border-color: transparent;
   background: var(--info); box-shadow: 0 6px 16px rgba(var(--info-rgb),.25);
 }
-.ls-3d-aba[aria-pressed="true"] span { background: var(--campo); }
+.ls-3d-aba[aria-pressed="true"] span { background: var(--panel); color: var(--text); }
 /* as duas crescem: numa linha a busca fica com ~metade da sobra; quebrou, ela ocupa a linha toda */
 .ls-3d-busca { position: relative; flex: 1 1 320px; min-width: 0; margin: 0; }
 .ls-3d-busca i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
@@ -129,7 +129,8 @@
   position: absolute; inset: auto 12px 12px 12px; margin: 0; padding: 8px 12px; border-radius: 10px;
   background: var(--flutua); color: var(--text-2); font-size: .78rem; text-align: center;
 }
-.ls-visor3d-dica { position: absolute; bottom: 10px; left: 12px; right: 12px; text-align: center; color: var(--muted); font-size: .74rem; pointer-events: none; }
+/* embaixo do desenho, nunca por cima: as etiquetas das medidas passeiam por lá */
+.ls-visor3d-dica { margin: 8px 0 0; text-align: center; color: var(--muted); font-size: .78rem; }
 .ls-visor3d-medir { position: absolute; z-index: 2; top: 10px; right: 10px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--flutua); color: var(--text); font-size: .84rem; font-weight: 800; }
 .ls-visor3d-medir[aria-pressed="true"] { border-color: var(--acento); color: var(--acento-texto); }
 /* a medida: a linha é do 3D, o número é da página, sempre de frente */
@@ -312,8 +313,9 @@
 .ls-ac-topo { margin-bottom: 14px; padding-block: 18px; }
 .ls-ac-topo p { font-size: .98rem; margin-top: 10px; }
 .ls-ac-barra { position: sticky; z-index: 12; top: var(--ac-topo, 74px); margin-bottom: 12px; }
-.ls-ac-barra .ls-3d-abas { flex: 1 1 100%; order: 3; }
-.ls-ac-barra .ls-3d-aba { min-height: 38px; padding: 5px 12px; font-size: .84rem; }
+.ls-ac-barra .ls-3d-busca { flex: 1 1 220px; }
+.ls-ac-barra .ls-3d-abas { flex: 0 1 auto; }
+.ls-ac-barra .ls-3d-aba { min-height: 40px; padding: 5px 10px; font-size: .84rem; }
 .ls-ac-trocar { display: none; }
 
 .ls-ac-lados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
@@ -324,7 +326,7 @@
 .ls-ac-lado-topo { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ls-ac-lado-topo > div { flex: 1 1 auto; min-width: 0; }
 .ls-ac-lado-topo h2 { margin: 0; color: var(--text); font-size: 1.22rem; font-weight: 900; line-height: 1.15; }
-.ls-ac-lado-topo small { color: var(--muted); font-size: .84rem; }
+.ls-ac-lado-topo small { display: block; color: var(--muted); font-size: .84rem; line-height: 1.35; }
 .ls-ac-lado-topo small b { color: var(--text); }
 .ls-ac-lado-topo .btn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-weight: 800; white-space: nowrap; }
 .ls-ac-lado-icone { flex: 0 0 auto; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 15px; background: color-mix(in srgb, var(--cor) 20%, transparent); color: var(--cor); font-size: 1.35rem; }
@@ -406,8 +408,9 @@
   .ls-ac-topo p, .ls-ac-topo .ls-hero-selo { display: none; }
   .ls-ac-topo .ls-hero-acoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
   .ls-ac-topo .ls-hero-acoes > * { padding: 0 8px; font-size: .88rem; }
-  .ls-ac-barra .ls-3d-abas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .ls-ac-trocar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; flex: 1 1 100%; order: 4; }
+  .ls-ac-barra { position: static; }
+  .ls-ac-barra .ls-3d-abas { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .ls-ac-trocar { position: sticky; z-index: 12; top: var(--ac-topo, 74px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; padding: 6px; border-radius: 18px; border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow-soft); }
   .ls-ac-trocar button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 48px; padding: 4px 8px; border-radius: 13px; border: 1px solid var(--line); background: transparent; color: var(--text-2); font-size: .88rem; font-weight: 800; line-height: 1.1; text-align: left; }
   .ls-ac-trocar button b { padding: 1px 7px; border-radius: 999px; background: var(--panel-3); font-size: .74rem; }
   .ls-ac-trocar button[aria-pressed="true"] { border-color: transparent; background: var(--acento); color: var(--acento-tinta); }
@@ -452,6 +455,7 @@
 }
 .escolhendo .ls-ac-card--ia .ls-ac-selo:not(.ls-ac-estado) { display: none; }
 .escolhendo .ls-ac-card--ia { cursor: pointer; }
+.escolhendo .ls-ac-card:not(.ls-ac-card--ia) { opacity: .4; pointer-events: none; }
 .escolhendo .ls-ac-card--ia .ls-ac-acoes { opacity: .4; pointer-events: none; }
 .escolhendo .ls-ac-card.escolhido { border-color: var(--green); box-shadow: 0 0 0 3px rgba(var(--green-rgb),.45); }
 .ls-ac-card.escolhido .ls-ia-marca { background: var(--green); color: var(--acento-tinta); }
@@ -473,6 +477,7 @@
 .ls-ia-produto:hover, .ls-ia-produto:focus-visible { border-color: var(--info); background: var(--panel-2); }
 @media (max-width: 720px) {
   .ls-ia-faixa { grid-template-columns: auto minmax(0, 1fr); }
+  .ls-ia-faixa[data-estado="parado"] .ls-ia-faixa-texto span { display: none; }
   .ls-ia-faixa-acoes { grid-column: 1 / -1; justify-content: stretch; margin-top: 6px; }
   .ls-ia-faixa-acoes .btn { flex: 1 1 auto; }
   .ls-ia-lote { left: 0; right: 0; width: 100%; }

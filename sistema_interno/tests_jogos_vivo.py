@@ -69,15 +69,18 @@ class AoVivoTests(TestCase):
         # no menu por função (seção 114) os dois são blocos da Administração
         html = self.abrir().content.decode()
         menu = html[html.index('data-funcao="admin"'):]
-        jogos = menu[menu.index('data-bloco="lazer-sport-games"'):menu.index('data-bloco="estudio-3d"')]
+        jogos = menu[menu.index('data-bloco="lazer-sport-games"'):]
+        jogos = jogos[:jogos.index("</div>")]
         self.assertIn("/site/jogos/ao-vivo/", jogos)
         self.assertNotIn("/site/objetos-3d/", jogos)
-        estudio = menu[menu.index('data-bloco="estudio-3d"'):menu.index("</div>")]
-        self.assertIn("/site/objetos-3d/", estudio)
-        # "Montar objeto 3D" é ferramenta: fica no quadro dos aplicativos, em cima, e não se repete aqui (seção 194)
-        self.assertNotIn("/site/objetos-3d/montar/", estudio)
+        # uma porta só para os objetos: é aplicativo (fica no quadro, em cima), e o montador é o botão "Montar" de dentro dela (seção 209)
         aplicativos = html[html.index('class="ls-apps"'):]
-        self.assertIn("/site/objetos-3d/montar/", aplicativos[:aplicativos.index("</section>")])
+        self.assertIn("/site/objetos-3d/", aplicativos[:aplicativos.index("</section>")])
+        self.assertNotIn("/site/objetos-3d/montar/", html)
+        self.client.force_login(self.super)
+        acervo = self.client.get("/site/objetos-3d/", HTTP_HOST=HOST)
+        for tipo in ("brinquedao", "maquina"):
+            self.assertContains(acervo, f"/site/objetos-3d/montar/?tipo={tipo}")
 
     def test_a_tela_do_3d_nao_tem_a_marca_dos_jogos(self):
         self.client.force_login(self.super)

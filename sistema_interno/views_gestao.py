@@ -452,7 +452,7 @@ class OrcamentosInnerView(RespostaJSONMixin, OrcamentoInternoRequiredMixin, View
             validade__lte=hoje + timedelta(days=3),
         ).select_related(None).prefetch_related(None).order_by("validade", "pk")[:20]
 
-        paginador = Paginator(orcamentos, self.POR_PAGINA)
+        paginador = Paginator(orcamento_do_projeto.com_ligacoes(orcamentos), self.POR_PAGINA)
         # O total do paginador é o `quantidade` do resumo (o mesmo filtro,
         # contado sem repetir proposta): um COUNT a menos.
         paginador.count = resumo["quantidade"]

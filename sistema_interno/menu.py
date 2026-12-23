@@ -165,9 +165,9 @@ BLOCOS = {
              rotulo="Anúncios e presentes"),
     ),
     "Estúdio 3D": (
-        Item("Objetos 3D", "objetos_3d_inner", "bi-box", "usuarios"),
-        Item("Montar objeto 3D", "montar_3d_inner", "bi-bricks", "usuarios", sem_navegacao_suave=True,
-             curto="Objeto 3D", app=True, frase="Uma máquina, peça por peça"),
+        # uma porta só para os objetos: o montador é o botão "Montar" de dentro dela (LEIA-ME-V10, seção 209)
+        Item("Objetos 3D", "objetos_3d_inner", "bi-box", "usuarios", ativo=("montar_3d_inner",),
+             app=True, frase="Brinquedões e máquinas"),
     ),
     # as fotos guardadas no banco: o que ainda falta e a exportação do Cloudinary (seção 130)
     "Fotos e arquivos": (
@@ -201,7 +201,7 @@ BLOCOS = {
 }
 
 #: Os aplicativos na ordem do quadro: o primeiro que a pessoa abre é o do destaque.
-APPS = ("arquiteto", "projetos_producao", "montar_3d_inner", "jogos_inner", "abrir_loja")
+APPS = ("arquiteto", "projetos_producao", "objetos_3d_inner", "jogos_inner", "abrir_loja")
 
 #: A ordem dos blocos dentro de cada função (o que ela mais usa primeiro).
 BLOCOS_DA_FUNCAO = {

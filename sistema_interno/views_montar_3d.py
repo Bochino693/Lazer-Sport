@@ -7,7 +7,7 @@ mesmos desenhos e a mesma língua do projeto do espaço. Por isso um entra no ou
   * o objeto guardado aparece sozinho em Pôr > Coleção de todos os espaços (arquiteto/oficina.py);
   * "Pôr num espaço" põe direto num projeto;
   * do espaço, `?projeto=<id>&grupo=<grupo>` (ou `&objeto=<id>`) abre aqui o que está lá, e "Devolver ao espaço"
-    põe de volta no mesmo lugar.
+    põe de volta no mesmo lugar. Com `&meu=1`, vira um objeto novo e o do projeto fica como está.
 
 Os endereços:
   ?m=<id>            um objeto guardado (`&copia=1`: começa uma cópia dele)
@@ -48,8 +48,9 @@ from core.objetos_3d import tabela_pronta, validar_glb
 from . import acervo_3d
 from .arquiteto import maquinas, oficina, regras
 from .models import ElementoGuardado, ImagemArquiteto, ProjetoArquiteto
+from .templatetags.interno_extras import estatico
 from .utils import ErroDeFormulario
-from .views import GestorInternoRequiredMixin, RespostaJSONMixin
+from .views import RespostaJSONMixin, SuperusuarioInternoRequiredMixin
 from .views_arquiteto import PESADAS, ProjetoArquitetoView, _colecao, _guardado_json, _imagem_json, _json_do_pedido, _objetos_criados, _refs_criadas
 from .views_objetos_3d import TETO_DO_ARQUIVO_3D, _medidas_texto, _titulo_e_texto_do_projeto
 
@@ -81,7 +82,7 @@ def montagens_do_acervo(limite=400):
     } for m in lista]
 
 
-class MontarTresDView(RespostaJSONMixin, GestorInternoRequiredMixin, View):
+class MontarTresDView(RespostaJSONMixin, SuperusuarioInternoRequiredMixin, View):
     rota_padrao = "montar_3d_inner"
     template_name = "montar_3d_inner.html"
     #: Ler o arquivo da fábrica demora e não grava nada.
@@ -96,11 +97,15 @@ class MontarTresDView(RespostaJSONMixin, GestorInternoRequiredMixin, View):
         if not tabela_pronta(MontagemTresD):
             return render(request, self.template_name, {"tabela_ausente": True})
         espaco = self._do_espaco(request)
+        de_projeto = espaco and espaco["id"]
         montagem, partida = (None, {}) if espaco else self._partida(request)
+        if espaco and request.GET.get("meu"):  # "Fazer o meu a partir deste": um objeto novo, e o do projeto fica como está
+            partida = {"nome": f"{espaco['nome'] or 'Objeto'} (o meu)"[:120], "tema": espaco["tema"], "do_espaco": True, "pecas": espaco["objetos"]}
+            espaco = None
         objetos = espaco["objetos"] if espaco else (montagem or partida).get("pecas") or []
         imagens = oficina.imagens_da_casa().order_by("-id")[:300]
-        if espaco:
-            imagens = [*imagens, *ImagemArquiteto.objects.filter(projeto_id=espaco["id"], pk__in=oficina.imagens_do_objeto(objetos))]
+        if de_projeto:
+            imagens = [*imagens, *ImagemArquiteto.objects.filter(projeto_id=de_projeto, pk__in=oficina.imagens_do_objeto(objetos))]
         de = request.META.get("HTTP_REFERER") or ""
         no_acervo = request.user.is_superuser and reverse("arquiteto") not in de
         voltar, texto = (espaco["url"], "Voltar ao espaço") if espaco else (reverse("objetos_3d_inner"), "Voltar ao acervo") if no_acervo else (reverse("arquiteto") + "?ver=objetos", "Voltar aos projetos")
@@ -133,6 +138,7 @@ class MontarTresDView(RespostaJSONMixin, GestorInternoRequiredMixin, View):
             "modulos": [{**um(m.pk, m.nome, m), "categoria": m.categoria} for m in (ModuloTresD.objects.filter(ativo=True) if tabela_pronta(ModuloTresD) else []) if m.url],
             "objetos": [um(o.brinquedo_id, o.brinquedo.nome_brinquedo, o) for o in ObjetoTresD.objects.filter(ativo=True, brinquedo__ativo=True).select_related("brinquedo") if o.url],
             "projetos": projetos,
+            "fabrica": [{"id": m["id"], "nome": m["titulo"], "url": estatico(m["arquivo"]), "medidas": list(m["medidas"])} for m in arena.MODELOS_3D],
             "mais_usadas": oficina.mais_usadas(MontagemTresD.objects.filter(ativo=True).values_list("pecas", flat=True)[:300]),
         }
 
@@ -159,13 +165,11 @@ class MontarTresDView(RespostaJSONMixin, GestorInternoRequiredMixin, View):
             if e:
                 return None, {"nome": e.nome, "pecas": [{"tipo": "ficha", "v": 2, "tema": e.tema or "selva", "arranjos": {}}, *e.objetos]}
         de, _, numero = str(q.get("por") or "").partition("-")
-        if de in oficina.DE_ARQUIVO and _numero_de(numero):
-            return None, {"arquivo": {"de": de, "ref": int(numero)}}
-        if de == "site" and any(m["id"] == numero for m in arena.MODELOS_3D):
-            return None, {"produto": f"modelo-{numero}"}  # o objeto do site fora do catálogo tem este id no Arquiteto
+        if oficina.referencia(de, numero):
+            return None, {"arquivo": {"de": de, "ref": oficina.referencia(de, numero)}}
         if _numero_de(q.get("produto")):
             return None, {"produto": _numero_de(q.get("produto"))}
-        return None, {"tipo": q.get("tipo")} if q.get("tipo") in ("brinquedao", "maquina") else {}
+        return None, {"tipo": q.get("tipo")} if q.get("tipo") in ("brinquedao", "maquina", "zero") else {}
 
     @staticmethod
     def _do_espaco(request):
@@ -282,7 +286,7 @@ class MontarTresDView(RespostaJSONMixin, GestorInternoRequiredMixin, View):
 
     def _mostrar(self, request, sim):
         montagem = self._montagem(request)
-        MontagemTresD.objects.filter(pk=montagem.pk).update(ativo=sim, atualizado=timezone.now())
+        MontagemTresD.objects.filter(pk=montagem.pk).update(ativo=sim)
         ElementoGuardado.objects.filter(chave=oficina.chave_da_montagem(montagem.pk)).update(ativo=sim and oficina.quantas(montagem.pecas) <= regras.MAX_CONJUNTO)
         log.info("objeto montado %s %s por %s", montagem.nome, "voltou" if sim else "saiu do acervo", request.user.username)
         return montagem

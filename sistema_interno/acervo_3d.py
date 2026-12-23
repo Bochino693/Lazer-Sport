@@ -51,8 +51,8 @@ _DA_AREA = {"mundo": "bolinhas", "parque": "trampolim", "trampolim": "trampolim"
 _DE_GIRAR = re.compile(r"\bxicara|\bbalde gira|\bcarrossel|roda gigante|mini roda")
 
 SITUACOES = (
-    ("todos", "Todos", "bi-grid"), ("montados", "Montados por vocês", "bi-tools"), ("site", "No site", "bi-globe2"), ("ia", "Feitos pela IA", "bi-magic"), ("projetos", "Dos projetos", "bi-easel2"),
-    ("fabrica", "Da fábrica", "bi-box-seam"), ("lab", "Laboratório", "bi-puzzle"), ("desligados", "Desligados", "bi-power"), ("sem", "Sem objeto 3D", "bi-dash-circle"),
+    ("todos", "Todos", "bi-grid"), ("montados", "Montados", "bi-tools"), ("site", "No site", "bi-globe2"), ("ia", "Da IA", "bi-magic"), ("projetos", "Dos projetos", "bi-easel2"),
+    ("fabrica", "Da fábrica", "bi-box-seam"), ("lab", "Laboratório", "bi-puzzle"), ("desligados", "Desligados", "bi-power"), ("sem", "Sem 3D", "bi-dash-circle"),
 )
 #: As âncoras das oito listas de antes -> a ficha que a tela liga (o link guardado continua abrindo o lugar certo).
 ANCORAS = {"laboratorio": "lab", "feitosPelaIa": "ia", "dosProjetosDaIa": "projetos", "projetos3d": "projetos", "semObjeto": "sem", "doSite": "fabrica", "comObjeto": "site", "desligados3d": "desligados"}

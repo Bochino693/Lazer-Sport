@@ -1,0 +1,44 @@
+/* Espaço ou objeto: a porta única de montar, no alto da lista de projetos (includes/espaco_ou_objeto.html). */
+.eoo { display: grid; gap: 22px; min-width: 0; }
+.eoo-troca { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-width: 640px; padding: 6px; border-radius: 22px; border: 1px solid var(--line); background: var(--panel); }
+.eoo-troca button { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 60px; padding: 8px 16px; border: 0; border-radius: 17px; background: transparent; color: var(--text-2); text-align: left; }
+.eoo-troca i { font-size: 1.4rem; }
+.eoo-troca strong { display: block; font-size: 1.1rem; font-weight: 850; line-height: 1.15; }
+.eoo-troca small { display: block; font-size: .8rem; line-height: 1.2; }
+.eoo-troca button[aria-selected="true"], .eoo-troca button[aria-selected="true"] small { color: var(--acento-tinta); }
+.eoo-troca button[aria-selected="true"] { background: var(--acento); }
+.eoo button:focus-visible, .eoo a:focus-visible { outline: 3px solid var(--info); outline-offset: 2px; }
+/* escolhido "Objeto", o que é de projeto sai da tela */
+.eoo[data-objetos="1"] ~ * { display: none !important; }
+.eoo-objetos[hidden] { display: none; }
+.eoo-objetos { display: grid; gap: 16px; min-width: 0; }
+.eoo-portas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.eoo-portas a { display: flex; align-items: center; gap: 16px; min-height: 104px; padding: 18px 20px; border-radius: 24px; border: 1px solid var(--line); background: radial-gradient(20rem 14rem at 100% 0, rgba(var(--acento-rgb), .26), transparent 70%), var(--panel); color: var(--text); text-decoration: none; transition: transform .16s, border-color .16s; }
+.eoo-portas a:nth-child(2) { background: radial-gradient(20rem 14rem at 100% 0, rgba(var(--info-rgb), .3), transparent 70%), var(--panel); }
+.eoo-portas a:nth-child(3) { background: radial-gradient(20rem 14rem at 100% 0, rgba(var(--magenta-rgb), .26), transparent 70%), var(--panel); }
+.eoo-portas a:hover { transform: translateY(-2px); border-color: var(--acento); }
+.eoo-portas i { font-size: 2rem; }
+.eoo-portas strong { display: block; font-size: 1.15rem; font-weight: 850; }
+.eoo-portas small { display: block; margin-top: 3px; color: var(--text-2); font-size: .88rem; line-height: 1.3; }
+.eoo-objetos > header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.eoo-objetos h2 { margin: 0; color: var(--text); font-size: 1.35rem; font-weight: 850; }
+.eoo-objetos h2 b { color: var(--muted); font-size: 1rem; }
+.eoo-objetos > header a { color: var(--acento-texto); font-weight: 800; }
+.eoo-grade { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.eoo-grade > p { grid-column: 1 / -1; color: var(--text-2); }
+.eoo-grade article { display: grid; grid-template-rows: auto auto 1fr auto; gap: 4px; min-width: 0; padding: 10px; border-radius: 22px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+.eoo-foto { display: grid; place-items: center; aspect-ratio: 16 / 10; overflow: hidden; margin-bottom: 6px; border-radius: 15px; background: var(--panel-3); color: var(--muted); font-size: 2rem; }
+.eoo-foto img { width: 100%; height: 100%; object-fit: cover; }
+.eoo-grade article > strong { overflow: hidden; padding: 0 4px; font-size: 1.02rem; text-overflow: ellipsis; white-space: nowrap; }
+.eoo-grade article > small { padding: 0 4px; color: var(--text-2); font-size: .86rem; }
+.eoo-grade article > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 6px; margin-top: 8px; }
+.eoo-grade article > div a { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 4px 6px; border-radius: 12px; border: 1px solid var(--line); color: var(--text); font-size: .84rem; font-weight: 750; line-height: 1.1; text-decoration: none; }
+.eoo-grade article > div a + a { border-color: transparent; background: var(--acento); color: var(--acento-tinta); }
+@media (max-width: 1100px) { .eoo-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .eoo-troca button { flex-direction: row; gap: 9px; min-height: 54px; padding: 6px 12px; }
+  .eoo-troca small { display: none; }
+  .eoo-portas, .eoo-grade { grid-template-columns: minmax(0, 1fr); }
+  .eoo-portas a { min-height: 84px; padding: 14px 16px; }
+  .eoo-grade article > div a { min-height: 48px; font-size: .95rem; }
+}

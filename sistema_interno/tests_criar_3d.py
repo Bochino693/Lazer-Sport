@@ -204,7 +204,8 @@ class GravarTests(BaseCriar):
         self.client.force_login(self.super)
         tela = self.client.get("/site/objetos-3d/", HTTP_HOST=HOST)
         self.assertContains(tela, 'id="modalCriar3d"')
-        self.assertContains(tela, f'data-ver3d-projeto="{self.projetado.pk}"')
+        self.assertContains(tela, f'data-chave="projeto3d-{self.projetado.pk}"')
+        self.assertContains(tela, f'?por=projeto-{self.projetado.pk}&amp;usar=1')
 
 
 class FichaDoProjetoTests(BaseCriar):

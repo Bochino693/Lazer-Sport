@@ -210,7 +210,7 @@ def _outros_cartoes(montagens, modelos_do_site, modulos, projetos):
     for m in modelos_do_site:
         # o que já é de um brinquedo aparece no cartão dele; aqui, só o que está livre
         if not m["usado_por"]:
-            yield um(f"fabrica-{m['id']}", "fabrica", acervo_3d.classificar(m["titulo"], grupo=m["grupo"]), m["titulo"], montar=f"por=site-{m['id']}", url=m["url"], capa=m["foto"], medidas=acervo_3d.medidas_claras(m["medidas_m"]), jogos=m["jogos"],
+            yield um(f"fabrica-{m['id']}", "fabrica", acervo_3d.classificar(m["titulo"], grupo=m["grupo"]), m["titulo"], montar=f"por=fabrica-{m['id']}", url=m["url"], capa=m["foto"], medidas=acervo_3d.medidas_claras(m["medidas_m"]), jogos=m["jogos"],
                      situacoes=["fabrica"], selo="Da fábrica", selo_icone="bi-box-seam", estado="Livre", estado_tom="cinza", arquivo_estatico=m["arquivo"], fatos=[acervo_3d.fato("bi-link-45deg", "Nenhum brinquedo ainda · na Arena, fora do catálogo")])
     for m in modulos:
         yield um(f"modulo-{m['id']}", "peca", (acervo_3d.BRINQUEDOS, "pecas"), m["nome"], montar=f"por=modulo-{m['id']}", url=m["url"], medidas=acervo_3d.medidas_claras(m["medidas_m"]), cores=m["cores"], situacoes=["lab"], selo="Laboratório", selo_icone="bi-puzzle",

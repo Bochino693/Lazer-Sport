@@ -55,12 +55,13 @@ FOLHAS_DO_TEMA = (
     "avisos-janela.css", "avisos-resolver.css", "dados-contrato.css", "importacao-word.css",
     "lista-montagem.css", "metricas_vendas.css", "notas-entrada.css", "os-automatizador.css",
     "recompensas-jogos.css", "restaurar-fotos.css", "transportadoras.css", "arquiteto/lista.css",
+    "arquiteto/oficina.css", "arquiteto/espaco-ou-objeto.css",
 )
 
 
 #: As folhas do painel e das telas de gestão que dizem como algo desliga ou acende.
 def folhas_vigiadas():
-    nomes = [ESTATICOS / n for n in FOLHAS_DO_TEMA + ("interno_modern.css", "objetos3d.css", "montar3d.css")]
+    nomes = [ESTATICOS / n for n in FOLHAS_DO_TEMA + ("interno_modern.css", "objetos3d.css")]
     nomes += [ESTATICOS / "arquiteto" / n for n in ("arquiteto.css", "campo-cliente.css", "opcoes.css")]
     return nomes + sorted(GESTAO.glob("gestao-*_adm.css")) + [GESTAO / "gestao-analises.css"]
 

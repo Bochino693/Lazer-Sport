@@ -16,6 +16,7 @@ import { PELES, vidaDaPele } from "./peles.js";
 import { medidaDe } from "./medidas.js";
 import { temMaquina3d } from "./maquinas3d.js";
 import { el, icone, botao, fichas, campoMedida, campoTexto, interruptor, paleta, secao, avisar, confirmar } from "./ui.js";
+import { montagemNoEspaco, alinharNoEspaco } from "./montagem-no-espaco.js";
 
 /** O que dá para tirar ou pôr em cada área: { chave: nome }. As outras áreas vêm do porte (catálogo). */
 const PARTES = {
@@ -54,6 +55,7 @@ export function criarInspetor(E, caixa) {
     if (i && (i.adesivos || []).length) corpo.append(secao("Adesivo", fichas({ opcoes: i.adesivos.map((x) => ({ v: x.slug, nome: x.nome })), valor: o.adesivo || (i.adesivos.find((x) => x.url === i.modelo) || i.adesivos[0]).slug, aoMudar: (v) => { o.adesivo = v; refaz(o); } })));
     if (o.tipo === "apoio" && (M.APOIO[o.apoio].grupo === "fazdeconta" || o.apoio === "letreiro")) corpo.append(secao("Letreiro", campoTexto({ valor: o.texto || "", limite: 24, dica: "O nome na placa", aoMudar: (t) => { if (t) o.texto = t; else delete o.texto; refaz(o); } })));
     if (o.grupo) corpo.append(secao("Conjunto", el("div", { class: "aq-linha" }, botao({ icone: "bi-collection", texto: "Escolher o conjunto todo", aoClicar: () => E.escolher(o.id) }))));
+    corpo.append(...montagemNoEspaco(E, [o]));
     corpo.append(secao("Cores", cores(o)));
     corpo.append(secao("Anotação", campoTexto({ valor: o.nota || "", limite: 300, linhas: 2, dica: "Sai na lista do projeto (o cliente não vê)", aoMudar: (t) => { if (t) o.nota = t; else delete o.nota; E.mudou({ ids: [o.id], posicao: true }); } })));
     return [cabeca(E.nome(o), medidaDe(o) + (ilus ? " · ilustrativo" : ""), foto), corpo];
@@ -134,14 +136,13 @@ export function criarInspetor(E, caixa) {
 
   /* ------------------------------------------------ vários de uma vez */
   function varios(l) {
-    const conjunto = l[0].grupo && l.every((o) => o.grupo === l[0].grupo), corpo = el("div", { class: "aq-inspetor-corpo" }, acoes(l)), alinhar = (eixo, borda) => () => { const q = l.map((o) => M.corpoDe(o)), v = borda < 0 ? Math.min(...q.map((c) => c[eixo + "0"])) : borda > 0 ? Math.max(...q.map((c) => c[eixo + "1"])) : null; l.forEach((o, i) => { if (!o.travado) o[eixo] = r3(o[eixo] + (borda < 0 ? v - q[i][eixo + "0"] : v - q[i][eixo + "1"])); }); E.mudou({ ids: l.map((o) => o.id), posicao: true }); E.avisa("escolha"); };
+    const conjunto = l[0].grupo && l.every((o) => o.grupo === l[0].grupo), corpo = el("div", { class: "aq-inspetor-corpo" }, acoes(l));
     const blocosJuntos = !conjunto && l.every((o) => o.tipo === "area" && eDeBlocos(o.area)); if (blocosJuntos) corpo.append(secao("Juntar", botao({ icone: "bi-puzzle", texto: "Juntar num brinquedo só", titulo: "Encoste e alinhe antes: a estrutura passa a ser uma só", classe: "aq-botao--ok", aoClicar: () => E.juntarBrinquedos(l.map((o) => o.id)) })));
     if (conjunto && l[0].tipo !== "peca") corpo.append(el("div", { class: "aq-linha" }, botao({ icone: "bi-node-minus", texto: "Desfazer o conjunto", titulo: "Cada coisa volta a andar sozinha", aoClicar: () => { for (const o of l) { delete o.grupo; delete o.nomeGrupo; } E.mudou({ ids: l.map((o) => o.id), posicao: true }); E.avisa("escolha"); } })));
     if (!conjunto) {
-      corpo.append(secao("Alinhar", el("div", { class: "aq-linha" }, botao({ icone: "bi-align-start", titulo: "Pela esquerda", classe: "aq-botao--icone", aoClicar: alinhar("x", -1) }), botao({ icone: "bi-align-end", titulo: "Pela direita", classe: "aq-botao--icone", aoClicar: alinhar("x", 1) }), botao({ icone: "bi-align-top", titulo: "Pelo fundo", classe: "aq-botao--icone", aoClicar: alinhar("z", -1) }), botao({ icone: "bi-align-bottom", titulo: "Pela frente", classe: "aq-botao--icone", aoClicar: alinhar("z", 1) }), botao({ icone: "bi-distribute-horizontal", texto: "Espaçar igual", desligado: l.length < 3, aoClicar: espacar }))));
-      corpo.append(secao("Espaço", ...emCima(l)), secao("Escolhidos", el("ul", { class: "aq-lista" }, l.slice(0, 40).map((o) => el("li", {}, el("button", { type: "button", on: { click: () => E.escolher(o.id, { focar: true }) } }, el("span", { text: E.nome(o) }), el("small", { text: medidaDe(o) })))))));
-    } else corpo.append(el("p", { class: "aq-nota" }, icone("bi-hand-index"), el("span", { text: "O conjunto anda junto. Dois toques numa coisa escolhem só ela." })));
-    function espacar() { const xs = l.map((o) => o.x), zs = l.map((o) => o.z), c = Math.max(...xs) - Math.min(...xs) >= Math.max(...zs) - Math.min(...zs) ? "x" : "z", ord = [...l].sort((a, b) => a[c] - b[c]), q = ord.map((o) => M.corpoDe(o)), livre = q.at(-1)[c + "0"] - q[0][c + "1"] - q.slice(1, -1).reduce((t, k) => t + k[c + "1"] - k[c + "0"], 0), vao = livre / (ord.length - 1); let v = q[0][c + "1"]; ord.slice(1, -1).forEach((o, i) => { const k = q[i + 1], larg = k[c + "1"] - k[c + "0"]; v += vao; o[c] = r3(o[c] + v - k[c + "0"]); v += larg; }); E.mudou({ ids: l.map((o) => o.id), posicao: true }); E.avisa("escolha"); }
+      corpo.append(...alinharNoEspaco(E, l));
+      const cima = emCima(l); corpo.append(...(cima.length ? [secao("Espaço", ...cima)] : []), secao("Escolhidos", el("ul", { class: "aq-lista" }, l.slice(0, 40).map((o) => el("li", {}, el("button", { type: "button", on: { click: () => E.escolher(o.id, { focar: true }) } }, el("span", { text: E.nome(o) }), el("small", { text: medidaDe(o) })))))));
+    } else corpo.append(...montagemNoEspaco(E, l), el("p", { class: "aq-nota" }, icone("bi-hand-index"), el("span", { text: "O conjunto anda junto. Dois toques numa coisa escolhem só ela." })));
     return [cabeca(conjunto ? l[0].nomeGrupo || "Conjunto de peças" : `${l.length} coisas`, conjunto ? `${l.length} ${l[0].tipo === "peca" ? "peças" : "coisas"}` : "escolhidas juntas", el("span", { class: "aq-figura" }, icone("bi-collection"))), corpo];
   }
 

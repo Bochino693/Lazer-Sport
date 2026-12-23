@@ -20,12 +20,14 @@ from collections import Counter
 
 from django.core.files.base import ContentFile
 
+from core import arena
+
 from . import maquinas, regras
 
 MAX_PECAS = 3000
 #: O teto do JSON do objeto: o brinquedão aberto em peças passa de mil.
 MAX_JSON = 3_000_000
-DE_ARQUIVO = ("modulo", "objeto", "projeto")
+DE_ARQUIVO = ("modulo", "objeto", "projeto", "fabrica")
 LADOS = ("brinquedos", "maquinas")
 CORES_DA_MAQUINA = ("cor", "borda", "led", "porta", "para", "banco", "almofada", "detalhe", "aro", "volante")
 _NUMEROS_DO_ARRANJO = {"recuo": (-20, 20), "altura": (-5, 30), "cada": (0.02, 40), "quantos": (1, 400)}
@@ -49,6 +51,14 @@ def _faces(bruto):
     return saida
 
 
+def referencia(de, ref):
+    """O .glb que uma peça usa: o número dele ou, nos que vêm com o site (core.arena.MODELOS_3D), o nome. None se não serve."""
+    ref = str(ref or "")
+    if de == "fabrica":
+        return ref if any(m["id"] == ref for m in arena.MODELOS_3D) else None
+    return int(ref) if de in DE_ARQUIVO and ref.isdigit() else None
+
+
 def _so_daqui(o):
     """O .glb e a máquina da casa."""
     limpo = regras._objeto({**o, "tipo": "peca", "peca": {"tipo": "of_caixa"}})
@@ -57,9 +67,10 @@ def _so_daqui(o):
     limpo.pop("peca")
     limpo["tipo"] = o["tipo"]
     if o["tipo"] == "arquivo":
-        if o.get("de") not in DE_ARQUIVO or not str(o.get("ref")).isdigit():
+        ref = referencia(o.get("de"), o.get("ref"))
+        if ref is None:
             return None
-        limpo.update(de=o["de"], ref=int(o["ref"]))
+        limpo.update(de=o["de"], ref=ref)
         escala = regras.numero(o.get("s"), 0.05, 20, 1)
         if escala != 1:
             limpo["s"] = escala
@@ -152,12 +163,19 @@ def lado_de(pecas):
 # ======================================================================
 # AS IMAGENS
 # ======================================================================
+def _artes_da_peca(o):
+    """A máquina feita aqui, no espaço, é uma peça: a arte de cada face vai no número "arte_<face>", dividido por 10 mil (maquina-nossa.js)."""
+    d = (o.get("peca") or {}).get("d") if isinstance(o, dict) and isinstance(o.get("peca"), dict) else None
+    return {k: round(v * 10000) for k, v in (d or {}).items() if str(k).startswith("arte_") and isinstance(v, (int, float)) and v > 0} if isinstance(d, dict) else {}
+
+
 def imagens_do_objeto(objetos):
     """Os números das imagens nos adesivos e nas faces das máquinas."""
     usadas = regras.imagens_usadas({"objetos": objetos})
     for o in objetos:
         if isinstance(o, dict):
             usadas.update(f["imagem"] for f in (o.get("faces") or {}).values() if isinstance(f, dict) and isinstance(f.get("imagem"), int))
+            usadas.update(_artes_da_peca(o).values())
     return usadas
 
 
@@ -174,6 +192,12 @@ def trocar_imagens(objetos, por, permitidas):
                 f["imagem"] = por.get(f["imagem"], f["imagem"])
                 if f["imagem"] not in permitidas:
                     del o["faces"][face]
+        for chave, numero in _artes_da_peca(o).items():
+            numero = por.get(numero, numero)
+            if numero in permitidas:
+                o["peca"]["d"][chave] = numero / 10000
+            else:
+                del o["peca"]["d"][chave]
     return objetos
 
 

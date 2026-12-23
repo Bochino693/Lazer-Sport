@@ -391,6 +391,12 @@ def _adesivos(bruto, onde):
     return limpos
 
 
+def _artes_da_peca(o):
+    """{chave: número da imagem} das artes nas faces da máquina feita no montador (o número vai dividido por 10 mil, em `peca.d["arte_<face>"]`)."""
+    d = (o.get("peca") or {}).get("d") if isinstance(o, dict) and isinstance(o.get("peca"), dict) else None
+    return {k: round(v * 10000) for k, v in d.items() if str(k).startswith("arte_") and isinstance(v, (int, float)) and v > 0} if isinstance(d, dict) else {}
+
+
 def imagens_usadas(doc):
     """Os números das imagens que estão na parede ou num adesivo do projeto."""
     doc = doc if isinstance(doc, dict) else {}
@@ -400,6 +406,8 @@ def imagens_usadas(doc):
     usadas = {p.get("foto") for p in paredes}
     for lista in [p.get("adesivos") for p in paredes] + [piso.get("adesivos")] + [o.get("adesivos") for o in doc.get("objetos") or [] if isinstance(o, dict)]:
         usadas.update(a.get("imagem") for a in lista or [] if isinstance(a, dict))
+    for o in doc.get("objetos") or []:
+        usadas.update(_artes_da_peca(o).values())
     return {i for i in usadas if isinstance(i, int) and not isinstance(i, bool)}
 
 
@@ -413,6 +421,8 @@ def trocar_imagens(doc, por):
         for a in p.get("adesivos") or []:
             if a.get("imagem") in por:
                 a["imagem"] = por[a["imagem"]]
+        for chave, numero in _artes_da_peca(p).items():
+            p["peca"]["d"][chave] = por.get(numero, numero) / 10000
     return doc
 
 
@@ -427,6 +437,9 @@ def tirar_imagens_de_fora(doc, permitidas):
             del p["foto"]
         if p.get("adesivos"):
             p["adesivos"] = [a for a in p["adesivos"] if a.get("imagem") not in fora]
+        for chave, numero in _artes_da_peca(p).items():
+            if numero in fora:
+                del p["peca"]["d"][chave]
     return doc
 
 
