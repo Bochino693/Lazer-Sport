@@ -42,7 +42,7 @@
     <header class="ls-rj-cabeca">
       <h2 id="rjAdsenseTitulo"><i class="bi bi-clipboard2-check-fill" aria-hidden="true"></i> Situação do AdSense</h2>
     </header>
-    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> Conferências feitas pelo próprio servidor (sem perguntar ao Google). A aprovação e a receita só aparecem no AdSense.</p>
+    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> <span>Conferências feitas pelo próprio servidor (sem perguntar ao Google). A aprovação e a receita só aparecem no AdSense.</span></p>
     <ul class="ls-rj-situacao">
       {% for i in situacao_adsense %}
       <li class="ls-rj-situacao--{{ i.nivel }}">
@@ -124,7 +124,7 @@
         <span class="form-check-label">Ligados</span>
       </label>
     </header>
-    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> O tempo é somado pelo servidor, só com a aba do jogo à vista e a pessoa mexendo. Cada presente abre uma vez por dia, na ordem. Sem conta, a pessoa vê o presente e é convidada a entrar — não ganha.</p>
+    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> <span>O tempo é somado pelo servidor, só com a aba do jogo à vista e a pessoa mexendo. Cada presente abre uma vez por dia, na ordem. Sem conta, a pessoa vê o presente e é convidada a entrar — não ganha.</span></p>
 
     <div class="ls-rj-marcos" role="group" aria-label="Marcos e pontos">
       <div class="ls-rj-marco ls-rj-marco--titulo" aria-hidden="true"><span>Nº</span><span>Minutos de jogo no dia</span><span>Pontos</span></div>
@@ -208,7 +208,7 @@
         <span class="form-check-label">Ligados</span>
       </label>
     </header>
-    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> A pessoa escolhe assistir (“Assistir e ganhar pontos”, no portal, no fim da partida e na página do jogo). Só ganha com a conta aberta e vendo até o fim — o servidor confere o tempo. Nada interrompe o jogo.</p>
+    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> <span>A pessoa escolhe assistir (“Assistir e ganhar pontos”, no portal, no fim da partida e na página do jogo). Só ganha com a conta aberta e vendo até o fim — o servidor confere o tempo. Nada interrompe o jogo.</span></p>
     <div class="ls-rj-grade">
       <label class="ls-rj-campo">
         <span>Pontos por anúncio visto até o fim</span>
@@ -237,7 +237,7 @@
     <header class="ls-rj-cabeca">
       <h2 id="rjFichasTitulo"><i class="bi bi-coin" aria-hidden="true"></i> Jogos por ficha</h2>
     </header>
-    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> Custo para jogar, em pontos: <b>0 é grátis</b> (o padrão). Cada ficha vale os minutos de <b>tempo de jogo</b> (só conta com a página do jogo à vista e a pessoa jogando). Sem nenhum pulso nos 2 primeiros minutos, os pontos voltam sozinhos. Números dos últimos {{ dias_de_numeros }} dias.</p>
+    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> <span>Custo para jogar, em pontos: <b>0 é grátis</b> (o padrão). Cada ficha vale os minutos de <b>tempo de jogo</b> (só conta com a página do jogo à vista e a pessoa jogando). Sem nenhum pulso nos 2 primeiros minutos, os pontos voltam sozinhos. Números dos últimos {{ dias_de_numeros }} dias.</span></p>
     <div class="ls-rj-tabela-caixa">
       <table class="ls-rj-tabela ls-rj-fichas">
         <caption class="visually-hidden">Preço da ficha e números de cada jogo</caption>
@@ -272,8 +272,8 @@
         <span class="form-check-label">Ligado</span>
       </label>
     </header>
-    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> O APK nativo roda num Android de verdade numa máquina à parte (ferramentas/android-nuvem/ no repositório) e a tela vem por WebRTC — também no iPhone. Só o site fala com a API do serviço; o navegador só recebe a imagem com a chave curta que o site assina. Agora: <b>{{ android.ativas }}</b> jogando, <b>{{ android.fila }}</b> na fila.</p>
-    <p class="ls-rj-nota"><i class="bi bi-key" aria-hidden="true"></i> Token da API: {% if android.tem_token %}<b>configurado</b> (variável de ambiente ANDROID_NUVEM_TOKEN){% else %}<b>falta</b> — crie a variável de ambiente ANDROID_NUVEM_TOKEN no Render, com o mesmo valor do serviço. Ele não fica no painel nem no banco.{% endif %}</p>
+    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> <span>O APK nativo roda num Android de verdade numa máquina à parte (ferramentas/android-nuvem/ no repositório) e a tela vem por WebRTC — também no iPhone. Só o site fala com a API do serviço; o navegador só recebe a imagem com a chave curta que o site assina. Agora: <b>{{ android.ativas }}</b> jogando, <b>{{ android.fila }}</b> na fila.</span></p>
+    <p class="ls-rj-nota"><i class="bi bi-key" aria-hidden="true"></i> <span>Token da API: {% if android.tem_token %}<b>configurado</b> (variável de ambiente ANDROID_NUVEM_TOKEN){% else %}<b>falta</b> — crie a variável de ambiente ANDROID_NUVEM_TOKEN no Render, com o mesmo valor do serviço. Ele não fica no painel nem no banco.{% endif %}</span></p>
     <div class="ls-rj-grade">
       <label class="ls-rj-campo">
         <span>Endereço da API do serviço <small>(https://…)</small></span>
@@ -311,7 +311,7 @@
         {% if google_ativo %}{% if cfg.google_teste %}Ligado · modo de teste{% else %}Ligado{% endif %}{% else %}Desligado{% endif %}
       </span>
     </header>
-    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> Quando a conta do AdSense for aprovada para jogos (H5 Games Ads), ponha aqui o código de editor e ligue. O anúncio premiado do Google entra primeiro; sem anúncio dele na hora (ou desligado), entra o vídeo do parceiro. O script do Google só carrega na área de jogos e só com isto ligado.</p>
+    <p class="ls-rj-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> <span>Quando a conta do AdSense for aprovada para jogos (H5 Games Ads), ponha aqui o código de editor e ligue. O anúncio premiado do Google entra primeiro; sem anúncio dele na hora (ou desligado), entra o vídeo do parceiro. O script do Google só carrega na área de jogos e só com isto ligado.</span></p>
     <div class="ls-rj-grade">
       <label class="ls-rj-campo">
         <span>Código de editor <small>(AdSense › Conta › Informações da conta)</small></span>
@@ -336,7 +336,7 @@
     <h2 id="rjVideosTitulo"><i class="bi bi-film" aria-hidden="true"></i> Vídeos dos parceiros</h2>
     <button type="button" class="btn btn-success" data-rj-video-novo><i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Novo vídeo</button>
   </header>
-  <p class="ls-rj-nota"><i class="bi bi-people" aria-hidden="true"></i> A área de jogos tem jogos Kids: <strong>&nbsp;o vídeo pode ser visto por crianças</strong>. Cadastre só anúncio adequado a todas as idades.</p>
+  <p class="ls-rj-nota"><i class="bi bi-people" aria-hidden="true"></i> <span>A área de jogos tem jogos Kids: <strong>o vídeo pode ser visto por crianças</strong>. Cadastre só anúncio adequado a todas as idades.</span></p>
   {% if videos %}
   <div class="ls-rj-videos">
     {% for c in videos %}

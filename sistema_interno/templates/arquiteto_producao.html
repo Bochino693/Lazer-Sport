@@ -8,7 +8,7 @@
 {% block content %}
 {% if tabela_ausente %}
 <section class="ls-card p-4">
-  <h2 class="h5 mb-2"><i class="bi bi-hourglass-split me-1"></i> O banco ainda não tem as tabelas do Arquiteto 3D</h2>
+  <h2 class="h5 mb-2"><i class="bi bi-hourglass-split me-1"></i> O banco ainda não tem as tabelas de Montar espaço kids 3D</h2>
   <p class="mb-0 text-muted">A migração roda sozinha na próxima subida (ou com <code>python manage.py migrate</code>).</p>
 </section>
 {% else %}
@@ -38,7 +38,7 @@
         </div>
       </article>
       {% empty %}
-      <p class="aql-vazio"><i class="bi bi-rulers" aria-hidden="true"></i><span>{% if situacao %}Nenhum projeto assim. <a href="?">Ver todos</a>{% else %}Quando um projeto do Arquiteto 3D recebe o OK, ele aparece aqui com a montagem passo a passo.{% endif %}</span></p>
+      <p class="aql-vazio"><i class="bi bi-rulers" aria-hidden="true"></i><span>{% if situacao %}Nenhum projeto assim. <a href="?">Ver todos</a>{% else %}Quando um projeto de Montar espaço kids 3D recebe o OK, ele aparece aqui com a montagem passo a passo.{% endif %}</span></p>
       {% endfor %}
     </div>
     {% include "includes/paginacao.html" with pagina=page_obj %}

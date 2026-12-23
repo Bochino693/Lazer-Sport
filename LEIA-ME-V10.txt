@@ -16762,3 +16762,44 @@ NÃO CONFERIDO.
   * A IA com a chave de verdade: os testes usam respostas de mentira.
   * Folha impressa em papel. No A4 a menor letra fica com uns 2,1 mm; o
     tamanho certo é o A3.
+
+
+======================================================================
+193) O MENU COM OS APLICATIVOS EM DESTAQUE, O NOME DE CADA ÍCONE E A FICHA CENTRADA
+======================================================================
+Pedido: "a guia de navegação está um pouco estranha, separe o que é app com
+destaque melhor, quando fechado no tablet e celular deixe o que é cada um, e
+destaque os melhores (...) no celular a 5ª opção do meio poderia ser o
+gerador de espaço kids (...) montar espaço kids 3D em vez de arquiteto (...)
+nos cards, o id não está centralizado".
+
+O NOME. "Arquiteto 3D" virou MONTAR ESPAÇO KIDS 3D em tudo o que a pessoa lê
+  (menu, títulos, avisos, programa instalado pelo navegador, conversa com a
+  IA). O endereço (/arquiteto/), as tabelas e os arquivos continuam com o nome
+  antigo: trocar o endereço quebraria os links que o cliente já recebeu. O
+  programa do Windows ainda se chama Arquiteto-3D.exe. "Montar em 3D" virou
+  "Montar objeto 3D", para não confundir com o espaço.
+
+OS APLICATIVOS (sistema_interno/menu.py). `Item(app=True, frase=...)` tira o
+  item da lista de telas e põe no quadro "Aplicativos", no topo do menu. A
+  ordem é a de `APPS`; o primeiro que a pessoa abre é o cartão grande (menos
+  "Abrir a loja", que é um atalho). `Grupo.telas` são os blocos SEM os
+  aplicativos: nada aparece duas vezes.
+
+O NOME CURTO. `Item(curto=...)`: o que cabe embaixo do ícone com o menu
+  fechado (uma ou duas palavras, até 13 letras cada; há teste). A lateral
+  fechada passou de 84 para 92px.
+
+O CELULAR (templates/partes/aba_do_meio.html). A aba do meio, redonda e
+  levantada: "Espaço kids" para quem vende ou administra, "Projetos 3D" para
+  quem fabrica; sem nenhum dos dois, a barra fica com as abas de sempre.
+
+A FICHA CENTRADA (última seção de interno_modern.css). Abaixo de 1200px a
+  linha da tabela vira ficha: rótulo e valor ficam no mesmo eixo, inclusive o
+  Nº; no modo Cards, em qualquer largura. O botão com nome ("Gerar O.S.") vai
+  para o pé da ficha, na largura toda.
+
+CONFERIDO. As 53 telas do menu medidas no navegador em 390, 820, 1180 e 1366
+  px: nenhuma rola de lado, nenhum texto fora do eixo da ficha. Menu visto em
+  360 px, nos três temas e com as contas de Vendas, Produção, Criação e
+  Financeiro. Testes: sistema_interno/tests_menu_apps.py.

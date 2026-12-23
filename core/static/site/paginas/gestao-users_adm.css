@@ -827,3 +827,17 @@
     gap: 6px;
   }
 }
+
+/* No celular a Lista também é uma ficha por conta: centrada como os Cards
+   (seção 193 do LEIA-ME), e sem os vãos que a deixavam com 340px de altura. */
+@media (max-width: 760px) {
+  .ls-content .usr-table-wrap[data-visao="lista"] .usr-table tbody tr:not([hidden]) { gap: 0; text-align: center; }
+  .ls-content .usr-table-wrap[data-visao="lista"] .usr-table tbody td { padding: 8px 0 !important; text-align: center !important; }
+  .ls-content .usr-table-wrap[data-visao="lista"] .usr-table tbody td::before { text-align: center; }
+  .ls-content .usr-table-wrap[data-visao="lista"] .usr-table tbody td[data-label="Usuário"]::before { display: none; }
+  .usr-table-wrap[data-visao="lista"] .usr-identity { min-width: 0; flex-direction: column; justify-content: center; gap: 7px; }
+  .usr-table-wrap[data-visao="lista"] .usr-name { max-width: none; white-space: normal; overflow-wrap: anywhere; }
+  .usr-table-wrap[data-visao="lista"] .usr-contact-line,
+  .usr-table-wrap[data-visao="lista"] .usr-actions { justify-content: center; }
+  .usr-table-wrap[data-visao="lista"] .usr-date-sub { display: inline; margin-left: 6px; }
+}

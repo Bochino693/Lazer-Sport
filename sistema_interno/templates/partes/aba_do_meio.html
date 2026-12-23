@@ -1,0 +1,16 @@
+{% comment %}
+  A ABA DO MEIO, a do destaque (LEIA-ME-V10, seção 193): o aplicativo de
+  3D da pessoa. Quem projeta monta o espaço; quem só fabrica abre os
+  projetos aprovados. Sem nenhum dos dois, não aparece.
+{% endcomment %}
+{% with rota=request.resolver_match.url_name %}
+{% if permissoes_interno.clientes %}
+<a class="ls-aba ls-aba--meio{% if rota == 'arquiteto' or rota == 'arquiteto_projeto' %} ativa{% endif %}" href="{% url 'arquiteto' %}" data-no-soft-nav="true" aria-label="Montar espaço kids 3D">
+  <i class="bi bi-badge-3d-fill"></i><span>Espaço kids</span>
+</a>
+{% elif permissoes_interno.producao %}
+<a class="ls-aba ls-aba--meio{% if rota == 'projetos_producao' or rota == 'projeto_producao' %} ativa{% endif %}" href="{% url 'projetos_producao' %}">
+  <i class="bi bi-rulers"></i><span>Projetos 3D</span>
+</a>
+{% endif %}
+{% endwith %}

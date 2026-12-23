@@ -1,8 +1,8 @@
 {% extends "base_inner.html" %}
 {% load static interno_extras %}
 
-{% block title %}Montar em 3D | Lazer & Sport{% endblock %}
-{% block top_title %}Montar em 3D{% endblock %}
+{% block title %}Montar objeto 3D | Lazer & Sport{% endblock %}
+{% block top_title %}Montar objeto 3D{% endblock %}
 
 {% block extra_css %}
   <link rel="stylesheet" data-ls-tela="1" href="{% estatico 'interno/montar3d.css' %}">
@@ -30,7 +30,7 @@
   {% csrf_token %}
 
   <header class="mt-topo">
-    <a class="mt-voltar" href="{% url 'objetos_3d_inner' %}#laboratorio" data-no-soft-nav="true" aria-label="Sair do Montar em 3D (voltar aos objetos 3D)" title="Sair"><i class="bi bi-x-lg"></i></a>
+    <a class="mt-voltar" href="{% url 'objetos_3d_inner' %}#laboratorio" data-no-soft-nav="true" aria-label="Sair de Montar objeto 3D (voltar aos objetos 3D)" title="Sair"><i class="bi bi-x-lg"></i></a>
     <span class="mt-marca" aria-hidden="true"><i class="bi bi-boxes"></i></span>
     <label class="mt-nome"><span class="visually-hidden">Nome da montagem</span>
       <input id="mtNome" maxlength="120" placeholder="Nome da montagem (ex.: Brinquedão 3 torres)" value="{{ atual.nome|default:'' }}" autocomplete="off">

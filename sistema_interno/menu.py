@@ -27,6 +27,12 @@ e só se a própria pessoa também a abre (as duas perguntas dão a mesma
 resposta; a segunda é o cinto de segurança). Uma tela que duas funções
 usam (Orçamentos em Vendas e no Financeiro) aparece nas duas: é o
 caminho de cada uma.
+
+OS APLICATIVOS (seção 193): o que é ferramenta de trabalho (Montar espaço
+kids 3D, Projetos 3D, Montar objeto 3D, Jogos, Loja) leva `app=True` e sai
+da lista das telas: na lateral fica num quadro só dele, em cima de tudo
+(`apps_do_usuario`). A função mostra as telas (`Grupo.telas`); os atalhos
+do topo continuam com o mapa inteiro (`Grupo.blocos`).
 """
 
 from __future__ import annotations
@@ -50,6 +56,9 @@ class Item:
     rotulo: str = ""  # o texto curto no menu (o título vai no balão)
     externo: bool = False  # abre noutra aba (a loja)
     sem_navegacao_suave: bool = False  # a tela que carrega a página inteira (o 3D)
+    curto: str = ""  # o nome embaixo do ícone, com a lateral fechada (até 12 letras por linha)
+    app: bool = False  # é um aplicativo: vai para o quadro de cima, e não para a lista de telas
+    frase: str = ""  # o que o aplicativo faz, embaixo do nome dele
 
     @property
     def rotas_ativas(self):
@@ -59,46 +68,52 @@ class Item:
     def nome(self):
         return self.rotulo or self.titulo
 
+    @property
+    def nome_curto(self):
+        return self.curto or self.nome
+
 
 #: Os blocos e as telas de cada um, na ordem do menu.
 BLOCOS = {
     "Painel": (
         Item("Visão geral", "home_inner", "bi-grid-fill", "gestao"),
         Item("Indicadores", "dashboard_estoque", "bi-activity", "gestao"),
-        Item("Segurança das contas", "seguranca_contas", "bi-shield-check", "gestao"),
-        Item("Anúncios e presentes dos jogos", "recompensas_jogos", "bi-gift-fill", "recompensas_jogos",
+        Item("Segurança das contas", "seguranca_contas", "bi-shield-check", "gestao", curto="Segurança"),
+        Item("Anúncios e presentes dos jogos", "recompensas_jogos", "bi-gift-fill", "recompensas_jogos", curto="Presentes",
              rotulo="Anúncios e presentes"),
     ),
     "Estoque": (
         Item("Estoque", "stock", "bi-box-seam-fill", "estoque", ativo=("estoque_inner",)),
         Item("Materiais", "materiais_inner", "bi-tools", "estoque"),
-        Item("Movimentações", "movimentacoes_inner", "bi-arrow-left-right", "estoque"),
+        Item("Movimentações", "movimentacoes_inner", "bi-arrow-left-right", "estoque", curto="Movimentos"),
         # a nota fiscal do fornecedor (PDF ou XML) que entra no estoque (seção 115):
         # o Financeiro lança, a Produção e a Gestão veem
-        Item("Notas de entrada", "notas_entrada", "bi-receipt-cutoff", "entrada_nota_ver",
+        Item("Notas de entrada", "notas_entrada", "bi-receipt-cutoff", "entrada_nota_ver", curto="Notas",
              ativo=("nota_entrada",)),
     ),
     "Produção": (
-        Item("Lista de montagem", "lista_montagem", "bi-list-ol", "lista_montagem"),
-        Item("Acompanhamento", "minha_producao", "bi-list-check", "producao",
+        Item("Lista de montagem", "lista_montagem", "bi-list-ol", "lista_montagem", curto="Montagem"),
+        Item("Acompanhamento", "minha_producao", "bi-list-check", "producao", curto="Andamento",
              ativo=("producao_ordem_detalhe",), selo="count_producao"),
-        # o projeto aprovado no Arquiteto 3D: o 3D, os processos animados e as pranchas (seção 192)
-        Item("Projetos 3D", "projetos_producao", "bi-rulers", "producao", ativo=("projeto_producao",)),
-        Item("Produtos e ficha técnica", "produtos_producao", "bi-diagram-3-fill", "producao"),
-        Item("Guias das etapas", "guias_producao", "bi-journal-richtext", "producao"),
-        Item("Ordens de produção", "ordens_producao", "bi-hammer", "producao"),
+        # o projeto aprovado em Montar espaço kids 3D: o 3D, os processos animados e as pranchas (seção 192)
+        Item("Projetos 3D", "projetos_producao", "bi-rulers", "producao", ativo=("projeto_producao",),
+             app=True, frase="Montagem passo a passo"),
+        Item("Produtos e ficha técnica", "produtos_producao", "bi-diagram-3-fill", "producao", curto="Fichas"),
+        Item("Guias das etapas", "guias_producao", "bi-journal-richtext", "producao", curto="Guias"),
+        Item("Ordens de produção", "ordens_producao", "bi-hammer", "producao", curto="Ordens"),
     ),
     "Comercial": (
         Item("Clientes", "clientes_inner", "bi-people-fill", "clientes", selo="count_clientes_incompletos"),
         Item("Orçamentos", "orcamentos_inner", "bi-file-earmark-text-fill", "orcamentos",
              selo="count_orcamentos", selo_zero=True, selo_titulo="Em aberto"),
         # os espaços que a fábrica projeta (seção 192); os pedidos antigos do site abrem por dentro dele
-        Item("Arquiteto 3D", "arquiteto", "bi-badge-3d-fill", "clientes",
-             ativo=("arquiteto_projeto", "pedidos_projeto_3d", "pedido_projeto_3d"), sem_navegacao_suave=True),
+        Item("Montar espaço kids 3D", "arquiteto", "bi-badge-3d-fill", "clientes",
+             ativo=("arquiteto_projeto", "pedidos_projeto_3d", "pedido_projeto_3d"), sem_navegacao_suave=True,
+             curto="Espaço kids", app=True, frase="Projeto, medidas, passeio e PDF"),
         # as assinaturas dos clientes num lugar só, por orçamento e por O.S. (seção 137)
         Item("Assinaturas", "assinaturas_inner", "bi-pen-fill", "assinaturas_menu_comercial"),
-        Item("Clientes no mapa", "clientes_admin", "bi-geo-alt-fill", "gestao"),
-        Item("Dados do contrato", "dados_contrato_inner", "bi-file-earmark-ruled-fill", "dados_contrato"),
+        Item("Clientes no mapa", "clientes_admin", "bi-geo-alt-fill", "gestao", curto="Mapa"),
+        Item("Dados do contrato", "dados_contrato_inner", "bi-file-earmark-ruled-fill", "dados_contrato", curto="Contrato"),
     ),
     "Financeiro": (
         Item("Financeiro", "financeiro_inner", "bi-graph-up-arrow", "financeiro"),
@@ -107,63 +122,66 @@ BLOCOS = {
              selo="count_pedidos", selo_zero=True, selo_titulo="Pedidos em aberto"),
     ),
     "Operação": (
-        Item("Ordens de Serviço", "ordens_servico_inner", "bi-clipboard2-check-fill", "ordens_servico",
+        Item("Ordens de Serviço", "ordens_servico_inner", "bi-clipboard2-check-fill", "ordens_servico", curto="O.S.",
              ativo=("ordem_servico_previa_inner",), selo="count_ordens_servico", selo_zero=True,
              selo_titulo="Em aberto"),
         # a mesma tela, para quem não tem o bloco Comercial (Produção e Financeiro)
         Item("Assinaturas", "assinaturas_inner", "bi-pen-fill", "assinaturas_menu_operacao"),
-        Item("Manutenções", "manutencao_inner", "bi-wrench-adjustable-circle-fill", "manutencoes",
+        Item("Manutenções", "manutencao_inner", "bi-wrench-adjustable-circle-fill", "manutencoes", curto="Manutenção",
              selo="count_manutencao", selo_zero=True, selo_titulo="Manutenções abertas"),
         Item("Etiquetas de transporte", "etiquetas_inner", "bi-upc-scan", "etiquetas", rotulo="Etiquetas"),
     ),
     "Logística": (
-        Item("Transportadoras", "transportadoras_inner", "bi-truck", "transportadoras"),
+        Item("Transportadoras", "transportadoras_inner", "bi-truck", "transportadoras", curto="Transporte"),
     ),
     # RECURSOS HUMANOS da equipe (app `rh`): a Gestão vê tudo; o Financeiro,
     # o que precisa para pagar (as fichas e o ponto da equipe)
     "Pessoas": (
-        Item("RH da equipe", "rh_inicio", "bi-person-badge-fill", "rh", ativo=("rh_termo", "rh_termo_via")),
-        Item("Colaboradores", "rh_colaboradores", "bi-people-fill", "rh_equipe",
+        Item("RH da equipe", "rh_inicio", "bi-person-badge-fill", "rh", curto="RH", ativo=("rh_termo", "rh_termo_via")),
+        Item("Colaboradores", "rh_colaboradores", "bi-people-fill", "rh_equipe", curto="Equipe",
              ativo=("rh_ficha", "rh_colaborador_novo", "rh_colaborador_editar", "rh_ficha_imprimir")),
-        Item("Ponto da equipe", "rh_ponto_equipe", "bi-clock-history", "rh_equipe",
+        Item("Ponto da equipe", "rh_ponto_equipe", "bi-clock-history", "rh_equipe", curto="Ponto",
              ativo=("rh_espelho", "rh_espelho_imprimir")),
-        Item("Documentos da equipe", "rh_documentos", "bi-folder2-open", "rh"),
+        Item("Documentos da equipe", "rh_documentos", "bi-folder2-open", "rh", curto="Documentos"),
     ),
     # SÓ DO DONO (o superusuário)
     "Equipe e acessos": (
-        Item("Usuários da equipe", "usuarios_equipe", "bi-shield-lock-fill", "usuarios"),
-        Item("Avaliação dos setores", "avaliacao_setores", "bi-clipboard-data-fill", "usuarios"),
-        Item("Contas de clientes", "clients", "bi-person-vcard-fill", "usuarios"),
+        Item("Usuários da equipe", "usuarios_equipe", "bi-shield-lock-fill", "usuarios", curto="Usuários"),
+        Item("Avaliação dos setores", "avaliacao_setores", "bi-clipboard-data-fill", "usuarios", curto="Avaliação"),
+        Item("Contas de clientes", "clients", "bi-person-vcard-fill", "usuarios", curto="Contas"),
     ),
     "Lazer & Sport Games": (
-        Item("Jogos do portal", "jogos_inner", "bi-controller", "usuarios", rotulo="Jogos · APK · Windows"),
-        Item("Licenças das máquinas", "licencas_inner", "bi-key-fill", "usuarios", rotulo="Serial · APK por máquina",
+        Item("Jogos do portal", "jogos_inner", "bi-controller", "usuarios", curto="Jogos", app=True,
+             frase="APK, Windows e arena"),
+        Item("Licenças das máquinas", "licencas_inner", "bi-key-fill", "usuarios", curto="Licenças", rotulo="Serial · APK por máquina",
              ativo=("licenca_ficha_inner",)),
-        Item("Ao vivo no portal", "jogos_ao_vivo", "bi-broadcast", "usuarios"),
-        Item("Anúncios e presentes dos jogos", "recompensas_jogos", "bi-gift-fill", "usuarios",
+        Item("Ao vivo no portal", "jogos_ao_vivo", "bi-broadcast", "usuarios", curto="Ao vivo"),
+        Item("Anúncios e presentes dos jogos", "recompensas_jogos", "bi-gift-fill", "usuarios", curto="Presentes",
              rotulo="Anúncios e presentes"),
     ),
     "Estúdio 3D": (
         Item("Objetos 3D", "objetos_3d_inner", "bi-box", "usuarios"),
-        Item("Montar em 3D", "montar_3d_inner", "bi-bricks", "usuarios", sem_navegacao_suave=True),
+        Item("Montar objeto 3D", "montar_3d_inner", "bi-bricks", "usuarios", sem_navegacao_suave=True,
+             curto="Objeto 3D", app=True, frase="Uma máquina, peça por peça"),
     ),
     # as fotos guardadas no banco: o que ainda falta e a exportação do Cloudinary (seção 130)
     "Fotos e arquivos": (
-        Item("Fotos que faltam", "restaurar_fotos", "bi-images", "usuarios"),
+        Item("Fotos que faltam", "restaurar_fotos", "bi-images", "usuarios", curto="Fotos"),
     ),
     # DE CADA UM (toda a equipe)
     "Meu dia": (
         Item("Meu ponto", "rh_ponto", "bi-fingerprint", "equipe", ativo=("rh_comprovante", "rh_ajuste_pedir")),
-        Item("Minhas tarefas", "rh_tarefas", "bi-check2-square", "equipe", ativo=("rh_tarefa_editar",)),
+        Item("Minhas tarefas", "rh_tarefas", "bi-check2-square", "equipe", curto="Tarefas", ativo=("rh_tarefa_editar",)),
         Item("Meu termo de exclusividade", "rh_meu_termo", "bi-file-earmark-lock", "equipe", rotulo="Meu termo"),
-        Item("Minha conta", "minha_conta_inner", "bi-person-gear", "equipe"),
+        Item("Minha conta", "minha_conta_inner", "bi-person-gear", "equipe", curto="Conta"),
     ),
     "Loja": (
-        Item("Abrir a loja", "abrir_loja", "bi-box-arrow-up-right", "equipe", externo=True),
+        Item("Abrir a loja", "abrir_loja", "bi-shop", "equipe", externo=True, curto="Loja", app=True,
+             frase="O site que o cliente vê"),
     ),
     "Site e aplicativo": (
         Item("Brinquedos do site", "brinquedos_admin", "bi-controller", "site", rotulo="Brinquedos"),
-        Item("Peças de reposição", "pecas_admin", "bi-wrench-adjustable", "site"),
+        Item("Peças de reposição", "pecas_admin", "bi-wrench-adjustable", "site", curto="Peças"),
         Item("Combos", "combos_admin", "bi-box2-heart-fill", "site"),
         Item("Promoções", "promocoes_admin", "bi-tags-fill", "site"),
         Item("Banners", "banner_adm", "bi-images", "site"),
@@ -171,11 +189,14 @@ BLOCOS = {
         Item("Projetos", "projetos_admin", "bi-folder-fill", "site"),
         Item("Cupons", "cupons_admin", "bi-ticket-perforated-fill", "site"),
         Item("Campanhas", "campanhas_inner", "bi-megaphone-fill", "site", ativo=("campanha_detalhe",)),
-        Item("Curtidas e desejos", "engajamento_admin", "bi-heart-fill", "site"),
-        Item("Avisos do aplicativo", "avisos_app", "bi-bell-fill", "site"),
-        Item("Indicadores do site", "dashboards", "bi-bar-chart-fill", "site"),
+        Item("Curtidas e desejos", "engajamento_admin", "bi-heart-fill", "site", curto="Curtidas"),
+        Item("Avisos do aplicativo", "avisos_app", "bi-bell-fill", "site", curto="Avisos"),
+        Item("Indicadores do site", "dashboards", "bi-bar-chart-fill", "site", curto="Indicadores"),
     ),
 }
+
+#: Os aplicativos na ordem do quadro: o primeiro que a pessoa abre é o do destaque.
+APPS = ("arquiteto", "projetos_producao", "montar_3d_inner", "jogos_inner", "abrir_loja")
 
 #: A ordem dos blocos dentro de cada função (o que ela mais usa primeiro).
 BLOCOS_DA_FUNCAO = {
@@ -200,7 +221,7 @@ GRUPOS_EXTRAS = (
 CURTO = {
     "producao": "Produção", "criacao": "Site", "vendas": "Vendas",
     "ambulante": "Ambulante", "financeiro": "Financeiro", "gestao": "Gestão",
-    "admin": "Admin", "pessoal": "Eu",
+    "admin": "Admin", "pessoal": "Minha área",
 }
 
 #: As ações de um toque no atalho do topo: (título, rota, sufixo, capacidade, ícone).
@@ -261,6 +282,12 @@ class Grupo:
     def curto(self):
         return CURTO.get(self.codigo, self.titulo)
 
+    @property
+    def telas(self):
+        """Os blocos sem os aplicativos (que têm o quadro deles); bloco que ficou vazio não aparece."""
+        blocos = ((nome, [item for item in itens if not item.app]) for nome, itens in self.blocos)
+        return [(nome, itens) for nome, itens in blocos if itens]
+
 
 #: A chave de `capacidades` que diz se a pessoa TEM a função ("financeiro"
 #: lá é o acesso ao dinheiro, que a Gestão também tem).
@@ -299,3 +326,9 @@ def menu_do_usuario(acesso) -> list:
         if grupo.blocos:
             grupos.append(grupo)
     return grupos
+
+
+def apps_do_usuario(acesso) -> list:
+    """Os aplicativos que a pessoa abre, na ordem do quadro (seção 193)."""
+    itens = {item.rota: item for bloco in BLOCOS.values() for item in bloco if item.app}
+    return [itens[rota] for rota in APPS if acesso.get(itens[rota].chave)]

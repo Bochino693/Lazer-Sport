@@ -941,7 +941,7 @@ def _feito_json(f):
 def manifesto_arquiteto(request):
     """O Arquiteto 3D instalado no computador ou no tablet: janela própria e ícone próprio."""
     return JsonResponse({
-        "id": "/arquiteto/", "name": "Arquiteto 3D | Lazer & Sport", "short_name": "Arquiteto 3D", "description": "Projetos de áreas kids em 3D, com projeto de execução.",
+        "id": "/arquiteto/", "name": "Montar espaço kids 3D | Lazer & Sport", "short_name": "Espaço kids 3D", "description": "Projetos de áreas kids em 3D, com projeto de execução.",
         "lang": "pt-BR", "start_url": "/arquiteto/", "scope": "/", "display": "standalone", "orientation": "any", "background_color": "#0b1530", "theme_color": "#0b1530",
         "icons": [{"src": static("interno/arquiteto/icone-192.png"), "sizes": "192x192", "type": "image/png", "purpose": "any"}, {"src": static("interno/arquiteto/icone-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}],
         "shortcuts": [{"name": "Novo projeto", "url": "/arquiteto/?novo=1"}, {"name": "Projetos na fábrica", "url": "/producao/projetos/"}],

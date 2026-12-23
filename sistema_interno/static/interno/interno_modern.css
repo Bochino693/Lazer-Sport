@@ -213,7 +213,7 @@
   --sidebar-w:304px;
   /* Largura da lateral encolhida em tablet: cabe o ícone e o alvo de
      toque, e nada mais. */
-  --sidebar-rail:84px;
+  --sidebar-rail:92px;
   --topbar-h:60px;
 }
 
@@ -7658,3 +7658,236 @@ body.modal-open .ls-folha-veu{display:none!important}
 .ls-doc-sem-rep strong{display:block;font-size:.98rem;color:var(--text)}
 .ls-doc-sem-rep p{margin:4px 0 0;font-size:.86rem;line-height:1.45;color:var(--muted)}
 .ls-doc-sem-rep .btn{margin-top:10px}
+
+/* ======================================================================
+   OS APLICATIVOS EM DESTAQUE, O NOME EMBAIXO DE CADA ÍCONE E A FICHA
+   CENTRADA (LEIA-ME-V10, seção 193)
+
+   Três pedidos do dono, um pedaço para cada um:
+
+   1. O QUE É APLICATIVO FICA SEPARADO. Em cima do menu, num quadro só
+      deles: o primeiro (Montar espaço kids 3D) ocupa a largura toda; os
+      outros vêm dois a dois. O mapa: `app=True` em sistema_interno/menu.py.
+   2. FECHADA, A LATERAL DIZ O QUE É CADA ÍCONE. Cada item tem o nome
+      inteiro (`.ls-nav-longo`, lateral aberta) e o curto (`.ls-nav-curto`,
+      embaixo do ícone). O balão do mouse só repete o que foi encurtado.
+      No celular a barra de baixo ganha a aba do meio, maior e levantada.
+   3. NA FICHA (tablet, celular e "Cards"), TUDO NO MESMO EIXO: rótulo e
+      valor no centro. O rótulo já era centrado e o valor ficava na margem
+      esquerda -- o número da proposta parecia fora do lugar.
+   Só variáveis do tema.
+   ====================================================================== */
+
+/* ---- 1. o quadro dos aplicativos ---- */
+.ls-sidebar .ls-nav-curto{display:none!important}
+.ls-sidebar .ls-nav-longo{display:var(--ls-rotulo)}
+.ls-nav-section-toggle .ls-nav-longo{display:inline}
+.ls-apps{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+  margin:0 0 14px;padding:10px;border:1px solid rgba(var(--acento-rgb),.26);border-radius:20px;
+  background:linear-gradient(160deg,rgba(var(--acento-rgb),.13),rgba(var(--magenta-rgb),.09) 60%,rgba(var(--violet-rgb),.09));
+}
+.ls-apps-titulo{
+  grid-column:1/-1;display:flex;align-items:center;gap:7px;padding:1px 4px;
+  color:var(--acento-texto);font-size:.71rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase;
+}
+.ls-app{
+  --app-rgb:var(--acento-rgb);--app-texto:var(--acento-texto);
+  position:relative;min-width:0;min-height:98px;padding:11px 8px 10px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;
+  border:1px solid rgba(var(--app-rgb),.28);border-radius:15px;
+  color:var(--text);background:rgba(var(--app-rgb),.10);text-decoration:none!important;
+  transition:background .16s ease,border-color .16s ease;
+}
+.ls-app[data-tom="2"]{--app-rgb:var(--apoio-rgb);--app-texto:var(--apoio-texto)}
+.ls-app[data-tom="3"]{--app-rgb:var(--violet-rgb);--app-texto:var(--violet-texto)}
+.ls-app[data-tom="4"]{--app-rgb:var(--magenta-rgb);--app-texto:var(--magenta-texto)}
+.ls-app[data-tom="5"]{--app-rgb:var(--green-rgb);--app-texto:var(--green-texto)}
+.ls-app-icone{
+  width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;border-radius:13px;
+  color:var(--app-texto);background:rgba(var(--app-rgb),.18);font-size:1.25rem;line-height:1;
+}
+.ls-app .ls-nav-longo{min-width:0;max-width:100%}
+.ls-app strong,.ls-app small{display:block;text-wrap:balance}
+.ls-app strong{font-size:.8rem;font-weight:900;line-height:1.2}
+.ls-app small{margin-top:3px;color:var(--text-2);font-size:.68rem;font-weight:700;line-height:1.25}
+.ls-app:hover{color:var(--text);border-color:rgba(var(--app-rgb),.6);background:rgba(var(--app-rgb),.18)}
+.ls-app.active{border-color:var(--app-texto);box-shadow:inset 0 0 0 1px var(--app-texto)}
+.ls-app:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+/* o do destaque: a cor de ação, a largura toda */
+.ls-app--destaque,.ls-app--destaque:hover{
+  grid-column:1/-1;color:var(--acento-tinta);border-color:transparent;background:var(--degrade-marca);box-shadow:var(--halo-acao);
+}
+.ls-app--destaque .ls-app-icone{
+  width:50px;height:50px;flex-basis:50px;font-size:1.6rem;
+  color:var(--acento-tinta);background:color-mix(in srgb,var(--acento-brilho) 60%,transparent);
+}
+.ls-app--destaque strong{font-size:1rem}
+.ls-app--destaque small{color:var(--acento-tinta);font-size:.74rem}
+.ls-app--destaque.active{box-shadow:inset 0 0 0 3px var(--acento-tinta)}
+/* sobrou um sozinho na fileira: ele ocupa as duas colunas */
+.ls-app:last-child:nth-child(odd):not(.ls-app--destaque){grid-column:1/-1;min-height:0}
+.ls-nav-divisa{
+  display:block;margin:0 12px 6px;color:var(--muted);
+  font-size:.71rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase;
+}
+
+/* ---- 2. a lateral fechada, com o nome embaixo de cada ícone ---- */
+@media (min-width:761px){
+  .ls-sidebar:not(.expandida) .ls-nav{padding:12px 6px}
+  .ls-sidebar:not(.expandida) .ls-nav-longo{display:none}
+  .ls-sidebar:not(.expandida) .ls-nav-curto{
+    display:block!important;width:100%;min-width:0;padding:0 1px;overflow:visible;
+    font-size:.68rem;font-weight:800;letter-spacing:0;line-height:1.12;text-align:center;text-transform:none;
+    white-space:normal;overflow-wrap:break-word;
+  }
+  /* os aplicativos */
+  .ls-sidebar:not(.expandida) .ls-apps{grid-template-columns:minmax(0,1fr);gap:4px;margin-bottom:10px;padding:7px 4px 5px;border-radius:17px}
+  .ls-sidebar:not(.expandida) .ls-apps-titulo{padding:0;justify-content:center}
+  .ls-sidebar:not(.expandida) .ls-apps-titulo i{display:none}
+  .ls-sidebar:not(.expandida) :is(.ls-apps-titulo,.ls-nav-divisa) .ls-nav-curto{font-size:.62rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+  .ls-sidebar:not(.expandida) .ls-app{min-height:0;padding:5px 2px 6px;gap:4px;border-color:transparent;border-radius:13px;background:none}
+  .ls-sidebar:not(.expandida) .ls-app:hover{background:rgba(var(--app-rgb),.16)}
+  .ls-sidebar:not(.expandida) .ls-app.active{border-color:var(--app-texto)}
+  .ls-sidebar:not(.expandida) .ls-app-icone{width:36px;height:36px;flex-basis:36px;font-size:1.1rem}
+  .ls-sidebar:not(.expandida) .ls-app--destaque,
+  .ls-sidebar:not(.expandida) .ls-app--destaque:hover{padding:8px 2px;background:var(--degrade-marca)}
+  .ls-sidebar:not(.expandida) .ls-app--destaque .ls-app-icone{width:42px;height:42px;flex-basis:42px;font-size:1.35rem}
+  .ls-sidebar:not(.expandida) .ls-app--destaque .ls-nav-curto{font-size:.72rem;font-weight:900}
+  .ls-sidebar:not(.expandida) .ls-nav-divisa{margin:0 0 2px;text-align:center}
+  /* as funções e as telas da função aberta */
+  .ls-sidebar:not(.expandida) .ls-nav-section--funcao .ls-nav-section-toggle{
+    display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    width:100%;height:auto;min-height:52px;margin:2px 0;padding:7px 2px;color:var(--text-2);
+  }
+  .ls-sidebar:not(.expandida) .ls-nav-section--funcao .ls-nav-section-toggle[aria-expanded="true"]{color:var(--text)}
+  .ls-sidebar:not(.expandida) .ls-nav-section--funcao .ls-nav-links{
+    margin:0 0 6px;padding:2px 0;border-radius:13px;background:rgba(var(--verniz-rgb),.045);
+  }
+  .ls-sidebar:not(.expandida) .ls-nav-links .ls-nav-item{
+    flex-direction:column;justify-content:center;gap:3px;min-height:54px;margin:1px 0;padding:5px 2px;
+  }
+  .ls-sidebar:not(.expandida) .ls-nav-links .ls-nav-item:hover{transform:none}
+  /* o número fica ao lado do ícone, e não por cima dele */
+  .ls-sidebar:not(.expandida) .ls-nav-count{top:2px;right:auto;left:calc(50% + 9px);min-width:18px;height:18px;padding:0 4px}
+  /* a conta e a saída */
+  .ls-sidebar:not(.expandida) .ls-sidebar-footer{padding:8px 6px}
+  .ls-sidebar:not(.expandida) .ls-user-card{grid-template-columns:minmax(0,1fr);justify-items:center;gap:4px;padding:6px 2px}
+  .ls-sidebar:not(.expandida) .ls-user-avatar{width:36px;height:36px;border-radius:11px}
+  .ls-sidebar:not(.expandida) .ls-logout{flex-direction:column;gap:3px;min-height:48px;margin-top:6px;padding:5px 2px}
+}
+/* No tablet os atalhos do topo repetiam as funções da lateral, sem nome.
+   A lateral agora diz o nome: ficam só nela, e o título da tela respira. */
+@media (min-width:761px) and (max-width:1199px){
+  .ls-atalhos{display:none}
+}
+/* No computador comum (até 1499px), o atalho leva o nome curto embaixo. */
+@media (min-width:1200px) and (max-width:1499px){
+  .ls-atalhos:not(.ls-atalhos--poucos){gap:3px;margin:0 6px}
+  .ls-atalhos:not(.ls-atalhos--poucos) .ls-atalho-botao{
+    width:auto;min-width:58px;height:46px;padding:0 5px;flex-direction:column;justify-content:center;gap:3px;
+  }
+  .ls-atalhos:not(.ls-atalhos--poucos) .ls-atalho-botao>span{display:block;font-size:.66rem;line-height:1}
+}
+
+/* a barra de baixo do celular: a aba do meio, maior e levantada */
+@media (max-width:760px){
+  .ls-aba{min-width:0}
+  .ls-aba>span:not(.ls-aba-selo){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media (max-width:380px){.ls-abas .ls-aba>span:not(.ls-aba-selo){font-size:.62rem;letter-spacing:-.02em}}
+  .ls-aba-selo{top:4px;right:auto;left:calc(50% + 6px)}
+  .ls-aba--meio{justify-content:flex-end;color:var(--acento-texto);font-size:.69rem;font-weight:900}
+  .ls-aba--meio i{
+    position:absolute;top:-22px;left:50%;width:58px;height:58px;margin-left:-29px;
+    display:grid;place-items:center;border:4px solid var(--bg-1);border-radius:50%;
+    color:var(--acento-tinta);background:var(--degrade-marca);box-shadow:var(--halo-acao);font-size:1.55rem;
+  }
+  .ls-abas .ls-aba--meio:not(.ativa):hover{color:var(--acento-texto)}
+  .ls-aba--meio.ativa::before{content:none}
+  .ls-aba--meio.ativa i{outline:3px solid var(--acento-texto);outline-offset:-1px}
+  .ls-aba--meio:active i{filter:brightness(1.08)}
+  .ls-content{padding-bottom:108px}
+}
+
+/* Tela baixa (o tablet deitado, o notebook): tudo mais justo, para as áreas
+   aparecerem sem rolar. */
+@media (min-width:761px) and (max-height:900px){
+  .ls-sidebar:not(.expandida) .ls-brand{min-height:60px;padding:8px}
+  .ls-sidebar:not(.expandida) .ls-nav{padding-top:8px}
+  .ls-sidebar:not(.expandida) .ls-apps{gap:1px;margin-bottom:6px;padding:5px 4px 3px}
+  .ls-sidebar:not(.expandida) .ls-app{padding:3px 2px 4px;gap:2px}
+  .ls-sidebar:not(.expandida) .ls-app-icone{width:30px;height:30px;flex-basis:30px;font-size:1rem;border-radius:10px}
+  .ls-sidebar:not(.expandida) .ls-app--destaque,
+  .ls-sidebar:not(.expandida) .ls-app--destaque:hover{padding:6px 2px}
+  .ls-sidebar:not(.expandida) .ls-app--destaque .ls-app-icone{width:34px;height:34px;flex-basis:34px;font-size:1.15rem}
+  .ls-sidebar:not(.expandida) .ls-nav-section--funcao .ls-nav-section-toggle{min-height:44px;margin:1px 0;padding:4px 2px;gap:3px}
+  .ls-sidebar:not(.expandida) .ls-nav-section[data-acordeao="1"]{margin-bottom:2px}
+  .ls-sidebar:not(.expandida) .ls-sidebar-footer{padding:5px 6px}
+  .ls-sidebar:not(.expandida) .ls-user-card{gap:2px;padding:4px 2px}
+  .ls-sidebar:not(.expandida) .ls-user-avatar{width:28px;height:28px;border-radius:9px;font-size:.8rem}
+  .ls-sidebar:not(.expandida) .ls-logout{min-height:40px;margin-top:4px;padding:3px 2px;gap:1px}
+}
+/* O menu aberto no celular: a conta e a saída numa linha só, acima da barra
+   de baixo (o "Encerrar sessão" ficava escondido atrás dela). */
+@media (max-width:760px){
+  .ls-sidebar-footer{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:8px;
+    padding:10px 14px calc(92px + env(safe-area-inset-bottom,0px));
+  }
+  .ls-sidebar-footer .ls-user-card{padding:8px 10px}
+  .ls-sidebar-footer .ls-logout{flex-direction:column;gap:3px;height:100%;min-width:64px;margin:0;padding:6px 8px}
+  .ls-sidebar-footer .ls-logout>span{display:none}
+  .ls-sidebar-footer .ls-logout>.ls-nav-curto{display:block!important;font-size:.72rem;line-height:1.1}
+}
+
+/* ---- 3. a ficha centrada ---- */
+/* 3a. "Cards", em qualquer tela: rótulo e valor no mesmo eixo */
+.ls-content .ls-visao-alvo[data-visao="cards"] .ls-visao-tabela tbody td{text-align:center!important}
+.ls-content .ls-visao-alvo[data-visao="cards"] .ls-visao-tabela tbody td::before{text-align:center}
+.ls-content .ls-visao-alvo[data-visao="cards"] .ls-visao-tabela tbody td:last-child > *{justify-content:center!important}
+/* 3b. a tabela que vira ficha no tablet e no celular */
+@media (max-width:1199px){
+  .ls-content .ls-commercial-table tbody td{text-align:center!important;box-shadow:none!important}
+  .ls-content .ls-commercial-table tbody td::before{text-align:center}
+  /* o que é caixa própria não segue o `text-align`: vai para o eixo na mão */
+  .ls-content .ls-commercial-table tbody td :is(.ls-orc-codigo,.ls-orc-conta,.ls-montagem-elo){margin-inline:auto}
+  .ls-content .ls-commercial-table tbody td :is(.ls-os-tipo,.ls-linha-apoio){justify-content:center}
+  .ls-content .ls-commercial-table tbody td :is(.ls-funil-celula,.ls-route-actions,.ls-incomplete-chip){justify-content:center;margin-inline:auto}
+  .ls-content .ls-pedidos-table .ls-funil-celula:not(:has([data-etiquetas-url])){grid-template-columns:auto}
+  .ls-content .ls-commercial-table tbody td .ls-funil-venda{display:flex!important;justify-content:center}
+  .ls-content .ls-commercial-table tbody td .ls-prazo-nota{text-align:center}
+  /* sem o fundo do "passar o mouse", que no toque fica preso e pintava cada
+     célula da ficha como um remendo */
+  .ls-content :is(.ls-commercial-table,.lm-tabela) tbody tr:hover td:nth-child(n){background:transparent!important;box-shadow:none!important}
+  /* a primeira linha divide a altura com o "⋮": a reserva é dos DOIS lados,
+     senão o nome fica no centro do que sobra, e não no da ficha */
+  .ls-content .ls-commercial-table tbody td:is([data-rotulo="Cliente"],[data-rotulo="Cliente / equipamento"],[data-rotulo="Material"]){padding-inline:46px!important}
+  /* o botão com nome ("Gerar O.S.") não cabe no canto do "⋮": ele fica no pé,
+     de ponta a ponta. Espremido em 40px, cobria o nome do equipamento. */
+  .ls-content .ls-commercial-table tbody td[data-rotulo="Ações"]:has(>.btn){
+    position:static!important;grid-column:1/-1;width:auto!important;padding:12px 2px 2px!important;
+  }
+  .ls-content .ls-commercial-table tbody td[data-rotulo="Ações"]>.btn{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;white-space:normal}
+}
+@media (min-width:601px) and (max-width:1199px){
+  /* a O.S.: situação, agenda e total são os três da segunda linha */
+  .ls-content .ls-os-tabela tbody td[data-rotulo="Situação"]{grid-column:auto!important}
+}
+@media (max-width:600px){
+  /* o número é o título da ficha: a linha inteira, com o "⋮" no canto */
+  .ls-content .ls-visao-alvo:not([data-visao="cards"]) :is(.ls-orcamentos-table,.ls-os-tabela) tbody td:is([data-rotulo="ID"],[data-rotulo="O.S."]){grid-column:1/-1;padding-inline:46px!important}
+  .ls-content .ls-visao-alvo:not([data-visao="cards"]) :is(.ls-orcamentos-table,.ls-os-tabela) tbody td:is([data-rotulo="Cliente"],[data-rotulo="Cliente / equipamento"]){padding-inline:2px!important}
+  /* a manutenção: sem par, a linha inteira */
+  .ls-content .ls-commercial-table tbody td:is([data-rotulo="Equipamento"],[data-rotulo="Data"]):not(:has(+td[data-rotulo="Cliente"])){grid-column:1/-1}
+  .ls-content .ls-commercial-table tbody td[data-rotulo="Nº"]:has(+td[data-rotulo="Equipamento"]){grid-column:1/-1}
+  /* e o total fecha a ficha, também na linha inteira */
+  .ls-content .ls-os-tabela tbody td[data-rotulo="Total / pagamento"]{grid-column:1/-1}
+}
+/* as mesmas caixas, em "Cards" */
+.ls-content .ls-visao-alvo[data-visao="cards"] .ls-visao-tabela tbody td :is(.ls-orc-codigo,.ls-orc-conta,.ls-montagem-elo){margin-inline:auto}
+.ls-content .ls-visao-alvo[data-visao="cards"] .ls-visao-tabela tbody td :is(.ls-os-tipo,.ls-linha-apoio){justify-content:center}
+.ls-content .ls-visao-alvo[data-visao="cards"] .ls-visao-tabela tbody td :is(.ls-funil-celula,.ls-route-actions,.ls-incomplete-chip){justify-content:center;margin-inline:auto}
+.ls-content .ls-visao-alvo[data-visao="cards"] .ls-pedidos-table .ls-funil-celula:not(:has([data-etiquetas-url])){grid-template-columns:auto}
+.ls-content .ls-visao-alvo[data-visao="cards"] .ls-visao-tabela tbody td .ls-funil-venda{display:flex!important;justify-content:center}
+.ls-content .ls-visao-alvo[data-visao="cards"] .ls-visao-tabela tbody td .ls-prazo-nota{text-align:center}
+.ls-content .ls-visao-alvo[data-visao="cards"] .ls-visao-tabela tbody tr:hover td:nth-child(n){background:transparent!important;box-shadow:none!important}

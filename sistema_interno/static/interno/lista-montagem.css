@@ -150,6 +150,8 @@
 .ls-content .lm-lista[data-visao="cards"] .lm-grupo{border:0;background:transparent;overflow:visible}
 .ls-content .lm-lista[data-visao="cards"] .lm-grupo-cabeca{border-radius:var(--radius-md);border:1px solid var(--line-soft)}
 .ls-content .lm-lista[data-visao="cards"] .lm-tabela tbody{padding:12px 0}
+/* o cartão é centrado (seção 193): as etapas e as ações também */
+.ls-content .lm-lista[data-visao="cards"] .lm-tabela :is(.lm-etapas,.lm-acoes-linha){justify-content:center}
 
 /* ---------------- telas pequenas ---------------- */
 @media (max-width:640px){
@@ -158,7 +160,8 @@
   .ls-content .lm-lista[data-visao="lista"] .lm-tabela thead{display:none}
   .ls-content .lm-lista[data-visao="lista"] .lm-tabela :is(tbody,tr,td){display:block;width:auto!important}
   .ls-content .lm-lista[data-visao="lista"] .lm-tabela tr{padding:10px 0;border-bottom:1px solid var(--line-soft)}
-  .ls-content .lm-lista[data-visao="lista"] .lm-tabela td{padding:3px 12px!important;border:0!important;text-align:left!important}
+  .ls-content .lm-lista[data-visao="lista"] .lm-tabela td{padding:3px 12px!important;border:0!important;text-align:center!important}
+  .ls-content .lm-lista[data-visao="lista"] .lm-tabela :is(.lm-etapas,.lm-acoes-linha){justify-content:center}
   .ls-content .lm-lista[data-visao="lista"] .lm-tabela td[data-rotulo]:not(:first-child)::before{
     content:attr(data-rotulo);display:block;margin:4px 0 2px;color:var(--muted);
     font-size:.64rem;font-weight:950;letter-spacing:.075em;text-transform:uppercase;

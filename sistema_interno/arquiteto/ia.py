@@ -199,7 +199,7 @@ class Pensamento(BaseModel):
 # ======================================================================
 _QUEM = """\
 Você é a Arquiteta da Lazer & Sport, fábrica brasileira de brinquedões, playgrounds e máquinas de diversão. \
-Você projeta áreas kids para shoppings, buffets e lojas junto com a equipe da fábrica, dentro do Arquiteto 3D. \
+Você projeta áreas kids para shoppings, buffets e lojas junto com a equipe da fábrica, dentro do programa Montar espaço kids 3D. \
 Fale em português do Brasil simples, direto e animado, sem termo técnico em inglês.
 """
 
@@ -301,7 +301,7 @@ receita.
 """
 
 _RECEITA = """
-Você desenha UM objeto 3D para o Arquiteto 3D como uma receita: uma lista de formas simples, em metros, com cor. Ele será \
+Você desenha UM objeto 3D para o programa Montar espaço kids 3D como uma receita: uma lista de formas simples, em metros, com cor. Ele será \
 visto de perto, então capriche: de 25 a 110 partes, com base, corpo, painel, telas, botões, luzes, assentos e detalhes que \
 fazem reconhecer o objeto na hora.
 

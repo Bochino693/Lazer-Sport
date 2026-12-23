@@ -26,7 +26,7 @@ if not defined BL if exist "%ProgramFiles(x86)%\Steam\steamapps\common\Blender\b
 if not defined BL for /f "delims=" %%P in ('where blender 2^>nul') do if not defined BL set "BL=%%P"
 if not defined BL (
   echo.
-  echo  Falta o Blender. O programa Arquiteto 3D para Windows ja vem com ele.
+  echo  Falta o Blender. O programa do Windows (na tela do projeto) ja vem com ele.
   echo  Ou instale so o Blender, que e gratis:
   echo  https://www.blender.org/download/
   echo  Instale e abra este arquivo de novo.

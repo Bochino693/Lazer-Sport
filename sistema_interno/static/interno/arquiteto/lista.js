@@ -6,7 +6,7 @@ const numero = (v) => parseFloat(String(v).replace(",", ".")) || 0;
 /** Dentro do programa, o convite vira o aviso do Blender que está chegando (ou da versão nova) e some quando está tudo pronto. */
 async function dentroDoPrograma(oferta) {
   oferta.hidden = true; const titulo = oferta.querySelector("strong"), texto = oferta.querySelector("p"), link = oferta.querySelector("a");
-  for (;;) { const r = await programaAberto(); if (!oferta.isConnected || !r) return; if (programaVelho(r)) { titulo.textContent = "Tem uma versão nova do Arquiteto 3D"; texto.textContent = "Baixe, feche esta janela e abra a nova: ela já traz o Blender junto."; oferta.hidden = false; return; } if (!blenderChegando(r)) { oferta.hidden = true; return; } titulo.textContent = "Preparando o Blender"; texto.textContent = r.trazendo.texto; link.hidden = true; oferta.hidden = false; await new Promise((q) => setTimeout(q, 1500)); }
+  for (;;) { const r = await programaAberto(); if (!oferta.isConnected || !r) return; if (programaVelho(r)) { titulo.textContent = "Tem uma versão nova do programa"; texto.textContent = "Baixe, feche esta janela e abra a nova: ela já traz o Blender junto."; oferta.hidden = false; return; } if (!blenderChegando(r)) { oferta.hidden = true; return; } titulo.textContent = "Preparando o Blender"; texto.textContent = r.trazendo.texto; link.hidden = true; oferta.hidden = false; await new Promise((q) => setTimeout(q, 1500)); }
 }
 export function iniciar(raiz) {
   if (raiz.dataset.pronto) return; raiz.dataset.pronto = "1"; const oferta = raiz.querySelector("#aqlPrograma"); if (noPrograma() && oferta) dentroDoPrograma(oferta);

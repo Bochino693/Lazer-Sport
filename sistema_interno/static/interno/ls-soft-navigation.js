@@ -520,7 +520,7 @@
      quantos itens cada bolinha conta; isso vem copiado da tela nova, que
      o servidor acabou de desenhar com os números de agora. */
   function sincronizarMenu(novoDoc) {
-    [".ls-nav-item", ".ls-aba"].forEach(function (seletor) {
+    [".ls-app", ".ls-nav-item", ".ls-aba"].forEach(function (seletor) {
       var atuais = document.querySelectorAll(seletor);
       var novos = novoDoc.querySelectorAll(seletor);
       if (atuais.length !== novos.length) return;  /* Permissão mudou: deixa como está. */

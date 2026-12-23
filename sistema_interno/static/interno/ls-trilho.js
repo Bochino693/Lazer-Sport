@@ -64,8 +64,15 @@
     balao.classList.add("visivel");
   }
 
+  /* O nome curto já está embaixo do ícone (seção 193). O balão só ajuda
+     onde ele encurtou: "Contrato" é "Dados do contrato". */
+  function nomeJaEscrito(item) {
+    var curto = item.querySelector(".ls-nav-curto");
+    return !!curto && curto.textContent.trim() === (item.getAttribute("data-titulo") || "").trim();
+  }
+
   function mostrar(item) {
-    if (!menuEmTrilho()) return;
+    if (!menuEmTrilho() || nomeJaEscrito(item)) return;
     alvo = item;
     posicionar(item);
   }
@@ -77,7 +84,7 @@
 
   function itemDe(evento) {
     var no = evento.target;
-    return no && no.closest ? no.closest(".ls-nav-item") : null;
+    return no && no.closest ? no.closest(".ls-nav-item, .ls-app") : null;
   }
 
   doc.addEventListener("pointerover", function (evento) {

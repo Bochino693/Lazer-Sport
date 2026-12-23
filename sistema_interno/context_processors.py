@@ -214,8 +214,10 @@ def fab_counts(request):
     contexto["eh_gestor_interno"] = acesso["gestao"]
     contexto["permissoes_interno"] = acesso
     # o menu lateral e os atalhos do topo, por função (seção 114)
-    from .menu import menu_do_usuario
+    from .menu import apps_do_usuario, menu_do_usuario
 
+    # o quadro dos aplicativos, em cima das funções (seção 193)
+    contexto["apps_do_menu"] = SimpleLazyObject(lambda: apps_do_usuario(acesso))
     contexto["menu_funcoes"] = menu = SimpleLazyObject(lambda: menu_do_usuario(acesso))
     # os botões do topo: as funções e a Administração (Minha área fica só na lateral)
     contexto["atalhos_no_topo"] = SimpleLazyObject(lambda: [grupo for grupo in menu if grupo.no_topo])

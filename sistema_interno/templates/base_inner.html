@@ -324,6 +324,7 @@
           <strong>{{ user.get_full_name|default:user.username }}</strong>
           <small><i class="bi bi-gear me-1"></i>{% if user.is_superuser %}Superadministrador{% else %}Acesso por função{% endif %}</small>
         </span>
+        <span class="ls-nav-curto" aria-hidden="true">Conta</span>
       </a>
 
       <form method="post" action="{% url 'logout_inner' %}">
@@ -336,6 +337,7 @@
         <button class="ls-logout" type="submit" title="Encerrar sessão">
           <i class="bi bi-box-arrow-right"></i>
           <span>Encerrar sessão</span>
+          <span class="ls-nav-curto" aria-hidden="true">Sair</span>
         </button>
       </form>
     </div>
@@ -349,8 +351,10 @@
     a base da tela, e o alto não. Nem o site nem o /adm têm isto, então é
     também o sinal mais rápido de "estou no aplicativo da fábrica".
 
-    Quatro destinos e o menu. Quatro porque cinco alvos de 25% de largura
-    já ficam menores que o dedo.
+    CINCO, COM O DO MEIO EM DESTAQUE (seção 193): Montar espaço kids 3D
+    para quem projeta, Projetos 3D para quem fabrica. Num celular de 360px
+    cada alvo tem 72px, folgado para o dedo. Quem não tem nenhum dos dois
+    continua com as abas de sempre, sem buraco no meio.
   {% endcomment %}
   <nav class="ls-abas" aria-label="Atalhos">
     <a class="ls-aba {% if request.resolver_match.url_name == 'home_inner' %}ativa{% endif %}"
@@ -364,7 +368,8 @@
         <i class="bi bi-file-earmark-text-fill"></i><span>Orçamentos</span>
         <span class="ls-aba-selo" data-selo="count_orcamentos" data-mostrar-zero="1" title="Em aberto">…</span>
       </a>
-      {# a segunda aba é a da função: só aparece o que a pessoa abre (seção 114) #}
+      {% include "partes/aba_do_meio.html" %}
+      {# a aba seguinte é a da função: só aparece o que a pessoa abre (seção 114) #}
       {% if permissoes_interno.estoque %}
       <a class="ls-aba {% if request.resolver_match.url_name == 'stock' or request.resolver_match.url_name == 'estoque_inner' %}ativa{% endif %}"
          href="{% url 'stock' %}">
@@ -387,6 +392,7 @@
         <i class="bi bi-list-check"></i><span>Produção</span>
         <span class="ls-aba-selo" data-selo="count_producao" hidden>0</span>
       </a>
+      {% include "partes/aba_do_meio.html" %}
       <a class="ls-aba {% if request.resolver_match.url_name == 'stock' %}ativa{% endif %}"
          href="{% url 'stock' %}">
         <i class="bi bi-box-seam-fill"></i><span>Estoque</span>
@@ -872,7 +878,7 @@ Dito em voz alta: este NÃO é o /adm do site. Quem trabalha nos
   });
   // escolheu uma tela: a gaveta já vai fechando enquanto a tela nova chega
   sidebar?.addEventListener("click", function (evento) {
-    if (evento.target.closest && evento.target.closest("a.ls-nav-item[href]")) closeSidebar();
+    if (evento.target.closest && evento.target.closest("a.ls-nav-item[href], a.ls-app[href]")) closeSidebar();
   });
   document.addEventListener("ls:tela", closeSidebar);
   window.addEventListener("pageshow", function (evento) { if (evento.persisted) closeSidebar(); });
