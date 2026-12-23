@@ -1,7 +1,7 @@
 """Os endereços JSON das análises e das fichas das telas de gestão.
 
     GET /analises/<tipo>/?periodo=mes[&id=7][&de=2026-01-01&ate=2026-01-31]
-    GET /analises/<tipo>/quadros/?periodo=mes          (funil, partes, calor... seção 194)
+    GET /analises/<tipo>/quadros/?periodo=mes          (funil, partes, calor... seção 195)
     GET /analises/<tipo>/comparar/?ids=3,8&periodo=mes (2 a 4 itens lado a lado)
     GET /analises/<tipo>/itens/?q=mesa                 (de onde se escolhe o que comparar)
     GET /detalhes/<tipo>/<id>/

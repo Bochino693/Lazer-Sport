@@ -1,4 +1,4 @@
-"""As estatísticas revistas: o gráfico certo de cada pergunta (LEIA-ME-V10, seção 194).
+"""As estatísticas revistas: o gráfico certo de cada pergunta (LEIA-ME-V10, seção 195).
 
 O pedido do dono: "reveja bem essas estatísticas, faça de tudo que der, analise
 os dados, faça um paralelo nas opções para poder medir e visualizar

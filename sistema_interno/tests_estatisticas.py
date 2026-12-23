@@ -1,4 +1,4 @@
-"""A tela Estatísticas e os assuntos da fábrica (LEIA-ME-V10, seção 194).
+"""A tela Estatísticas e os assuntos da fábrica (LEIA-ME-V10, seção 195).
 
 O que estes testes protegem (dados SINTÉTICOS):
 

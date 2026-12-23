@@ -1,4 +1,4 @@
-"""Os aplicativos em destaque, o nome embaixo de cada ícone e a ficha centrada (LEIA-ME-V10, seção 193).
+"""Os aplicativos em destaque, o nome embaixo de cada ícone e a ficha centrada (LEIA-ME-V10, seção 194).
 
 O pedido do dono: "separe o que é app com destaque melhor, quando fechado no
 tablet e celular deixe o que é cada um (...) no celular a 5ª opção do meio

@@ -1853,7 +1853,7 @@
   }
 
   /* ==================================================================
-     VER COMO (LEIA-ME-V10, seção 194)
+     VER COMO (LEIA-ME-V10, seção 195)
 
      A mesma régua de período, quatro jeitos de olhar:
        Evolução      uma métrica por inteiro (o painel de sempre);

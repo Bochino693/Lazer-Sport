@@ -257,7 +257,7 @@ urlpatterns = [
     path('analises/<str:tipo>/quadros/', QuadrosView.as_view(), name='analises_quadros_json'),
     path('analises/<str:tipo>/comparar/', CompararView.as_view(), name='analises_comparar_json'),
     path('analises/<str:tipo>/itens/', ItensParaCompararView.as_view(), name='analises_itens_json'),
-    # a tela que junta todos os assuntos (seção 194)
+    # a tela que junta todos os assuntos (seção 195)
     path('estatisticas/', EstatisticasView.as_view(), name='estatisticas'),
     path('detalhes/<str:tipo>/<int:pk>/', DetalheView.as_view(), name='detalhe_json'),
     path('detalhes/<str:tipo>/<int:pk>/atividade/', AtividadeView.as_view(), name='detalhe_atividade_json'),

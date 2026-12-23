@@ -150,7 +150,7 @@
 .ls-content .lm-lista[data-visao="cards"] .lm-grupo{border:0;background:transparent;overflow:visible}
 .ls-content .lm-lista[data-visao="cards"] .lm-grupo-cabeca{border-radius:var(--radius-md);border:1px solid var(--line-soft)}
 .ls-content .lm-lista[data-visao="cards"] .lm-tabela tbody{padding:12px 0}
-/* o cartão é centrado (seção 193): as etapas e as ações também */
+/* o cartão é centrado (seção 194): as etapas e as ações também */
 .ls-content .lm-lista[data-visao="cards"] .lm-tabela :is(.lm-etapas,.lm-acoes-linha){justify-content:center}
 
 /* ---------------- telas pequenas ---------------- */

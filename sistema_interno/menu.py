@@ -28,7 +28,7 @@ resposta; a segunda é o cinto de segurança). Uma tela que duas funções
 usam (Orçamentos em Vendas e no Financeiro) aparece nas duas: é o
 caminho de cada uma.
 
-OS APLICATIVOS (seção 193): o que é ferramenta de trabalho (Montar espaço
+OS APLICATIVOS (seção 194): o que é ferramenta de trabalho (Montar espaço
 kids 3D, Projetos 3D, Montar objeto 3D, Jogos, Loja) leva `app=True` e sai
 da lista das telas: na lateral fica num quadro só dele, em cima de tudo
 (`apps_do_usuario`). A função mostra as telas (`Grupo.telas`); os atalhos
@@ -77,7 +77,7 @@ class Item:
 BLOCOS = {
     "Painel": (
         Item("Visão geral", "home_inner", "bi-grid-fill", "gestao"),
-        # todos os assuntos num lugar só (seção 194); os dois painéis antigos abrem por dentro dela.
+        # todos os assuntos num lugar só (seção 195); os dois painéis antigos abrem por dentro dela.
         # A chave de cada bloco é a da função dona dele: assim a tela não aparece duas vezes na mesma função.
         Item("Estatísticas", "estatisticas", "bi-bar-chart-line-fill", "gestao", ativo=("dashboard_estoque", "dashboards")),
         Item("Segurança das contas", "seguranca_contas", "bi-shield-check", "gestao", curto="Segurança"),
@@ -334,6 +334,6 @@ def menu_do_usuario(acesso) -> list:
 
 
 def apps_do_usuario(acesso) -> list:
-    """Os aplicativos que a pessoa abre, na ordem do quadro (seção 193)."""
+    """Os aplicativos que a pessoa abre, na ordem do quadro (seção 194)."""
     itens = {item.rota: item for bloco in BLOCOS.values() for item in bloco if item.app}
     return [itens[rota] for rota in APPS if acesso.get(itens[rota].chave)]

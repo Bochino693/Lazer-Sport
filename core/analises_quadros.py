@@ -1,4 +1,4 @@
-"""Os quadros das estatísticas: o melhor gráfico para cada assunto (LEIA-ME-V10, seção 194).
+"""Os quadros das estatísticas: o melhor gráfico para cada assunto (LEIA-ME-V10, seção 195).
 
 O painel de sempre (core/analises.py) responde "quanto, e quando". Aqui mora o
 resto: DE ONDE veio, ONDE se perdeu, EM QUE HORA, COM O QUE se parece. Cada

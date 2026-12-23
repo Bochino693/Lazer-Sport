@@ -1,4 +1,4 @@
-"""Os assuntos da fábrica e do dinheiro nas estatísticas (LEIA-ME-V10, seção 194).
+"""Os assuntos da fábrica e do dinheiro nas estatísticas (LEIA-ME-V10, seção 195).
 
 Vendas, produção, estoque, ordens de serviço e manutenções entram no MESMO
 motor das outras telas (core/analises.py): mesmos períodos, mesma comparação

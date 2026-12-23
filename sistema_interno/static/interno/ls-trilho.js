@@ -64,7 +64,7 @@
     balao.classList.add("visivel");
   }
 
-  /* O nome curto já está embaixo do ícone (seção 193). O balão só ajuda
+  /* O nome curto já está embaixo do ícone (seção 194). O balão só ajuda
      onde ele encurtou: "Contrato" é "Dados do contrato". */
   function nomeJaEscrito(item) {
     var curto = item.querySelector(".ls-nav-curto");

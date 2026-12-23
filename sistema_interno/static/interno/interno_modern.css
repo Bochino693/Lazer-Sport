@@ -216,7 +216,7 @@
   --sidebar-rail:92px;
   --topbar-h:60px;
 
-  /* As cores de série dos gráficos (seção 194), em ordem fixa e conferidas neste tema. */
+  /* As cores de série dos gráficos (seção 195), em ordem fixa e conferidas neste tema. */
   --serie-1:#E07A1C;--serie-2:#4095EF;--serie-3:#01AA93;--serie-4:#BB2C77;--serie-5:#9869DA;
 }
 
@@ -356,7 +356,7 @@
   --shadow:0 18px 44px rgba(72,36,60,.12);
   --shadow-soft:0 8px 20px rgba(72,36,60,.08);
 
-  /* As cores de série dos gráficos (seção 194), em ordem fixa e conferidas neste tema. */
+  /* As cores de série dos gráficos (seção 195), em ordem fixa e conferidas neste tema. */
   --serie-1:#E66D10;--serie-2:#4095EF;--serie-3:#01AA93;--serie-4:#A60F66;--serie-5:#8C5DCD;
 }
 
@@ -498,7 +498,7 @@
   --shadow:0 20px 52px rgba(14,6,26,.34);
   --shadow-soft:0 10px 26px rgba(14,6,26,.24);
 
-  /* As cores de série dos gráficos (seção 194), em ordem fixa e conferidas neste tema. */
+  /* As cores de série dos gráficos (seção 195), em ordem fixa e conferidas neste tema. */
   --serie-1:#FFA556;--serie-2:#479BF6;--serie-3:#33E9CC;--serie-4:#EC5CA1;--serie-5:#CAACFF;
 }
 
@@ -7670,7 +7670,7 @@ body.modal-open .ls-folha-veu{display:none!important}
 
 /* ======================================================================
    OS APLICATIVOS EM DESTAQUE, O NOME EMBAIXO DE CADA ÍCONE E A FICHA
-   CENTRADA (LEIA-ME-V10, seção 193)
+   CENTRADA (LEIA-ME-V10, seção 194)
 
    Três pedidos do dono, um pedaço para cada um:
 

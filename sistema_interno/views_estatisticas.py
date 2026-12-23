@@ -1,4 +1,4 @@
-"""A tela Estatísticas: todos os assuntos num lugar só (LEIA-ME-V10, seção 194).
+"""A tela Estatísticas: todos os assuntos num lugar só (LEIA-ME-V10, seção 195).
 
 "Tudo em paralelo" põe o número principal de cada assunto lado a lado, no mesmo
 período e no mesmo eixo de tempo; tocar num deles abre o assunto inteiro, com o

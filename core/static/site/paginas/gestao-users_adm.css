@@ -829,7 +829,7 @@
 }
 
 /* No celular a Lista também é uma ficha por conta: centrada como os Cards
-   (seção 193 do LEIA-ME), e sem os vãos que a deixavam com 340px de altura. */
+   (seção 194 do LEIA-ME), e sem os vãos que a deixavam com 340px de altura. */
 @media (max-width: 760px) {
   .ls-content .usr-table-wrap[data-visao="lista"] .usr-table tbody tr:not([hidden]) { gap: 0; text-align: center; }
   .ls-content .usr-table-wrap[data-visao="lista"] .usr-table tbody td { padding: 8px 0 !important; text-align: center !important; }
