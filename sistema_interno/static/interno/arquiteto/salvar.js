@@ -11,6 +11,8 @@
      await S.garantir()       true se o servidor tem o que está na tela
      S.sair(url)              vai para outra tela, perguntando se falta salvar
      S.abrir()                com a tela pronta: oferece o que ficou neste aparelho
+     S.foto                   a foto do projeto na lista (seção 211): se refaz sozinha depois
+                              da última mudança e antes de sair desta tela
 
    Vale igual no projeto e num modelo salvo aberto com ?opcao=<id>: cada um tem a
    edição, a cópia no aparelho e o Histórico dele.
@@ -34,7 +36,7 @@ export function miniatura(E, doc, titulo = "") {
 }
 
 export function criarSalvar(E, { texto, arrastando = () => false }) {
-  const { dados, palco } = E, opcao = dados.opcao || 0, oQue = opcao ? "modelo" : "projeto", copia = criarCopia(`p${dados.id}${opcao ? `-o${opcao}` : ""}`); let capaEm = 0, avisouRede = false, aberta = null;
+  const { dados, palco } = E, opcao = dados.opcao || 0, oQue = opcao ? "modelo" : "projeto", copia = criarCopia(`p${dados.id}${opcao ? `-o${opcao}` : ""}`); let avisouRede = false, aberta = null;
   /** O aviso de salvar é um só, curto: o novo tira o anterior, e abrir uma janela tira ele da frente. */
   let recadoAberto = null; const semRecado = () => { if (recadoAberto) recadoAberto.fechar(); recadoAberto = null; }, avisaSalvo = (nivel, titulo, txt = "", duracao = 2600) => { semRecado(); if (window.LSAviso) recadoAberto = window.LSAviso.toast({ nivel, titulo, texto: txt, duracao }); };
   const blob = (t) => new Blob([t], { type: "application/json" });
@@ -47,10 +49,24 @@ export function criarSalvar(E, { texto, arrastando = () => false }) {
   /* ------------------------------------------------------------ mandar */
   async function enviar(indo, { edicao, versao, rapido }) {
     const envio = { dados: blob(indo), resumo: JSON.stringify(E.resumo()), edicao, ...(versao ? { versao } : {}) };
-    // a capa da lista de projetos, no máximo uma por minuto; a opção não tem capa
-    if (!rapido && !opcao && E.doc.objetos.length && Date.now() - capaEm > 60000 && !palco.foco && palco.modo !== "pe" && !arrastando()) { try { envio.capa = await E.retrato(E.doc, 960, 600, { aqui: true }); capaEm = Date.now(); } catch { /* a capa fica para a próxima */ } }
-    const r = await E.pedir("salvar", envio); if (dados.revisao && !opcao) dados.mudou = true; return r;
+    const r = await E.pedir("salvar", envio); if (dados.revisao && !opcao) dados.mudou = true; foto.velha(); return r;
   }
+
+  /* ------------------------------------------------------------ a foto do projeto */
+  /** Quem muda o projeto quer ver a mudança na lista: a foto sai de novo quando a pessoa para de mexer, e antes de deixar esta tela. */
+  const foto = (() => {
+    let velha = !opcao && !dados.capa_em_dia, relogio = 0, tirando = null, vazias = 0;
+    const calma = () => !palco.foco && palco.modo !== "pe" && !arrastando() && !document.hidden && !guarda.pendente(), marca = (ms) => { clearTimeout(relogio); relogio = setTimeout(async () => { if (!velha) return; if (!calma()) { marca(4000); return; } await tirar().catch(() => null); }, ms); };
+    /** Tira e manda. No modelo salvo são as três vistas dele (opcoes.js). */
+    const tirar = () => (tirando = tirando || (async () => {
+      velha = false;
+      try { if (opcao) { const m = await import("./opcoes.js"); await m.pedir(E, "opcoes"); await m.completarFotos(E, () => {}, [opcao]); } else { const edicao = guarda.edicao(), capa = await E.retrato(E.doc, 960, 600, { aqui: true }); if (!capa) throw new Error("o navegador não entregou a foto"); await E.pedir("capa", { edicao, capa }); } vazias = 0; }
+      catch (erro) { velha = !(erro && erro.dados && erro.status === 400); if (velha && !(erro && erro.dados) && vazias++ < 3) marca(15000); }
+    })().finally(() => { tirando = null; }));
+    return { velha() { velha = true; marca(opcao ? 12000 : 5000); }, abriu() { if (velha) marca(2500); }, falta: () => velha || !!tirando,
+      /** Antes de sair: espera a foto um pouco, e nunca prende a pessoa aqui. */
+      async antesDeSair() { clearTimeout(relogio); if (tirando) await Promise.race([tirando, new Promise((r) => setTimeout(r, 5000))]); if (!velha || guarda.pendente() || palco.modo === "pe") return; await Promise.race([tirar(), new Promise((r) => setTimeout(r, 5000))]); } };
+  })();
   const guarda = criarGuarda({
     enviar, texto, copia, edicao: dados.edicao, salvoEm: Date.parse(dados.salvo_em) || 0, conferir: (t) => E.pedir("copia", { dados: blob(t) }),
     aoMudar(e) {
@@ -82,27 +98,29 @@ export function criarSalvar(E, { texto, arrastando = () => false }) {
   function perguntar(seguir, ficar = () => {}) {
     if (aberta) return; semRecado(); const e = guarda.estado(), recado = el("p", { class: "aq-sv-recado", role: "status", hidden: true }); let foi = false;
     guarda.pausar(true); const j = janelaDeCima(E, { titulo: "Salvar antes de sair?", classe: "aq-janela--sair", aoFechar: () => { aberta = null; if (!foi) { guarda.pausar(false); ficar(); } } }); aberta = j;
-    const vai = () => { foi = true; j.fechar(); seguir(); }, ocupa = (sim, t) => { for (const b of [bSair, bSalva]) b.disabled = sim; bSalva.querySelector("span").textContent = t; };
+    const vai = async (comFoto = false) => { foi = true; j.fechar(); if (comFoto) await fotoESegue(seguir); else seguir(); }, ocupa = (sim, t) => { for (const b of [bSair, bSalva]) b.disabled = sim; bSalva.querySelector("span").textContent = t; };
     const bFica = botao({ texto: "Continuar aqui", aoClicar: j.fechar }), bSair = botao({ icone: "bi-box-arrow-left", texto: "Sair sem salvar", classe: "aq-botao--perigo", aoClicar: async () => { ocupa(true, "Salvar e sair"); await guarda.sairSemSalvar(); vai(); } });
     const bSalva = botao({ icone: "bi-floppy", texto: "Salvar e sair", classe: "aq-botao--ok", aoClicar: async () => {
       if (guarda.estado().k === "conflito") { j.fechar(); resolverConflito(seguir); return; }
-      ocupa(true, "Salvando…"); const ok = await guarda.guardar({ rapido: true }); if (!j.caixa.isConnected) return; if (ok) { vai(); return; }
+      ocupa(true, "Salvando…"); const ok = await guarda.guardar({ rapido: true }); if (!j.caixa.isConnected) return; if (ok) { vai(true); return; }
       const q = guarda.estado(); if (q.k === "conflito") { j.fechar(); resolverConflito(seguir); return; }
       ocupa(false, "Tentar de novo"); recado.hidden = false; recado.replaceChildren(icone(ICONES[q.k] || ICONES.erro), el("span", { text: q.k === "semrede" ? "Sem internet: não deu para salvar agora." : `Não deu para salvar. ${q.recado}` }), ...(q.temCopia ? [botao({ icone: "bi-phone", texto: "Sair e recuperar depois", titulo: "As alterações ficam neste aparelho; quando você abrir de novo aqui, a tela oferece trazer de volta", aoClicar: async () => { await guarda.sairSemSalvar({ comCopia: true }); vai(); } })] : []));
     } });
     j.corpo.append(el("p", { class: "aq-sv-frase", text: e.desde ? `O que você mudou desde o último salvamento, ${noTempo(e.desde)}, ainda não foi salvo.` : "O que você mudou aqui ainda não foi salvo." }), recado); j.pe.append(bFica, bSair, bSalva); bSalva.focus();
   }
   /** O que falta já está indo: espera um pouco antes de incomodar. */
+  async function fotoESegue(seguir) { if (foto.falta()) { bSalvar.classList.add("aq-salvar--espera"); await foto.antesDeSair().catch(() => null); bSalvar.classList.remove("aq-salvar--espera"); } seguir(); }
   async function deixar(seguir) {
-    const indo = guarda.indo(); if (indo) { bSalvar.classList.add("aq-salvar--espera"); const ok = await Promise.race([indo, new Promise((r) => setTimeout(r, 6000, false))]); bSalvar.classList.remove("aq-salvar--espera"); if (ok && !guarda.pendente()) { seguir(); return; } }
-    if (guarda.pendente()) perguntar(seguir); else seguir();
+    const indo = guarda.indo(); if (indo) { bSalvar.classList.add("aq-salvar--espera"); const ok = await Promise.race([indo, new Promise((r) => setTimeout(r, 6000, false))]); bSalvar.classList.remove("aq-salvar--espera"); if (ok && !guarda.pendente()) { await fotoESegue(seguir); return; } }
+    if (guarda.pendente()) perguntar(seguir); else await fotoESegue(seguir);
   }
   const sair = (url) => deixar(() => { location.href = url; });
+  let saindoJa = false; // a foto já teve a vez dela: o clique repetido passa direto
   // todo link desta aba (o voltar, o menu do painel, o botão de um aviso) passa por aqui antes de qualquer outro ouvinte
   window.addEventListener("click", (e) => {
-    const a = e.target.closest && e.target.closest("a[href]"); if (!a || !E.raiz.isConnected || !guarda.pendente() || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.hasAttribute("download") || (a.target && a.target !== "_self")) return;
+    const a = e.target.closest && e.target.closest("a[href]"); if (!a || !E.raiz.isConnected || !(guarda.pendente() || (foto.falta() && !saindoJa)) || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.hasAttribute("download") || (a.target && a.target !== "_self")) return;
     const u = new URL(a.href, location.href); if (!/^https?:$/.test(u.protocol) || (u.pathname === location.pathname && u.search === location.search)) return;
-    e.preventDefault(); e.stopImmediatePropagation(); deixar(() => { if (a.isConnected) a.click(); else location.href = u.href; });
+    e.preventDefault(); e.stopImmediatePropagation(); deixar(() => { saindoJa = true; if (a.isConnected) a.click(); else location.href = u.href; });
   }, true);
   // fechar a aba, recarregar, o voltar do navegador: quem pergunta é o navegador, e a cópia fica no aparelho
   window.addEventListener("beforeunload", (e) => { if (!guarda.pendente()) return; guarda.copiar(); guarda.guardar({ rapido: true }); e.preventDefault(); e.returnValue = ""; });
@@ -129,7 +147,7 @@ export function criarSalvar(E, { texto, arrastando = () => false }) {
   /* ------------------------------------------------------------ o que ficou neste aparelho */
   let deixada = null;
   async function abrir() {
-    const c = await copia.achar(); if (!c) return; if (c.texto === texto()) { copia.largar(); return; }
+    foto.abriu(); const c = await copia.achar(); if (!c) return; if (c.texto === texto()) { copia.largar(); return; }
     // a gravação pode ter chegado com a aba já fechada: aí não há o que recuperar
     try { const r = await E.pedir("copia", { dados: blob(c.texto) }); if (r.igual) { copia.largar(); return; } } catch (erro) { if (erro.status === 400) { copia.largar(); return; } }
     try { c.doc = JSON.parse(c.texto); } catch { copia.largar(); return; } deixada = c; oferecer();
@@ -147,6 +165,6 @@ export function criarSalvar(E, { texto, arrastando = () => false }) {
     j.corpo.append(el("p", { class: "aq-sv-frase", text: `Neste aparelho ficaram alterações ${/^às/.test(noTempo(c.em)) ? `de hoje ${noTempo(c.em)}` : noTempo(c.em).replace(/^em/, "de").replace(/^ontem/, "de ontem")} que não chegaram a ser salvas.` }), el("div", { class: "aq-sv-duas" }, miniatura(E, E.doc, "O que está salvo"), miniatura(E, c.doc, "Neste aparelho")), recado); j.pe.append(larga, traz); traz.focus();
   }
 
-  const S = { guarda, botao: bSalvar, bHistorico, salvar, garantir, sair, abrir, oQue, recuperar, descartar, oferecer, get deixada() { return deixada; }, capaNova() { capaEm = 0; }, semRecado };
+  const S = { guarda, botao: bSalvar, bHistorico, salvar, garantir, sair, abrir, oQue, recuperar, descartar, oferecer, get deixada() { return deixada; }, foto, semRecado };
   return S;
 }

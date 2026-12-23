@@ -44,10 +44,10 @@ class ArquitetoEmNodeTests(SimpleTestCase):
         cls.arquivo = Path(cls.pasta.name) / "catalogo.json"
         cls.arquivo.write_text(json.dumps(catalogo_de_teste()), encoding="utf-8")
 
-    def rodar(self, parte):
+    def rodar(self, parte, arquivo="arquiteto.mjs"):
         if not self.node:
             self.skipTest("Instale o Node para conferir o motor do Arquiteto")
-        r = subprocess.run([self.node, str(RAIZ / "tests_js" / "arquiteto.mjs"), parte, str(self.arquivo)], capture_output=True, text=True, timeout=240)
+        r = subprocess.run([self.node, str(RAIZ / "tests_js" / arquivo), parte, str(self.arquivo)], capture_output=True, text=True, timeout=240)
         self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-1500:])
 
     def test_as_tres_ideias_nao_poem_nada_em_cima_de_nada(self):
@@ -107,3 +107,26 @@ class ArquitetoEmNodeTests(SimpleTestCase):
     def test_o_deck_das_opcoes_cabe_na_folha(self):
         """A capa, uma folha por opção e a comparação: nada fora da folha nem em cima de outro texto (seção 201)."""
         self.rodar("deck")
+
+    def test_arrastar_uma_atracao_nunca_estraga_o_parque(self):
+        """Toda atração, de todo parque, para todo lugar: nada some, nada se atravessa, e o basquete se vira para a parede nova (seção 211)."""
+        for parte in ("arrastar", "costas", "tamanho"):
+            with self.subTest(parte):
+                self.rodar(parte, "mexer.mjs")
+
+    def test_a_escada_da_entrada_nunca_some(self):
+        """Uma cama posta em cima da escada apagava a escada, e não havia como pôr outra (seção 211)."""
+        self.rodar("escada", "mexer.mjs")
+
+    def test_no_brinquedao_soltar_em_cima_troca_as_partes(self):
+        self.rodar("outros", "mexer.mjs")
+
+    def test_quem_pede_trampolim_recebe_so_trampolim_com_basquete(self):
+        """Três ideias por sala, sem brinquedo de outro tipo no meio, com basquete, atrações diversas e a sala aproveitada (seção 211)."""
+        self.rodar("ideias", "trampolim.mjs")
+
+    def test_o_que_o_cliente_nao_quer_no_parque_nao_entra(self):
+        self.rodar("recusa", "trampolim.mjs")
+
+    def test_o_tema_pedido_vale_tambem_no_nome_e_na_historia(self):
+        self.rodar("tema", "trampolim.mjs")

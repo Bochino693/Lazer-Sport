@@ -11,6 +11,8 @@ async function dentroDoPrograma(oferta) {
 }
 export function iniciar(raiz) {
   if (raiz.dataset.pronto) return; raiz.dataset.pronto = "1"; const oferta = raiz.querySelector("#aqlPrograma"); if (noPrograma() && oferta) dentroDoPrograma(oferta);
+  // quem volta do editor pelo botão do navegador vê a foto e a data de agora, e não a página guardada
+  window.addEventListener("pageshow", (e) => { if (e.persisted && raiz.isConnected) location.reload(); });
   // capa que não abre dá lugar ao desenho de quem ainda não tem capa
   const semCapa = (img) => { const s = document.createElement("span"); s.className = "aql-sem-capa"; s.innerHTML = '<i class="bi bi-bounding-box-circles" aria-hidden="true"></i>'; img.replaceWith(s); }; for (const img of raiz.querySelectorAll(".aql-capa img")) { if (img.complete && img.currentSrc && !img.naturalWidth) semCapa(img); else img.addEventListener("error", () => semCapa(img), { once: true }); }
   const pedir = criarPedido(raiz.dataset.url, raiz.querySelector("[name=csrfmiddlewaretoken]").value), form = raiz.querySelector("#aqlNovo"), svg = raiz.querySelector("#aqlPrevia"), pedido = new URLSearchParams(location.search).get("pedido");

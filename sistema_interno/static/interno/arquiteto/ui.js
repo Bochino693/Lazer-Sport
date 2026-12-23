@@ -90,8 +90,9 @@ export function janela(raiz, { titulo, sub, classe = "", aoFechar }) {
 
 /** `acao`: { rotulo, aoClicar }, um botão no próprio aviso. */
 // um aviso com botão por vez: o "Desfazer" de antes desfaria o passo de agora
-let comBotao = null;
-export const avisar = (nivel, titulo, texto = "", acao = null) => { if (!window.LSAviso) return; if (acao && comBotao) comBotao.fechar(); const t = window.LSAviso.toast({ nivel, titulo, texto, ...(acao ? { acao } : {}) }); if (acao) comBotao = t && t.fechar ? t : null; };
+/** Um recado por vez: o novo toma o lugar do anterior (no celular, três empilhados cobriam o 3D). O erro espera ser lido. */
+let ultimo = null;
+export const avisar = (nivel, titulo, texto = "", acao = null) => { if (!window.LSAviso) return; if (ultimo) ultimo.fechar(); const t = window.LSAviso.toast({ nivel, titulo, texto, ...(acao ? { acao } : {}) }); ultimo = nivel !== "erro" && t && t.fechar ? t : null; return t; };
 export const confirmar = (op) => (window.LSAviso && window.LSAviso.confirmar ? window.LSAviso.confirmar(op) : Promise.resolve(true));
 
 /** Fala com o servidor. `dados`: texto, número, Blob ou lista. Erro vira Error com `.dados`. */

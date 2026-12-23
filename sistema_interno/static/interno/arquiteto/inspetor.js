@@ -7,11 +7,12 @@ import { muraisDo } from "./murais.js";
 import { TEMAS, MURAIS, ESPORTES, OPCOES_DA_LINHA, LOJAS_DA_VILA, NOMES_DAS_LOJAS } from "./casa.js";
 import { pecasDaArea } from "./estruturas.js";
 import { ambienteDo } from "./cena.js";
-import { BLOCOS, BASES, ajustarMalha, comporArea, eAberta, eDeBlocos, espelhar } from "./blocos.js";
-import { ROUPAS_DO_PARQUE, VOLTA_DO_PARQUE, querDoParque } from "./parque.js";
+import { BLOCOS, BASES, eAberta, eDeBlocos, espelhar } from "./blocos.js";
+import { ROUPAS_DO_PARQUE, VOLTA_DO_PARQUE } from "./parque.js";
 import { MARES } from "./mundo.js";
-import { nomeDoBloco, comoElemento, pintavel, religar, vizinhosDe } from "./elementos.js";
-import { doSolto, fichaDaVida, fichaDe, fotosDosFeitios, rotuloDaCor } from "./montador.js";
+import { nomeDoBloco, comoElemento, vizinhosDe } from "./elementos.js";
+import { doSolto, fichaDe } from "./montador.js";
+import { comoChama } from "./partes.js";
 import { PELES, vidaDaPele } from "./peles.js";
 import { medidaDe } from "./medidas.js";
 import { adesivosDe, temMaquina3d } from "./maquinas3d.js";
@@ -29,7 +30,6 @@ export const partesDe = (area, porte, catalogo) => {
 };
 const r3 = (v) => Math.round(v * 1000) / 1000, primeira = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const mesmo = (a, b) => a.t === b.t && a.x === b.x && a.z === b.z && (a.n || 1) === (b.n || 1), doAlvo = (l, o, da) => l.findIndex((b) => mesmo(b, da));
 export function criarInspetor(E, caixa) {
   const { palco, cena } = E; let corAberta = null, doQuem = "";
   return function desenhar() {
@@ -37,29 +37,40 @@ export function criarInspetor(E, caixa) {
     caixa.replaceChildren(...(E.ladoEscolhido !== null ? parede(E.ladoEscolhido) : l.length === 1 ? um(l[0]) : l.length ? varios(l) : [])); const r2 = caixa.querySelector(".aq-inspetor-corpo"); if (r2) r2.scrollTop = onde;
   };
   function cabeca(titulo, sub, figura) { return el("header", {}, figura, el("div", {}, el("h3", { text: titulo }), el("p", { text: sub })), botao({ icone: "bi-sliders", texto: "Ajustar", titulo: "Medida, lugar, cores e o resto", classe: "aq-ajustar", ligado: caixa.classList.contains("aq-aberto"), aoClicar: (e) => { const sim = caixa.classList.toggle("aq-aberto"), b = caixa.querySelector(".aq-ajustar"); b.setAttribute("aria-pressed", String(sim)); E.arrumarMargens(); void e; } }), botao({ icone: "bi-x-lg", titulo: "Fechar", classe: "aq-botao--icone", aoClicar: () => { E.ladoEscolhido = null; E.escolher([]); } })); }
+  /** Os botões do que está escolhido, com nome embaixo: servem para uma coisa ou para várias. */
   function acoes(l) {
-    const trav = l.every((o) => o.travado), a = (ic, titulo, f, x = {}) => botao({ icone: ic, titulo, classe: "aq-botao--icone " + (x.classe || ""), aoClicar: f, ligado: x.ligado, desligado: x.desligado });
-    return el("div", { class: "aq-acoes" }, a("bi-zoom-in", "Ver de frente (F)", () => E.focar(l[0].id)), a("bi-arrow-counterclockwise", "Girar 90° para a esquerda", () => E.girar(90), { desligado: trav }), a("bi-arrow-clockwise", "Girar 90° para a direita (R)", () => E.girar(-90), { desligado: trav }), a("bi-copy", "Fazer outro igual (Ctrl+D)", E.duplicar), a("bi-bookmark-plus", "Guardar na coleção, para usar em outros projetos", () => E.guardarNaColecao(l)), a(trav ? "bi-lock-fill" : "bi-unlock", trav ? "Destravar" : "Travar no lugar (o gerador não mexe nele)", () => { for (const o of l) if (trav) delete o.travado; else o.travado = true; E.mudou({ ids: l.map((o) => o.id), posicao: true }); E.avisa("escolha"); }, { ligado: trav }), a("bi-trash3", "Tirar do projeto (Delete)", () => E.tirar(l.map((o) => o.id)), { classe: "aq-botao--perigo" }));
+    const trav = l.every((o) => o.travado), o = l.length === 1 ? l[0] : null, a = (ic, texto, titulo, f, mais = {}) => botao({ icone: ic, texto, titulo, desligado: mais.nao || (trav && !mais.sempre), classe: mais.classe || "", aoClicar: f }), estica = o && E.podeEsticar(o) && o.tipo !== "peca";
+    return el("div", { class: "aq-acoes aq-acoes--nomes" }, a("bi-arrows-move", "Mover", "Toque onde vai ficar (ou segure e arraste)", E.levar, { classe: "aq-so-toque" }), a("bi-arrow-clockwise", "Virar", "Girar 90° (R)", () => E.girar(-90)), o ? a("bi-palette", "Cor", "Mudar as cores", () => irPara("cor")) : null, estica ? a("bi-arrows-angle-expand", "Medida", "Mudar a medida", () => irPara("tamanho")) : null, o && o.tipo === "item" ? a("bi-arrow-left-right", "Trocar", "Pôr outra máquina no lugar desta", () => E.partes.trocarMaquina(o)) : null, a("bi-copy", "Copiar", "Fazer outro igual (Ctrl+D)", () => E.duplicar()), a("bi-trash3", "Tirar", "Tirar do projeto (Delete)", E.tirarEscolha, { classe: "aq-botao--perigo" }));
   }
+  /** O que se usa menos: travar, ver de frente, guardar. */
+  function outras(l) {
+    const trav = l.every((o) => o.travado); return el("div", { class: "aq-linha aq-outras" }, botao({ icone: "bi-zoom-in", texto: "Ver de frente", titulo: "Ver de frente (F)", aoClicar: () => E.focar(l[0].id) }), botao({ icone: trav ? "bi-lock-fill" : "bi-unlock", texto: trav ? "Travado" : "Travar", titulo: trav ? "Destravar" : "Travar no lugar (nem você nem o gerador mexem sem destravar)", ligado: trav, aoClicar: () => { for (const o of l) if (trav) delete o.travado; else o.travado = true; E.mudou({ ids: l.map((o) => o.id), posicao: true }); E.avisa("escolha"); } }), botao({ icone: "bi-bookmark-plus", texto: "Guardar na coleção", titulo: "Para usar em outros projetos", aoClicar: () => E.guardarNaColecao(l) }));
+  }
+  /** Leva até o ajuste pedido (no celular a ficha se abre antes) e dá um brilho nele. */
+  function irPara(qual) {
+    if (matchMedia("(max-width: 900px)").matches && !caixa.classList.contains("aq-aberto")) { caixa.classList.add("aq-aberto"); const b = caixa.querySelector(".aq-ajustar"); if (b) b.setAttribute("aria-pressed", "true"); E.arrumarMargens(); }
+    const q = caixa.querySelector(`[data-ajuste="${qual}"]`), rol = caixa.querySelector(".aq-inspetor-corpo"); if (!q) return; rol.scrollTo({ top: q.offsetTop - rol.offsetTop - 10, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); q.classList.remove("aq-brilha"); void q.offsetWidth; q.classList.add("aq-brilha");
+  }
+  function ajuste(nome, s) { if (s) s.dataset.ajuste = nome; return s; }
   function refaz(o, op = {}) { E.mudou({ ids: [o.id], ...op }); E.avisa("escolha"); } // função: o que vem depois do `return` de cima nunca roda
 
   /* ------------------------------------------------ uma coisa só */
   function um(o) {
     const i = o.tipo === "item" ? M.itemDe(o.ref, E.catalogo) || {} : null, a = o.tipo === "area" ? E.catalogo.areas[o.area] || {} : null, ilus = E.ilustrativo(o), foto = i && i.capa ? el("img", { src: i.capa, alt: "", loading: "lazy" }) : el("span", { class: "aq-figura" }, icone(a ? a.icone : o.tipo === "apoio" ? "bi-shop" : o.tipo === "peca" ? "bi-bricks" : "bi-box-seam"));
-    const corpo = el("div", { class: "aq-inspetor-corpo" });
-    corpo.append(acoes([o])); const da = o.tipo === "area" && eDeBlocos(o.area) ? E.blocoDaVez(o) : null; if (da && (o.blocos || []).length > 1) corpo.append(doBloco(o, da));
+    const corpo = el("div", { class: "aq-inspetor-corpo" }), da = o.tipo === "area" && eDeBlocos(o.area) ? E.blocoDaVez(o) : null; if (da && (o.blocos || []).length > 1) return daPeca(o, da);
+    corpo.append(acoes([o])); if (o.grupo) corpo.append(el("p", { class: "aq-nota" }, icone("bi-collection"), el("span", { text: `Faz parte de um conjunto${o.nomeGrupo ? `: ${o.nomeGrupo}` : ""}. Aqui você muda só esta.` })), botao({ icone: "bi-collection", texto: "Escolher o conjunto todo", aoClicar: () => E.escolher(o.id) }));
+    if (i && i.conjunto && E.separar) corpo.append(botao({ icone: "bi-distribute-horizontal", texto: `Separar as ${i.conjunto.length} máquinas`, titulo: "Cada uma vira uma máquina solta, no mesmo lugar", classe: "aq-botao--ok", aoClicar: () => E.separar(o) }));
+    if (o.tipo === "area" && eDeBlocos(o.area)) corpo.append(...montar(o)); corpo.append(ajuste("cor", secao("Cores", cores(o))));
     if (ilus) corpo.append(el("p", { class: "aq-nota" }, icone("bi-info-circle"), el("span", { text: o.tipo === "item" ? (temMaquina3d(i) ? "3D feito pela foto do site: o lado que a foto não mostra é ilustrativo. " : "O desenho 3D é meramente ilustrativo. ") + M.sobreAMedida(i) : "Desenho 3D meramente ilustrativo." })));
-    corpo.append(secao("Medidas", medidas(o, i)), secao("Lugar", lugar(o), ...emCima([o])));
+    corpo.append(ajuste("tamanho", secao("Medidas", medidas(o, i))), secao("Lugar", lugar(o), ...emCima([o])));
     if (o.tipo === "area" || o.tipo === "criado") corpo.append(secao("Nome no projeto", campoTexto({ valor: o.nome || "", limite: 60, dica: M.nomeDe({ ...o, nome: "" }, E.catalogo), aoMudar: (t) => { if (t) o.nome = t; else delete o.nome; E.mudou({ tudo: false, ids: [o.id] }); E.avisa("escolha"); } })));
     if (o.tipo === "area") corpo.append(...area(o, a));
     // os adesivos do objeto 3D do site ou, quando o desenho é o da casa, os dele (o Balde Giratório)
     const ades = i ? ((i.adesivos || []).length ? i.adesivos : i.modelo ? [] : adesivosDe(i)) : [];
     if (ades.length > 1) corpo.append(secao("Adesivo", fichas({ opcoes: ades.map((x) => ({ v: x.slug, nome: x.nome })), valor: o.adesivo || (ades.find((x) => x.url && x.url === i.modelo) || ades[0]).slug, aoMudar: (v) => { o.adesivo = v; refaz(o); } })));
     if (o.tipo === "apoio" && (M.APOIO[o.apoio].grupo === "fazdeconta" || o.apoio === "letreiro")) corpo.append(secao("Letreiro", campoTexto({ valor: o.texto || "", limite: 24, dica: "O nome na placa", aoMudar: (t) => { if (t) o.texto = t; else delete o.texto; refaz(o); } })));
-    if (o.grupo) corpo.append(secao("Conjunto", el("div", { class: "aq-linha" }, botao({ icone: "bi-collection", texto: "Escolher o conjunto todo", aoClicar: () => E.escolher(o.id) }))));
     corpo.append(...montagemNoEspaco(E, [o]));
-    corpo.append(secao("Cores", cores(o)));
-    corpo.append(secao("Anotação", campoTexto({ valor: o.nota || "", limite: 300, linhas: 2, dica: "Sai na lista do projeto (o cliente não vê)", aoMudar: (t) => { if (t) o.nota = t; else delete o.nota; E.mudou({ ids: [o.id], posicao: true }); } })));
+    corpo.append(secao("Anotação", campoTexto({ valor: o.nota || "", limite: 300, linhas: 2, dica: "Sai na lista do projeto (o cliente não vê)", aoMudar: (t) => { if (t) o.nota = t; else delete o.nota; E.mudou({ ids: [o.id], posicao: true }); } })), outras([o]));
     return [cabeca(E.nome(o), medidaDe(o) + (i && M.estimativa(i) ? ` · ${M.estimativa(i)} estimada` : "") + (ilus ? " · ilustrativo" : ""), foto), corpo];
   }
   function medidas(o, i) {
@@ -98,24 +109,25 @@ export function criarInspetor(E, caixa) {
   function tema(o) {
     return secao("Tema desta área", fichas({ classe: "aq-fichas--temas", opcoes: [{ v: "", nome: "O do projeto" }, ...Object.entries(TEMAS).map(([v, t]) => ({ v, nome: t.nome, cores: [t.casa.coluna, ...t.casa.pisos.slice(0, 2), t.casa.toboga] }))], valor: o.tema || "", aoMudar: (v) => { if (v) o.tema = v; else delete o.tema; delete o.cor; delete o.pintura; refaz(o); } }));
   }
-  /** O brinquedo de blocos: o resumo, os avisos e a porta do montador. */
+  /** A peça da vez, sozinha na ficha: o que se muda aqui vale só para ela. */
+  function daPeca(o, b) {
+    const e = comoElemento(o, b), c = comoChama(o), corpo = el("div", { class: "aq-inspetor-corpo" }, E.partes.botoes(o, b, { ir: irPara }), ...E.partes.ajustes(o, b), el("section", { class: "aq-secao" }, el("h4", { text: E.nome(o) }), el("div", { class: "aq-linha" }, botao({ icone: "bi-bricks", texto: c.montar, classe: "aq-botao--ok", aoClicar: () => E.montar(o.id, b) }), botao({ icone: "bi-bounding-box", texto: `Escolher ${c.inteiro}`, aoClicar: () => E.tocarBloco(null) }))));
+    return [cabeca(nomeDoBloco(b), `${M.metros(e.w)} × ${M.metros(e.d)} m · ${c.uma} ${c.do}`, E.partes.foto(b.t, "aq-foto-ficha")), corpo];
+  }
+  /** O brinquedo montado em peças: a porta do montador, a lista delas e o que falta. */
+  function montar(o) {
+    const est = pecasDaArea(o, E.doc.espaco, E.doc.tema), c = comoChama(o), lista = o.blocos || [], so = lista.length === 1, conta = new Map(), viz = vizinhosDe(o, E.doc.objetos), sem = E.partes.semEscada(o), solto = sem ? { texto: "O parque está sem a escada de entrada.", conserto: E.partes.bEscada(o) } : doSolto(E, o, () => refaz(o)); for (const b of lista) { const n = nomeDoBloco(b); if (!conta.has(n)) conta.set(n, []); conta.get(n).push(b); }
+    const aviso = (t) => el("p", { class: "aq-nota" }, icone("bi-exclamation-triangle"), el("span", { text: t }));
+    return [secao("", botao({ icone: "bi-bricks", texto: so ? "Mudar ou aumentar" : c.montar, classe: "aq-botao--ok aq-botao--grande", aoClicar: () => E.montar(o.id) }), ...(so ? [E.partes.ficha(lista[0]), ...E.partes.cor(o, lista[0])] : []), ...(solto ? [aviso(solto.texto), solto.conserto] : []), ...(est.avisos || []).filter((t) => !solto || !/lá em cima|escada/.test(t)).slice(0, 3).map(aviso)),
+      so ? null : secao(`Toque numa ${c.uma} para mudar só ela`, el("ul", { class: "aq-lista aq-lista--blocos" }, [...conta].flatMap(([n, l]) => (l[0].t === "camas" ? [[n, l[0], l.length > 1 ? String(l.length) : ""]] : l.map((b, i) => [l.length > 1 ? `${n} ${i + 1}` : n, b, ""]))).map(([n, b, q]) => el("li", {}, el("button", { type: "button", on: { click: () => E.tocarBloco(o, b) } }, el("i", { class: "bi " + BLOCOS[b.t].icone, estilo: { "--cor": BLOCOS[b.t].cor } }), el("span", { text: n }), el("small", { text: q })))))),
+      ...(viz.length ? [secao("Encostado", el("p", { class: "aq-mini", text: `${viz.map((v) => E.nome(v)).join(", ")} ${viz.length > 1 ? "estão encostados" : "está encostado"} aqui.` }), botao({ icone: "bi-puzzle", texto: "Juntar num brinquedo só", titulo: "A estrutura passa a ser uma só", aoClicar: () => E.juntarBrinquedos([o.id, ...viz.map((v) => v.id)]) }))] : [])].filter(Boolean);
+  }
   function blocos(o) {
-    const est = pecasDaArea(o, E.doc.espaco, E.doc.tema), conta = new Map(), pq = o.area === "parque", mu = o.area === "mundo", ab = eAberta(o.area), solto = doSolto(E, o, () => refaz(o)); for (const b of est.blocos || []) { const n = nomeDoBloco(b); conta.set(n, (conta.get(n) || 0) + 1); }
-    const viz = vizinhosDe(o, E.doc.objetos), da = E.blocoDaVez(o), lista = o.blocos || [], so = lista.length === 1;
-    return [...(viz.length ? [secao("Encostado", el("p", { class: "aq-mini", text: `${viz.map((v) => E.nome(v)).join(", ")} ${viz.length > 1 ? "estão encostados" : "está encostado"} aqui.` }), botao({ icone: "bi-puzzle", texto: "Juntar num brinquedo só", titulo: "A estrutura passa a ser uma só", aoClicar: () => E.juntarBrinquedos([o.id, ...viz.map((v) => v.id)]) }))] : []), secao(so ? "O elemento" : "O brinquedo", botao({ icone: "bi-bricks", texto: so ? "Mudar ou aumentar" : "Montar bloco a bloco", classe: "aq-botao--ok aq-botao--grande", aoClicar: () => E.montar(o.id) }), ...(so ? [fichaDaVida(lista[0]), ...jeitos(o, lista[0])] : []), so ? null : el("p", { class: "aq-mini", text: da ? "Toque de novo no mesmo bloco para soltar a escolha." : "Toque numa parte do brinquedo, na imagem ou na lista, para pegar só ela." }), so ? null : el("ul", { class: "aq-lista aq-lista--blocos" }, [...conta.keys()].map((n) => { const l = (est.blocos || []).filter((b) => nomeDoBloco(b) === n), q = l.length, marcado = da && nomeDoBloco(da) === n, i = marcado ? doAlvo(l, o, da) : -1; return el("li", {}, el("button", { type: "button", "aria-pressed": String(!!marcado), on: { click: () => { const v = (i + 1) % q, alvo = lista.find((b) => mesmo(b, l[v])); if (alvo) E.tocarBloco(o, marcado && q === 1 ? null : alvo); } } }, el("i", { class: "bi " + BLOCOS[l[0].t].icone, estilo: { "--cor": BLOCOS[l[0].t].cor } }), el("span", { text: n }), el("small", { text: marcado && q > 1 ? `${i + 1} de ${q}` : q > 1 ? `${q}` : "" }))); })), ...(solto ? [el("p", { class: "aq-nota" }, icone("bi-exclamation-triangle"), el("span", { text: solto.texto })), solto.conserto] : []), ...(est.avisos || []).filter((t) => !solto || !/lá em cima/.test(t)).slice(0, 3).map((t) => el("p", { class: "aq-nota" }, icone("bi-exclamation-triangle"), el("span", { text: t }))), el("div", { class: "aq-linha" }, botao({ icone: "bi-shuffle", texto: "Outra ideia", titulo: "O sistema monta outro, na mesma medida", aoClicar: () => { o.semente = 1 + Math.floor(Math.random() * 99999); ajustarMalha(o); o.blocos = comporArea(o.area, o.nx, o.nz, pq ? E.doc.espaco.pe_direito || 4 : o.alto || 3.2, pq ? querDoParque(o) : {}, o.semente); refaz(o); } }), botao({ icone: "bi-symmetry-vertical", texto: "Espelhar", aoClicar: () => { o.blocos = espelhar(est.blocos, est.nx); refaz(o); } }), botao({ icone: "bi-bricks", texto: "Soltar as peças", titulo: "Cada peça passa a se mover sozinha", aoClicar: () => soltarPecas(o) }))),
-      secao("Medida da estrutura", el("div", { class: "aq-grade2" }, campoMedida({ rotulo: pq ? "Altura dos pórticos" : "Altura", valor: o.alto || est.topo, min: pq ? 2.3 : 1.8, max: Math.max(1.8, E.doc.espaco.pe_direito || 4), passo: 0.05, aoMudar: (v) => { o.alto = v; refaz(o); } }), campoMedida({ rotulo: pq ? "Altura do piso" : "Piso de cima", valor: est.andar, min: pq ? 0.4 : 0.9, max: pq ? 1.4 : mu ? Math.max(0.9, r3((o.alto || est.topo) - 1.2)) : 5, passo: 0.05, aoMudar: (v) => { o.andar = v; refaz(o); } })), fichas({ rotulo: pq ? "Em volta" : mu ? "O mar" : "Base", valor: o.base || "", opcoes: Object.entries(pq ? VOLTA_DO_PARQUE : mu ? MARES : BASES).map(([v, nome]) => ({ v, nome })), aoMudar: (v) => { if (v) o.base = v; else delete o.base; refaz(o); } }), pq ? fichas({ rotulo: "Cor das camas", valor: o.estilo || "", opcoes: Object.entries(ROUPAS_DO_PARQUE).map(([v, nome]) => ({ v, nome })), aoMudar: (v) => { if (v) { o.estilo = v; for (const b of o.blocos || []) delete b.cor; } else delete o.estilo; refaz(o); } }) : null, ab ? null : campoTexto({ rotulo: "Nome na placa", valor: o.texto || "", limite: 24, dica: "LAZER & SPORT", aoMudar: (t) => { if (t) o.texto = t; else delete o.texto; refaz(o); } })), ...fachada(o), tema(o)];
-  }
-  /** O bloco tocado: o tamanho dele e o que dá para fazer. */
-  function doBloco(o, b) {
-    const e = comoElemento(o, b), m = BLOCOS[b.t];
-    return el("section", { class: "aq-secao aq-do-bloco" }, el("div", { class: "aq-mt-quem" }, el("i", { class: "bi " + m.icone, estilo: { "--cor": m.cor } }), el("div", {}, el("strong", { text: nomeDoBloco(b) }), el("small", { text: `${nomeDoBloco(b) !== m.nome && b.t !== "loja" ? m.nome + " · " : ""}${M.metros(e.w)} × ${M.metros(e.d)} m` }))), fichaDaVida(b),
-      el("div", { class: "aq-linha" }, botao({ icone: "bi-box-arrow-up-right", texto: "Tirar para fora", titulo: "Vira um elemento solto na sala, na mesma medida", classe: "aq-botao--ok", desligado: !!o.travado, aoClicar: () => E.recolher(o, b) }), botao({ icone: "bi-copy", texto: "Copiar para fora", aoClicar: () => E.recolher(o, b, { copia: true }) }), botao({ icone: "bi-bookmark-plus", texto: "Guardar", titulo: "Guardar na coleção", aoClicar: () => E.guardarNaColecao([{ ...e, h: pecasDaArea(e, E.doc.espaco, E.doc.tema).altura }]) }), botao({ icone: "bi-pencil", texto: "Mudar", titulo: "Abrir o montador neste bloco", aoClicar: () => E.montar(o.id, b) }), botao({ icone: "bi-trash3", titulo: "Tirar do brinquedo", classe: "aq-botao--icone aq-botao--perigo", desligado: !!o.travado, aoClicar: () => { if (o.blocos.length < 2) { E.tirar(o.id); return; } o.blocos = o.blocos.filter((q) => q !== b); E.blocoTocado = null; const r = o.area === "mundo" ? religar(o) : []; refaz(o); if (r.length) avisar("info", "A ponte mudou", r.join(" ")); } })),
-      ...jeitos(o, b));
-  }
-  /** O formato (em fotos) e a cor de um bloco: do que foi tocado ou do elemento sozinho. */
-  function jeitos(o, b) {
-    const m = BLOCOS[b.t], c = []; if ((m.feitios || []).length > 1) c.push(fotosDosFeitios(E, b, (v) => { b.feitio = v; refaz(o); }));
-    if (pintavel(b.t)) c.push(el("div", { class: "aq-campo" }, el("span", { text: rotuloDaCor(b.t) }), paleta({ valor: b.cor || "", semCor: "A do tema", aoEscolher: (v) => { if (v) b.cor = v; else delete b.cor; refaz(o); } }))); return c;
+    const est = pecasDaArea(o, E.doc.espaco, E.doc.tema), pq = o.area === "parque", mu = o.area === "mundo", ab = eAberta(o.area), nomeado = (t, f) => el("div", { class: "aq-campo" }, el("span", { text: t }), f);
+    return [secao("Estrutura", el("div", { class: "aq-grade2" }, campoMedida({ rotulo: pq ? "Altura dos pórticos" : "Altura", valor: o.alto || est.topo, min: pq ? 2.3 : 1.8, max: Math.max(1.8, E.doc.espaco.pe_direito || 4), passo: 0.05, aoMudar: (v) => { o.alto = v; refaz(o); } }), campoMedida({ rotulo: pq ? "Altura do piso" : "Piso de cima", valor: est.andar, min: pq ? 0.4 : 0.9, max: pq ? 1.4 : mu ? Math.max(0.9, r3((o.alto || est.topo) - 1.2)) : 5, passo: 0.05, aoMudar: (v) => { o.andar = v; refaz(o); } })),
+      nomeado(pq ? "Em volta" : mu ? "O mar" : "Base", fichas({ rotulo: pq ? "Em volta" : mu ? "O mar" : "Base", valor: o.base || "", opcoes: Object.entries(pq ? VOLTA_DO_PARQUE : mu ? MARES : BASES).map(([v, nome]) => ({ v, nome })), aoMudar: (v) => { if (v) o.base = v; else delete o.base; refaz(o); } })),
+      pq ? nomeado("Cor das camas", fichas({ rotulo: "Cor das camas", valor: o.estilo || "", opcoes: Object.entries(ROUPAS_DO_PARQUE).map(([v, nome]) => ({ v, nome })), aoMudar: (v) => { if (v) { o.estilo = v; for (const b of o.blocos || []) delete b.cor; } else delete o.estilo; refaz(o); } })) : null, ab ? null : campoTexto({ rotulo: "Nome na placa", valor: o.texto || "", limite: 24, dica: "LAZER & SPORT", aoMudar: (t) => { if (t) o.texto = t; else delete o.texto; refaz(o); } }),
+      el("div", { class: "aq-linha" }, botao({ icone: "bi-symmetry-vertical", texto: "Espelhar", titulo: "Trocar a esquerda com a direita", aoClicar: () => { o.blocos = espelhar(est.blocos, est.nx); refaz(o); } }), botao({ icone: "bi-bricks", texto: "Desmontar em peças", titulo: "Cada tubo, placa e lona passa a se mover sozinho", aoClicar: () => soltarPecas(o) }))), ...fachada(o), tema(o)];
   }
   /** A área vira peças soltas, no mesmo lugar e com as mesmas cores: cada uma se mexe sozinha. */
   async function soltarPecas(o) {
@@ -138,7 +150,7 @@ export function criarInspetor(E, caixa) {
 
   /* ------------------------------------------------ vários de uma vez */
   function varios(l) {
-    const conjunto = l[0].grupo && l.every((o) => o.grupo === l[0].grupo), corpo = el("div", { class: "aq-inspetor-corpo" }, acoes(l));
+    const conjunto = l[0].grupo && l.every((o) => o.grupo === l[0].grupo), corpo = el("div", { class: "aq-inspetor-corpo" }, acoes(l), conjunto ? el("p", { class: "aq-nota" }, icone("bi-hand-index-thumb"), el("span", { text: "Andam juntas. Toque mais uma vez numa delas para pegar só ela." })) : null, outras(l));
     const blocosJuntos = !conjunto && l.every((o) => o.tipo === "area" && eDeBlocos(o.area)); if (blocosJuntos) corpo.append(secao("Juntar", botao({ icone: "bi-puzzle", texto: "Juntar num brinquedo só", titulo: "Encoste e alinhe antes: a estrutura passa a ser uma só", classe: "aq-botao--ok", aoClicar: () => E.juntarBrinquedos(l.map((o) => o.id)) })));
     if (conjunto && l[0].tipo !== "peca") corpo.append(el("div", { class: "aq-linha" }, botao({ icone: "bi-node-minus", texto: "Desfazer o conjunto", titulo: "Cada coisa volta a andar sozinha", aoClicar: () => { for (const o of l) { delete o.grupo; delete o.nomeGrupo; } E.mudou({ ids: l.map((o) => o.id), posicao: true }); E.avisa("escolha"); } })));
     if (!conjunto) {

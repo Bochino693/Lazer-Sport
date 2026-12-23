@@ -14,9 +14,14 @@
      5. variedade do tamanho do espaço, sem repetir à toa;
      6. o que é alto no fundo e dos lados, a frente aberta para quem olha.
 
-   `quer`: { itens: o que o cliente pediu (tem que entrar), gosta: o jeito do
-   formato (entra primeiro no que sobra), evita: o que fica de fora, H: a
-   altura livre, licoes: as plantas aprovadas (o costume da casa) }.
+   `quer`: { itens: o que o cliente pediu (tem que entrar), alma: as peças que
+   fazem a ideia ser ela (entram junto do pedido), gosta: o jeito do formato
+   (entra primeiro no que sobra), evita: o que fica de fora, H: a altura
+   livre, licoes: as plantas aprovadas (o costume da casa) }.
+
+   Parque da casa tem basquete: entra sempre, menos quando o cliente não quer.
+   E o pedido do cliente é o que não pode faltar, não o que pode entrar: a
+   área que sobra se completa com outras atrações.
    Só cálculo: roda no Worker.
    ====================================================================== */
 import { BLOCOS_DO_PARQUE, PROVAS_NINJA } from "./parque.js";
@@ -51,8 +56,10 @@ const DE_VOO = ["fosso", "rampa", "pulo"], DE_ESPUMA = new Set(["fosso", "escala
 /** Sem pedido, o que um bom parque tem, na ordem em que faz falta. */
 const DE_PRAXE = ["voo", "basquete", "cotonete", "paredao", "ninja", "escalada", "obstaculo", "wipeout", "tobespuma", "equilibrio", "radical", "tirolesa", "inclinada", "queimada", "trapezio", "escorrega"];
 const faixa = (v, a, b) => (v < a ? Math.max(0, 1 - (a - v) / a) : v > b ? Math.max(0, 1 - (v - b) / (b * 0.6)) : 1);
+/** O que todo parque da casa tem, se o cliente não disser que não quer. */
+const DA_CASA = ["basquete"];
 /** Quantas atrações diferentes pede um parque de `n` módulos. */
-export const variedadeDe = (n) => Math.max(2, Math.min(15, Math.round(1.6 + n / 8.5)));
+export const variedadeDe = (n) => Math.max(2, Math.min(15, Math.round(2.4 + n / 7)));
 
 /* ---------------------------------------------------------------- por onde se anda */
 /** Os jeitos do corredor: a lista de módulos livres, com a entrada na frente na coluna `e`. */
@@ -81,7 +88,7 @@ function desenhar(g, nx, nz, ctx) {
     const M = COMO[it.t], pos = [it.x * (nx - 1), it.z * (nz - 1)]; let achou = null;
     for (const P of M.fundo(N)) {
       for (const A of M.ao(N).slice(it.menor || 0)) {
-        const lados = M.borda ? ["tras", "esq", "dir"] : M.desce ? ["esq", "dir", "tras", "frente"] : it.t === "voo" ? ["tras", "esq", "dir"] : A === P ? ["tras"] : ["tras", "esq"];
+        const lados = M.borda ? ["tras", "esq", "dir"].filter((l) => !ctx.abertos.includes(l)) : M.desce ? ["esq", "dir", "tras", "frente"] : it.t === "voo" ? ["tras", "esq", "dir"] : A === P ? ["tras"] : ["tras", "esq"];
         for (const v of lados) {
           const deitado = M.desce ? PASSO[v][0] !== 0 : PASSO[v][0] === 0, w = deitado ? A : P, d = deitado ? P : A; if (w > nx || d > nz) continue;
           for (let z = 0; z + d <= nz; z++) {
@@ -148,18 +155,18 @@ function costume(licoes, nx, nz) {
  * `esforco`: quantas vezes a mais ela pensa (1 é o de sempre).
  */
 export function evoluirParque(nx, nz, quer, rnd, { esforco = 1 } = {}) {
-  const N = nx * nz, H = quer.H || 9, evita = new Set(quer.evita || []), pedidos = [...new Set((quer.itens || []).filter((t) => t in BLOCOS_DO_PARQUE && !evita.has(t)))], livre = !pedidos.length, sorteia = (l) => l[Math.floor(rnd() * l.length)], ctx = { malha: quer.malha, provas: Object.keys(PROVAS_NINJA).sort(() => rnd() - 0.5) }, habito = costume(quer.licoes, nx, nz);
+  const N = nx * nz, H = quer.H || 9, evita = new Set(quer.evita || []), pedidos = [...new Set((quer.itens || []).filter((t) => t in BLOCOS_DO_PARQUE && !evita.has(t)))], livre = !pedidos.length, sorteia = (l) => l[Math.floor(rnd() * l.length)], ctx = { abertos: (quer.abertos || []).length < 3 ? quer.abertos || [] : [], malha: quer.malha, provas: Object.keys(PROVAS_NINJA).sort(() => rnd() - 0.5) }, habito = costume(quer.licoes, nx, nz);
   if (nx < 2 || nz < 2) { const b = [{ t: "camas", x: 0, z: 0, w: nx, d: nz }]; return { blocos: b, faltam: pedidos.filter((t) => t !== "camas"), nota: 0, geracoes: 0 }; }
   const cabeNoTeto = (t) => !(COMO[t] || {}).teto || H >= COMO[t].teto, nome = (t) => (DE_VOO.includes(t) ? "voo" : t), gosta = [...new Set((quer.gosta || []).filter((t) => (t in BLOCOS_DO_PARQUE || t === "voo") && !evita.has(t)).map(nome))].filter((t) => COMO[t]);
-  const obriga = [...new Set(pedidos.filter((t) => t !== "camas").map(nome))].filter((t) => COMO[t]), usaDoVoo = (() => { const u = pedidos.filter((t) => t === "rampa" || t === "pulo"); return u.length ? u : null; })();
-  // o que pode completar: sem pedido, tudo o que cabe; com pedido, só o que faz parte dele
-  const completa = (livre ? [...new Set([...gosta, ...DE_PRAXE])] : [...new Set(pedidos.flatMap((t) => FAZ_PARTE[t] || []).map(nome))]).filter((t) => COMO[t] && !obriga.includes(t) && !evita.has(t) && !(t === "voo" && evita.has("fosso")) && cabeNoTeto(t) && Math.min(...COMO[t].ao(N)) * Math.min(...COMO[t].fundo(N)) <= N * 0.3), alvo = variedadeDe(N);
+  const doPedido = [...new Set(pedidos.filter((t) => t !== "camas").map(nome))].filter((t) => COMO[t]), alma = [...new Set([...DA_CASA, ...(quer.alma || [])].filter((t) => !evita.has(t)).map(nome))].filter((t) => COMO[t] && !doPedido.includes(t) && cabeNoTeto(t) && !(t === "voo" && evita.has("fosso")) && Math.min(...COMO[t].ao(N)) * Math.min(...COMO[t].fundo(N)) <= N * 0.45), obriga = [...doPedido, ...alma], usaDoVoo = (() => { const u = pedidos.filter((t) => t === "rampa" || t === "pulo"); return u.length ? u : null; })();
+  // o que pode completar: primeiro o que faz parte do pedido, depois o jeito do formato e, no fim, o que todo bom parque tem
+  const completa = [...new Set([...pedidos.flatMap((t) => FAZ_PARTE[t] || []).map(nome), ...gosta, ...DE_PRAXE])].filter((t) => COMO[t] && !obriga.includes(t) && !evita.has(t) && !(t === "voo" && evita.has("fosso")) && cabeNoTeto(t) && Math.min(...COMO[t].ao(N)) * Math.min(...COMO[t].fundo(N)) <= N * 0.3), alvo = variedadeDe(N);
   const gene = (t, pedido) => { const h = habito[t], c = h && rnd() < 0.6 ? sorteia(h) : COMO[t].casa, lado = rnd() < 0.5 ? 0 : 1, solto = () => (rnd() - 0.5) * 0.35, x = h ? c[0] : lado ? 1 - c[0] / 2 : c[0] / 2; return { t, x: Math.max(0, Math.min(1, x + solto())), z: Math.max(0, Math.min(1, c[1] + solto())), pedido, ...(t === "voo" ? { usa: usaDoVoo || (rnd() < 0.55 || N < 24 ? [rnd() < 0.7 ? "rampa" : "pulo"] : ["rampa", "pulo"]), parte: 0.35 + rnd() * 0.35 } : {}), ...(COMO[t].borda ? { lado: sorteia(["tras", "esq", "dir"]) } : {}) }; };
   const nasce = () => {
-    const itens = obriga.map((t) => gene(t, 1)); if (livre) for (const t of gosta.slice(0, Math.max(2, Math.round(alvo * 0.6)))) if (completa.includes(t)) itens.push(gene(t)); const falta = () => itens.reduce((s, i) => s + (i.t === "voo" ? i.usa.length + 1 : 1), 0) < alvo;
-    const fila2 = completa.filter((t) => !itens.some((i) => i.t === t)).map((t, i) => [t, (livre ? i * 0.5 : 0) + rnd() * 4]).sort((a, b) => a[1] - b[1]).map((q) => q[0]); while (falta() && fila2.length) itens.push(gene(fila2.shift()));
+    const itens = [...doPedido.map((t) => gene(t, 1)), ...alma.map((t) => gene(t, 0.5))]; if (livre) for (const t of gosta.slice(0, Math.max(2, Math.round(alvo * 0.6)))) if (completa.includes(t)) itens.push(gene(t)); const falta = () => itens.reduce((s, i) => s + (i.t === "voo" ? i.usa.length + 1 : 1), 0) < alvo;
+    const fila2 = completa.filter((t) => !itens.some((i) => i.t === t)).map((t, i) => [t, i * 0.5 + rnd() * 4]).sort((a, b) => a[1] - b[1]).map((q) => q[0]); while (falta() && fila2.length) itens.push(gene(fila2.shift()));
     // o parque grande repete o que foi pedido, em vez de virar um campo de camas
-    for (let v = Math.floor(N / 40); v > 0; v--) if (falta() && obriga.length) itens.push(gene(sorteia(obriga)));
+    for (let v = Math.floor(N / 40); v > 0; v--) if (falta() && doPedido.length) itens.push(gene(sorteia(doPedido)));
     itens.sort((a, b) => (b.pedido || 0) - (a.pedido || 0) || COMO[b.t].ao(N)[0] * COMO[b.t].fundo(N)[0] - COMO[a.t].ao(N)[0] * COMO[a.t].fundo(N)[0] + (rnd() - 0.5) * 3); return { via: sorteia(viasPara(nx, nz)), ent: sorteia([nx - 1, nx - 1, 0, 0, Math.floor(nx / 2)]), prova: Math.floor(rnd() * 6), itens };
   };
   const muda = (g) => {
@@ -169,11 +176,11 @@ export function evoluirParque(nx, nz, quer, rnd, { esforco = 1 } = {}) {
       else if (q < 0.9 && completa.length) { const t = sorteia(completa); if (!n.itens.some((k) => k.t === t)) n.itens.push(gene(t)); } else if (it && !it.pedido && n.itens.length > 2) n.itens.splice(i, 1);
     } return n;
   };
-  const julga = (g) => { const p = desenhar(g, nx, nz, ctx), n = notaDaPlanta(p.blocos, nx, nz, { itens: pedidos, livre }); return { g, blocos: p.blocos, ...n, nota: n.nota - (pedidos.includes("camas") && n.camas < 0.3 ? 12 : 0) }; };
+  const julga = (g) => { const p = desenhar(g, nx, nz, ctx), n = notaDaPlanta(p.blocos, nx, nz, { itens: pedidos, livre }); const ha = new Set(p.blocos.map((b) => (DE_VOO.includes(b.t) ? "voo" : b.t))); return { g, blocos: p.blocos, ...n, nota: n.nota - (pedidos.includes("camas") && n.camas < 0.3 ? 12 : 0) - alma.reduce((t, k) => t + (ha.has(k) ? 0 : DA_CASA.includes(k) ? 36 : 18), 0) + 1.5 * Math.min(4, gosta.filter((t) => ha.has(t)).length) }; };
   let povo = Array.from({ length: Math.round(16 * Math.min(2, esforco)) }, () => julga(nasce())).sort((a, b) => b.nota - a.nota).slice(0, 6), voltas = Math.round(5 * esforco); const filhos = 9;
   for (let v = 0; v < voltas; v++) { const novos = []; for (let f = 0; f < filhos; f++) novos.push(julga(f === 0 ? nasce() : muda(povo[Math.floor(rnd() * rnd() * povo.length)].g))); povo = [...povo, ...novos].sort((a, b) => b.nota - a.nota).slice(0, 6); }
   // o que foi pedido e ainda não entrou ganha mais uma chance, com tudo o que é complemento fora
-  if (povo[0].faltam.length) for (let v = 0; v < 24; v++) { const g = nasce(); g.itens = g.itens.filter((i) => i.pedido); for (const i of g.itens) i.menor = COMO[i.t].ao(N).length - 1; g.via = sorteia(["curta", "meia", "espinha"]); const j = julga(g); if (j.nota > povo[0].nota) povo[0] = j; }
+  const semCesta = alma.includes("basquete") && !povo[0].blocos.some((b) => b.t === "basquete"); if (povo[0].faltam.length || semCesta) for (let v = 0; v < 24; v++) { const g = nasce(); g.itens = g.itens.filter((i) => i.pedido === 1 || (i.pedido && (!semCesta || i.t === "basquete"))); for (const i of g.itens) i.menor = COMO[i.t].ao(N).length - 1; g.via = sorteia(["curta", "meia", "espinha"]); const j = julga(g); if (j.nota > povo[0].nota) povo[0] = j; }
   const m = povo[0]; return { blocos: m.blocos, faltam: m.faltam, nota: Math.round(m.nota), geracoes: voltas, camas: m.camas, corredor: m.corredor };
 }
 
@@ -181,7 +188,7 @@ const feitas = new Map();
 /** O que está errado numa planta, em frases que dá para consertar: a mesma régua para a pessoa, para a casa e para a inteligência artificial. */
 export function problemasDaPlanta(blocos, nx, nz, { itens = [], evita = [] } = {}) {
   const n = notaDaPlanta(blocos, nx, nz, { itens, livre: !itens.length }), nome = (t) => BLOCOS_DO_PARQUE[t].nome, casa = (b) => String.fromCharCode(65 + b.x) + (b.z + 1), l = [], pc = (v) => Math.round(v * 100) + "%";
-  if (!blocos.some((b) => b.t === "entrada")) l.push("Falta a entrada na beira."); for (const t of n.faltam) l.push(`Falta ${nome(t)}, que foi pedido.`); for (const t of new Set(blocos.map((b) => b.t))) if (evita.includes(t)) l.push(`Tem ${nome(t)}, que não pode ter.`);
+  if (!blocos.some((b) => b.t === "entrada")) l.push("Falta a escada de entrada na beira."); for (const t of n.faltam) l.push(`Falta ${nome(t)}, que foi pedido.`); for (const t of new Set(blocos.map((b) => b.t))) if (evita.includes(t)) l.push(`Tem ${nome(t)}, que não pode ter.`);
   for (const b of n.semAcesso) l.push(`${nome(b.t)} em ${casa(b)} não tem passarela nem cama por onde chegar.`); for (const b of blocos) if (BLOCOS_DO_PARQUE[b.t].salta && n.tortos) { const [sx, sz] = PASSO[b.vira] || [0, 0], x = b.x + (sx > 0 ? b.w : sx), z = b.z + (sz > 0 ? b.d : sz), q = blocos.find((c) => x >= c.x && z >= c.z && x < c.x + c.w && z < c.z + c.d); if (!q || !BLOCOS_DO_PARQUE[q.t].fosso) l.push(`${nome(b.t)} em ${casa(b)} não cai na espuma: encoste uma piscina de espuma.`); }
   const dicas = []; if (n.camas < 0.3) dicas.push(`Só ${pc(n.camas)} da área é cama; o bom é de 36% a 66%.`); if (n.camas > 0.72) dicas.push(`${pc(n.camas)} da área é cama; troque um pouco por atração.`); if (n.corredor > 0.32) dicas.push(`${pc(n.corredor)} é passarela; junte as atrações, o bom é de 10% a 26%.`); return { nota: n.nota, erros: l, dicas, problemas: [...l, ...dicas], grave: !blocos.some((b) => b.t === "entrada") || n.faltam.length > 0 || n.semAcesso.length > 0 || n.tortos > 0 };
 }
@@ -194,6 +201,6 @@ function daMesa(nx, nz, quer, daCasa) {
 }
 /** Os blocos de um parque novo. A mesma pergunta tem a mesma resposta (e não é pensada duas vezes). `semente`: a rodada. */
 export function comporParque(nx, nz, quer, semente, sorteio) {
-  const k = JSON.stringify([nx, nz, quer.itens, quer.gosta, quer.evita, quer.H && Math.round(quer.H * 10), quer.malha, quer.esforco, (quer.licoes || []).map((l) => l.chave || (l.blocos || []).length), (quer.plantas || []).map((p) => p.chave), semente]); if (feitas.has(k)) return feitas.get(k).map((b) => ({ ...b }));
+  const k = JSON.stringify([nx, nz, quer.itens, quer.abertos, quer.alma, quer.gosta, quer.evita, quer.H && Math.round(quer.H * 10), quer.malha, quer.esforco, (quer.licoes || []).map((l) => l.chave || (l.blocos || []).length), (quer.plantas || []).map((p) => p.chave), semente]); if (feitas.has(k)) return feitas.get(k).map((b) => ({ ...b }));
   let { blocos } = evoluirParque(nx, nz, quer, sorteio(semente * 11 + 5), { esforco: quer.esforco || 1 }); const feita = daMesa(nx, nz, quer, blocos); if (feita) blocos = feita; if (feitas.size > 240) feitas.delete(feitas.keys().next().value); feitas.set(k, blocos); return blocos.map((b) => ({ ...b }));
 }

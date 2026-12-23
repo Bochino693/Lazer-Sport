@@ -66,7 +66,7 @@ export async function abrirHistorico(E, S) {
   async function voltar(v, titulo) {
     const r = await E.pedir("versao", { versao: v.id }); for (const [k, x] of Object.entries(r.criados || {})) if (!E.receitas.has(k)) E.receitas.set(k, x);
     if (E.doc.objetos.length && !(await S.guarda.guardar({ versao: "antes", rapido: true }))) { const e = S.guarda.estado(); throw Object.assign(new Error(e.k === "semrede" ? "Sem internet: não deu para guardar o que está na tela, e nada mudou. Tente quando ela voltar." : e.recado || "Não deu para guardar o que está na tela, e nada mudou."), { rede: e.k === "semrede" }); }
-    E.trocarDoc(r.documento); naTela = { id: v.id, texto: JSON.stringify(E.doc) }; S.capaNova(); S.guarda.guardar();
+    E.trocarDoc(r.documento); naTela = { id: v.id, texto: JSON.stringify(E.doc) }; S.guarda.guardar();
     avisar("sucesso", v.tipo === "original" ? "Voltou à forma original" : `Voltou para: ${titulo.replace(/^./, (c) => c.toLowerCase())}`, "O que estava na tela ficou no Histórico.", { rotulo: "Desfazer", aoClicar: () => E.desfazer() });
   }
 }

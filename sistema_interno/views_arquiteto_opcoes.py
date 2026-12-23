@@ -172,7 +172,7 @@ class EditorDoArquitetoView(OrcamentoNoEditorMixin, base.ProjetoArquitetoView):
     """O editor do projeto; com ?opcao=<id>, o mesmo editor aberto numa opção guardada."""
 
     #: O que é só do projeto: numa opção, a pessoa usa a opção como projeto primeiro.
-    SO_NO_PROJETO = ("aprovar", "passeio", "site", "situacao", "dados")
+    SO_NO_PROJETO = ("aprovar", "capa", "passeio", "site", "situacao", "dados")
 
     def _da_opcao(self):
         """O id da opção em que o editor está aberto, ou None."""

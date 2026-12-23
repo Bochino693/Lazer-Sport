@@ -23,11 +23,14 @@ import { criarCena, eIlustrativo } from "./cena.js";
 import { temaEscuro } from "./casa.js";
 import { criarMedidas, medidaDe, noMundo, botaoDasMedidas } from "./medidas.js";
 import { sequencia } from "./passeio.js";
-import { el, icone, botao, avisar, criarPedido, janela, campoTexto, fichas } from "./ui.js";
+import { criarPartes, comoChama, emModulos, estica, temLado } from "./partes.js";
+import { planoDeMedir, planoDeMover, planoDePorEm } from "./mexer.js";
+import { el, icone, botao, avisar, confirmar, criarPedido, janela, campoTexto, fichas } from "./ui.js";
 import { acertar, acomodar, conflito, quemPode, semLiberarAToa } from "./espaco.js";
 import { criarCabeca } from "./cabeca.js";
 import { painelGerar } from "./painel-gerar.js";
 import { painelAdicionar } from "./painel-adicionar.js";
+import { painelMontar, brinquedosDe } from "./painel-montar.js";
 import { painelEspaco } from "./painel-espaco.js";
 import { painelCores } from "./painel-cores.js";
 import { painelFotos } from "./painel-fotos.js";
@@ -53,7 +56,7 @@ import * as Cola from "./adesivos-lugar.js";
 
 const RAD = Math.PI / 180, copiar = (o) => JSON.parse(JSON.stringify(o)), a3 = (v) => Math.round(v * 1000) / 1000, giro360 = (r) => ((r % 360) + 360) % 360;
 const PAINEIS = [
-  ["gerar", "bi-stars", "Gerar"], ["adicionar", "bi-plus-square", "Pôr"], ["espaco", "bi-bounding-box", "Sala"], ["cores", "bi-palette", "Cores"],
+  ["gerar", "bi-stars", "Gerar"], ["montar", "bi-bricks", "Montar"], ["adicionar", "bi-plus-square", "Pôr"], ["espaco", "bi-bounding-box", "Sala"], ["cores", "bi-palette", "Cores"],
   ["fotos", "bi-camera", "Fotos"], ["arquiteta", "bi-chat-dots", "Arquiteta"], ["conferir", "bi-clipboard-check", "Conferir"],
 ];
 
@@ -116,6 +119,7 @@ export async function iniciar(raiz) {
     if (!leve && !confiar) { const mexidos = validar({ sala: sala || JSON.stringify(JSON.parse(historia[onde]).espaco) !== JSON.stringify(E.doc.espaco), juntos: ids.length > 1 && ids.every((i) => sel.has(i)), liberar }); if (mexidos.length) { ids = [...new Set([...ids, ...mexidos])]; posicao = false; } }
     // os adesivos acompanham a mudança: a parede que encolheu, a porta que andou, o brinquedo que foi para cima do desenho do piso
     if (!leve) { const colados = Cola.revisarAdesivos(E.doc, E.catalogo); if (colados.length) { for (const { alvo } of colados) if (alvo.objeto) ids = [...new Set([...ids, alvo.objeto])], posicao = false; else sala = true; avisar("info", colados.length > 1 ? "Ajeitei os adesivos" : "Ajeitei um adesivo", Cola.recadoDaRevisao(colados), { rotulo: "Desfazer", aoClicar: () => E.desfazer() }); } }
+    for (const id of [...grupos.keys()]) if (!E.objeto(id)) tirarDaCena(id); // o que saiu do projeto sai da tela, venha de onde vier
     if (tudo) E.desenharTudo();
     else {
       const areas = ids.map(E.objeto).some((o) => o && (o.tipo === "area" || o.tipo === "apoio"));
@@ -129,7 +133,7 @@ export async function iniciar(raiz) {
   }
   function depoisDeMudar() { S.guarda.mudou(); clearTimeout(relogioConf); relogioConf = setTimeout(conferir, 140); botoesDaHistoria(); E.avisa("mudou"); }
   function voltarPara(i) {
-    if (i < 0 || i >= historia.length) return; const antes = E.doc, tinha = new Map(antes.objetos.map((o) => [o.id, assinatura(o)])); onde = i; E.doc = JSON.parse(historia[i]); for (const id of [...sel]) if (!E.objeto(id)) sel.delete(id);
+    if (i < 0 || i >= historia.length) return; const antes = E.doc, tinha = new Map(antes.objetos.map((o) => [o.id, assinatura(o)])); const naMao = E.blocoTocado && antes.objetos.find((o) => o.id === E.blocoTocado.id); onde = i; E.doc = JSON.parse(historia[i]); if (naMao) { const o = E.objeto(naMao.id), q = E.blocoTocado.b, l = ((o && o.blocos) || []).filter((b) => b.t === q.t), k = l.find((b) => b.x === q.x && b.z === q.z) || (l.length === 1 ? l[0] : null); E.blocoTocado = k ? { id: o.id, b: k } : null; } for (const id of [...sel]) if (!E.objeto(id)) sel.delete(id);
     // só o que mudou se desenha de novo: desfazer um passo não remonta a sala inteira
     const resto = (d) => JSON.stringify({ ...d, objetos: 0 }), igual = resto(antes) === resto(E.doc); E.desenharTudo(igual ? { so: new Set(E.doc.objetos.filter((o) => tinha.get(o.id) !== assinatura(o)).map((o) => o.id)) } : {}); depoisDeMudar(); E.avisa("escolha");
   }
@@ -182,7 +186,15 @@ export async function iniciar(raiz) {
   function ondeCai(ids, bateu) { if (!bateu || !arrasto || arrasto.tipo !== "mover") { destino = null; return null; } const t = performance.now(); if (t - destinoEm > 90 || !destino) { destinoEm = t; destino = acomodar(E.doc, E.catalogo, ids, { raio: E.doc.objetos.length > JSON.parse(historia[onde]).objetos.length ? Infinity : 3, regra: regraDaVez() }); if (destino) destino.de = arrasto.o.id, destino.x = arrasto.o.x + destino.dx, destino.z = arrasto.o.z + destino.dz; } return destino && { dx: destino.x - arrasto.o.x, dz: destino.z - arrasto.o.z }; }
   function marcar() {
     limpar(marcas); const l = E.escolhidos(), um = l.length === 1 ? l[0] : null; const seus = l.map((o) => o.id), bateu = l.length ? conflito(E.doc, E.catalogo, seus, E.sala(), regraDaVez()) : null, cai = ondeCai(seus, bateu); for (const o of l) { marcas.add(contornoDe(o, bateu ? mErro : mLinha)); if (cai) marcas.add(contornoDe({ ...o, x: o.x + cai.dx, z: o.z + cai.dz }, mCerto)); } medidas.escolhido(um, E.doc);
-    const bl = um && E.blocoDaVez && E.blocoDaVez(um); if (bl) { const est = pecasDaArea(um, E.doc.espaco, E.doc.tema), q = comoElemento(um, bl), c = BLOCOS[bl.t].camada, y0 = c === 1 && !eAberta(um.area) ? est.andar : 0, y1 = Math.max(y0 + 0.3, um.area === "parque" ? est.andar + 1.6 : um.area === "mundo" ? alturaNoMundo(est, bl, um) : c === 0 ? est.andar : est.topo || um.h); marcas.add(contornoDe({ ...q, y: y0, h: y1 - y0, w: q.w - 0.12, d: q.d - 0.12 }, mBloco)); }
+    const bl = um && E.blocoDaVez && E.blocoDaVez(um); if (bl) {
+      const est = pecasDaArea(um, E.doc.espaco, E.doc.tema), caixa = (b) => { const q = comoElemento(um, b), c = BLOCOS[b.t].camada, y0 = c === 1 && !eAberta(um.area) ? est.andar : 0, y1 = Math.max(y0 + 0.3, um.area === "parque" ? est.andar + 1.6 : um.area === "mundo" ? alturaNoMundo(est, b, um) : c === 0 ? est.andar : est.topo || um.h); return { ...q, y: y0, h: y1 - y0, w: q.w - 0.12, d: q.d - 0.12 }; }, k = caixa(bl), leva = arrasto && arrasto.tipo === "parte" && arrasto.mao;
+      marcas.add(contornoDe(k, leva ? mCerto : mBloco)); marcas.add(chaoDe(k, um.area === "parque" ? est.andar + 0.04 : k.y + 0.03, leva && !arrasto.vale ? tErro : leva ? tCerto : tBloco));
+      if (leva) marcas.add(contornoDe(caixa({ ...bl, x: arrasto.mao[0], z: arrasto.mao[1] }), arrasto.vale ? mBloco : mErro)); // a caixa acompanha a mão; o verde é onde ela vai ficar
+      else if (!um.travado) {
+        const y = um.area === "parque" ? est.andar + 0.06 : k.y + 0.06, em = (lx, lz) => noMundo(k, lx, lz);
+        if (estica(bl)) for (const [c, lx, lz] of [["x+", k.w / 2, 0], ["x-", -k.w / 2, 0], ["z+", 0, k.d / 2], ["z-", 0, -k.d / 2]]) { const [x, z] = em(lx, lz); marcas.add(botaoAlca(x, y, z, { tipo: "medida", id: um.id, k: c }, 0.85)); }
+      }
+    }
     if (um && !um.travado && !bl) {
       const R = Math.hypot(um.w, um.d) / 2 + 0.42, y = (um.y || 0) + 0.05, anel = new T.Mesh(new T.RingGeometry(R - 0.035, R + 0.035, 64), mAnel); anel.rotation.x = -Math.PI / 2; anel.position.set(um.x, y, um.z); anel.renderOrder = 18; anel.userData.alca = { tipo: "giro", id: um.id }; marcas.add(anel);
       const [gx, gz] = noMundo(um, 0, R); marcas.add(botaoAlca(gx, y, gz, { tipo: "giro", id: um.id }, 1.25));
@@ -193,6 +205,9 @@ export async function iniciar(raiz) {
     escalar(); palco.pedir();
   }
   E.marcar = marcar;
+  /** O lugar que a peça ocupa, pintado no piso do brinquedo. */
+  const tinta = (cor, opacity) => new T.MeshBasicMaterial({ color: cor, transparent: true, opacity, depthTest: false, depthWrite: false, side: T.DoubleSide, toneMapped: false }), tBloco = tinta("#ffffff", 0.16), tCerto = tinta(corDe("--green", "#3ddc84"), 0.34), tErro = tinta(corDe("--red", "#ff6470"), 0.34);
+  function chaoDe(k, y, mat) { const m = new T.Mesh(new T.PlaneGeometry(k.w, k.d), mat); m.rotation.set(-Math.PI / 2, 0, (k.r || 0) * RAD); m.position.set(k.x, y, k.z); m.renderOrder = 17; m.userData.semToque = true; return m; }
   /** Até onde sobe o bloco do mundo: cada um tem a altura dele. */
   function alturaNoMundo(est, b, o) { const x = -o.w / 2 + (b.x * o.w) / o.nx, z = -o.d / 2 + (b.z * o.d) / o.nz, q = (est.modulos || []).find((m) => m.tipo === b.t && Math.abs(m.x0 - x) < 0.06 && Math.abs(m.z0 - z) < 0.06); return (q && q.topo) || est.topo || o.h; }
   /** Os vãos livres pintados no chão, com o número de cada um, enquanto "O que cabe" está aberto. */
@@ -216,21 +231,38 @@ export async function iniciar(raiz) {
   palco.ouvir.foco = (g) => { raiz.classList.toggle("aq-de-frente", !!g); marcas.visible = !g || !!E.blocoTocado; medidas.foco(g && g.userData.id); };
 
   /* ================================================== arrastar, girar, esticar */
-  let arrasto = null, ultimaArea = 0;
+  let arrasto = null, ultimaArea = 0, levando = null;
+  /** A peça do brinquedo que está embaixo do dedo: { o, b }. */
+  const parteEm = (a) => { const o = a && a.id && E.objeto(a.id); if (!o || !eDeBlocos(o.area) || (o.blocos || []).length < 2 || !a.ponto) return null; const b = blocoNoPonto(o, [a.ponto.x, a.ponto.y, a.ponto.z]); return b ? { o, b } : null; };
+  /** Ela se arrasta sozinha? No parque, qualquer atração; as camas são o chão dele e só vão depois de escolhidas. No brinquedão e no mundo, a que já está escolhida (com o montador aberto, qualquer uma). */
+  const pegaSo = ({ o, b }) => (montador.aberto ? o.id === montador.id : o.area === "parque" ? b.t !== "camas" || E.blocoDaVez(o) === b : E.blocoDaVez(o) === b);
+  function comecarParte(o, b, ini, y, ja) { arrasto = { tipo: "parte", o, b0: b, blocos: o.blocos, ini, y, mexeu: false, vale: true, pega: () => { if (!(sel.size === 1 && sel.has(o.id))) E.escolher(o.id, { solta: true }); E.tocarBloco(o, b); } }; if (ja) { arrasto.pega(); arrasto.pega = null; } tela.style.cursor = "grabbing"; return true; }
+  /** O brinquedo se redesenha enquanto a peça anda, com um respiro entre um desenho e outro. */
+  let pincel = 0; function redesenha(o) { if (pincel) return; const ja = performance.now() - ultimaArea; pincel = setTimeout(() => { pincel = 0; ultimaArea = performance.now(); if (E.objeto(o.id) === o) { desenharUm(o); marcar(); palco.pedir(true); } }, Math.max(0, 110 - ja)); }
   palco.ouvir.inicio = (e, op = {}) => {
     // no toque, um dedo leva a sala: só a alça pega na hora; a coisa escolhida espera a pessoa segurar
     const espera = op.toque && !op.segurou, a = palco.acertar(e); if (!a || (a.alca && a.alca.tipo === "vao")) return false;
+    if (a.alca && a.alca.tipo === "medida") { const o = E.objeto(a.alca.id), b = E.blocoDaVez(o), ini = b && palco.noChao(e, o.area === "parque" ? pecasDaArea(o, E.doc.espaco, E.doc.tema).andar : 0); if (!ini) return false; arrasto = { tipo: "medida", k: a.alca.k, o, b0: b, blocos: o.blocos, ini, y: o.area === "parque" ? pecasDaArea(o, E.doc.espaco, E.doc.tema).andar : 0, mexeu: false }; tela.style.cursor = "grabbing"; return true; }
     if (a.alca) { const x = a.alca, o = x.id && E.objeto(x.id); arrasto = { ...x, mexeu: false, y0: e.clientY, de: o ? copiar(o) : null, espaco: copiar(E.doc.espaco), lista: E.escolhidos().map(copiar), ini: palco.noChao(e, o ? o.y || 0 : 0) }; if (x.varios) arrasto.c = centro(E.escolhidos()); tela.style.cursor = "grabbing"; return true; }
     // o adesivo da parede escolhida se arrasta ali mesmo, no 3D
     if (a.adesivo && a.adesivo.onde === "parede" && a.adesivo.i === E.ladoEscolhido && palco.modo === "volta") { const alvo = { parede: a.adesivo.i }, lista = Cola.listaDe(E.doc, alvo), i = lista.findIndex((q) => q.id === a.adesivo.id), l = E.sala().lados[alvo.parede], p = palco.noLado(e, l); if (i < 0 || !p) return false; if (espera) return "segure"; arrasto = { tipo: "adesivo", lista, i, l, malha: a.objeto, sup: Cola.superficieDe(E.doc, alvo, E.catalogo), de: { ...lista[i] }, ini: [Cola.naParede(l, p[0], p[2]).x, p[1]], mexeu: false }; tela.style.cursor = "grabbing"; return true; }
     if (a.obstaculo && painel === "espaco") { if (espera) return "segure"; const b = E.doc.espaco.obstaculos.find((q) => q.id === a.obstaculo); arrasto = { tipo: "pilar", b, dx: b.x - a.ponto.x, dz: b.z - a.ponto.z, mexeu: false }; return true; }
-    if (!a.id || palco.modo === "pe") return false; const o = E.objeto(a.id); if (!o || (palco.modo !== "planta" && !sel.has(a.id))) return false; if (espera) return "segure";
-    if (!sel.has(a.id)) E.escolher(a.id); if (E.escolhidos().some((q) => q.travado)) return false; const ini = palco.noChao(e, a.ponto.y); if (!ini) return false;
-    arrasto = { tipo: "mover", o, ini, y: a.ponto.y, lista: E.escolhidos().map((q) => ({ q, x: q.x, z: q.z, r: q.r })), mexeu: false }; tela.style.cursor = "grabbing"; return true;
+    if (!a.id || palco.modo === "pe") return false; const o = E.objeto(a.id); if (!o) return false; const q = parteEm(a);
+    if (q && !o.travado && pegaSo(q)) { if (espera) return "segure"; const ini = palco.noChao(e, a.ponto.y); return ini ? comecarParte(q.o, q.b, ini, a.ponto.y, op.segurou) : false; }
+    // a coisa solta (máquina, apoio, peça) vai direto na mão; a área grande, só depois de escolhida, para a sala não travar o giro
+    if (montador.aberto || (palco.modo !== "planta" && !sel.has(a.id) && o.tipo === "area" && !op.toque)) return false; if (espera) return "segure";
+    const vao = sel.has(a.id) ? E.escolhidos() : doGrupo(a.id).map(E.objeto), ini = palco.noChao(e, a.ponto.y); if (!ini || vao.some((x) => x.travado)) return false;
+    arrasto = { tipo: "mover", o, ini, y: a.ponto.y, lista: vao.map((x) => ({ q: x, x: x.x, z: x.z, r: x.r })), mexeu: false, pega: () => { if (E.blocoTocado) E.tocarBloco(null); if (!sel.has(o.id)) E.escolher(o.id); } }; if (op.segurou) { arrasto.pega(); arrasto.pega = null; } tela.style.cursor = "grabbing"; return true;
   };
   palco.ouvir.mover = (e, andou) => {
-    const a = arrasto; if (!a || (!a.mexeu && andou < 5)) return; a.mexeu = true; const fino = e.altKey || e.ctrlKey, passo = fino ? 0.01 : 0.05, no = (v) => Math.round(v / passo) * passo;
+    const a = arrasto; if (!a || (!a.mexeu && andou < 5)) return; a.mexeu = true; if (a.pega) { a.pega(); a.pega = null; } const fino = e.altKey || e.ctrlKey, passo = fino ? 0.01 : 0.05, no = (v) => Math.round(v / passo) * passo;
     if (a.tipo === "adesivo") { const p = palco.noLado(e, a.l); if (!p) return; const q = Cola.ajustar({ ...a.de, x: a.de.x + Cola.naParede(a.l, p[0], p[2]).x - a.ini[0], y: a.de.y + p[1] - a.ini[1] }, a.sup, { raio: Math.max(0.5, a.de.w * 0.7), encolhe: false }); if (q) { a.lista[a.i] = q; const [x, z] = Cola.daParede(a.l, q.x, 0.006); a.malha.position.set(x, q.y, z); palco.pedir(true); } return; }
+    if (a.tipo === "parte" || a.tipo === "medida") {
+      const p = palco.noChao(e, a.y); if (!p) return; const [i0, k0] = emModulos(a.o, ...a.ini), [i1, k1] = emModulos(a.o, ...p), b = a.b0, antes = { ...a.o, blocos: a.blocos }; let plano = null;
+      if (a.tipo === "parte") { a.mao = [b.x + i1 - i0, b.z + k1 - k0]; plano = planoDeMover(antes, b, ...a.mao); }
+      else { const x = a.k[0] === "x", mais = a.k[1] === "+", c = x ? "x" : "z", t = x ? "w" : "d", n = Math.round(x ? i1 - i0 : k1 - k0), q = { x: b.x, z: b.z, w: b.w, d: b.d }, total = x ? a.o.nx : a.o.nz; if (mais) q[t] = Math.max(1, Math.min(total - b[c], b[t] + n)); else { q[c] = Math.max(0, Math.min(b[c] + b[t] - 1, b[c] + n)); q[t] = b[c] + b[t] - q[c]; } plano = planoDeMedir(antes, b, q); }
+      a.vale = !!plano; const eu = plano && JSON.stringify([plano.b.x, plano.b.z, plano.b.w, plano.b.d, plano.b.vira]); if (plano && eu !== a.eu) { a.eu = eu; a.plano = plano; a.o.blocos = plano.blocos; E.blocoTocado = { id: a.o.id, b: plano.b }; redesenha(a.o); } marcar(); palco.pedir(true); return;
+    }
     if (a.tipo === "mover") {
       const p = palco.noChao(e, a.y); if (!p) return; let dx = p[0] - a.ini[0], dz = p[1] - a.ini[1]; const b = a.lista.find((x) => x.q === a.o);
       if (!fino) { const g = grudar(a.o, b, b.x + dx, b.z + dz, a.lista.length === 1); if (a.lista.length === 1) { a.o.r = g.r; } dx = g.x - b.x; dz = g.z - b.z; }
@@ -254,8 +286,9 @@ export async function iniciar(raiz) {
     if (!M.contornoTorto(esp.contorno)) desenharSala(true); marcar(); palco.pedir(true);
   };
   palco.ouvir.fim = (e, cancelou) => {
-    const a = arrasto; arrasto = null; tela.style.cursor = ""; if (!a || !a.mexeu) return;
-    if (cancelou) { voltarPara(onde); return; }
+    const a = arrasto; arrasto = null; tela.style.cursor = ""; if (!a) return; if (!a.mexeu) { if (a.pega === null) E.avisa("escolha"); return; }
+    if (cancelou) { clearTimeout(pincel); pincel = 0; voltarPara(onde); return; }
+    if (a.tipo === "parte" || a.tipo === "medida") { clearTimeout(pincel); pincel = 0; const plano = a.plano, b = plano && plano.b; a.o.blocos = a.blocos; if (!b || plano.igual) { E.blocoTocado = { id: a.o.id, b: a.b0 }; desenharUm(a.o); marcar(); E.avisa("escolha"); if (!a.vale) avisar("aviso", "Não coube ali", "Solte onde ficar verde."); } else E.partes.fazer(a.o, plano); return; }
     if (a.tipo === "adesivo") { mudou({ sala: true, confiar: true }); return; }
     if (["pilar", "canto", "parede", "porta"].includes(a.tipo)) { if (M.contornoTorto(E.doc.espaco.contorno)) { E.doc.espaco = a.espaco; desenharSala(); avisar("aviso", "As paredes se cruzariam", "O canto voltou para onde estava."); return; } mudou({ sala: true }); return; }
     mudou({ ids: a.id ? [a.id] : E.escolhidos().map((o) => o.id), posicao: a.tipo !== "lado" }); E.avisa("escolha");
@@ -288,13 +321,32 @@ export async function iniciar(raiz) {
     let a = palco.acertar(e); if (a && a.alca && a.alca.tipo === "vao") { if (tocarVao && !montador.aberto) tocarVao(a.alca.i); return; } if (a && a.alca) { a = palco.acertar(e, { so: [palco.mundo] }); if (!a || !sel.has(a.id)) return; } if (montador.aberto) { if (a && a.id) montador.tocar(a.id, a.ponto); return; }
     // o adesivo abre o editor nele; o que está num brinquedo, só com o brinquedo já escolhido (o primeiro toque escolhe)
     if (a && a.adesivo && !e.shiftKey && !e.ctrlKey && !e.metaKey && (a.adesivo.onde !== "objeto" || (sel.size === 1 && sel.has(a.adesivo.objeto)))) { const q = a.adesivo; abrirParedes(E, { alvo: q.onde === "piso" ? { piso: true } : q.onde === "objeto" ? { objeto: q.objeto, face: q.face } : { parede: q.i }, adesivo: q.id }); return; }
-    if (a && a.id && sel.size === 1 && sel.has(a.id) && !e.shiftKey && !e.ctrlKey && !e.metaKey) { const o = E.objeto(a.id); if (eDeBlocos(o.area) && (o.blocos || []).length > 1) { const b = blocoNoPonto(o, [a.ponto.x, a.ponto.y, a.ponto.z]); E.tocarBloco(o, b === E.blocoDaVez(o) ? null : b); return; } }
-    if (a && a.id) { if (soloAtivo && E.objeto(a.id) && E.objeto(a.id).grupo) E.escolher(a.id, { solta: true }); else E.escolher(a.id, { soma: e.shiftKey || e.ctrlKey || e.metaKey }); return; }
+    const soma = e.shiftKey || e.ctrlKey || e.metaKey; if (levando) { const p = palco.noChao(e, levando.y); if (p) levarPara(p); return; }
+    if (a && a.id && !soma) {
+      const o = E.objeto(a.id), era = sel.size === 1 && sel.has(a.id), q = parteEm(a);
+      // no parque o primeiro toque já é da atração; no brinquedão e no mundo, o primeiro é do brinquedo e o segundo, da parte dele
+      if (q && (era || (o.area === "parque" && q.b.t !== "camas"))) { if (!era) E.escolher(o.id, { solta: true }); E.tocarBloco(o, era && q.b === E.blocoDaVez(o) ? null : q.b); return; }
+      // o conjunto: o primeiro toque pega todos; outro toque numa coisa dele pega só ela
+      if (o.grupo && (soloAtivo || (sel.size > 1 && sel.has(a.id)))) { soloAtivo = true; E.escolher(a.id, { solta: true }); return; }
+      E.escolher(a.id); return;
+    }
+    if (a && a.id) { E.escolher(a.id, { soma }); return; }
     if (a && a.obstaculo) { E.abrirPainel("espaco"); return; } if (a && a.parede !== undefined && palco.modo !== "pe") { if (sel.size) { E.escolher([]); return; } E.escolherLado(a.parede); return; } soloAtivo = false; E.escolher([]); E.ladoEscolhido = null; marcar(); E.avisa("escolha");
   };
   let soloAtivo = false;
-  palco.ouvir.duplo = (e) => { const a = palco.acertar(e); if (!a || !a.id) { if (palco.foco) { palco.desfocar(); palco.mostrarTudo(E.sala()); atualizarBarra(); return; } const p = palco.noChao(e, 0); if (p) { vistaDaPessoa = true; palco.voarPara(p[0], p[1]); } return; } const o = E.objeto(a.id); if (o && o.grupo && sel.size > 1) { soloAtivo = true; E.escolher(a.id, { solta: true }); return; } E.escolher(a.id); E.focar(a.id); };
-  palco.ouvir.sobre = (e) => { const a = palco.acertar(e); tela.style.cursor = a && a.alca ? (a.alca.tipo === "vao" ? "pointer" : "grab") : a && a.id ? (sel.has(a.id) || palco.modo === "planta" ? "move" : "pointer") : ""; };
+  /** "Mover", para quem não quer segurar e arrastar: o próximo toque no chão é o lugar novo do que está escolhido. */
+  E.levar = () => { const l = E.escolhidos(), o = l[0], b = l.length === 1 && E.blocoDaVez(o); if (!l.length) return; if (l.some((q) => q.travado)) { avisar("aviso", "Está travado", "Destrave para mudar de lugar."); return; } levando = { ids: l.map((q) => q.id), b, y: b && o.area === "parque" ? pecasDaArea(o, E.doc.espaco, E.doc.tema).andar : 0 }; raiz.classList.add("aq-levando"); levando.recado = avisar("info", `Toque onde ${b ? nomeDoBloco(b) : l.length > 1 ? "elas vão" : E.nome(o)} vai ficar`, "Ou segure e arraste.", { rotulo: "Deixar como está", aoClicar: pararDeLevar }); E.avisa("levando"); };
+  function pararDeLevar() { if (levando && levando.recado && levando.recado.fechar) levando.recado.fechar(); levando = null; raiz.classList.remove("aq-levando"); }
+  E.pararDeLevar = pararDeLevar;
+  function levarPara(p) { const { ids, b } = levando, l = ids.map(E.objeto).filter(Boolean); pararDeLevar(); if (!l.length) return; if (b && l[0].blocos.includes(b)) { const [x, z] = emModulos(l[0], ...p); E.partes.mover(l[0], b, x - b.w / 2, z - b.d / 2); return; } const c = centro(l); for (const o of l) { o.x = a3(o.x + p[0] - c[0]); o.z = a3(o.z + p[1] - c[1]); } mudou({ ids, posicao: true }); E.avisa("escolha"); }
+  palco.ouvir.duplo = (e) => { const a = palco.acertar(e); if (!a || !a.id) { if (palco.foco) { palco.desfocar(); palco.mostrarTudo(E.sala()); atualizarBarra(); return; } const p = palco.noChao(e, 0); if (p) { vistaDaPessoa = true; palco.voarPara(p[0], p[1]); } return; } const o = E.objeto(a.id), q = parteEm(a); if (montador.aberto) return; if (o.grupo && (sel.size > 1 || soloAtivo)) { soloAtivo = true; E.escolher(a.id, { solta: true }); return; } if (q && o.area === "parque") { E.escolher(a.id, { solta: true }); E.tocarBloco(o, q.b); E.focar(a.id); return; } E.escolher(a.id); E.focar(a.id); };
+  const mSobre = new T.LineBasicMaterial({ color: "#ffffff", depthTest: false, transparent: true, opacity: 0.5 }), luzinha = new T.Group(); luzinha.userData.semToque = true; palco.ajudas.add(luzinha); let sobreQuem = "";
+  function sobre(quem, caixa) { if (quem === sobreQuem) return; sobreQuem = quem; limpar(luzinha); if (caixa) { luzinha.add(contornoDe(caixa(), mSobre)); if (quem.includes("#")) luzinha.add(chaoDe(caixa(), caixa().y + 0.02, tBloco)); } palco.pedir(true); }
+  palco.ouvir.sobre = (e) => {
+    const a = palco.acertar(e), q = a && !a.alca ? parteEm(a) : null, o = a && a.id && E.objeto(a.id), so = q && !o.travado && pegaSo(q), solta = o && !o.travado && !montador.aberto && (o.tipo !== "area" || sel.has(o.id) || palco.modo === "planta");
+    tela.style.cursor = levando ? "crosshair" : a && a.alca ? (a.alca.tipo === "vao" ? "pointer" : "grab") : so || solta ? "grab" : a && a.id ? "pointer" : "";
+    if (so && q.b !== E.blocoDaVez(o)) sobre(`${o.id}#${o.blocos.indexOf(q.b)}`, () => { const y = o.area === "parque" ? pecasDaArea(o, E.doc.espaco, E.doc.tema).andar : 0, k = comoElemento(o, q.b); return { ...k, y, h: 1.4, w: k.w - 0.12, d: k.d - 0.12 }; }); else if (solta && !sel.has(o.id)) sobre(o.id, () => o); else sobre("", null);
+  };
   palco.ouvir.camera = () => { vistaDaPessoa = true; atualizarBarra(); };
 
   /* ================================================== pôr, tirar, girar, copiar */
@@ -320,6 +372,17 @@ export async function iniciar(raiz) {
     window.addEventListener("pointermove", anda); window.addEventListener("pointerup", solta); window.addEventListener("pointercancel", solta);
   };
   E.tirar = (ids) => { ids = [ids].flat().filter((id) => E.objeto(id) && !E.objeto(id).travado); if (!ids.length) { avisar("aviso", "Está travado", "Destrave para tirar do projeto."); return; } E.doc.objetos = E.doc.objetos.filter((o) => !ids.includes(o.id)); ids.forEach((id) => sel.delete(id)); if (palco.foco && ids.includes(palco.foco.userData.id)) palco.desfocar(); mudou({ ids }); E.avisa("escolha"); };
+  /** O botão Tirar e a tecla Delete: sai só o que está na mão. O brinquedo inteiro, ou o conjunto, só com a pessoa dizendo. */
+  E.tirarEscolha = async () => {
+    const l = E.escolhidos(), o = l.length === 1 ? l[0] : null, b = o && E.blocoDaVez(o); if (!l.length) return; if (b) { E.partes.tirar(o, b); return; }
+    if (o && eDeBlocos(o.area) && (o.blocos || []).length > 1 && !o.travado) { const c = comoChama(o), n = o.blocos.filter((q) => q.t !== "camas").length; if (!(await confirmar({ titulo: `Tirar ${c.inteiro}?`, texto: `Sai tudo: ${n} ${n === 1 ? c.uma : c.varias}. Para tirar só uma, toque nela antes.`, confirmar: "Tirar tudo", cancelar: "Deixar", perigo: true }))) return; }
+    else if (l.length > 1 && l[0].grupo && l.every((q) => q.grupo === l[0].grupo)) { if (!(await confirmar({ titulo: "Tirar o conjunto todo?", texto: `São ${l.length} coisas que andam juntas. Para tirar só uma, toque nela mais uma vez.`, confirmar: "Tirar o conjunto", cancelar: "Deixar", perigo: true }))) return; }
+    E.tirar(E.escolhidos().map((q) => q.id));
+  };
+  /** A máquina dá lugar a outra: mesmo ponto, mesmo lado, na medida da nova. */
+  E.trocarItem = (o, ref) => { if (o.travado) { avisar("aviso", "Está travada", "Destrave para trocar."); return; } const n = M.novoItem(ref, E.catalogo); if (!n) return; const q = { ...n, id: o.id, x: o.x, z: o.z, r: o.r, ...(o.y ? { y: o.y } : {}), ...(o.grupo ? { grupo: o.grupo, nomeGrupo: o.nomeGrupo } : {}), ...(o.livre ? { livre: true } : {}) }; delete q.inteiro; E.doc.objetos[E.doc.objetos.indexOf(o)] = q; mudou({ ids: [o.id] }); E.avisa("escolha"); };
+  /** O Quarteto Kids dos projetos antigos vira as quatro máquinas, cada uma por si, no mesmo lugar. */
+  E.separar = (o) => { const l = o.travado ? [] : M.separarMaquinas(o, E.catalogo); if (!l.length) { avisar("aviso", "Não deu para separar", o.travado ? "Destrave antes." : "Uma das máquinas saiu do site."); return; } E.doc.objetos.splice(E.doc.objetos.indexOf(o), 1, ...l); sel.delete(o.id); mudou({ ids: [o.id, ...l.map((q) => q.id)] }); E.escolher(l[0].id); avisar("sucesso", `Agora são ${l.length} máquinas soltas`, "Mova, troque ou tire cada uma."); };
   E.girar = (graus) => { const l = E.escolhidos().filter((o) => !o.travado); if (!l.length) return; if (l.length === 1) { l[0].r = giro360((l[0].r || 0) + graus); } else girarVarios(l.map(copiar), centro(l), graus); mudou({ ids: l.map((o) => o.id), posicao: true }); E.avisa("escolha"); };
   let copiados = [];
   E.duplicar = (quais) => {
@@ -357,17 +420,17 @@ export async function iniciar(raiz) {
     const b = botao({ texto: "Guardar", classe: "aq-botao--ok", aoClicar: async () => { b.disabled = true; try { const r = await E.pedir("dados", { nome: nome.campo.value, ...quem.valores() }); Object.assign(dados, { nome: r.nome, cliente: r.cliente, local: r.local, cidade: r.cidade, uf: r.uf }); dados.campo_cliente.ligado = r.ligado; mostrarNome(); j.fechar(); } catch (e) { avisar("erro", "Não guardou", e.message); b.disabled = false; if (e.dados && e.dados.campo && !quem.focar(e.dados.campo)) nome.campo.focus(); } } });
     j.corpo.append(nome, quem.raiz); j.pe.append(b); nome.campo.focus();
   }
-  const fabricas = { gerar: painelGerar, adicionar: painelAdicionar, espaco: painelEspaco, cores: painelCores, fotos: painelFotos, arquiteta: painelArquiteta, conferir: painelConferir }, feitos = {};
-  for (const [k, ic, nome] of PAINEIS) trilho.append(el("button", { type: "button", dados: { painel: k }, "aria-pressed": "false", title: nome, on: { click: () => E.abrirPainel(painel === k ? null : k) } }, icone(ic), el("span", { text: nome })));
+  const fabricas = { gerar: painelGerar, montar: painelMontar, adicionar: painelAdicionar, espaco: painelEspaco, cores: painelCores, fotos: painelFotos, arquiteta: painelArquiteta, conferir: painelConferir }, feitos = {};
+  for (const [k, ic, nome] of PAINEIS) trilho.append(el("button", { type: "button", dados: { painel: k }, "aria-pressed": "false", title: nome, on: { click: () => { const so = k === "montar" ? brinquedosDe(E) : []; if (so.length === 1) E.montar(so[0].id); else E.abrirPainel(painel === k ? null : k); } } }, icone(ic), el("span", { text: nome })));
   E.abrirPainel = (k) => {
     painel = k; for (const b of trilho.children) b.setAttribute("aria-pressed", String(b.dataset.painel === k)); caixaPainel.hidden = !k;
-    if (k) { if (!feitos[k]) { feitos[k] = el("div", { class: "aq-painel-corpo" }); fabricas[k](E, feitos[k]); } const [, ic, nome] = PAINEIS.find((p) => p[0] === k); caixaPainel.replaceChildren(el("header", {}, icone(ic), el("h3", { text: { gerar: "Gerar o projeto", adicionar: "Pôr no projeto", espaco: "A sala", cores: "Cores e tema", fotos: "Fotos do espaço", arquiteta: "Arquiteta", conferir: "Conferência" }[k] || nome }), botao({ icone: "bi-x-lg", titulo: "Fechar o painel", classe: "aq-botao--icone", aoClicar: () => E.abrirPainel(null) })), feitos[k]); if (celular.matches && sel.size) E.escolher([]); }
+    if (k) { if (!feitos[k]) { feitos[k] = el("div", { class: "aq-painel-corpo" }); fabricas[k](E, feitos[k]); } const [, ic, nome] = PAINEIS.find((p) => p[0] === k); caixaPainel.replaceChildren(el("header", {}, icone(ic), el("h3", { text: { gerar: "Gerar o projeto", montar: "Montar peça a peça", adicionar: "Pôr no projeto", espaco: "A sala", cores: "Cores e tema", fotos: "Fotos do espaço", arquiteta: "Arquiteta", conferir: "Conferência" }[k] || nome }), botao({ icone: "bi-x-lg", titulo: "Fechar o painel", classe: "aq-botao--icone", aoClicar: () => E.abrirPainel(null) })), feitos[k]); if (celular.matches && sel.size) E.escolher([]); }
     desenharAlcas(); ajeitar(); E.avisa("painel", k);
   };
   Object.defineProperty(E, "painel", { get: () => painel });
   E.arrumarMargens = arrumarMargens;
   function arrumarMargens() {
-    const cel = celular.matches, insp = !caixaInspetor.hidden && (!cel || caixaInspetor.classList.contains("aq-aberto")); if (raiz.classList.contains("aq-montando")) { palco.margens({ esq: 8, dir: 8, topo: cel ? 56 : 64, baixo: (raiz.querySelector(".aq-montador") || raiz).clientHeight + 12 }); return; }
+    const cel = celular.matches, insp = !caixaInspetor.hidden && (!cel || caixaInspetor.classList.contains("aq-aberto")); if (raiz.classList.contains("aq-montando")) { palco.margens(montador.margens()); return; }
     if (cel) palco.margens({ esq: 0, dir: 0, topo: Math.max(104, topo.offsetHeight), baixo: !raiz.classList.contains("aq-de-frente") && (painel || insp) ? Math.round(raiz.clientHeight * 0.48) : 118 }); else palco.margens({ esq: painel ? 416 : 84, dir: insp ? 316 : 8, topo: 64, baixo: 64 });
   }
   let vistaDaPessoa = false; tela.addEventListener("wheel", () => { vistaDaPessoa = true; }, { passive: true });
@@ -394,15 +457,15 @@ export async function iniciar(raiz) {
   function atualizarBarra() { const id = palco.foco ? palco.foco.userData.id : [...sel][0], o = id && E.objeto(id); ordem = ordem.length ? ordem : sequencia(E.doc, E.catalogo); const i = ordem.indexOf(id); quem.replaceChildren(icone(o ? "bi-zoom-in" : "bi-geo-alt-fill"), el("span", {}, o ? E.nome(o) : "Ir para…", el("small", { text: o ? `${i >= 0 ? `${i + 1} de ${ordem.length}` : ""}${celular.matches ? "" : `${i >= 0 ? " · " : ""}${medidaDe(o)}`}` : ordem.length ? "escolha a área" : "a sala está vazia" }))); bLado.disabled = !palco.foco; for (const b of barra.querySelectorAll(".aq-so-perto")) if (b !== bLado) b.disabled = !ordem.length; }
   E.ao("mudou", () => mapa.atualizar()); E.ao("desenhou", () => { mapa.atualizar(); acertaVida(); });
   E.ao("mudou", () => { ordem = []; atualizarBarra(); }); E.ao("conferiu", () => { acertaVida(); setTimeout(acertaVida, 600); }); E.ao("escolha", atualizarBarra);
-  criarCabeca(E); criarColecao(E); const inspetor = criarInspetor(E, caixaInspetor), montador = criarMontador(E); E.montar = (id, b) => montador.abrir(id, b);
-  E.ao("escolha", () => { const quer = sel.size > 0 || E.ladoEscolhido !== null; const antes = caixaInspetor.hidden; caixaInspetor.hidden = !quer; if (quer) { inspetor(); if (celular.matches && painel) E.abrirPainel(null); } else caixaInspetor.classList.remove("aq-aberto"); if (antes !== caixaInspetor.hidden && !celular.matches) ajeitar(); });
+  criarCabeca(E); criarColecao(E); const inspetor = criarInspetor(E, caixaInspetor), montador = criarMontador(E); E.partes = criarPartes(E); E.montar = (id, b) => montador.abrir(id, b); E.montando = () => montador.aberto;
+  E.ao("escolha", () => { if (arrasto) return; /* a ficha espera soltar: abrir agora mexeria a vista debaixo da mão */ const quer = sel.size > 0 || E.ladoEscolhido !== null; const antes = caixaInspetor.hidden; caixaInspetor.hidden = !quer; if (quer) { inspetor(); if (celular.matches && painel) E.abrirPainel(null); } else caixaInspetor.classList.remove("aq-aberto"); if (antes !== caixaInspetor.hidden && !celular.matches) ajeitar(); });
   palco.cobertos.add(() => (celular.matches && !caixaInspetor.hidden ? caixaInspetor : null)); for (const q of raiz.querySelectorAll(".aq-topo > *")) palco.cobertos.add(() => q);
 
   /* ================================================== o teclado */
   const digita = (e) => /^(input|textarea|select)$/i.test(e.target.tagName || "") || e.target.isContentEditable;
   document.addEventListener("keydown", (e) => {
-    if (digita(e) || raiz.querySelector(".aq-janela-fundo, .aq-cinema") || palco.modo === "pe") return; if (montador.aberto && !(e.ctrlKey || e.metaKey)) return; const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, p = e.shiftKey ? 0.5 : 0.05;
-    const f = ctrl ? { z: () => (e.shiftKey ? E.refazer() : E.desfazer()), y: E.refazer, d: () => E.duplicar(), c: String(getSelection()) || !sel.size ? null : () => { copiados = E.escolhidos().map(copiar); avisar("info", copiados.length > 1 ? `${copiados.length} coisas copiadas` : `${E.nome(copiados[0])}: copiado`, "Ctrl+V põe outra igual."); }, v: copiados.length ? () => E.duplicar(copiados) : null, a: () => E.escolher(E.doc.objetos.map((o) => o.id)) }[k] : { delete: () => sel.size && E.tirar([...sel]), backspace: () => sel.size && E.tirar([...sel]), r: () => E.girar(e.shiftKey ? -90 : 90), q: () => E.girar(-15), e: () => E.girar(15), f: () => sel.size && E.focar([...sel][0]), h: E.verTudo, escape: () => { if (palco.foco) E.verTudo(); else E.escolher([]); }, arrowleft: () => sel.size && E.andar(-p, 0), arrowright: () => sel.size && E.andar(p, 0), arrowup: () => sel.size && E.andar(0, -p), arrowdown: () => sel.size && E.andar(0, p), pageup: () => E.passar(-1), pagedown: () => E.passar(1) }[k];
+    if (digita(e) || raiz.querySelector(".aq-janela-fundo, .aq-cinema") || palco.modo === "pe") return; const um = E.escolhidos().length === 1 ? E.escolhidos()[0] : null, peca = um && E.blocoDaVez(um); if (montador.aberto && !peca && !(e.ctrlKey || e.metaKey)) return; const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, p = e.shiftKey ? 0.5 : 0.05;
+    const f = ctrl ? { z: () => (e.shiftKey ? E.refazer() : E.desfazer()), y: E.refazer, d: () => (peca ? E.partes.copiar(um, peca) : E.duplicar()), c: String(getSelection()) || !sel.size ? null : () => { copiados = E.escolhidos().map(copiar); avisar("info", copiados.length > 1 ? `${copiados.length} coisas copiadas` : `${E.nome(copiados[0])}: copiado`, "Ctrl+V põe outra igual."); }, v: copiados.length ? () => E.duplicar(copiados) : null, a: () => E.escolher(E.doc.objetos.map((o) => o.id)) }[k] : levando && k === "escape" ? pararDeLevar : peca ? { delete: E.tirarEscolha, backspace: E.tirarEscolha, r: () => E.partes.virar(um, peca), escape: () => E.tocarBloco(null), f: () => E.focar(um.id), arrowleft: () => E.partes.passo(um, peca, -1, 0), arrowright: () => E.partes.passo(um, peca, 1, 0), arrowup: () => E.partes.passo(um, peca, 0, -1), arrowdown: () => E.partes.passo(um, peca, 0, 1) }[k] : { delete: E.tirarEscolha, backspace: E.tirarEscolha, r: () => E.girar(e.shiftKey ? -90 : 90), q: () => E.girar(-15), e: () => E.girar(15), f: () => sel.size && E.focar([...sel][0]), h: E.verTudo, escape: () => { if (palco.foco) E.verTudo(); else E.escolher([]); }, arrowleft: () => sel.size && E.andar(-p, 0), arrowright: () => sel.size && E.andar(p, 0), arrowup: () => sel.size && E.andar(0, -p), arrowdown: () => sel.size && E.andar(0, p), pageup: () => E.passar(-1), pagedown: () => E.passar(1) }[k];
     if (f) { e.preventDefault(); f(); }
   });
 

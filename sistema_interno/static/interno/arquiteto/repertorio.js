@@ -28,7 +28,14 @@ const FAMILIAS_DO_FORMATO = { oficina_dos_robos: ["robos"], dia_de_final: ["espo
 /** Os adesivos de chão que continuam a história de cada família. */
 const NO_CHAO = { cidade: ["largada", "amarelinha", "setacurva"], esportes: ["largada", "alvochao", "setacurva"], formas: ["setacurva", "alvochao", "amarelinha"], mar: ["ondachao", "pedras", "caracol"], espaco: ["alvochao", "pegadas", "amarelinha"], robos: ["setachao", "alvochao", "amarelinha"], monstros: ["pegadas", "amarelinha", "caracol"], bichos: ["pegadas", "pedras", "amarelinha"], selva: ["patas", "pedras", "trilha"], natureza: ["pedras", "trilha", "caracol"], doces: ["amarelinha", "caracol", "pegadas"], circo: ["amarelinha", "caracol", "setacurva"] };
 /** { paredes, chao }: as famílias dos adesivos de parede e as artes de chão que combinam com a ideia. Espaço de bebê fica nos bichos. */
-export function adesivosDaHistoria(tema, formato = "", publico = "") { const f = FAMILIAS_DO_FORMATO[formato] || (publico === "baby" && !["mar", "doces", "praia"].includes(tema) ? ["bichos", "natureza"] : FAMILIAS_DO_TEMA[tema]) || ["formas"]; return { paredes: f, chao: NO_CHAO[f[0]] || NO_CHAO.formas }; }
+export function adesivosDaHistoria(tema, formato = "", publico = "", linha = "") {
+  if (publico === "pulo" && linha !== "tematico") return { paredes: ["esportes", "formas"], chao: ["setacurva", "alvochao", "largada", "setachao"], qualquer: true };
+  const f = FAMILIAS_DO_FORMATO[formato] || (publico === "baby" && !["mar", "doces", "praia"].includes(tema) ? ["bichos", "natureza"] : FAMILIAS_DO_TEMA[tema]) || ["formas"]; return { paredes: f, chao: NO_CHAO[f[0]] || NO_CHAO.formas };
+}
+/** O parque de trampolins recebe do pequeno ao adulto: nas linhas Moderno e Padrão a parede é de esporte, luz e forma, e não de bichinho. */
+const PAREDES_DO_PULO = ["zigue", "raios", "neon", "tunel", "grafite", "retro", "estadio", "volumes", "supergrafico", "cubos", "faixas", "faiscas", "circuito", "orbitas", "base"];
+/** Os papéis de parede que servem à ideia, dos que combinam com o tema. */
+export function paredesDaHistoria(murais, publico = "", linha = "") { if (publico !== "pulo" || linha === "tematico") return murais; const l = murais.filter((k) => PAREDES_DO_PULO.includes(k)); return l.length ? l : ["supergrafico", "estadio", "volumes"]; }
 /** Os brinquedos grandes: o que ocupa o lugar de "principal" num pedido. */
 export const GRANDES = ["mundo", "blocos", "vila", "linha", "brinquedao", "parque", "campo", "esportivo", "trampolim", "ninja"];
 const conta = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
@@ -65,3 +72,16 @@ export function formatoLivre(linha, s) {
   if (linha === "tematico") return { ...base, nome: "Uma aventura só", porque: "A cor, a fachada e as peças contam a mesma história, da porta ao fundo.", principal: com("linha") || com("vila") || com("kids") || "", pele: { linha: "castelo", vila: "castelo" }, soltos: [["bicho", ""], ["doce", "palmeira"]] };
   return { ...base, nome: "Na medida da sala", porque: "O brinquedo da casa que melhor aproveita esta medida, com passagem livre em volta.", principal: com("blocos") || com("linha") || com("vila") || com("kids") || "" };
 }
+
+/** Os formatos modernos que têm o tema no próprio nome, contados sem ele: valem quando a cor pedida é outra. [nome, por quê (o de sempre, se vazio)]. */
+export const SEM_O_TEMA = {
+  arena_de_luz: ["Arena de parede a parede", "A malha de camas corre de parede a parede, sobe pela parede do fundo, e a espuma recebe o salto."],
+  arena_turbo: ["Arena dos saltos", ""],
+  cidade_das_luzes: ["A torre do relógio", "A torre do relógio no fundo chama, e a pista larga desce no meio de todo mundo."],
+  tubo_na_noite: ["O tubo em S", "Um tubo em S cruza a sala inteira: dá para ver quem desce de qualquer lugar."],
+  jardim_macaron: ["Jardim redondo", "Tudo redondo e macio: o guarda-sol aceso faz teto para as bolinhas e a foto sai sozinha."],
+  casinha_macaron: ["Casinha redonda", ""],
+  laboratorio_de_bolinhas: ["A cabine e o tubo", "Uma cabine no alto e um tubo até as bolinhas: entra por cima e aparece lá embaixo."],
+  torres_faisca: ["Duas torres no alto", ""],
+  cabine_na_lua: ["Cabine no alto", ""],
+};

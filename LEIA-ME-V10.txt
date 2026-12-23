@@ -17742,6 +17742,7 @@ OS QUATRO SIMULADORES KIDS TÊM O NOME DO JOGO.
   movimento ficam com a imagem parada, e o aparelho fraco pega a tira leve.
   Para refazer as telas: ferramentas/telas_dos_jogos/LEIA-ME.md.
 
+(Desde a seção 211 o Quarteto não aparece mais para escolher: são quatro máquinas soltas.)
 O QUARTETO KIDS é a máquina "quarteto-kids" do catálogo: as quatro lado a lado, com 0,40 m
   de passagem, 3,52 × 1,37 m. Não é produto da loja, então não tem preço próprio: no
   orçamento ele abre quatro linhas, cada uma no preço do cadastro (`orcar._do_conjunto`).
@@ -17781,3 +17782,56 @@ O DESENHO DA IA CEDE A VEZ. O .glb ilustrativo que a IA pôs num produto (seçã
 Testes: tests_quarteto_kids, tests_maquinas_medidas, tests_maquinas_novas,
   tests_brinquedos_novos, core.tests_brinquedao_modelo_1 e core.tests_brinquedao_modelo_5
   (e tests_js/quarteto.mjs, maquinas_novas.mjs e brinquedos.mjs).
+
+
+================================================================================
+211) MONTAR ESPAÇO KIDS 3D: MEXER COM A MÃO, A FOTO SEMPRE EM DIA E OS QUATRO SOLTOS
+================================================================================
+
+MEXER É TOCAR E ARRASTAR. Dentro de um parque de trampolim, de um brinquedão ou de um mundo
+  de bolinhas, a pessoa toca na peça e arrasta ali mesmo, no 3D. Não há mais "editar" antes.
+  A peça tocada abre os botões com nome (Mover, Virar, Medida, Cor, Trocar, Copiar, Tirar), e
+  o que se faz vale só para ela. No celular, "Mover" deixa a pessoa tocar onde a peça vai.
+  As mesmas contas servem ao 3D, ao mapa e ao montador: mexer.js (sem tela e sem 3D).
+  - Soltar em cima de cama ou de corredor vale: a cama se ajeita em volta.
+  - Soltar em cima de outra atração troca as duas de lugar.
+  - Basquete, paredão e escalada se viram sozinhos para a parede em que foram soltos.
+  - A piscina de espuma leva junto a rampa que cai nela.
+  - Quando não cabe, nada muda, e a tela diz "Não coube ali".
+
+A ESCADA NUNCA SOME. Quem é posto em cima dela a manda para a beira livre mais perto, e a
+  última não se tira. Projeto antigo que ficou sem ela mostra o aviso e o botão que a põe de
+  volta (`semEscada`, `planoDaEscada`).
+
+TIRAR TIRA SÓ O QUE FOI TOCADO. O brinquedo inteiro, ou um conjunto, só sai quando ele é que
+  está escolhido, e com a pessoa confirmando. O que saiu do projeto sai da cena também: não
+  fica desenho esquecido no ar.
+
+ONDE SE MONTA. "Montar" é um botão da barra: mostra os brinquedos do projeto e começa um
+  novo. O montador (montador.js) tem as peças com foto de um lado, o 3D no meio e o mapa
+  grande do outro. A peça vem da galeria com um toque ou arrastada, para o mapa ou para o
+  3D. O construtor de objetos 3D usa o mesmo montador, e continua só do superadministrador.
+
+A FOTO DO PROJETO na lista se refaz sozinha quando a pessoa para de mexer, e antes de sair
+  da tela (`foto`, em salvar.js, e `acao_capa`). Ela leva o número da edição: a de uma edição
+  que já passou não entra (409), a estragada não apaga a boa, e trocar a foto não conta como
+  mudança do projeto. `resumo["capa_de"]` diz de qual edição ela é, e o endereço muda junto,
+  para o navegador não mostrar a guardada. Projeto que não tinha foto ganha a dele ao abrir.
+
+O PARQUE QUE O GERADOR FAZ.
+  - O pedido de trampolim só traz o parque: nada de torre, tubo ou peça de outro nicho.
+  - O basquete entra quase sempre, com atrações variadas e a área aproveitada.
+  - A linha Moderno segue o tema pedido, na cor e no nome. Os formatos que têm outro mundo no
+    nome estão em SEM_O_TEMA (repertorio.js); os moldes de nome, em DO_TEMA (pensar.js).
+  - A tabela do basquete fica acima da viga acolchoada: aro, rede e coluna não a atravessam.
+
+OS QUATRO SIMULADORES KIDS SÃO QUATRO MÁQUINAS SOLTAS. O dono pediu os quatro separados: o
+  Quarteto Kids não aparece mais em Pôr, em Trocar, no gerador, no pedido escrito, no
+  montador nem para a IA (`maquinasSoltas`, em motor.js, e `ia._linhas_do_catalogo`). O item
+  continua no catálogo só para os projetos, decks e links que já o têm. Nesses, o botão
+  "Separar as 4 máquinas" põe cada uma no lugar em que já estava (`separarMaquinas`).
+  Quando a loja cadastrar um produto "Quarteto Kids", ele é um item comum e aparece.
+
+Testes: tests_arquiteto_foto.py, tests_quarteto_kids.py e, por tests_arquiteto_js.py,
+  tests_js/mexer.mjs (arrastar, escada, medida), trampolim.mjs (só parque, basquete, tema),
+  telas.mjs cestas e quarteto.mjs. Conferido no navegador a 1366 e 390 px, com mouse e toque.

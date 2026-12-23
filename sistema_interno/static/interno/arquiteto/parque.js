@@ -34,7 +34,7 @@ export const BLOCOS_DO_PARQUE = {
   obstaculo: { nome: "Ponte de espuma", w: 1, d: 1, min: [1, 1], max: [3, 3], icone: "bi-distribute-horizontal", cor: "#84cc16", pisa: 1, cores: 1, sub: "o obstáculo de pular, no meio das camas" },
   tobespuma: { nome: "Escorregador na espuma", w: 3, d: 1, min: [3, 1], max: [4, 4], icone: "bi-water", cor: "#0284c7", vira: 1, padrao: "esq", sub: "escada, descida alta e mergulho nos cubos" },
   trapezio: { nome: "Trapézio na espuma", w: 2, d: 1, min: [2, 1], max: [3, 3], icone: "bi-triangle-half", cor: "#c026d3", fosso: 1, cores: 1, sub: "a barra que balança e solta nos cubos" },
-  entrada: { nome: "Entrada", w: 1, d: 1, min: [1, 1], max: [2, 2], icone: "bi-door-open", cor: "#64748b", vira: 1, padrao: "frente", sub: "a escada para o piso elevado" },
+  entrada: { nome: "Escada de entrada", w: 1, d: 1, min: [1, 1], max: [2, 2], icone: "bi-door-open", cor: "#64748b", vira: 1, padrao: "frente", sub: "a escada para o piso elevado" },
   vao: { nome: "Vão livre", w: 1, d: 1, min: [1, 1], icone: "bi-square", cor: "#cbd5e1", sub: "sem piso: pilar, recepção, máquina" },
 };
 for (const k of Object.keys(BLOCOS_DO_PARQUE)) Object.assign(BLOCOS_DO_PARQUE[k], { camada: 0, fam: "parque" });
@@ -197,7 +197,7 @@ export function montarParque(W, D, H, semente, lista, nx, nz, op = {}) {
 
   /* ------------------------------------------------ o que falta para funcionar */
   const chegou = new Set(), fila = []; for (const b of lista) if (b.t === "entrada") { const [dx, dz] = PASSO[viraDe(b)]; if (!fora(em(b.x + (dx > 0 ? b.w : dx < 0 ? -1 : 0), b.z + (dz > 0 ? b.d : dz < 0 ? -1 : 0)))) avisos.push("A escada da entrada precisa ficar virada para fora do parque."); fila.push([b.x, b.z]); chegou.add(ch(b.x, b.z)); }
-  if (!fila.length) avisos.push("Falta a entrada: ponha a escada numa beira do parque.");
+  if (!fila.length) avisos.push("Falta a escada de entrada numa beira do parque.");
   while (fila.length) { const [i, k] = fila.pop(); for (const [dx, dz] of Object.values(PASSO)) { const q = em(i + dx, k + dz), c = ch(i + dx, k + dz); if (q === undefined || chegou.has(c) || !(eCorredor(q) || (q && dados(q.t).pisa && !dados(q.t).salta))) continue; chegou.add(c); fila.push([i + dx, k + dz]); } }
   const passaNinja = new Set(), semAcesso = new Set(); // de um ninja se passa para o outro
   if (lista.some((b) => b.t === "entrada")) for (const b of [...lista, ...lista.filter((q) => q.t === "ninja"), ...lista.filter((q) => q.t === "ninja").reverse()]) { if (b.t === "vao" || b.t === "entrada") continue; let ok = false; for (let k = b.z; k < b.z + b.d && !ok; k++) for (let i = b.x; i < b.x + b.w && !ok; i++) ok = chegou.has(ch(i, k)) || Object.values(PASSO).some(([dx, dz]) => { const q = em(i + dx, k + dz); return chegou.has(ch(i + dx, k + dz)) || (q && q !== b && ((dados(q.t).salta && dados(b.t).fosso) || (b.t === "ninja" && passaNinja.has(q)))); }); if (ok) passaNinja.add(b); if (!ok) semAcesso.add(b); else semAcesso.delete(b); }

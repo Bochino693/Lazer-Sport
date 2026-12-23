@@ -49,7 +49,7 @@
       {% for p in projetos %}
       <article class="aql-projeto" data-id="{{ p.pk }}">
         <a class="aql-capa" href="{% url 'arquiteto_projeto' p.pk %}" data-no-soft-nav="true">
-          {% if p.capa %}<img src="{% url 'arquiteto_capa' p.pk %}?v={{ p.edicao }}" alt="Imagem do projeto {{ p.nome }}" loading="lazy">{% else %}<span class="aql-sem-capa"><i class="bi bi-bounding-box-circles" aria-hidden="true"></i></span>{% endif %}
+          {% if p.capa %}<img src="{% url 'arquiteto_capa' p.pk %}?v={{ p.edicao }}-{{ p.resumo.capa_de|default:0 }}" alt="Imagem do projeto {{ p.nome }}" loading="lazy">{% else %}<span class="aql-sem-capa"><i class="bi bi-bounding-box-circles" aria-hidden="true"></i></span>{% endif %}
           <span class="aql-situacao" data-situacao="{{ p.situacao }}">{{ p.get_situacao_display }}</span>
           {% if p.revisao %}<span class="aql-revisao" title="{% if p.mudou %}Mudou depois do último OK{% else %}Última revisão aprovada{% endif %}">R{{ p.revisao|stringformat:"02d" }}{% if p.mudou %} · mudou{% endif %}</span>{% endif %}
         </a>

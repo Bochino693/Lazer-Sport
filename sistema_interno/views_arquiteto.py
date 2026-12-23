@@ -362,7 +362,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         imagens = ImagemArquiteto.objects.filter(Q(projeto=projeto) | Q(projeto=None, tipo=ImagemArquiteto.Tipo.REFERENCIA)).order_by("id")
         return {
             "id": projeto.pk, "nome": projeto.nome, "cliente": projeto.cliente_texto, "local": projeto.local_texto, "cidade": projeto.cidade_e_uf[0], "uf": projeto.cidade_e_uf[1], "situacao": projeto.situacao,
-            "situacoes": ProjetoArquiteto.Situacao.choices, "edicao": projeto.edicao, "revisao": projeto.revisao, "mudou": projeto.mudou,
+            "situacoes": ProjetoArquiteto.Situacao.choices, "edicao": projeto.edicao, "capa_em_dia": bool(projeto.capa) and (projeto.resumo or {}).get("capa_de") == projeto.edicao, "revisao": projeto.revisao, "mudou": projeto.mudou,
             "documento": projeto.dados, "conversa": projeto.conversa, "catalogo": regras.catalogo(repertorio.aprendidos(self._leituras())), "criados": _objetos_criados(_refs_criadas(projeto.dados)),
             "colecao": [_guardado_json(e) for e in _colecao()],
             "imagens": [_imagem_json(i) for i in imagens], "tem_ia": ia.chave_configurada(), "fila_3d": reverse("arquiteto_fila_3d"), "passeio": _passeio_json(projeto),
@@ -385,16 +385,28 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
             return self.erro(request, "Este projeto foi mudado em outra janela ou por outra pessoa. Abra de novo para ver a versão nova.", status=409, conflito=True)
         ProjetoArquiteto.objects.filter(pk=self.pk, revisao__gt=0).update(mudou=True)
         alimentar.sem_atrapalhar(self.pk, doc, request.user)
-        capa = request.FILES.get("capa")
-        if capa is not None:
-            self._capa(capa)
         return self.sucesso(request, "Projeto salvo.", edicao=edicao + 1)
 
+    def acao_capa(self, request):
+        """A foto do projeto na lista, tirada pela tela depois da última mudança. A de uma edição que já passou não entra."""
+        capa, edicao = request.FILES.get("capa"), int(regras.numero(request.POST.get("edicao"), 0, 2_000_000_000))
+        if capa is None:
+            raise ErroDeFormulario("A foto não chegou.")
+        projeto = get_object_or_404(ProjetoArquiteto.objects.only("pk", "edicao", "resumo"), pk=self.pk)
+        if projeto.edicao != edicao:
+            return self.erro(request, "O projeto mudou enquanto a foto saía.", status=409)
+        if not self._capa(capa):
+            raise ErroDeFormulario("A foto chegou estragada.")
+        # salvar refaz o resumo sem este número: a foto velha se entrega sozinha (`capa_em_dia`)
+        ProjetoArquiteto.objects.filter(pk=self.pk, edicao=edicao).update(resumo={**(projeto.resumo or {}), "capa_de": edicao})
+        return self.sucesso(request, "Foto do projeto atualizada.")
+
     def _capa(self, capa):
+        """Troca a foto do projeto e apaga a antiga. False: o arquivo não é uma imagem, e nada mudou."""
         try:
             pronta = fotos_do_espaco.preparar_imagem(capa, "capa.jpg")
         except fotos_do_espaco.ImagemInvalida:
-            return
+            return False
         projeto = ProjetoArquiteto.objects.only("capa").get(pk=self.pk)
         antiga = projeto.capa.name
         projeto.capa.save("capa.jpg", pronta, save=False)
@@ -402,6 +414,7 @@ class ProjetoArquitetoView(RespostaJSONMixin, _SemTabela, GestorInternoRequiredM
         if antiga:
             guarda = projeto.capa.storage
             transaction.on_commit(lambda: guarda.delete(antiga))
+        return True
 
     def acao_dados(self, request):
         projeto = self._projeto(*PESADAS)

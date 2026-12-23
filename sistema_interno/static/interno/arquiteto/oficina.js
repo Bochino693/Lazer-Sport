@@ -34,6 +34,9 @@ import { desenharMaquina } from "./oficina-maquina.js";
 import { abrirInicio, abrirAjuda } from "./oficina-inicio.js";
 import { criarColecao } from "./colecao.js";
 import { criarMontador } from "./montador.js";
+import { criarPartes, emModulos } from "./partes.js";
+import { planoDeMover } from "./mexer.js";
+import { blocoNoPonto, comoElemento } from "./elementos.js";
 import { abrirParedes } from "./editor-paredes.js";
 
 const RAD = Math.PI / 180, copiar = (o) => JSON.parse(JSON.stringify(o)), a4 = A.fino, giro360 = (r) => ((r % 360) + 360) % 360, m2 = M.metros;
@@ -49,7 +52,7 @@ export async function iniciar(raiz) {
   const palco = criarPalco(tela, libs, { camadaNomes: camada, fundo: corDe("--aq-fundo-3d", "#1b1428"), luzDoChao: "#" + new T.Color(corDe("--aq-luz-3d", "#4a3a6b")).lerp(new T.Color(corDe("--aq-fundo-3d", "#1b1428")), 0.42).getHexString() });
   const ouvintes = {}, grupos = new Map(), sel = new Set(), caixas = new Map(), medidas = new Map();
   const E = {
-    raiz, dados, libs, palco, receitas, catalogo: dados.catalogo, sel, grupos, celular, pedir: criarPedido(dados.urls.montar, csrf), csrf, passo: 0.05, mostra: { medidas: true, grade: true, ima: true }, ladoEscolhido: null,
+    raiz, dados, libs, palco, receitas, catalogo: dados.catalogo, sel, grupos, celular, pedir: criarPedido(dados.urls.montar, csrf), csrf, passo: 0.05, montando: () => false, mostra: { medidas: true, grade: true, ima: true }, ladoEscolhido: null,
     ao(n, f) { (ouvintes[n] = ouvintes[n] || []).push(f); }, avisa(n, x) { for (const f of ouvintes[n] || []) f(x); },
     objeto: (id) => E.doc.objetos.find((o) => o.id === id), escolhidos: () => E.doc.objetos.filter((o) => sel.has(o.id)), nome: (o) => P.nomeDaPeca(o, E.catalogo),
     corpo: (o) => ({ id: o.id, x: o.x, y: o.y || 0, z: o.z, r: o.r || 0, w: o.w, d: o.d, h: o.h, ...(caixas.has(o.id) ? { caixa: caixas.get(o.id) } : {}) }), corpos: (vistos = true) => E.doc.objetos.filter((o) => !vistos || !o.oculto).map(E.corpo),
@@ -200,7 +203,8 @@ export async function iniciar(raiz) {
       // o poste e a viga: a grossura numa etiqueta só, senão as medidas tapam a peça
       const fina = c.x1 - c.x0 < 0.3 && c.z1 - c.z0 < 0.3 && c.y1 - c.y0 > 0.6; if (!fina && !miuda) cota(q, [c.x1 + f, y, c.z0], [c.x1 + f, y, c.z1], cm(c.z1 - c.z0), { forte: true }); if (!miuda) cota(q, [c.x1 + f, y, c.z1 + f], [c.x1 + f, topo, c.z1 + f], `alt. ${cm(c.y1 - c.y0)}`, { forte: true });
     } else if (E.mostra.medidas && E.doc.objetos.length && !medicao) { const c = E.total(), f = 0.22, w = { x: 0, z: 0, r: 0 }; cota(w, [c.x0, 0.01, c.z1 + f], [c.x1, 0.01, c.z1 + f], cm(c.w)); cota(w, [c.x1 + f, 0.01, c.z0], [c.x1 + f, 0.01, c.z1], cm(c.d)); cota(w, [c.x1 + f, 0.01, c.z1 + f], [c.x1 + f, c.y1, c.z1 + f], `alt. ${cm(c.y1)}`); }
-    if (um && !um.travado && !toque) {
+    const parte = um && E.blocoDaVez(um); if (parte) { const q = comoElemento(um, arrasto && arrasto.tipo === "parte" && arrasto.plano ? arrasto.plano.b : parte), h = (um.area === "parque" ? um.andar || 0.95 : 0) + 1.6; marcas.add(contorno({ ...q, y: 0, h }, mSel)); }
+    if (um && !um.travado && !toque && !E.montando()) {
       const q = E.corpo(um), c = A.caixaDe(q), L = A.limites(q), R = Math.max(0.22, Math.hypot(L.w, L.d) / 2 + 0.3), y = L.y0 + 0.02, anel = new T.Mesh(new T.RingGeometry(R - 0.02, R + 0.02, 72), mAnel); anel.rotation.x = -Math.PI / 2; anel.position.set(L.cx, y, L.cz); anel.renderOrder = 18; anel.userData.alca = { tipo: "giro", id: um.id, c: [L.cx, L.cz] }; anel.userData.raio = R; marcas.add(anel);
       // peça pequena na tela: as alças se afastam do meio dela, para o dedo ainda pegar a peça
       const longe = (g, px) => { g.userData.casa = { c: [L.cx, L.cz], v: [g.position.x - L.cx, g.position.z - L.cz], px }; return g; }, planta = palco.modo === "planta";
@@ -208,13 +212,15 @@ export async function iniciar(raiz) {
       const meioX = (c.x0 + c.x1) / 2, meioZ = (c.z0 + c.z1) / 2, meioY = q.y + (c.y0 + c.y1) / 2, por = (e, lado, u, v) => { const m = E.medidaDoEixo(um, e); if (!m) return; const [X, Z] = A.noMundo(q, u, v); marcas.add(longe(alca(X, Math.min(meioY, L.y0 + 1.2), Z, { tipo: "lado", id: um.id, eixo: e, lado, m }, 0.72, true), 32)); };
       por("x", 1, c.x1, meioZ); por("x", -1, c.x0, meioZ); por("z", 1, meioX, c.z1); por("z", -1, meioX, c.z0);
       const [X, Z] = A.noMundo(q, meioX, meioZ), h = !planta && E.medidaDoEixo(um, "y"); if (h) marcas.add(alca(X, L.y1, Z, { tipo: "alto", id: um.id, m: h }, 0.72, true)); if (!planta) marcas.add(alca(X, L.y1 + (celular.matches ? 0.4 : 0.32) * Math.max(1, palco.vista.distancia / 12), Z, { tipo: "sobe", id: um.id }, 0.9));
-    } else if (l.length > 1 && !toque) { const c = A.envolve(l.map(E.corpo)), R = Math.hypot(c.w, c.d) / 2 + 0.35, anel = new T.Mesh(new T.RingGeometry(R - 0.02, R + 0.02, 72), mAnel); anel.rotation.x = -Math.PI / 2; anel.position.set(c.cx, c.y0 + 0.02, c.cz); anel.renderOrder = 18; anel.userData.alca = { tipo: "giro", c: [c.cx, c.cz] }; marcas.add(anel, alca(c.cx, c.y0 + 0.02, c.cz + R, { tipo: "giro", c: [c.cx, c.cz] }, 1.1), alca(c.cx, c.y1 + 0.35, c.cz, { tipo: "sobe" }, 0.9)); }
+    } else if (l.length > 1 && !toque && !E.montando()) { const c = A.envolve(l.map(E.corpo)), R = Math.hypot(c.w, c.d) / 2 + 0.35, anel = new T.Mesh(new T.RingGeometry(R - 0.02, R + 0.02, 72), mAnel); anel.rotation.x = -Math.PI / 2; anel.position.set(c.cx, c.y0 + 0.02, c.cz); anel.renderOrder = 18; anel.userData.alca = { tipo: "giro", c: [c.cx, c.cz] }; marcas.add(anel, alca(c.cx, c.y0 + 0.02, c.cz + R, { tipo: "giro", c: [c.cx, c.cz] }, 1.1), alca(c.cx, c.y1 + 0.35, c.cz, { tipo: "sobe" }, 0.9)); }
     if (toque) for (const p of toque.pontos) marcas.add(alca(p[0], p[1], p[2], { tipo: "nada" }, 0.7));
     if (medicao) { const [a, b] = medicao, m = A.medir(a, b); marcas.add(linha([a, b], mMedir), alca(...a, { tipo: "nada" }, 0.6), alca(...b, { tipo: "nada" }, 0.6)); rot(cm(m.reta), a.map((v, i) => (v + b[i]) / 2), "aq-rotulo--cota aq-rotulo--escolhido", { forte: true, sub: [m.x && `lado ${cm(m.x)}`, m.z && `fundo ${cm(m.z)}`, m.y && `altura ${cm(m.y)}`].filter(Boolean).length > 1 ? [m.x && `lado ${cm(m.x)}`, m.z && `fundo ${cm(m.z)}`, m.y && `altura ${cm(m.y)}`].filter(Boolean).join("\n") : "" }); }
     for (const g of guiasAgora) if (g.vao > 0.004) rot(cm(g.vao), g.meio, "aq-rotulo--cota aq-rotulo--guia");
     palco.porNomes(nomes); escalar(); palco.pedir();
   }
   E.marcar = marcar;
+  E.tocarBloco = (o, b) => { E.blocoTocado = o && b ? { id: o.id, b } : null; marcar(); E.avisa("escolha"); };
+  E.blocoDaVez = (o) => (E.blocoTocado && E.blocoTocado.id === o.id && (o.blocos || []).includes(E.blocoTocado.b) ? E.blocoTocado.b : null);
   let guiasAgora = [];
   function porGuias(l, y) { limpar(guias); guiasAgora = l; for (const g of l) { const p = g.eixo === "x" ? [[g.em, y, g.de - 0.4], [g.em, y, g.ate + 0.4]] : [[g.de - 0.4, y, g.em], [g.ate + 0.4, y, g.em]]; g.meio = p[0].map((v, i) => (v + p[1][i]) / 2); guias.add(linha(p, mGuia)); } }
   /** As alças têm o mesmo tamanho na tela, de perto ou de longe. */
@@ -253,7 +259,10 @@ export async function iniciar(raiz) {
     if (Math.min(b[2] - b[0], b[3] - b[1]) > folga * 1.6 || Math.max(b[2] - b[0], b[3] - b[1]) > folga * 6) return null; const fora = Math.hypot(Math.max(b[0] - e.clientX, 0, e.clientX - b[2]), Math.max(b[1] - e.clientY, 0, e.clientY - b[3])); if (fora > folga * 0.75) return null;
     const a = palco.acertar(e); if (a && (a.alca || a.id === o.id)) return a; const p = palco.noChao(e, c.y1) || [c.cx, c.cz]; return { id: o.id, ponto: new T.Vector3(p[0], c.y1, p[1]) };
   }
+  // com o montador aberto o 3D é dele: a mão pega a atração (ou a parte do brinquedão), e não o brinquedo inteiro
+  const parteEm = (a) => { const o = a && a.id && a.id === montador.id && a.ponto && E.objeto(a.id), b = o && blocoNoPonto(o, [a.ponto.x, a.ponto.y, a.ponto.z]); return b ? { o, b } : null; };
   palco.ouvir.inicio = (e, op = {}) => {
+    if (montador.aberto) { const a = palco.acertar(e, { so: [palco.mundo] }), q = parteEm(a); if (!q || q.o.travado) return false; if (op.toque && !op.segurou) return "segure"; const ini = palco.noChao(e, a.ponto.y); if (!ini) return false; if (op.segurou) E.tocarBloco(q.o, q.b); arrasto = { tipo: "parte", ...q, y: a.ponto.y, m0: emModulos(q.o, ...ini), plano: null, mexeu: false }; tela.style.cursor = "grabbing"; return true; }
     if (toque) return false; if (medicao) { medicao = null; marcar(); } const espera = op.toque && !op.segurou, a = pertoDoEscolhido(e, op.toque ? 30 : 16) || palco.acertar(e), veio = () => JSON.stringify(E.doc.objetos);
     if (!a || (!a.id && !a.alca)) { if (!((e.shiftKey && !op.toque) || E.varias)) return false; arrasto = { tipo: "quadro", x: e.clientX, y: e.clientY }; return true; }
     if (a.alca) { if (a.alca.tipo === "nada") return false; const o = a.alca.id && E.objeto(a.alca.id); arrasto = { ...a.alca, de: veio(), o0: o && copiar(o), y0: e.clientY, ini: palco.noChao(e, a.ponto.y), alt: a.ponto.y, mexeu: false }; tela.style.cursor = "grabbing"; return true; }
@@ -266,7 +275,7 @@ export async function iniciar(raiz) {
   function porPx() { return (palco.modo === "planta" ? (palco.vista.distancia * 0.36) / tela.clientHeight : (palco.vista.distancia * 2 * Math.tan(20 * RAD)) / tela.clientHeight); }
   palco.ouvir.mover = (e, andou) => {
     const a = arrasto; if (!a || a.tipo === "nada") return; if (a.tipo === "quadro") { const r = raiz.getBoundingClientRect(), x = Math.min(a.x, e.clientX), y = Math.min(a.y, e.clientY); a.x2 = e.clientX; a.y2 = e.clientY; quadro.hidden = false; Object.assign(quadro.style, { left: `${x - r.left}px`, top: `${y - r.top}px`, width: `${Math.abs(e.clientX - a.x)}px`, height: `${Math.abs(e.clientY - a.y)}px` }); return; }
-    if (!a.mexeu && andou < 5) return; a.mexeu = true; const solto = e.altKey || !E.mostra.ima, passo = e.altKey ? 0.001 : E.passo || 0.001, no = (v) => Math.round(v / passo) * passo, raio = Math.min(0.5, Math.max(0.02, porPx() * 11));
+    if (!a.mexeu && andou < 5) return; a.mexeu = true; if (a.tipo === "parte") { const p = palco.noChao(e, a.y); if (!p) return; const m = emModulos(a.o, ...p); if (E.blocoDaVez(a.o) !== a.b) E.tocarBloco(a.o, a.b); a.plano = planoDeMover(a.o, a.b, a.b.x + m[0] - a.m0[0], a.b.z + m[1] - a.m0[1]); montador.preve(a.plano); marcar(); return; } const solto = e.altKey || !E.mostra.ima, passo = e.altKey ? 0.001 : E.passo || 0.001, no = (v) => Math.round(v / passo) * passo, raio = Math.min(0.5, Math.max(0.02, porPx() * 11));
     if (a.tipo === "mover") {
       const p = a.plano ? palco.noLado(e, a.plano) : palco.noChao(e, a.y); if (!p) return; let dx = a.plano ? p[0] - a.ini[0] : p[0] - a.ini[0], dz = a.plano ? p[2] - a.ini[2] : p[1] - a.ini[1], dy = a.plano ? p[1] - a.ini[1] : 0; if (e.shiftKey && !a.plano) { if (Math.abs(dx) > Math.abs(dz)) dz = 0; else dx = 0; }
       // o passo da grade vale para a borda da peça; o ímã, por cima dele, gruda na outra peça
@@ -288,15 +297,17 @@ export async function iniciar(raiz) {
   palco.ouvir.fim = (e, cancelou) => {
     const a = arrasto; arrasto = null; tela.style.cursor = ""; porGuias([], 0); if (!a || a.tipo === "nada") return;
     if (a.tipo === "quadro") { quadro.hidden = true; if (a.x2 === undefined) return; const r = tela.getBoundingClientRect(), v = new T.Vector3(), x0 = Math.min(a.x, a.x2), x1 = Math.max(a.x, a.x2), y0 = Math.min(a.y, a.y2), y1 = Math.max(a.y, a.y2), dentro = E.doc.objetos.filter((o) => { if (o.oculto) return false; const c = A.limites(E.corpo(o)); v.set(c.cx, c.cy, c.cz).project(palco.cameraAtiva); const x = ((v.x + 1) / 2) * r.width + r.left, y = ((1 - v.y) / 2) * r.height + r.top; return x > x0 && x < x1 && y > y0 && y < y1; }); E.escolher(dentro.map((o) => o.id), { soma: e.shiftKey && sel.size > 0, tira: false }); return; }
+    if (a.tipo === "parte") { if (!a.mexeu) return; if (!cancelou && a.plano) E.partes.fazer(a.o, a.plano); else { montador.preve(null); marcar(); if (!cancelou) avisar("aviso", "Não coube ali", "Voltou para onde estava."); } return; }
     if (cancelou) { voltarPara(onde); return; } if (!a.mexeu) { marcar(); return; }
     if (a.tipo === "mover") E.andou(a.ids); else if (a.tipo === "giro") E.andou(a.ids || [...sel], { solta: !a.id }); else if (a.tipo === "sobe") E.andou(a.ids); else fechar(); E.avisa("escolha");
   };
   let solo = false;
   palco.ouvir.clique = (e) => {
     if (toque) { tocou(e); return; } if (medicao) { medicao = null; marcar(); } let a = palco.acertar(e); if (a && a.alca) a = palco.acertar(e, { so: [palco.mundo] }); if (!a || !a.id) { solo = false; if (!E.varias) E.escolher([]); return; }
+    if (montador.aberto) { const q = parteEm(a); if (q) E.tocarBloco(q.o, E.blocoDaVez(q.o) === q.b ? null : q.b); return; }
     const soma = E.varias || e.shiftKey || e.ctrlKey || e.metaKey; E.escolher(a.id, { soma, solta: solo });
   };
-  palco.ouvir.duplo = (e) => { const a = palco.acertar(e, { so: [palco.mundo] }); if (!a || !a.id) { E.enquadrar(); return; } const o = E.objeto(a.id); if (o && o.grupo && sel.size > 1) { solo = true; E.escolher(a.id, { solta: true }); avisar("info", "Só esta peça do grupo", "Toque no vazio para voltar ao grupo."); return; } E.escolher(a.id); E.enquadrar(520, [a.id]); };
+  palco.ouvir.duplo = (e) => { if (montador.aberto) return; const a = palco.acertar(e, { so: [palco.mundo] }); if (!a || !a.id) { E.enquadrar(); return; } const o = E.objeto(a.id); if (o && o.grupo && sel.size > 1) { solo = true; E.escolher(a.id, { solta: true }); avisar("info", "Só esta peça do grupo", "Toque no vazio para voltar ao grupo."); return; } E.escolher(a.id); E.enquadrar(520, [a.id]); };
   palco.ouvir.sobre = (e) => { const a = palco.acertar(e); tela.style.cursor = toque ? "crosshair" : a && a.alca ? "grab" : a && a.id ? (sel.has(a.id) || palco.modo === "planta" ? "move" : "pointer") : ""; };
   let mexeuNaVista = false; palco.ouvir.camera = () => { mexeuNaVista = true; if (sel.size && !arrasto && Math.abs(porPx() / pxMarcado - 1) > 0.12) marcar(); if (vistas) for (const b of vistas.children) b.setAttribute("aria-pressed", String(b === vistas.children[1] && palco.modo === "planta")); }; tela.addEventListener("wheel", () => { mexeuNaVista = true; }, { passive: true });
   /** Do cartão para o desenho, segurando (no mouse): `fazer()` devolve a peça. */
@@ -333,7 +344,7 @@ export async function iniciar(raiz) {
     if (sel.size) inspetor(); ajeitar(); E.avisa("painel", k);
   };
   Object.defineProperty(E, "painel", { get: () => painel });
-  E.arrumarMargens = () => { const cel = celular.matches, insp = !caixaInspetor.hidden; if (raiz.classList.contains("aq-montando")) { palco.margens({ esq: 8, dir: 8, topo: cel ? 56 : 64, baixo: (raiz.querySelector(".aq-montador") || raiz).clientHeight + 12 }); return; } if (cel) palco.margens({ esq: 0, dir: 0, topo: Math.max(60, topo.offsetHeight + 8), baixo: painel ? Math.round(raiz.clientHeight * 0.48) : insp && caixaInspetor.classList.contains("aq-aberto") ? Math.round(raiz.clientHeight * 0.48) : insp ? 176 : 118 }); else palco.margens({ esq: painel ? 416 : 84, dir: insp && !caixaInspetor.classList.contains("of-recolhido") ? 316 : 8, topo: 64, baixo: 64 }); };
+  E.arrumarMargens = () => { const cel = celular.matches, insp = !caixaInspetor.hidden; if (raiz.classList.contains("aq-montando")) { palco.margens(montador.margens()); return; } if (cel) palco.margens({ esq: 0, dir: 0, topo: Math.max(60, topo.offsetHeight + 8), baixo: painel ? Math.round(raiz.clientHeight * 0.48) : insp && caixaInspetor.classList.contains("aq-aberto") ? Math.round(raiz.clientHeight * 0.48) : insp ? 176 : 118 }); else palco.margens({ esq: painel ? 416 : 84, dir: insp && !caixaInspetor.classList.contains("of-recolhido") ? 316 : 8, topo: 64, baixo: 64 }); };
   const ajeitar = () => { E.arrumarMargens(); if (!mexeuNaVista) E.enquadrar(380); else palco.pedir(); }; E.ajeitar = ajeitar; celular.addEventListener("change", ajeitar);
   E.ao("escolha", () => { const antes = caixaInspetor.hidden; caixaInspetor.hidden = !sel.size; if (sel.size) { inspetor(); if (celular.matches && painel) E.abrirPainel(null); } else caixaInspetor.classList.remove("aq-aberto"); if (antes !== caixaInspetor.hidden) ajeitar(); });
   palco.cobertos.add(() => (caixaInspetor.hidden ? null : caixaInspetor)); palco.cobertos.add(() => (caixaPainel.hidden ? null : caixaPainel)); palco.cobertos.add(() => barra); palco.cobertos.add(() => trilho); for (const q of raiz.querySelectorAll(".aq-topo > *")) palco.cobertos.add(() => q);
@@ -350,7 +361,7 @@ export async function iniciar(raiz) {
   const bCheia = ic("bi-fullscreen", "Tela cheia", () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: "hide" })).catch(() => {})); bCheia.hidden = !document.fullscreenEnabled; document.addEventListener("fullscreenchange", () => { const c = !!document.fullscreenElement; bCheia.querySelector("i").className = "bi " + (c ? "bi-fullscreen-exit" : "bi-fullscreen"); bCheia.title = c ? "Sair da tela cheia" : "Tela cheia"; });
   /* as partes que são do editor de espaço e servem aqui: a coleção com as fotos dos cartões, o montador de blocos e os adesivos */
   const porAqui = E.por; criarColecao(E); E.por = porAqui; E.porJunto = (l) => E.porConjunto(l); E.oQueCabe = () => {}; E.comoArquivo = (o) => new Blob([JSON.stringify(o)], { type: "application/json" }); E.lado = () => P.ladoDe(E.doc);
-  E.focar = (id) => { E.enquadrar(420, [id], { giro: 0.32, inclinacao: 0.42 }); }; const montador = criarMontador(E); E.montar = (id, b) => { E.abrirPainel(null); montador.abrir(id, b); }; E.montador = montador; E.abrirParedes = (op) => abrirParedes(E, op);
+  E.focar = (id) => { E.enquadrar(420, [id], { giro: 0.32, inclinacao: 0.42 }); }; const montador = criarMontador(E); E.partes = criarPartes(E); E.montando = () => montador.aberto; E.montar = (id, b) => { E.abrirPainel(null); montador.abrir(id, b); }; E.montador = montador; E.abrirParedes = (op) => abrirParedes(E, op);
   /** A pessoa escolhe a arte no aparelho e ela fica na casa: devolve o número da imagem, ou null. */
   E.enviarArte = () => new Promise((ok) => { const c = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp", hidden: true }); c.addEventListener("change", async () => { const f = c.files[0]; c.remove(); if (!f) { ok(null); return; } avisar("info", "Enviando a arte", f.name); try { const r = await E.pedir("imagem", { arquivos: f }); dados.imagens.push(...r.imagens); ok(Number(r.imagens[0].id)); } catch (e) { avisar("erro", "Não deu para enviar", e.message); ok(null); } }); c.addEventListener("cancel", () => { c.remove(); ok(null); }); raiz.append(c); c.click(); });
   const G = ligarGuardar(E); E.guardar = G; topo.querySelector(".aq-topo-meio").append(G.nome); topo.querySelector(".aq-topo-fim").append(ic("bi-question-lg", "Ajuda e atalhos (?)", () => abrirAjuda(E), { classe: "of-ajuda" }), bCheia, G.bEspaco, G.bGuardar);
@@ -362,8 +373,10 @@ export async function iniciar(raiz) {
   E.separar = () => { const l = E.escolhidos().filter((o) => o.grupo); for (const o of l) { delete o.grupo; delete o.nomeGrupo; } if (l.length) { solo = false; fechar(); } };
   E.marcarNaPeca = (ids, k, v) => { for (const id of ids) { const o = E.objeto(id); if (v) o[k] = true; else delete o[k]; const g = grupos.get(id); if (g && k === "oculto") g.visible = !v; } if (k === "oculto" && v) for (const id of ids) sel.delete(id); fechar(); E.avisa("escolha"); };
   E.fechar = fechar; E.desenharUm = desenharUm;
+  /** Com uma peça do brinquedo na mão, as teclas de sempre valem só para ela. */
+  function daPeca(e) { const o = E.escolhidos()[0], b = o && E.blocoDaVez(o); if (!b || !montador.aberto || digita(e)) return false; const p = E.partes, f = (e.ctrlKey || e.metaKey) ? { d: () => p.copiar(o, b), z: () => (e.shiftKey ? E.refazer() : E.desfazer()), y: E.refazer }[e.key.toLowerCase()] : { delete: () => p.tirar(o, b), backspace: () => p.tirar(o, b), r: () => p.virar(o, b), escape: () => E.tocarBloco(null), arrowleft: () => p.passo(o, b, -1, 0), arrowright: () => p.passo(o, b, 1, 0), arrowup: () => p.passo(o, b, 0, -1), arrowdown: () => p.passo(o, b, 0, 1) }[e.key.toLowerCase()]; if (f) { e.preventDefault(); f(); } return false; }
   document.addEventListener("keydown", (e) => {
-    if (!raiz.isConnected || digita(e) || raiz.querySelector(".aq-janela-fundo") || raiz.classList.contains("aq-montando") || document.querySelector(".ls-aviso-janela, .modal.show")) return; const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, p = e.shiftKey ? 0.5 : e.altKey ? 0.001 : E.passo || 0.01, n = sel.size;
+    if (!raiz.isConnected || digita(e) || raiz.querySelector(".aq-janela-fundo") || (raiz.classList.contains("aq-montando") && !daPeca(e)) || document.querySelector(".ls-aviso-janela, .modal.show")) return; const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, p = e.shiftKey ? 0.5 : e.altKey ? 0.001 : E.passo || 0.01, n = sel.size;
     // as setas andam como na tela: para a direita de quem olha
     const q = palco.modo === "planta" ? 0 : Math.round(palco.vista.giro / (Math.PI / 2)) * 90, anda = (x, z) => { const [s, c] = [Math.round(Math.sin(q * RAD)), Math.round(Math.cos(q * RAD))]; E.andar((x * c + z * s) * p, 0, (-x * s + z * c) * p); };
     const f = ctrl ? { z: () => (e.shiftKey ? E.refazer() : E.desfazer()), y: E.refazer, d: () => E.duplicar(), c: String(getSelection()) || !n ? null : E.copiar, v: E.colar, a: () => E.escolher(E.doc.objetos.filter((o) => !o.oculto).map((o) => o.id)), g: () => (e.shiftKey ? E.separar() : E.agrupar()), s: () => G.guardar() }[k]

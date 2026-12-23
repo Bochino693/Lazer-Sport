@@ -26,7 +26,7 @@ export function criarColecao(E) {
       const { chave, objetos, tema, ok } = fila.shift(); await new Promise((r) => setTimeout(r, 12)); if (palco.modo === "pe") { ok(null); continue; } const grupos = [];
       try {
         const lista = objetos(), doc = { espaco: E.doc.espaco, tema, objetos: lista }; for (const o of lista) { const g = cena.desenharObjeto(o, doc, E.catalogo); cena.posicionar(g, o); grupos.push(g); } const espera = grupos.map((g) => g.userData.espera).filter(Boolean); if (espera.length) await Promise.race([Promise.all(espera), new Promise((r) => setTimeout(r, 5000))]);
-        estudio = estudio || criarEstudio(palco); const f = estudio.fotografar(grupos, { w: 300, h: 214, giro: 32, inclinacao: 21, folga: 1.12, vivo: 1.08 }), u = f.tela.toDataURL("image/webp", 0.86); fotos.set(chave, u); if (fotos.size > 260) fotos.delete(fotos.keys().next().value); ok(u);
+        estudio = estudio || criarEstudio(palco); if (estudio.caixaDe(grupos).isEmpty()) { fotos.set(chave, null); ok(null); continue; } /* o vão livre não tem o que fotografar: fica o símbolo */ const f = estudio.fotografar(grupos, { w: 300, h: 214, giro: 32, inclinacao: 21, folga: 1.12, vivo: 1.08 }), u = f.tela.toDataURL("image/webp", 0.86); fotos.set(chave, u); if (fotos.size > 260) fotos.delete(fotos.keys().next().value); ok(u);
       } catch (e) { console.warn("a foto do elemento não saiu", chave, e); ok(null); } finally { for (const g of grupos) { palco.mundo.remove(g); cena.soltar(g); } palco.pedir(true); }
     } rodando = false;
   }
@@ -39,6 +39,7 @@ export function criarColecao(E) {
   /** O bloco sai do brinquedo e vira coisa própria, no lugar livre mais perto de onde estava. */
   E.recolher = (o, b, { copia = false, teimar = false } = {}) => {
     if (o.travado) { avisar("aviso", "O brinquedo está travado", "Destrave para tirar um elemento dele."); return null; }
+    if (!copia && b.t === "entrada" && o.blocos.filter((q) => q.t === "entrada").length < 2) { avisar("aviso", "A escada fica no parque", "É por ela que se entra. Para mudar de lugar, arraste a escada para outra beira."); return null; }
     // só sai se tiver onde ficar: o bloco nunca some no caminho
     const p = lugarFora(E.doc, E.catalogo, o, b, { copia }); if (!p && !teimar) { avisar("aviso", copia ? `${L.nomeDoBloco(b)}: não há lugar para a cópia` : `${L.nomeDoBloco(b)} ficou no brinquedo`, "Não há lugar livre para isso fora dele. Libere espaço na sala ou aumente a sala.", { rotulo: "Pôr fora mesmo assim", aoClicar: () => { if (E.objeto(o.id) === o && o.blocos.includes(b)) E.recolher(o, b, { copia, teimar: true }); } }); return null; }
     // no mundo, a ponte que ficou no ar se refaz ou sai junto

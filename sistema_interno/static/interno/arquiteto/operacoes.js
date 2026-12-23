@@ -9,6 +9,8 @@ import * as M from "./motor.js";
 import { BLOCOS, ajustarMalha, comporArea, eDeBlocos, moduloDe, querDa } from "./blocos.js";
 import * as L from "./elementos.js";
 import { pecasDaArea } from "./estruturas.js";
+import { aplicarPlano, planoDeMover, planoDeTirar, planoDeTrocar } from "./mexer.js";
+import { emModulos } from "./partes.js";
 import { acertar, acomodar, lugarFora } from "./espaco.js";
 import { porAdesivo, todosOs, trocarTema } from "./adesivos-lugar.js";
 import { nomeDaArte } from "./adesivos.js";
@@ -37,13 +39,15 @@ export async function aplicar(E, ops, { aoCriar = () => {} } = {}) {
   const vestir = (b, op) => { if (op.cor && L.pintavel(b.t)) b.cor = op.cor; if (op.texto) L.opcaoDoBloco(b, "feitio", op.texto); };
   const solta = (o) => { if (!o.blocos.length) doc.objetos = doc.objetos.filter((x) => x.id !== o.id); };
   /** A ordem sobre um bloco de dentro do brinquedo. Devolve o bloco que ficou no lugar. */
+  /** O plano entra e as outras ordens da mesma leva continuam achando as peças que mudaram de lugar. */
+  const vale = (o, p, op) => { for (const [k, v] of blocoDe) if (p.virou && p.virou.has(v)) blocoDe.set(k, p.virou.get(v)); const b = aplicarPlano(o, p); if (op && b) blocoDe.set(op.alvo, b); return b; };
   const noBloco = (op, o, b) => {
     const nome = L.nomeDoBloco(b); if (op.acao !== "focar")
     switch (op.acao) {
-      case "remover": o.blocos = o.blocos.filter((q) => q !== b); solta(o); return null;
-      case "trocar": { const n = L.trocarBloco(o, b, op.tipo, doc.espaco, doc.tema); if (!n) { falhas.push(`${BLOCOS[op.tipo].nome} não cabe no lugar de ${nome}`); return b; } vestir(n, op); blocoDe.set(op.alvo, n); return n; }
-      case "soltar": { const p = lugarFora(doc, E.catalogo, o, b, { perto: op.x >= 0 && op.z >= 0 ? [lugar(op.x, "x"), lugar(op.z, "z")] : null }); if (!p) { falhas.push(`${nome}: não há lugar livre fora do brinquedo, então ficou nele`); return b; } const n = { ...L.soltarBloco(o, b), ...p }; solta(o); doc.objetos.push(n); novos.push(n.id); return null; }
-      case "mover": if (!L.moverBloco(o, b, lugar(Math.max(0, op.x), "x"), lugar(Math.max(0, op.z), "z"))) falhas.push(`${nome}: não há módulo livre ali no brinquedo`); return b;
+      case "remover": { const p = planoDeTirar(o, b); if (!p) { falhas.push("a escada de entrada fica: sem ela não se entra no parque"); return b; } vale(o, p); solta(o); return null; }
+      case "trocar": { const p = o.area === "parque" && (BLOCOS[op.tipo] || {}).fam === "parque" ? planoDeTrocar(o, b, op.tipo) : null, n = p ? vale(o, p, op) : b.t === "entrada" ? null : L.trocarBloco(o, b, op.tipo, doc.espaco, doc.tema); if (!n) { falhas.push(`${BLOCOS[op.tipo].nome} não cabe no lugar de ${nome}`); return b; } vestir(n, op); blocoDe.set(op.alvo, n); return n; }
+      case "soltar": { if (b.t === "entrada") { falhas.push("a escada de entrada fica no parque"); return b; } const p = lugarFora(doc, E.catalogo, o, b, { perto: op.x >= 0 && op.z >= 0 ? [lugar(op.x, "x"), lugar(op.z, "z")] : null }); if (!p) { falhas.push(`${nome}: não há lugar livre fora do brinquedo, então ficou nele`); return b; } const n = { ...L.soltarBloco(o, b), ...p }; solta(o); doc.objetos.push(n); novos.push(n.id); return null; }
+      case "mover": if (o.area === "parque") { const [i, k] = emModulos(o, lugar(Math.max(0, op.x), "x"), lugar(Math.max(0, op.z), "z")), p = planoDeMover(o, b, i - b.w / 2, k - b.d / 2); if (!p) { falhas.push(`${nome} não cabe ali no parque`); return b; } return vale(o, p, op); } if (!L.moverBloco(o, b, lugar(Math.max(0, op.x), "x"), lugar(Math.max(0, op.z), "z"))) falhas.push(`${nome}: não há módulo livre ali no brinquedo`); return b;
       case "girar": if (!L.virarBloco(o, b, op.giro < 0 ? 0 : op.giro)) falhas.push(`${nome} não tem lado para virar`); return b;
       case "medida": if (!L.medirBloco(o, b, op.largura, op.fundo)) falhas.push(`${nome}: esse tamanho não cabe entre os vizinhos`); return b;
       case "cor": if (L.pintavel(b.t)) b.cor = op.cor; else falhas.push(`${nome}: a cor deste bloco segue o tema`); return b;

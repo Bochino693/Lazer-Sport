@@ -348,6 +348,8 @@ ordem em que a criança passa: o que fica no alto se liga e tem subida e descida
 def _linhas_do_catalogo(catalogo):
     linhas = []
     for i in catalogo["itens"]:
+        if i.get("conjunto"):  # as máquinas dele já estão na lista, uma a uma
+            continue
         h, w, d = (i.get("medidas") or [0, 0, 0])[:3]
         linhas.append(f'{i["id"]} | {i["nome"]} | {w:g} x {d:g} x {h:g} m | {"tem 3D" if i.get("modelo") else "ilustrativo"}')
     return "\n".join(linhas) or "(vazio)"

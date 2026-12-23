@@ -17,7 +17,7 @@ from django.test import SimpleTestCase, TestCase
 
 from core.models import Brinquedos
 
-from .arquiteto import maquinas, orcar, regras
+from .arquiteto import ia, maquinas, orcar, regras
 
 RAIZ = Path(__file__).resolve().parent
 TOP_RACER = [1.5, 0.58, 1.37]
@@ -85,6 +85,15 @@ class CatalogoTests(Base):
         self.assertNotIn("quarteto-kids", itens)
         self.assertEqual((itens["300"]["casa"], itens["300"]["medidas"]), ("quarteto-kids", [1.5, 3.52, 1.37]))
         self.assertNotIn("conjunto", itens["300"])
+
+
+    def test_a_ia_so_conhece_as_quatro_soltas(self):
+        """O dono pediu os quatro separados: o conjunto fica para os projetos que já o têm (seção 211)."""
+        cache.clear()
+        linhas = ia._linhas_do_catalogo(regras.catalogo())
+        self.assertNotIn("quarteto-kids", linhas)
+        for _cadastro, jogo in QUATRO.values():
+            self.assertIn(jogo, linhas)
 
 
 class OrcamentoTests(Base):

@@ -22,7 +22,9 @@ import { el, icone, botao, fichas, campoTexto, secao, janela, avisar } from "./u
 
 const NIVEIS = ["nada", "pouco", "bom", "muito"], limpo = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export function painelGerar(E, caixa) {
-  const s0 = E.sala(), g = (E.doc.gerador = { modelo: E.doc.programa || M.modelosPara(s0.area, s0.pe)[0], fora: [], tema: "", ...(E.doc.gerador || {}) }), maquinas = E.catalogo.itens.filter((i) => i.tipo !== "grande"), grandes = E.catalogo.itens.filter((i) => i.tipo === "grande"), itemDe = new Map(E.catalogo.itens.map((i) => [String(i.id), i]));
+  const s0 = E.sala(), g = (E.doc.gerador = { modelo: E.doc.programa || M.modelosPara(s0.area, s0.pe)[0], fora: [], tema: "", ...(E.doc.gerador || {}) }), maquinas = M.maquinasSoltas(E.catalogo).filter((i) => i.tipo !== "grande"), grandes = E.catalogo.itens.filter((i) => i.tipo === "grande"), itemDe = new Map(E.catalogo.itens.map((i) => [String(i.id), i]));
+  // o Quarteto pedido num projeto antigo vira as quatro máquinas, que é o que está na lista
+  for (const i of E.catalogo.itens) if (i.conjunto && g.qtd && g.qtd[i.id]) { const n = g.qtd[i.id]; g.qtd = { ...g.qtd }; delete g.qtd[i.id]; for (const id of i.conjunto) g.qtd[id] = Math.max(g.qtd[id] || 0, n); }
   let todos = false, mais = false;
   const guardar = () => { E.doc.gerador = g; E.mudou({}); }, P = () => M.PROGRAMAS[g.modelo] || M.PROGRAMAS.completo;
   const pesosDe = () => ({ ...P().pesos, ...(g.pesos || {}) }), qtd = () => g.qtd || {}, linhasDe = () => { const l = (g.linhas || []).filter((k) => LINHAS[k]); return l.length ? l : Object.keys(LINHAS); };

@@ -4,6 +4,7 @@
    se escreve também em número. Com várias escolhidas: alinhar, distribuir,
    juntar em grupo e pintar de uma vez.
    ====================================================================== */
+import { comoChama } from "./partes.js";
 import * as A from "./alinhar.js";
 import * as P from "./oficina-pecas.js";
 import * as M from "./motor.js";
@@ -88,7 +89,7 @@ export function criarInspetor(E, caixa) {
     const s = [], refaz = (f) => E.mexer([o.id], f), area = o.tipo === "area", lim = area ? E.limites(o, "w") : [0.05, 12], cria = o.tipo !== "item";
     if (cria) s.push(secao("Medidas", el("div", { class: "aq-grade3" }, num("Largura", o.w, (v) => refaz((q) => { q.w = v; if (eDeBlocos(q.area)) ajustarMalha(q); }), { min: lim[0], max: lim[1], passo: 0.1 }), num("Fundo", o.d, (v) => refaz((q) => { q.d = v; if (eDeBlocos(q.area)) ajustarMalha(q); }), { min: lim[0], max: lim[1], passo: 0.1 }), area ? (eDeBlocos(o.area) ? num("Até onde vai", o.alto || 2.6, (v) => refaz((q) => { q.alto = v; ajustarMalha(q); }), { min: 2, max: 6 }) : null) : num("Altura", o.h, (v) => refaz((q) => { q.h = v; }), { min: 0.05, max: 6 }))));
     if (area) {
-      s.push(secao("Este brinquedo", el("div", { class: "aq-linha" }, eDeBlocos(o.area) && E.montar ? botao({ icone: "bi-grid-3x3-gap", texto: "Mexer nos blocos", titulo: "Tirar, pôr e trocar cada parte", classe: "aq-botao--ok", aoClicar: () => E.montar(o.id) }) : botao({ icone: "bi-shuffle", texto: "Outra versão", aoClicar: () => refaz((q) => { q.semente = 1 + Math.floor(Math.random() * 9999); }) }), botao({ icone: "bi-bricks", texto: "Abrir em peças", titulo: "Cada barra, piso e tobogã vira uma peça solta", aoClicar: () => abrirEmPecas(E, o) }))));
+      s.push(secao("Este brinquedo", el("div", { class: "aq-linha" }, eDeBlocos(o.area) && E.montar ? botao({ icone: "bi-bricks", texto: comoChama(o).montar, titulo: "Pôr, mover, trocar e tirar cada parte", classe: "aq-botao--ok", aoClicar: () => E.montar(o.id) }) : botao({ icone: "bi-shuffle", texto: "Outra versão", aoClicar: () => refaz((q) => { q.semente = 1 + Math.floor(Math.random() * 9999); }) }), botao({ icone: "bi-bricks", texto: "Abrir em peças", titulo: "Cada barra, piso e tobogã vira uma peça solta", aoClicar: () => abrirEmPecas(E, o) }))));
       s.push(secao("Cores do tema", fichas({ rotulo: "Tema", valor: E.doc.tema, opcoes: Object.entries(TEMAS).map(([k, t]) => ({ v: k, nome: t.nome, cores: [t.cor, ...((t.casa || {}).pisos || []).slice(0, 2)].filter(Boolean) })), aoMudar: (v) => { E.doc.tema = v; delete o.pintura; for (const b of o.blocos || []) if (b.cor && b.tema) delete b.cor; E.desenharTudo(true); E.fechar(); desenha(); } })));
     } else if (o.tipo === "item") s.push(el("p", { class: "aq-nota" }, icone("bi-info-circle"), el("span", { text: "Máquina do cadastro, na medida do site. Para mudar a arte e as cores, faça a sua a partir desta." })), botao({ icone: "bi-joystick", texto: "Fazer a minha a partir desta", classe: "aq-botao--ok", aoClicar: () => import("./oficina-maquina.js").then((m) => m.virarMinha(E, o)) }));
     const g = E.grupos.get(o.id), lista = g && !g.userData.glb ? E.cena.coresDe(g).filter((c) => c.peso > 0.02).slice(0, 14) : [];

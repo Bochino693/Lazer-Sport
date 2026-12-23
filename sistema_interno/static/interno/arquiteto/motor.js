@@ -29,7 +29,7 @@
    (sen r, cos r). É um RASCUNHO: o projeto final é da engenharia da fábrica
    (NBR 16071; a rota acessível é a da NBR 9050).
    ====================================================================== */
-import { BLOCOS, ocupacaoDe, comporBlocos, comporArea, medidasDe, modulosEm, vaoDe } from "./blocos.js";
+import { BLOCOS, ocupacaoDe, comporBlocos, comporArea, espelhar, medidasDe, modulosEm, vaoDe } from "./blocos.js";
 import { querDoParque } from "./parque.js";
 import { DESCALCO, FAIXA, RELACOES, acessosLocais, alvosDa, cumpre, faixasDe, impedeAcesso, naParede, naSala, nomeDoAcesso, portaNaEscada, semSapateira, tapaDe, temCostas } from "./acessos.js";
 
@@ -848,6 +848,14 @@ export function novoItem(ref, catalogo, extra) {
   const [h, w, d] = i.medidas.map(Number);
   return { id: novoId(), tipo: "item", ref: String(i.id), x: 0, y: 0, z: 0, r: 0, w: w || 1, d: d || 1, h: h || 1.8, ...extra };
 }
+/** As máquinas para escolher: cada uma solta. O item que junta outras (o Quarteto Kids) só existe para os projetos que já o têm. */
+export const maquinasSoltas = (catalogo) => (catalogo.itens || []).filter((i) => !i.conjunto);
+/** O item que junta máquinas, desfeito nelas, cada uma no lugar em que já estava: [objetos], ou [] quando não é um. */
+export function separarMaquinas(o, catalogo) {
+  const l = ((itemDe(o.ref, catalogo) || {}).conjunto || []).map((id) => novoItem(id, catalogo)); if (!l.length || l.some((q) => !q)) return [];
+  const passo = (o.w - l.reduce((s, q) => s + q.w, 0)) / Math.max(1, l.length - 1), g = ((o.r || 0) * Math.PI) / 180; let x = -o.w / 2;
+  return l.map((q) => { const meio = x + q.w / 2; x += q.w + passo; return { ...q, x: arred(o.x + Math.cos(g) * meio), z: arred(o.z - Math.sin(g) * meio), r: o.r || 0, ...(o.y ? { y: o.y } : {}), ...(o.livre ? { livre: true } : {}) }; });
+}
 export function novoApoio(apoio, extra) {
   const a = APOIO[apoio];
   return a ? { id: novoId(), tipo: "apoio", apoio, x: 0, y: 0, z: 0, r: 0, w: a.w, d: a.d, h: a.h, ...(a.y ? { y: a.y } : {}), ...extra } : null;
@@ -858,10 +866,12 @@ export function novaArea(area, w, d, extra) {
   return { id: novoId(), tipo: "area", area, x: 0, y: 0, z: 0, r: 0, w: arred(w), d: arred(d), h: 0, semente: 1, ...extra };
 }
 
+/** O que foi pedido a cada parque desta conta, para pensar nele de novo (altoNaParede). */
+const pedidoDo = new WeakMap();
 /** O parque de trampolins já montado para a medida: `quer` = { itens (o pedido: tem que entrar), gosta (o jeito do formato), evita, licoes, estilo: "malha", base, rede: false para as beiras encostadas em parede }. */
 export function novoParque(w, d, pe, semente, quer = {}, extra) {
   const nx = modulosEm(w, "parque"), nz = modulosEm(d, "parque");
-  return novaArea("parque", w, d, { semente, nx, nz, alto: arred(Math.min(2.6, pe - 0.05)), base: quer.base ?? (quer.rede === false ? "" : "rede"), ...(quer.estilo ? { estilo: quer.estilo } : {}), ...((quer.itens || []).length ? { pede: [...quer.itens] } : {}), blocos: comporArea("parque", nx, nz, pe, { ...quer, malha: quer.estilo === "malha" }, semente), ...extra });
+  const o = novaArea("parque", w, d, { semente, nx, nz, alto: arred(Math.min(2.6, pe - 0.05)), base: quer.base ?? (quer.rede === false ? "" : "rede"), ...(quer.estilo ? { estilo: quer.estilo } : {}), ...((quer.itens || []).length ? { pede: [...quer.itens] } : {}), blocos: comporArea("parque", nx, nz, pe, { ...quer, malha: quer.estilo === "malha" }, semente), ...extra }); pedidoDo.set(o, quer); return o;
 }
 /** O mundo de bolinhas já composto para a medida: `quer` = { itens, feitios, mar: "" | "areia" | "macio" }. */
 export function novoMundo(w, d, pe, semente, quer = {}, extra) {
@@ -899,12 +909,26 @@ function tamanhosDoParque(a, alvo, sala, f) {
   for (const [w, d] of l) if (!saida.some((x) => Math.abs(x[0] - w) + Math.abs(x[1] - d) < 0.9)) { saida.push([w, d]); if (saida.length > 9) break; }
   return saida.length ? saida : [[min, min]];
 }
+const CABIDAS = new Map();
+/**
+ * As maiores medidas em que um parque cabe mesmo nesta planta, com o que já está posto (a recepção, o que veio travado) e a
+ * passagem livre, de no máximo `teto` m²: experimenta a sala toda, de 45 em 45 cm, e guarda a resposta. [[largura, fundo]].
+ */
+function medidasQueCabem(planta, a, teto) {
+  const s = planta.sala, chave = JSON.stringify([s.contorno, s.pe, s.lados.map((l) => l.tipo), s.portas.map((p) => [p.de, p.ate]), s.obstaculos.map((o) => o.q), planta.postos.map((p) => [p.zona.x0, p.zona.x1, p.zona.z0, p.zona.z1]), Math.round(teto / 4)]); if (CABIDAS.has(chave)) return CABIDAS.get(chave);
+  const V = medidasDe("parque"), max = Math.max(...a.max), min = Math.min(...a.min), W = Math.max(s.x1 - s.x0, s.z1 - s.z0), D = Math.min(s.x1 - s.x0, s.z1 - s.z0), lados = (L) => { const l = []; for (let v = min; v <= Math.min(max, L - 0.04) + EPS; v += 0.45) l.push(arred(v)); const cheio = Math.floor((L - 0.04) * 20) / 20; if (cheio > min && cheio <= max) l.push(cheio); for (let n = Math.ceil(min / V.modulo); n * V.modulo <= Math.min(L, max) + EPS; n++) l.push(n * V.modulo); return [...new Set(l)]; };
+  const inteiro = (v) => Math.abs(v / V.modulo - Math.round(v / V.modulo)) < 0.01, nota = ([w, d]) => w * d * (1 - 0.08 * Math.max(0, Math.max(w / d, d / w) - 1.8)) * (inteiro(w) && inteiro(d) ? 1.05 : 1) * (w >= d ? 1.02 : 1);
+  const l = lados(W).flatMap((x) => lados(D).flatMap((z) => (Math.max(W - x, D - z) < 1.2 ? [] : [[x, z], [z, x]]))).filter(([w, d]) => w * d <= teto + EPS && w * d >= teto * 0.42).sort((p, q) => nota(q) - nota(p)), saida = []; let vezes = 0;
+  for (const [w, d] of l) { if (saida.length > 4 || ++vezes > 260) break; if (saida.some((x) => Math.abs(x[0] - w) + Math.abs(x[1] - d) < 0.9)) continue; const o = novoParque(w, d, s.pe, 1); if (planta.por(o, JEITOS[0], sorteio(7)).ok) { planta.tirar(planta.postos.filter((p) => p.o === o)); saida.push([w, d]); } }
+  if (CABIDAS.size > 60) CABIDAS.delete(CABIDAS.keys().next().value); CABIDAS.set(chave, saida); return saida;
+}
 /**
  * O parque que cabe nesta sala, com a recepção (`apoio`) já na porta e a passagem livre: { w, d, nx, nz }, ou null. É a grade em
  * que a inteligência artificial desenha: tem de ser o tamanho que o gerador vai mesmo conseguir pôr.
  */
 export function parqueQueCabe(espaco, catalogo, { fixos = [], apoio = [], parte = 0.66 } = {}) {
   const a = (catalogo.areas || {}).parque; if (!a) return null; const planta = new Planta(espaco, catalogo, fixos), sala = planta.sala, r = novoApoio("recepcao"), naPorta = sala.area >= 46 && apoio.includes("recepcao") && !fixos.some((o) => o.apoio === "recepcao") && planta.por(r, JEITOS[0], sorteio(7)).ok;
+  const [certa] = medidasQueCabem(naPorta ? new Planta(espaco, catalogo, [...fixos, r]) : planta, a, sala.area * parte * 1.25); if (certa) return { w: certa[0], d: certa[1], nx: modulosEm(certa[0], "parque"), nz: modulosEm(certa[1], "parque") };
   const vistos = new Set(), l = []; for (const f of [1, 0.75, 0.5, 0.25]) for (const [w, d] of tamanhosDoParque(a, sala.area * parte, sala, f)) { const k = w + "|" + d; if (!vistos.has(k)) { vistos.add(k); l.push([w, d]); } }
   l.sort((p, q) => q[0] * q[1] - p[0] * p[1]); for (const [w, d] of l) { const p = new Planta(espaco, catalogo, naPorta ? [...fixos, r] : fixos); if (p.por(novoParque(w, d, sala.pe, 1, { esforco: 0 }), JEITOS[0], sorteio(7)).ok) return { w, d, nx: modulosEm(w, "parque"), nz: modulosEm(d, "parque") }; } return null;
 }
@@ -956,14 +980,14 @@ function montar(espaco, programa, catalogo, fixos, jeito, semente, f) {
     const op = (programa.opcoes || {})[k] || {};
     if (k === "blocos") { const miudo = sala.area < 46 && f < 0.5, L = Math.max(miudo ? (f ? 4.2 : 3.2) : 4.4, q(wm + (w - wm) * f, wm)), P = Math.max(miudo && !f ? 1.1 : 2.2, q(dm + (d - dm) * f, dm)); return { a, alvo, o: novosBlocos(vaoDe(modulosEm(L)), vaoDe(modulosEm(P)), sala.pe, 1 + Math.floor(rnd() * 9999), { itens: op.itens, lojas: op.lojas, evita: op.evita }, op.texto ? { texto: op.texto } : {}) }; }
     if (k === "mundo") return { a, alvo, o: novoMundo(q(wm + (w - wm) * f, wm), q(dm + (d - dm) * f, dm), sala.pe, 1 + Math.floor(rnd() * 9999), { itens: op.itens, feitios: op.feitios, mar: op.mar, evita: op.evita }) };
-    if (k === "parque") { const daMesa = (op.plantas || []).filter((p) => p.w && p.d && (f > 0 || p.w * p.d <= alvo * 1.4)).map((p) => [p.w, p.d]), [t, ...outros] = [...daMesa, ...tamanhosDoParque(a, alvo, sala, f)], s = 1 + Math.floor(rnd() * 9999), faz = ([lw, ld]) => novoParque(lw, ld, sala.pe, s, op); return { a, alvo, o: faz(t), menores: outros.map((x) => () => faz(x)) }; }
+    if (k === "parque") { const daMesa = (op.plantas || []).filter((p) => p.w && p.d && (f > 0 || p.w * p.d <= alvo * 1.4)).map((p) => [p.w, p.d]), [t, ...outros] = [...daMesa, ...tamanhosDoParque(a, alvo, sala, f)], s = 1 + Math.floor(rnd() * 9999), faz = ([lw, ld], volta = 0) => novoParque(lw, ld, sala.pe, s + volta * 17, op); return { a, alvo, o: faz(t), menores: outros.map((x) => () => faz(x)), cabidas: () => (daMesa.length ? [] : medidasQueCabem(planta, a, Math.max(27, alvo * 1.25 * (0.5 + 0.5 * f))).slice(0, 3).flatMap((x) => [0, 1, 2].map((volta) => () => faz(x, volta)))) }; }
     return { a, alvo, o: novaArea(k, q(wm + (w - wm) * f, wm), q(dm + (d - dm) * f, dm), { semente: 1 + Math.floor(rnd() * 9999), ...(op.porte ? { porte: op.porte } : {}), ...(op.sem && op.sem.length ? { sem: op.sem } : {}), ...(op.lojas && op.lojas.length ? { lojas: op.lojas } : {}), ...(op.texto ? { texto: op.texto } : {}), ...(op.esporte ? { esporte: op.esporte } : {}) }) };
   }).concat(conjuntos.map((o) => ({ a: null, alvo: 0, o }))).sort((x, y) => y.o.w * y.o.d - x.o.w * x.o.d);
   // a recepção antes de tudo (é a única que tem de ficar na porta), depois as áreas, o que foi pedido, o sortimento e o resto do apoio
   const apoio = (programa.apoio || []).filter((k) => APOIO[k]);
   const porApoio = (lista) => lista.forEach((k) => { const o = novoApoio(k); const r = planta.por(o, jeito, rnd); if (r.ok) novos.push(o); else recusar(o, r, false); });
   const pequena = sala.area < 46; if (!pequena) porApoio(apoio.filter((k) => k === "recepcao"));
-  for (const x of areas) { let r = planta.por(x.o, jeito, rnd); for (const menor of r.ok || r.codigo === "altura" ? [] : x.menores || []) { const n = menor(), q = planta.por(n, jeito, rnd); if (q.ok) { r = q; x.o = n; break; } } if (r.ok) novos.push(x.o); else recusar(x.o, r, !(x.o.area === "camakids" && novos.some((n) => n.area === "camakids"))); }
+  for (const x of areas) { let r = { ok: false }; for (const faz of x.cabidas ? x.cabidas() : []) { const n = faz(), q = planta.por(n, jeito, rnd); if (q.ok) { r = q; x.o = n; break; } } if (!r.ok) r = planta.por(x.o, jeito, rnd); for (const menor of r.ok || r.codigo === "altura" ? [] : x.menores || []) { const n = menor(), q = planta.por(n, jeito, rnd); if (q.ok) { r = q; x.o = n; break; } } if (r.ok) novos.push(x.o); else recusar(x.o, r, !(x.o.area === "camakids" && novos.some((n) => n.area === "camakids"))); }
   if (pequena) porApoio(apoio.filter((k) => k === "recepcao"));
   // o guarda-sapatos logo depois das áreas, enquanto o lado da entrada ainda está vago
   const sapatos = apoio.includes("sapateira") ? planta.sapateiras(jeito, rnd, sala.area < 60 ? 1 : 3) : []; novos.push(...sapatos);
@@ -1007,18 +1031,36 @@ function montar(espaco, programa, catalogo, fixos, jeito, semente, f) {
   return { objetos: fixos.concat(novos.flatMap((o) => (o.tipo === "conjunto" ? desempacotar(o.conteudo, o) : [o]))), fora, cumpriu: meta ? Math.min(1, postas / meta) : 1, grande: sala.area > 500 };
 }
 
+/** O que no parque é alto e tem costas: a tela da cesta, o paredão, a escalada. */
+const ALTAS_DO_PARQUE = { basquete: 3, paredao: 3, escalada: 2, voo: 1 };
+/**
+ * O parque virado de lado para a sala mostra a quem chega as costas do que é alto, se a cesta caiu na beira aberta. Espelhado, o
+ * alto vai para a parede; se ainda sobra costas na frente, a planta é pensada de novo sem usar as beiras abertas. Só vale se a
+ * sala não piora. Mexe em `objetos`; devolve quantos arrumou.
+ */
+export function altoNaParede(objetos, espaco, catalogo, fixos = []) {
+  let n = 0; const sala = prepararSala(espaco), seus = new Set(fixos.map((o) => o.id)), graves = () => conferir({ espaco, objetos }, catalogo).problemas.reduce((t, p) => t + (p.nivel === "erro" ? 100 : 1), 0);
+  for (const o of objetos) {
+    if (o.area !== "parque" || !(o.blocos || []).length || seus.has(o.id)) continue; const nx = o.nx || Math.max(...o.blocos.map((b) => b.x + b.w)), nz = o.nz || Math.max(...o.blocos.map((b) => b.z + b.d)), c = Math.cos((o.r || 0) * RAD), s = Math.sin((o.r || 0) * RAD);
+    const aberto = (v) => { const kx = { esq: -1, dir: 1, tras: 0 }[v] * (o.w / 2 + 0.7), kz = v === "tras" ? -(o.d / 2 + 0.7) : 0; return dentroDoContorno(o.x + c * kx + s * kz, o.z - s * kx + c * kz, sala.contorno); }, abertos = ["tras", "esq", "dir"].filter(aberto); if (!abertos.length || abertos.length > 2) continue;
+    const costas = () => o.blocos.reduce((t, b) => t + (abertos.includes(b.vira) && ALTAS_DO_PARQUE[b.t] && (b.vira === "tras" ? b.z === 0 : b.vira === "esq" ? b.x === 0 : b.x + b.w === nx) ? ALTAS_DO_PARQUE[b.t] : 0), 0);
+    let antes = -1, agora = costas(); const tenta = (novos) => { if (!novos) return; if (antes < 0) antes = graves(); const eram = o.blocos; o.blocos = novos; const q = costas(); if (q < agora && graves() <= antes) { agora = q; n++; } else o.blocos = eram; };
+    if (agora) tenta(espelhar(o.blocos, nx)); const quer = pedidoDo.get(o); if (agora && quer && !(quer.plantas || []).length) tenta(comporArea("parque", nx, nz, sala.pe, { ...quer, malha: quer.estilo === "malha", abertos }, o.semente || 1));
+  }
+  return n;
+}
 export function melhorDe(espaco, programa, catalogo, fixos, jeito, semente) {
-  let melhor = null;
+  let melhor = null; const w = programa.pesos || {}, doParque = (w.parque || 0) > 0 && (w.eletronicos || 0) < w.parque * 0.3; // no parque de trampolins quem manda é o parque: ele não encolhe para caber mais uma máquina
   // no tamanho cheio, uma segunda arrumação antes de encolher: com a porta de cada brinquedo livre, a primeira escolha às vezes tranca o resto
   // (quem compara dezenas de plantas, como pensar.js, pede `jeito.ligeiro`: a variedade dela já vem dos conceitos)
   for (const [f, solto] of jeito.ligeiro ? [[1, 0], [0.7, 0], [0.4, 0], [0, 0]] : [[1, 0], [1, 1], [0.85, 0], [0.7, 0], [0.4, 0], [0, 0]]) {
     const r = montar(espaco, programa, catalogo, fixos, solto ? { ...jeito, solto: 0.9 } : jeito, solto ? semente + 1009 : semente, f);
     const faltou = r.fora.filter((x) => x.exigido && x.codigo !== "altura").length;
-    const custo = faltou * 100 + (1 - r.cumpriu) * 40 + (1 - f) * 12;
+    const custo = faltou * 100 + (1 - r.cumpriu) * (doParque ? 8 : 40) + (1 - f) * (doParque ? 30 : 12);
     if (!melhor || custo < melhor.custo) melhor = { ...r, custo };
-    if (!faltou && (r.cumpriu >= 0.75 || r.grande)) break;
+    if (!faltou && (r.cumpriu >= 0.75 || r.grande || doParque)) break;
   }
-  return melhor;
+  if (melhor) altoNaParede(melhor.objetos, espaco, catalogo, fixos); return melhor;
 }
 
 /** Três ideias para o mesmo espaço, da melhor nota para a pior: [{ nome, objetos, fora, nota, numeros, problemas }]. */

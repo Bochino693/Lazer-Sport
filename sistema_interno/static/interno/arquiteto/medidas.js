@@ -25,7 +25,7 @@ export function criarMedidas(T, palco, { cor = "#ffb35c", corSala = "#cfd6e4" } 
   const estreita = matchMedia("(max-width: 900px)"), daVez = (n) => !deFrente || n.id === deFrente, mandar = () => {
     const com = ligado.medidas; daSala.visible = com && ligado.sala && !deFrente; doObjeto.visible = com;
     const nome = (n) => (com || !n.medida ? { ...n, sub: [n.medida, n.sub].filter(Boolean).join(estreita.matches || (n.sub || "").length > 12 ? "\n" : " · ") } : n);
-    palco.porNomes([...(daSala.visible ? nomesDaSala : []), ...(com ? nomesDoEscolhido.filter((n) => !deFrente || !n.livre) : []), ...(ligado.nomes ? nomesDosObjetos.filter(daVez).filter((n) => com || !n.soMedida).map(nome) : [])]); for (const m of doObjeto.children) if (m.material === guia) m.visible = !deFrente;
+    palco.porNomes([...(daSala.visible ? nomesDaSala : []), ...(com ? nomesDoEscolhido.filter((n) => (!deFrente && ligado.sala) || !n.livre) : []), ...(ligado.nomes ? nomesDosObjetos.filter(daVez).filter((n) => com || !n.soMedida).map(nome) : [])]); for (const m of doObjeto.children) if (m.material === guia) m.visible = !deFrente && ligado.sala;
   };
 
   /** As cotas da sala: cada lado por fora, o pé-direito num canto. */
